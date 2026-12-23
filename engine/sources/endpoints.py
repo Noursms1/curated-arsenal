@@ -22,6 +22,7 @@ it knows comes from what the site already served.
 from __future__ import annotations
 
 import html as html_module
+import json
 import re
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 from urllib.parse import parse_qsl, urljoin, urlsplit
@@ -390,6 +391,315 @@ def script_urls(body: str, page_url: str) -> List[str]:
             if absolute not in urls:
                 urls.append(absolute)
     return urls
+
+
+# --------------------------------------------------------------------------
+# every source the page carries, and what was read of each
+# --------------------------------------------------------------------------
+# A host is named in a `data-` attribute, an inline script, an embedded JSON
+# block, a form or a web app manifest as readily as in a bundle. Two fetched
+# bundles holding 45,992 and 901,331 bytes contained no api or gateway host at
+# all, while the same page's HTML carried nine references to one host in body
+# attributes: extraction that reads only the JavaScript reports a page with no
+# surface when the page names nine hosts. So every source is read, and each
+# one's coverage is recorded by bytes and by type, so a report can say what it
+# looked at and what it did not.
+CANNOT_DETERMINE = "cannot_determine"
+
+ATTRIBUTE_RE = re.compile(r"""([A-Za-z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+INLINE_SCRIPT_RE = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>",
+                              re.IGNORECASE | re.DOTALL)
+SCRIPT_SRC_RE = re.compile(r"""\bsrc\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+SCRIPT_TYPE_RE = re.compile(r"""\btype\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+SCRIPT_ID_RE = re.compile(r"""\bid\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+MANIFEST_LINK_RE = re.compile(
+    r"""<link\b[^>]*\brel\s*=\s*["'][^"']*manifest[^"']*["'][^>]*>""", re.IGNORECASE)
+QUOTED_REF_RE = re.compile(r"""["']((?:https?://|//|/)[^"'\\\s<>]{1,300})["']""")
+
+# Script bodies that are data rather than code: read as JSON, and walked for the
+# strings inside them.
+JSON_SCRIPT_TYPES = (
+    "application/json",
+    "application/ld+json",
+    "application/manifest+json",
+    "importmap",
+    "speculationrules",
+)
+JSON_SCRIPT_IDS = ("__next_data__", "__nuxt_data__", "__apollo_state__")
+
+# The attributes from_html already reads, so this pass does not read them twice.
+HREF_ATTRIBUTES = ("href", "src", "action")
+
+# One row per source: what it was, what reading it produced, and how many bytes
+# went in. A row is recorded whether or not it found anything, because a source
+# that was read and had nothing is a fact and a source that was never read is
+# not the same fact.
+SOURCE_ROWS = (
+    ("html", "the page's HTML"),
+    ("html_attributes", "URLs and paths in the page's attributes"),
+    ("inline_scripts", "the page's inline scripts"),
+    ("embedded_json", "JSON embedded in the page"),
+    ("forms", "the page's forms"),
+    ("manifest", "the web app manifest"),
+    ("bundles", "the page's JavaScript bundles"),
+)
+
+
+def _coverage_row(source: str, label: str, state: str, bytes_read: int = 0,
+                  count: int = 0, hosts: int = 0, detail: str = "") -> Dict[str, Any]:
+    """One source's coverage: what was read, how much of it, and what it named."""
+    return {
+        "source": source,
+        "label": label,
+        "state": state,
+        "bytes": int(bytes_read),
+        "count": int(count),
+        "hosts": int(hosts),
+        "detail": detail,
+    }
+
+
+def _looks_like_ref(value: str) -> bool:
+    """Whether this string is a URL or a path rather than prose or a class name."""
+    text = (value or "").strip()
+    if not text or len(text) > 2000:
+        return False
+    if any(character.isspace() for character in text):
+        # A srcset or a style list is several values; none of them is one ref.
+        return False
+    low = text.lower()
+    if low.startswith(("http://", "https://")):
+        return True
+    if low.startswith("//"):
+        return True
+    return text.startswith("/")
+
+
+def _entry(value: str, page_url: str, host: str, found_in: str,
+           method: str = "GET") -> Dict[str, Any]:
+    """One candidate endpoint, with the file and the kind of place it was found."""
+    return {
+        "value": value,
+        "kind": classify(value, host),
+        "source_url": page_url,
+        "method": method,
+        "parameters": parameters_for(value),
+        "found_in": found_in,
+    }
+
+
+def _accept(value: str) -> bool:
+    text = html_module.unescape((value or "").strip())
+    if not _looks_like_ref(text) or _is_noise(text):
+        return False
+    if text.lower().startswith(("http://", "https://", "//")) and not is_absolute_url(text):
+        return False
+    return True
+
+
+def attribute_refs(body: str, page_url: str) -> List[Dict[str, Any]]:
+    """URLs and paths written into any of the page's attributes.
+
+    `href`, `src` and `action` are read by from_html and are skipped here so the
+    same link is not counted twice. Everything else - `data-esiurl`,
+    `data-validate-basket`, `content`, `value` - is read, because a host named
+    there is the same host.
+    """
+    host = (urlsplit(page_url).hostname or "").lower()
+    found: List[Dict[str, Any]] = []
+    for match in ATTRIBUTE_RE.finditer(body or ""):
+        name = (match.group(1) or "").lower()
+        if name in HREF_ATTRIBUTES:
+            continue
+        raw = match.group(2) if match.group(2) is not None else (match.group(3) or "")
+        value = html_module.unescape(raw).strip()
+        if not _accept(value):
+            continue
+        found.append(_entry(value, page_url, host, "the page's %s attribute" % name))
+    return found
+
+
+def _script_blocks(body: str) -> List[Tuple[str, str]]:
+    """(attributes, body) for every inline script on the page."""
+    blocks: List[Tuple[str, str]] = []
+    for match in INLINE_SCRIPT_RE.finditer(body or ""):
+        attributes = match.group(1) or ""
+        if SCRIPT_SRC_RE.search(attributes):
+            continue
+        blocks.append((attributes, match.group(2) or ""))
+    return blocks
+
+
+def inline_script_refs(body: str, page_url: str) -> List[Dict[str, Any]]:
+    """URLs and quoted paths written into the page's own inline scripts."""
+    host = (urlsplit(page_url).hostname or "").lower()
+    found: List[Dict[str, Any]] = []
+    for _attributes, text in _script_blocks(body):
+        found.extend(_text_refs(text, page_url, host, "an inline script"))
+    return found
+
+
+def _text_refs(text: str, page_url: str, host: str, found_in: str) -> List[Dict[str, Any]]:
+    """Absolute URLs and quoted paths in a piece of text, deduplicated."""
+    found: List[Dict[str, Any]] = []
+    seen: Set[str] = set()
+    for match in ABS_URL_RE.finditer(text or ""):
+        value = html_module.unescape(match.group(0)).rstrip('.,;)"')
+        if value in seen or not _accept(value):
+            continue
+        seen.add(value)
+        found.append(_entry(value, page_url, host, found_in))
+    for match in QUOTED_REF_RE.finditer(text or ""):
+        value = html_module.unescape(match.group(1)).rstrip('.,;)"')
+        if value in seen or not _accept(value):
+            continue
+        seen.add(value)
+        found.append(_entry(value, page_url, host, found_in))
+    return found
+
+
+def embedded_json_refs(body: str, page_url: str) -> List[Dict[str, Any]]:
+    """Strings inside the JSON a page embeds, walked rather than pattern-matched.
+
+    Next.js, Nuxt and Apollo put the whole page's data in one script block, and a
+    host named there is a host the page uses. The block is parsed, so a string in
+    it is read as a string rather than as a fragment of code that happens to look
+    like one.
+    """
+    host = (urlsplit(page_url).hostname or "").lower()
+    found: List[Dict[str, Any]] = []
+    for attributes, text in _script_blocks(body):
+        kind = (SCRIPT_TYPE_RE.search(attributes).group(1) if SCRIPT_TYPE_RE.search(attributes) else "").lower()
+        block_id = (SCRIPT_ID_RE.search(attributes).group(1) if SCRIPT_ID_RE.search(attributes) else "").lower()
+        if kind not in JSON_SCRIPT_TYPES and block_id not in JSON_SCRIPT_IDS:
+            continue
+        try:
+            document = json.loads(text)
+        except ValueError:
+            # A block that will not parse is still text on the page: read it the
+            # way an inline script is read, and the coverage row says so.
+            found.extend(_text_refs(text, page_url, host, "JSON embedded in the page"))
+            continue
+        found.extend(_json_refs(document, page_url, host))
+    return found
+
+
+def _json_refs(document: Any, page_url: str, host: str) -> List[Dict[str, Any]]:
+    """Every string in a parsed document that names a URL or a path."""
+    found: List[Dict[str, Any]] = []
+    stack = [document]
+    seen_values: Set[str] = set()
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            stack.extend(item.values())
+        elif isinstance(item, (list, tuple)):
+            stack.extend(item)
+        elif isinstance(item, str):
+            if item in seen_values or not _accept(item):
+                continue
+            seen_values.add(item)
+            found.append(_entry(item, page_url, host, "JSON embedded in the page"))
+    return found
+
+
+def manifest_url(body: str, page_url: str) -> str:
+    """The web app manifest the page links, as an absolute URL, or empty."""
+    for tag in MANIFEST_LINK_RE.findall(body or ""):
+        match = re.search(r"""\bhref\s*=\s*["']([^"']+)["']""", tag, re.IGNORECASE)
+        if match:
+            return urljoin(page_url, match.group(1).strip())
+    return ""
+
+
+def from_manifest(document: Any, manifest_url_value: str) -> List[Dict[str, Any]]:
+    """The URLs a web app manifest names, as endpoint entries.
+
+    A manifest is the page's own statement about where its app starts, what it
+    scopes and which icons and shortcuts it loads, and it is served as JSON, so
+    it is read rather than pattern-matched.
+    """
+    if not isinstance(document, dict):
+        return []
+    host = (urlsplit(manifest_url_value).hostname or "").lower()
+    values: List[str] = []
+    for key in ("start_url", "scope", "id"):
+        value = document.get(key)
+        if isinstance(value, str):
+            values.append(value)
+    for icon in document.get("icons") or []:
+        if isinstance(icon, dict) and isinstance(icon.get("src"), str):
+            values.append(icon["src"])
+    for shortcut in document.get("shortcuts") or []:
+        if isinstance(shortcut, dict) and isinstance(shortcut.get("url"), str):
+            values.append(shortcut["url"])
+    share = document.get("share_target")
+    if isinstance(share, dict) and isinstance(share.get("action"), str):
+        values.append(share["action"])
+    for related in document.get("related_applications") or []:
+        if isinstance(related, dict) and isinstance(related.get("url"), str):
+            values.append(related["url"])
+    found: List[Dict[str, Any]] = []
+    for value in values:
+        if not _accept(value):
+            continue
+        found.append(_entry(value, manifest_url_value, host, "the web app manifest"))
+    return found
+
+
+def _host_count(entries: Iterable[Dict[str, Any]]) -> int:
+    """How many distinct hosts these entries name, for a coverage row."""
+    hosts: Set[str] = set()
+    for entry in entries or []:
+        value = str(entry.get("value") or "")
+        if not value.startswith(("http", "//")):
+            continue
+        if value.startswith("//"):
+            value = "https:" + value
+        name = (urlsplit(value).hostname or "").lower()
+        if name:
+            hosts.add(name)
+    return len(hosts)
+
+
+def _json_block_bytes(body: str) -> int:
+    """How many bytes of JSON the page embeds, for its coverage row."""
+    total = 0
+    for attributes, text in _script_blocks(body):
+        kind = (SCRIPT_TYPE_RE.search(attributes).group(1)
+                if SCRIPT_TYPE_RE.search(attributes) else "").lower()
+        block_id = (SCRIPT_ID_RE.search(attributes).group(1)
+                    if SCRIPT_ID_RE.search(attributes) else "").lower()
+        if kind in JSON_SCRIPT_TYPES or block_id in JSON_SCRIPT_IDS:
+            total += len(text or "")
+    return total
+
+
+def _read_manifest(body: str, page_url: str, host: str, *, timeout: float = 12,
+                   session: Optional[Dict[str, Any]] = None
+                   ) -> Tuple[str, int, List[Dict[str, Any]]]:
+    """Read the page's web app manifest, when it links one.
+
+    Returns (state, bytes read, entries). No manifest linked is empty rather
+    than a failure: the page said nothing about an app, and that is an answer.
+    """
+    url = manifest_url(body, page_url)
+    if not url:
+        return states.EMPTY, 0, []
+    answer = http.fetch(url, timeout=timeout, expect="text", retries=0,
+                        max_bytes=256_000, headers=_browser_headers(session))
+    if not answer.ok:
+        state = answer.state if answer.state == states.BLOCKED else states.COULD_NOT_ASK
+        return state, 0, []
+    size = len(answer.body or "")
+    try:
+        document = json.loads(answer.body or "")
+    except ValueError:
+        # A manifest that will not parse was served and could not be read: that
+        # is a refusal of the source, not an empty one.
+        return states.BLOCKED, size, []
+    entries = from_manifest(document, url)
+    return (states.ANSWERED if entries else states.EMPTY), size, entries
 
 
 def from_bundle(body: str, bundle_url: str, host: str) -> List[Dict[str, Any]]:
@@ -804,7 +1114,10 @@ def extract(
 
     page_url = page.final_url or _home_url(host)
     fetched.add(page_url.rstrip("/") or page_url)
-    entries.extend(from_html(page.body, page_url))
+    coverage: List[Dict[str, Any]] = []
+    page_bytes = len(page.body or "")
+    from_html_entries = from_html(page.body, page_url)
+    entries.extend(from_html_entries)
     outcomes.append(
         SourceOutcome(
             id="page",
@@ -823,8 +1136,60 @@ def extract(
             duration_ms=page.duration_ms,
         )
     )
+    coverage.append(_coverage_row(
+        "html", "the page's HTML", states.ANSWERED, page_bytes, len(from_html_entries),
+        _host_count(from_html_entries),
+        "%d bytes, read for links, forms, text and absolute URLs written anywhere in it"
+        % page_bytes))
+
+    # Every source the page carries is read, not only its bundles. Each pass
+    # records how many bytes it looked at and how many references it named, so
+    # a source that was read and had nothing is distinguishable from one that
+    # was never read.
+    attribute_entries = attribute_refs(page.body, page_url)
+    entries.extend(attribute_entries)
+    coverage.append(_coverage_row(
+        "html_attributes", "URLs and paths in the page's attributes",
+        states.ANSWERED if attribute_entries else states.EMPTY, page_bytes,
+        len(attribute_entries), _host_count(attribute_entries),
+        "read from the page's %d bytes" % page_bytes))
+
+    inline_entries = inline_script_refs(page.body, page_url)
+    entries.extend(inline_entries)
+    inline_bytes = sum(len(text) for _attributes, text in _script_blocks(page.body))
+    coverage.append(_coverage_row(
+        "inline_scripts", "the page's inline scripts",
+        states.ANSWERED if inline_entries else states.EMPTY, inline_bytes,
+        len(inline_entries), _host_count(inline_entries),
+        "%d byte(s) of inline script" % inline_bytes))
+
+    json_entries = embedded_json_refs(page.body, page_url)
+    entries.extend(json_entries)
+    json_bytes = _json_block_bytes(page.body)
+    coverage.append(_coverage_row(
+        "embedded_json", "JSON embedded in the page",
+        states.ANSWERED if json_entries else states.EMPTY, json_bytes,
+        len(json_entries), _host_count(json_entries),
+        "%d byte(s) of embedded JSON" % json_bytes))
+
+    form_entries = forms(page.body, page_url)
+    coverage.append(_coverage_row(
+        "forms", "the page's forms", states.ANSWERED if form_entries else states.EMPTY,
+        page_bytes, len(form_entries), _host_count(form_entries),
+        "%d form(s) on the page" % len(form_entries)))
+
+    manifest_state, manifest_bytes, manifest_entries = _read_manifest(
+        page.body, page_url, host, timeout=timeout, session=session)
+    entries.extend(manifest_entries)
+    coverage.append(_coverage_row(
+        "manifest", "the web app manifest", manifest_state, manifest_bytes,
+        len(manifest_entries), _host_count(manifest_entries),
+        "%d byte(s) of manifest" % manifest_bytes if manifest_bytes else "no manifest read"))
 
     bundles = script_urls(page.body, page_url)[:max_scripts]
+    read = 0
+    blocked = 0
+    bundle_bytes = 0
     if not bundles:
         outcomes.append(
             SourceOutcome(
@@ -838,8 +1203,6 @@ def extract(
         )
     else:
         began = time.monotonic()
-        read = 0
-        blocked = 0
         unreachable = 0
         reasons: List[str] = []
         with ThreadPoolExecutor(max_workers=min(6, len(bundles))) as pool:
@@ -860,6 +1223,7 @@ def extract(
                     continue
                 if answer.ok:
                     read += 1
+                    bundle_bytes += len(answer.body or "")
                     fetched.add(url.rstrip("/") or url)
                     entries.extend(from_bundle(answer.body, url, host))
                 elif answer.state == states.BLOCKED:
@@ -896,17 +1260,53 @@ def extract(
         entry["existence"] = EXISTENCE_ANSWERED if key in fetched else EXISTENCE_UNCHECKED
         entry["parameter_count"] = len(entry.get("parameters") or [])
 
+    if bundles:
+        bundle_entries = [item for item in entries
+                          if (item.get("source_url") or "") in bundles]
+        coverage.append(_coverage_row(
+            "bundles", "the page's JavaScript bundles",
+            states.ANSWERED if read else (states.BLOCKED if blocked else states.COULD_NOT_ASK),
+            bundle_bytes, len(bundle_entries), _host_count(bundle_entries),
+            "%d of %d bundle(s) read, %d byte(s)" % (read, len(bundles), bundle_bytes)))
+    else:
+        coverage.append(_coverage_row(
+            "bundles", "the page's JavaScript bundles", states.EMPTY, 0, 0, 0,
+            "the HTML references no JavaScript file"))
+
     step_state = states.rollup(outcomes)
+    page_host = (urlsplit(page_url).hostname or "").lower()
+    named_hosts = {entry["host"] for entry in deduped
+                   if entry.get("host") and entry["host"] != page_host}
+    unread = [row for row in coverage
+              if row["state"] in (states.BLOCKED, states.COULD_NOT_ASK)]
     api_count = sum(1 for entry in deduped if entry["kind"] == "api_endpoint")
     with_parameters = sum(1 for entry in deduped if entry.get("parameters"))
-    if step_state == states.ANSWERED:
+    if not named_hosts and unread:
+        # Nothing was found, and not every source was read: the honest answer is
+        # that this run cannot say whether the page names a host, not that the
+        # page names none. Reading the bundles alone is how a page with nine
+        # hosts in its attributes looks empty.
+        step_state = CANNOT_DETERMINE
         sentence = (
-            "%d candidate endpoint(s) from the HTML and its bundles, %d of them API-shaped, "
-            "%d carrying a parameter. Each is a string the site served, not a route that was "
-            "called." % (len(deduped), api_count, with_parameters)
+            "No host was found, and %d of the %d sources this step reads did not answer "
+            "(%s), so this run cannot say whether the page names one. That is not the "
+            "same as a page that names none."
+            % (len(unread), len(coverage), ", ".join(row["label"] for row in unread))
+        )
+    elif step_state == states.ANSWERED:
+        sentence = (
+            "%d candidate endpoint(s) from %d source(s) - the HTML, its attributes, its inline "
+            "scripts, the JSON it embeds, its forms, its manifest and its bundles - %d of them "
+            "API-shaped, %d carrying a parameter. Each is a string the site served, not a route "
+            "that was called."
+            % (len(deduped), sum(1 for row in coverage if row["count"]), api_count,
+               with_parameters)
         )
     elif step_state == states.EMPTY:
-        sentence = "The site served its HTML and named no path in it or in its bundles."
+        sentence = (
+            "The site served its HTML and named no path in it, in its attributes, in its inline "
+            "scripts, in the JSON it embeds, in its forms, in its manifest or in its bundles."
+        )
     else:
         sentence = states.sentence(STEP, outcomes, "endpoints")
     return {
@@ -917,6 +1317,9 @@ def extract(
         "state": step_state,
         "partial": states.is_partial(outcomes),
         "sentence": sentence,
+        "coverage": coverage,
+        "coverage_complete": not unread,
+        "bytes_read": sum(row["bytes"] for row in coverage if row["source"] != "html"),
         "page_url": page_url,
         "duration_ms": int((time.monotonic() - started) * 1000),
     }
