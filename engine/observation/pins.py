@@ -37,7 +37,8 @@ SCOPE_MODULE = os.path.join(BASE_DIR, "engine", "scope.py")
 
 ENGINE_MODULES = (
     "canonical.py", "reasons.py", "runs.py", "claims.py", "admissibility.py",
-    "pins.py", "snapshots.py", "preview.py", "words.py", "chain.py", "loop.py",
+    "pins.py", "snapshots.py", "preview.py", "words.py", "chain.py",
+    "evidence.py", "loop.py",
 )
 
 PIN_FIELDS = (

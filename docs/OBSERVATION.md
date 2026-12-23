@@ -99,6 +99,28 @@ Text is carried as segments, each either generated or a quote with its source.
 Only generated segments are checked, and a quote with no source is refused: an
 unattributed quote is the app's own sentence wearing someone else's authority.
 
+## Evidence storage
+
+A verdict pins an evidence-set hash, and a hash of a screenshot nobody kept is a
+promise rather than evidence. `engine/observation/evidence.py` keeps the bytes:
+
+* **addressed by their own hash** - the evidence id is the sha256 of the
+  plaintext, so a record that names it names exactly those bytes, and the same
+  bytes stored twice are stored once;
+* **encrypted at rest** - AES-GCM with a key from `ARSENAL_EVIDENCE_KEY`, and the
+  evidence id is the associated data, so a ciphertext moved to another id does
+  not open. With no key the store refuses to write: plaintext evidence is the
+  failure the module exists to prevent;
+* **with an end** - every record carries its retention rule and the date it stops
+  being kept; `purge()` deletes what expired, and a legal deletion writes a
+  tombstone that keeps the id and the reason, so a verdict can still say what it
+  judged and that the bytes are gone.
+
+The loop stores the response body when it is given a store, and the verdict's
+evidence set then names that id alongside the run. `store.get()` re-derives the
+bytes and checks them against the id, which is what "producible on demand" means
+here.
+
 ## The audit chain
 
 An entry carries a sequence number, the canonical hash of its payload, the hash

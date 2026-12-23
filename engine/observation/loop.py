@@ -41,8 +41,8 @@ from urllib.parse import urlsplit
 from engine import class_library
 from engine import redact
 from engine import scope as scope_model
-from engine.observation import (admissibility, canonical, claims, pins as pins_model,
-                                reasons, runs, snapshots)
+from engine.observation import (admissibility, canonical, claims, evidence as evidence_model,
+                                pins as pins_model, reasons, runs, snapshots)
 
 SCHEMA = "arsenal-reproduction/1"
 TOOL_ID = "observation-loop"
@@ -264,6 +264,7 @@ def execute(planned: Dict[str, Any], *, submission_id: str,
             send: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
             sleep: Callable[[float], None] = time.sleep,
             timeout: float = DEFAULT_TIMEOUT,
+            on_response: Optional[Callable[[Dict[str, Any]], None]] = None,
             at: Optional[str] = None) -> Dict[str, Any]:
     """Send the one request, or record the refusal, and never anything else."""
     at = at or _now()
@@ -302,6 +303,8 @@ def execute(planned: Dict[str, Any], *, submission_id: str,
                     "waited_seconds": waited},
             request_count=0)
     finished = time.monotonic()
+    if on_response is not None:
+        on_response(response)
     cleaned = _redact(request, response)
     return runs.build(
         submission_id=submission_id, tool=tool, checks=checks, status=runs.COMPLETED,
@@ -367,7 +370,8 @@ def observe(rep: Dict[str, Any], *, previous: Dict[str, Any],
             send: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
             sleep: Callable[[float], None] = time.sleep,
             at: Optional[str] = None,
-            artefacts: Iterable[str] = ()) -> Dict[str, Any]:
+            artefacts: Iterable[str] = (),
+            store: Optional[evidence_model.Store] = None) -> Dict[str, Any]:
     """The loop end to end: pins, plan, one request, one verdict revision."""
     at = at or _now()
     policy_blob = snapshots.blob(policy_text)
@@ -381,9 +385,27 @@ def observe(rep: Dict[str, Any], *, previous: Dict[str, Any],
     planned = plan(rep, profile=profile, assets=assets, out_of_scope=out_of_scope,
                    rate_limit_per_minute=rate_limit_per_minute,
                    declared_header=declared_header, alias=alias)
-    run = execute(planned, submission_id=rep["submission_id"], send=send, sleep=sleep, at=at)
+    captured: Dict[str, Any] = {}
 
-    evidence = pins_model.evidence_set([run["run_id"]], artefacts)
+    def capture(response: Dict[str, Any]) -> None:
+        if store is None:
+            return
+        body = response.get("body") or b""
+        if not body:
+            return
+        captured["record"] = store.put(
+            bytes(body), kind="response_body", submission_id=rep["submission_id"],
+            media_type=(response.get("headers") or {}).get("content-type")
+            or "application/octet-stream")
+
+    run = execute(planned, submission_id=rep["submission_id"], send=send, sleep=sleep,
+                  at=at, on_response=capture)
+    held = []
+    if captured.get("record"):
+        captured["record"] = store.attach(captured["record"]["evidence_id"], run["run_id"])
+        held.append(captured["record"]["evidence_id"])
+
+    evidence = pins_model.evidence_set([run["run_id"]], list(artefacts) + held)
     profile_pin = (canonical.digest({"profile": profile}) if profile is not None
                    else pins_model.profile_version(rep["program"]))
     pin_set = pins_model.require(pins_model.collect(
@@ -397,4 +419,5 @@ def observe(rep: Dict[str, Any], *, previous: Dict[str, Any],
         admissibility=planned["admissibility"])
     return {"run": run, "observation": observation, "verdict": verdict,
             "admissibility": planned["admissibility"], "pins": pin_set,
-            "policy_snapshot": policy_snapshot, "scope_snapshot": scope_snapshot}
+            "policy_snapshot": policy_snapshot, "scope_snapshot": scope_snapshot,
+            "evidence": captured.get("record")}
