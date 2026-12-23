@@ -109,7 +109,12 @@ STOP_CONDITIONS = (
      "detail": "a sample the plan names did not run, or a sample ran that the plan does "
                "not name, without an explicit state for it"},
     {"code": "request_count_drift", "action": "refuse_write",
-     "detail": "the number of requests the run made is not the number the plan expected"},
+     "detail": "the number of requests the run made is not the number the plan expected, "
+               "found after the measurement completed: the run pauses for a decision"},
+    {"code": "request_count_stop", "action": "stop",
+     "detail": "the executor stopped the run because the request count had already gone "
+               "past what the plan expected, so the samples did not complete and a decision "
+               "cannot complete them afterwards"},
 )
 
 # A value shaped like a credential, never a name. The plan has no field for a value, so

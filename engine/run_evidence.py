@@ -528,7 +528,11 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
 
     counts = actual.get("counts") or {}
     denominators = plan.get("denominators") or {}
-    for name in ("positives", "negatives", "samples"):
+    # A run that never started has no samples by definition. Counting them as missing would
+    # turn a blocked run into a failed guard for a fact the block itself explains.
+    never_started = str((actual.get("stopped") or {}).get("code") or "") in (
+        "input_missing", "secret_missing")
+    for name in () if never_started else ("positives", "negatives", "samples"):
         if counts.get(name) != denominators.get(name):
             deviate("sample_missing", "refuse_write",
                     "the plan names %s %s and the run accounted for %s. A missing sample is "
@@ -577,10 +581,15 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
     stopped = actual.get("stopped") or {}
     if stopped.get("code"):
         # A run that stopped because an input had not arrived is blocked, not failed: the
-        # difference is whether there is something a person can supply.
-        action = ("blocked" if str(stopped["code"]) in ("input_missing", "secret_missing")
-                  else "stop")
-        deviate(str(stopped["code"]), action, str(stopped.get("detail") or "the run stopped"))
+        # difference is whether there is something a person can supply. A stop by the
+        # executor is a different fact from a drift compare() finds after a completed
+        # measurement, so it carries its own name: the samples did not complete, and a
+        # decision cannot complete them afterwards.
+        code = str(stopped["code"])
+        if code == "request_count_drift":
+            code = "request_count_stop"
+        action = ("blocked" if code in ("input_missing", "secret_missing") else "stop")
+        deviate(code, action, str(stopped.get("detail") or "the run stopped"))
 
     # What the tree says changed, against what the plan permits. A declared write list
     # cannot catch a write nobody declared; the snapshot can, and this is the check the
@@ -614,20 +623,39 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
     return deviations
 
 
-def state_for(deviations: Sequence[Dict[str, str]]) -> str:
-    """Which of the three states a set of deviations puts the run in, or completed.
+def reason_for(deviations: Sequence[Dict[str, str]]) -> Dict[str, str]:
+    """The deviation that decided the state, not the first one written down.
 
-    Ordered by what a reader has to do: a missing input can be supplied, a decision can
-    be taken, and a guard that failed is finished.
+    compare() records what it found in the order it checks, which is not an order of
+    severity: a request-count drift is found before a stopped run or a sample with no state.
+    Naming the first would tell a reader the run paused when it failed, so the reason is
+    chosen by the same precedence that chooses the state, and within a rank by the order the
+    checks ran.
     """
-    if any(item.get("action") == "blocked" for item in deviations):
+    for action in ("stop", "refuse_write", "blocked", "pause"):
+        for item in deviations:
+            if str(item.get("action")) == action:
+                return item
+    return {"code": "none", "detail": "the run matched the plan"}
+
+
+def state_for(deviations: Sequence[Dict[str, str]]) -> str:
+    """Which state a set of deviations puts the run in, or completed.
+
+    A failed guard comes first, and a write refusal is one: a run that cannot publish has
+    not succeeded, whatever else it also has to say. A paused run is the narrower claim -
+    every deviation it carries is one a decision and a resumption can resolve - so a pause
+    alongside a refusal is a refusal, and the drift that would have paused it stays in the
+    deviations without naming the state. Blocked sits between them because a missing input
+    is supplyable and a stopped guard is not.
+    """
+    actions = {str(item.get("action")) for item in deviations}
+    if actions & {"stop", "refuse_write"}:
+        return FAILED_GUARD
+    if "blocked" in actions:
         return BLOCKED_MISSING_INPUT
-    if any(item.get("action") == "stop" for item in deviations):
-        return FAILED_GUARD
-    if any(item.get("action") == "pause" for item in deviations):
+    if "pause" in actions:
         return PAUSED_NEEDS_DECISION
-    if any(item.get("action") == "refuse_write" for item in deviations):
-        return FAILED_GUARD
     return COMPLETED
 
 
@@ -823,8 +851,7 @@ def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[D
     deviations = compare(plan, actual, root=base)
     actual["deviations"] = deviations
     actual["state"] = state_for(deviations)
-    actual["reason"] = (deviations[0] if deviations
-                        else {"code": "none", "detail": "the run matched the plan"})
+    actual["reason"] = reason_for(deviations)
     actual["resume"] = RESUME[actual["state"]]
     target = os.path.join(records_dir(plan["plan_sha256"], directory, root),
                           "actual-%s.json" % actual["run_id"])
