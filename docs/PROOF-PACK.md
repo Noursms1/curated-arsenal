@@ -164,6 +164,7 @@ every link the manifest declares for the same component:
 | the declared surface | `--declared` reads the manifest of the delivered build with `data/scripts/_apk_package.py` and sends one intent per action and data pair, capped at eight; links past the cap are listed rather than dropped |
 | what came back | the harness's result code, returned intent and extras |
 | where it went | the foreground activity immediately after the send, and again two seconds later |
+| the screen it reached | for every declared link, a capture immediately after the send and a second one after the two-second settle, stored inside the same record as the answer that send returned - so a value and the screen that produced it are one record - and an entry saying the capture did not happen when it did not |
 | the target's own log | the lines belonging to the target's pids, beside the whole-device log |
 | blocked network attempts | the target's own failed connections, read from that log while egress is cut and verified cut |
 | the filesystem | the file count under the app's external directories before and after, and the paths written during the run, found by `-newer` against a reference file touched on the device immediately before the first send |
@@ -181,7 +182,9 @@ did not try.
 An intent a person chose and the app's declared surface are kept apart: the first
 is `probe`, the second is `probe.declared`. The first is what somebody thought to
 try, the second is what the build says it accepts, and a reader is entitled to
-see which one an item came from.
+see which one an item came from. The caller's own record is not captured: the
+screen belongs to the declared links, whose answers a reader has to match to a
+screen, and adding a field to `probe` would change the record the pack reads.
 
 ## The build and its key
 
