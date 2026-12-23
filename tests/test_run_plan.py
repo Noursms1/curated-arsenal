@@ -853,3 +853,66 @@ def test_a_tree_with_no_commit_cannot_name_one(tmp_path):
     with pytest.raises(run_plan.PlanError) as refused:
         run_plan.code_commit(str(tmp_path))
     assert refused.value.code == "no_commit"
+
+
+# --------------------------------------------------------------------------
+# Precedence, and the stage in the name: the owner's ruling of 2026-12-23
+# --------------------------------------------------------------------------
+def test_a_write_refusal_outranks_a_pause_and_the_drift_stays_listed(tmp_path):
+    """A refusal and a drift together is a refusal; the drift is recorded, not prettified."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    samples = _samples(2)
+    samples[0] = {"tool": samples[0]["tool"], "side": samples[0]["side"], "state": ""}
+    actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=1,
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "sample_unstated"
+    codes = [item["code"] for item in actual["deviations"]]
+    assert "request_count_drift" in codes, "the drift was dropped instead of recorded"
+    assert actual["state"] != run_evidence.PAUSED_NEEDS_DECISION
+
+
+def test_a_drift_alone_still_pauses(tmp_path):
+    """The narrow claim survives: one deviation, and a decision can resolve it."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=1,
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
+    assert actual["reason"]["code"] == "request_count_drift"
+
+
+def test_a_stop_by_the_executor_on_the_request_count_is_its_own_terminal_code(tmp_path):
+    """request_count_stop: the samples did not complete, so a decision cannot complete them."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 stopped={"code": "request_count_drift",
+                                          "detail": "the executor stopped before the next call"},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "request_count_stop"
+
+
+def test_a_stop_wins_over_a_drift_found_afterwards(tmp_path):
+    """Both present: the stop names the state, and the drift is still in the list."""
+    plan = _plan()
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=1,
+                                 stopped={"code": "request_count_drift", "detail": "stopped"},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "request_count_stop"
+    codes = [item["code"] for item in actual["deviations"]]
+    assert "request_count_drift" in codes
+
+
+def test_a_run_blocked_before_work_is_not_a_failed_guard_for_having_no_samples(tmp_path):
+    """A run that never started has no samples; that is the block, not a missing sample."""
+    plan = _plan()
+    actual = run_evidence.record(plan, {}, samples=[], requests=0,
+                                 stopped={"code": "input_missing", "detail": "the fixture is not there"},
+                                 directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.BLOCKED_MISSING_INPUT
+    assert actual["reason"]["code"] == "input_missing"
