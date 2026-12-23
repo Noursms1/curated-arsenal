@@ -60,7 +60,7 @@ def _send_recorder(answer=None, requests=None):
 
 def test_a_validated_finding_carries_its_pair_and_one_replay():
     send, seen = _send_recorder()
-    results, summary = validation.validate_findings([_finding()], send=send)
+    results, summary = validation.validate_findings([_finding()], send=send, allow_unstated=True)
     assert summary["requests_used"] == 1, "the re-issue is one request, not two"
     finding = results[0]
     assert finding["validation"]["state"] == validation.VALIDATED
@@ -78,7 +78,7 @@ def test_a_validated_finding_carries_its_pair_and_one_replay():
 def test_a_rebuilt_request_is_marked_synthetic():
     """The tool recorded no bytes, so the pair must not claim to be the wire."""
     send, _seen = _send_recorder()
-    results, _summary = validation.validate_findings([_finding()], send=send)
+    results, _summary = validation.validate_findings([_finding()], send=send, allow_unstated=True)
     pair = results[0]["pair"]
     assert pair["request"]["synthetic"] is True
 
@@ -87,7 +87,7 @@ def test_a_recorded_request_is_not_synthetic():
     finding = _finding(evidence=[{"kind": "request", "label": "as sent",
                                   "excerpt": "GET / HTTP/1.1\nHost: app.example.test"}])
     send, _seen = _send_recorder()
-    results, _summary = validation.validate_findings([finding], send=send)
+    results, _summary = validation.validate_findings([finding], send=send, allow_unstated=True)
     assert results[0]["pair"]["request"]["synthetic"] is False
 
 
@@ -97,7 +97,7 @@ def test_a_finding_the_re_issue_does_not_confirm_still_carries_the_exchange():
     results, _summary = validation.validate_findings(
         [_finding(finding_kind="missing_security_header",
                   detail="strict-transport-security",
-                  title="Missing HSTS header")], send=send)
+                  title="Missing HSTS header")], send=send, allow_unstated=True)
     finding = results[0]
     # The header is present in the answer, so the absence the finding claimed is gone.
     assert finding["validation"]["state"] == validation.NOT_VALIDATED
@@ -109,7 +109,7 @@ def test_a_write_method_is_never_re_issued_on_its_own():
     finding = _finding(evidence=[{"kind": "request", "label": "POST /orders",
                                   "excerpt": "POST /orders HTTP/1.1\nHost: app.example.test"}])
     send, seen = _send_recorder()
-    results, summary = validation.validate_findings([finding], send=send)
+    results, summary = validation.validate_findings([finding], send=send, allow_unstated=True)
     assert seen == [], "a POST must not be sent without confirmation"
     assert summary["requests_used"] == 0
     out = results[0]
@@ -124,12 +124,12 @@ def test_get_and_head_still_go_on_their_own():
         finding = _finding(evidence=[{"kind": "request", "label": "%s /" % method,
                                       "excerpt": "%s / HTTP/1.1\nHost: app.example.test" % method}])
         send, seen = _send_recorder()
-        _results, summary = validation.validate_findings([finding], send=send)
+        _results, summary = validation.validate_findings([finding], send=send, allow_unstated=True)
         assert len(seen) == 1, method
         assert summary["requests_used"] == 1
 
 
 def test_the_pair_is_json_serialisable_with_the_rest_of_the_finding():
     send, _seen = _send_recorder()
-    results, _summary = validation.validate_findings([_finding()], send=send)
+    results, _summary = validation.validate_findings([_finding()], send=send, allow_unstated=True)
     assert json.loads(json.dumps(results[0]))["pair"]["pair_id"]

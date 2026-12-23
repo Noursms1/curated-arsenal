@@ -9,6 +9,82 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### A program whose posture was never read gets no validation request
+`8706f9a` - `engine/validation.py`, `engine/pipeline.py`, `app.py`,
+`tests/test_validation.py`, `tests/test_validation_posture.py`,
+`tests/test_validation_reissue.py`, `tests/test_validation_stage.py`,
+`tests/test_validation_redirect.py`, `hunt-scripts/replay_withdrawn_findings.py`,
+`hunt-scripts/manifest.json`.
+
+The gate confirms a finding by re-issuing its own request, and it did that on any
+program whose rules it could not read: the summary said "unknown" and the request
+went out on the operator's authority, with nothing behind it. It is the rule the
+automation badge already follows now - permitted only where the policy was read. A
+program with no posture gets no validation request and every finding says
+`could_not_validate` with `posture_unknown`. The operator can still say yes
+explicitly: the consent travels with the run, and the summary records
+`posture_override` and its source rather than presenting an override as a
+permission. Three requests went to three real hosts before this rule existed, on the
+operator's authority alone. On the three withdrawn findings: by default 3 entered and
+none was judged, with no request sent; with the override recorded, 3 were judged and
+1 request was used.
+
+### A finding is only "not validated" when the gate actually compared something
+`05b15bb` - `engine/validation.py`, `tests/test_validation_evidence.py`.
+
+`not_validated` means the request was re-issued, the same condition was compared, and
+it was gone. The gate also used it when it could not find anything to compare: a tool
+that records its evidence as a request line leaves no payload beside the request, so
+the gate matched the finding's own description against the answer - and a sentence no
+answer carries is "absent" every time. On the two withdrawn SQLi findings it said the
+response no longer carried `' parameter arsenal'`, which reads as "the condition is
+gone". A finding whose record states its condition as a description and names no value
+that was sent now comes out `could_not_validate` with `no_comparable_evidence`, and no
+request is spent on it. Whitespace is the test: a payload, a header name and a version
+string are one token; a sentence is not.
+
+### An open redirect is confirmed by the Location's host, not by the payload in the text
+`e4ab189` - `engine/validation.py`, `tests/test_validation_redirect.py`,
+`hunt-scripts/replay_withdrawn_findings.py`, `hunt-scripts/manifest.json`.
+
+A locale redirect that carries the parameter along -
+`/?return_to=//example.org/` answering `Location: /en/?return_to=//example.org/` -
+contains the payload twice and sends the browser nowhere. It was raised as a
+vulnerable open redirect on a live host and withdrawn. The tool reads the Location's
+host now; the gate did not read the Location at all, so the same finding would have
+been confirmed again one step later. A redirect finding is judged on that header: the
+Location's host has to differ from the host the request went to, and has to be the host
+the payload asked for. A lookalike (`example.org.evil.test`) is not the payload's host,
+and a relative Location is a path on this site. The payload is read from the query of
+the recorded request, because a redirect tool records a request line and writes no
+payload beside it.
+
+### The three withdrawn findings are re-run through the gate, and the run says what it could not read
+`345f0a6` - `hunt-scripts/replay_withdrawn_findings.py`, `hunt-scripts/manifest.json`.
+
+Three findings were raised on live hosts and withdrawn, and not one of their case
+records carries a validation state: the gate existed and had never touched a real
+finding. `hunt-scripts/replay_withdrawn_findings.py` rebuilds each finding from its
+case record - the recorded target with the payload the record names - says in every
+line that the request was rebuilt, and sends nothing under `--dry-run`. It is recorded
+in the hunt-scripts manifest with the five fields. The first run answered 0 of 3
+validated, and the sentences it answered with are what produced the two changes above.
+
+### Validation runs inside the run, under the run's own limits
+`9ffe134` - `engine/pipeline.py`, `app.py`, `tests/conftest.py`,
+`tests/test_validation_stage.py`.
+
+The gate was an endpoint somebody called afterwards, so every finding a run produced
+was a candidate presented as a result. It is a stage of the run now, after the findings
+are collected and before the run closes, on all three routes that produce them. Because
+a re-issue puts a request on the target, the stage is held to the run's own plan: the
+profile the gate decided under, the per-host rate over the module's one-a-second floor,
+and what is left of the run's request cap rather than a fresh one. A run suspended
+because the target showed strain sends nothing further. A run with no target - a local
+file - is left as it was, because there is no scope entry and no request to re-issue. A
+stage that fails costs the run nothing: the findings keep their states absent rather
+than the run losing its result.
+
 ### Every number on a tool page now carries a state and a source, and the ones that do not are the inventory
 `794fba7` - `data/interface_claims.json`, `docs/INTERFACE-CLAIMS.md`,
 `hunt-scripts/interface_claims_register.py`, `hunt-scripts/manifest.json`,

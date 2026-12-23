@@ -426,3 +426,20 @@ def _no_network_credential_probe():
     A.app.config["HACKERONE_CREDENTIAL_PROBE"] = lambda username, token: 200
     yield
     A.app.config.pop("HACKERONE_CREDENTIAL_PROBE", None)
+
+
+@pytest.fixture(autouse=True)
+def no_test_opens_a_socket(monkeypatch):
+    """No test sends a request, and the run's validation stage is no exception.
+
+    Validation re-issues a finding's own request inside the run, so a route test
+    that produces a finding would otherwise reach whatever host the fixture
+    names. The refusal is a state the gate already has, and a test that needs a
+    particular answer replaces this one, as the validation tests do.
+    """
+    from engine import validation
+
+    def refuse(request):
+        return {"refused": True, "reason": "no test sends a request"}
+
+    monkeypatch.setattr(validation, "_default_send", refuse)

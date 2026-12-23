@@ -28,7 +28,7 @@ import re
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor
 from concurrent.futures import wait as futures_wait
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from engine import callbacks as callbacks_model
 from engine import findings as findings_model
@@ -40,6 +40,7 @@ from engine import bugcrowd_conduct
 from engine import bugcrowd_runtime
 from engine import program_profiles
 from engine import surface, runner
+from engine import validation
 
 STEP = "pipeline"
 
@@ -544,6 +545,7 @@ def plan(
     detection_only: bool = True,
     script_for: Optional[Any] = None,
     classes: Optional[Sequence[Dict[str, Any]]] = None,
+    allow_unstated_posture: bool = False,
 ) -> Dict[str, Any]:
     """What the pipeline would run, and why, before it runs anything.
 
@@ -588,6 +590,15 @@ def plan(
     result: Dict[str, Any] = {
         "step": STEP,
         "gate": gate,
+        # The profile the gate decided under, kept so the run's own validation
+        # stage asks the program the same question the plan did. A stage that
+        # re-read the rules from somewhere else could disagree with the gate that
+        # let the run start.
+        "profile": profile,
+        # The operator's explicit consent to run where the posture was never read.
+        # The validation stage asks the same question the gate did, so it needs the
+        # same answer rather than a second one invented for it.
+        "allow_unstated_posture": bool(allow_unstated_posture),
         "limits": limits,
         "rate": rate,
         "headers": dict(gate.get("required_headers") or {}),
@@ -870,6 +881,7 @@ def run(
     now: Any = None,
     class_runs: Optional[Sequence[Dict[str, Any]]] = None,
     fetch_fn: Optional[Any] = None,
+    validation_send: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run a plan and merge every result into findings, diagnostics and context.
 
@@ -1117,6 +1129,20 @@ def run(
         findings = list(findings) + class_outcome["findings"]
     if class_outcome["diagnostics"]:
         diagnostics = list(diagnostics) + class_outcome["diagnostics"]
+    # Validation is a stage of the run, not a step somebody remembers afterwards:
+    # a finding that leaves a run without a state is a candidate presented as a
+    # result. It sits here, after every finding is collected and before the run
+    # closes, so its requests are the run's requests - the same policy gate, the
+    # same per-host rate, and the same request cap.
+    findings, validation_summary = _validation_stage(
+        planned,
+        findings,
+        requests_sent=requests_total,
+        request_cap=request_cap,
+        halted=halted,
+        send=validation_send,
+        sleeper=wait,
+    )
     ran = sum(1 for item in results if item.get("status") in ("ok", "partial"))
     return {
         "step": STEP,
@@ -1146,11 +1172,13 @@ def run(
             )
             + " "
             + control_summary["sentence"]
+            + (" " + validation_summary["summary"] if validation_summary else "")
         ),
         "attempted": len(checks),
         "ran": ran,
         "could_not_run": len(diagnostics),
         "control": control_summary,
+        "validation": validation_summary,
         "requests": {
             "sent": requests_total,
             "cap": request_cap,
@@ -1172,6 +1200,76 @@ def run(
         "suspended_checks": len(left_over) if halted is not None else 0,
         "duration_ms": int((time.monotonic() - started) * 1000),
     }
+
+
+def _validation_stage(
+    planned: Dict[str, Any],
+    findings: List[Dict[str, Any]],
+    *,
+    requests_sent: int = 0,
+    request_cap: int = 0,
+    halted: Optional[Dict[str, Any]] = None,
+    send: Optional[Any] = None,
+    sleeper: Optional[Any] = None,
+) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """Confirm each finding by re-issuing its own request, inside the run.
+
+    The requests this sends are the run's, so every limit the run was planned
+    under applies to them and nothing here is allowed to widen one:
+
+    * the policy gate: the profile the plan decided under is passed on, so a
+      program that forbids automated testing gets no validation request at all
+      and every finding says why;
+    * the rate: one request a second is this module's floor, and the run's own
+      per-host rate is the ceiling when it is slower than that;
+    * the cap: what the run has left of its request budget, never a fresh one.
+      A run that spent its budget validating has nothing left to spend;
+    * the stop condition: a run suspended because the target showed strain does
+      not send anything further, so every finding is left unvalidated with the
+      reason rather than a request the platform's terms forbid.
+
+    Returns the findings with their states and the summary, or (findings, None)
+    when there was nothing to confirm.
+    """
+    if not findings:
+        return findings, None
+    limits = planned.get("limits") or {}
+    per_minute = int(limits.get("per_host_per_minute") or 0)
+    rate = max(validation.DEFAULT_RATE_SECONDS, 60.0 / per_minute if per_minute else 0.0)
+    if request_cap:
+        remaining = max(0, int(request_cap) - int(requests_sent))
+    else:
+        remaining = validation.DEFAULT_MAX_REQUESTS
+    if halted is not None:
+        signal = str((halted or {}).get("signal") or "the target showed strain")
+        reason = ("The run was suspended because %s, so no validation request was sent."
+                  % signal)
+
+        def refuse(_request: Dict[str, Any]) -> Dict[str, Any]:
+            return {"refused": True, "reason": reason}
+
+        send = refuse
+    validated, summary = validation.validate_findings(
+        findings,
+        policy=None,
+        profile=planned.get("profile"),
+        headers=planned.get("headers") or {},
+        send=send,
+        rate_seconds=rate,
+        max_requests=remaining,
+        sleep=sleeper or time.sleep,
+        allow_unstated=bool(planned.get("allow_unstated_posture")),
+    )
+    summary["stage"] = "run"
+    summary["request_budget"] = remaining
+    if halted is not None:
+        # Nothing was sent, so the count says nothing was sent. The module counts a
+        # refused send as a spent slot, which is the right reading for a target
+        # that answered badly and the wrong one for a run that never asked.
+        summary["requests_used"] = 0
+        summary["suspended"] = str((halted or {}).get("signal") or "")
+    summary["summary"] = validation.summary_line(summary)
+    return validated, summary
 
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
