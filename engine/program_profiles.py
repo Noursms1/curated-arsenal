@@ -860,12 +860,26 @@ STATE_POLICY_REQUIRES = "policy_requires"
 STATE_IDENTIFICATION_RECORDED = "identification_recorded"
 STATE_POLICY_NOT_READ = "policy_not_read"
 STATE_IDENTIFICATION_UNANSWERED = "policy_read_unanswered"
+# Read for this run, from the policy text as it is now, with the snapshot the
+# verdict will cite. Kept apart from the profile's `explicitly_none`, which is a
+# reading somebody committed rather than one taken at the moment of the run.
+STATE_POLICY_READ_SILENT = "policy_read_silent"
+# The read was attempted and did not produce a policy: a refusal with a reason,
+# never a fallback to what the deployment read earlier.
+STATE_POLICY_READ_FAILED = "policy_read_failed"
+# The policy was read and it names a header. Different from a read that failed:
+# nothing is unknown here, and what is missing is the value, which is a record.
+STATE_IDENTIFICATION_NAMED_IN_PROSE = "identification_named_in_prose"
 
 IDENTIFICATION_NOT_REQUIRED = (
     "no identification requirement in the program's policy")
 IDENTIFICATION_NOT_ESTABLISHED = (
     "identification was not established: this program's policy has not been read, so whether it "
     "asks for a header is unknown")
+IDENTIFICATION_NAMED_IN_PROSE = (
+    "the program's policy names an identification header and no record carries its value: prose "
+    "cannot become a header value, so record it under 'programs' in "
+    "config/program_identification.json")
 IDENTIFICATION_UNANSWERED = (
     "identification was not established: the program's policy has been read, but the profile does "
     "not answer whether it asks for a header")
@@ -893,6 +907,17 @@ def identification_note(block: Optional[Dict[str, Any]]) -> str:
         return IDENTIFICATION_NOT_ESTABLISHED
     if state == STATE_IDENTIFICATION_UNANSWERED:
         return IDENTIFICATION_UNANSWERED
+    if state == STATE_POLICY_READ_SILENT:
+        snapshot = block.get("snapshot") or {}
+        digest = str(snapshot.get("sha256") or "")
+        return (
+            "no identification requirement in the program's policy, read for this run from the "
+            "policy text with sha256 %s" % digest)
+    if state == STATE_IDENTIFICATION_NAMED_IN_PROSE:
+        return IDENTIFICATION_NAMED_IN_PROSE
+    if state == STATE_POLICY_READ_FAILED:
+        return ("identification was not established: the policy could not be read for this run (%s)"
+                % "; ".join(block.get("problems") or []))
     return IDENTIFICATION_NOT_ESTABLISHED
 
 
@@ -940,8 +965,8 @@ def required_headers(profile: Optional[Dict[str, Any]],
         # there was nothing to read, or a run wired to a program with no profile
         # looks guarded and carries no identification at all.
         return {"headers": {}, "problems": [
-            "no profile to read the required headers from: the run would carry no identification "
-            "header. " + WHERE_THE_REQUIREMENT_GOES],
+            "no profile or record exists for this program, and its policy has not been read: the "
+            "run would carry no identification header. " + WHERE_THE_REQUIREMENT_GOES],
             "unknown_program": True, "state": STATE_POLICY_NOT_READ}
     block = profile.get("required_headers")
     if not isinstance(block, dict):
