@@ -11,7 +11,7 @@
    "Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests."
   ]
  },
- "generated_at": "2026-12-23T16:34:01Z",
+ "generated_at": "2026-12-23T16:36:37Z",
  "vocabulary": {
   "verdicts": [
    "supported",
@@ -102,7 +102,8 @@
   ],
   "signature_note": "signed by the case's one test key, EA:EE:79:B6:5E:A2:1E:62:DB:A7:5E:29:63:F4:87:E1:8F:47:BB:E3:75:E5:38:50:DB:F6:DE:9C:A7:47:58:B9, which is not the vendor's",
   "identity_note": "the build is what the customer says it is: the signature is the sample's own test key, and Arsenal did not obtain the file from the vendor",
-  "no_modification": "Nothing in this pipeline modifies or re-signs a build. The bytes and the signature in this pack are the ones the local run installed."
+  "no_modification": "Nothing in this pipeline modifies or re-signs a build. The bytes and the signature in this pack are the ones the local run installed.",
+  "screens_note": "The screens this pack's run captured are not in this document or in the repository: they are in the run artifact `proof-pack-sample-run`, at the `artifact_path` each capture in the run record names, and the run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51383123586`. GitHub deletes a run's artifacts after the retention period the repository sets, so one day that pointer will point at nothing; the capture entries then still state which screens were taken, at which point and how large they were, and no verdict here rests on the image."
  },
  "surface": {
   "components": [
@@ -185,9 +186,9 @@
    "id": "C-1",
    "statement": "Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.",
    "class": "android_exported_component",
-   "verdict": "unsupported",
-   "tag": "contradicted",
-   "reason": "the evidence contradicts the claim: the harness sent one ordinary SEND intent and the activity did not answer it: no outcome recorded (L2)",
+   "verdict": "supported",
+   "tag": "observed_in_local_run",
+   "reason": "every critical link is Arsenal's own reading, run or quote",
    "chain": [
     {
      "id": "L1",
@@ -201,9 +202,9 @@
     {
      "id": "L2",
      "kind": "the harness run",
-     "tag": "contradicted",
-     "declared": "contradicted",
-     "shows": "the harness sent one ordinary SEND intent and the activity did not answer it: no outcome recorded",
+     "tag": "observed_in_local_run",
+     "declared": "observed_in_local_run",
+     "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
      "problem": null,
      "run_verdict": null
     }
@@ -234,7 +235,7 @@
    "class": "android_intent_redirection",
    "verdict": "unsupported",
    "tag": "contradicted",
-   "reason": "the evidence contradicts the claim: the harness sent one ordinary SEND intent and the activity did not answer it: no outcome recorded (L2)",
+   "reason": "the evidence contradicts the claim: the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session (L6)",
    "chain": [
     {
      "id": "L1",
@@ -248,9 +249,9 @@
     {
      "id": "L2",
      "kind": "the harness run",
-     "tag": "contradicted",
-     "declared": "contradicted",
-     "shows": "the harness sent one ordinary SEND intent and the activity did not answer it: no outcome recorded",
+     "tag": "observed_in_local_run",
+     "declared": "observed_in_local_run",
+     "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
      "problem": null,
      "run_verdict": null
     },
@@ -268,7 +269,7 @@
      "kind": "the claim's assumption, against the evidence",
      "tag": "contradicted",
      "declared": "contradicted",
-     "shows": "the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=absent) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session",
+     "shows": "the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session",
      "problem": null,
      "run_verdict": null
     }
@@ -355,8 +356,8 @@
   }
  ],
  "counts": {
-  "supported": 0,
-  "unsupported": 2,
+  "supported": 1,
+  "unsupported": 1,
   "cannot_determine": 1
  },
  "links": [
@@ -378,12 +379,12 @@
   {
    "id": "L2",
    "kind": "the harness run",
-   "tag": "contradicted",
-   "shows": "the harness sent one ordinary SEND intent and the activity did not answer it: no outcome recorded",
-   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51382630008",
+   "tag": "observed_in_local_run",
+   "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
+   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51383123586",
    "inputs": [],
    "locator": "local-run/observation.json",
-   "excerpt": null,
+   "excerpt": "account=none; token=NW-DEMO-TOKEN-0001",
    "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
    "run": null
   },
@@ -406,7 +407,7 @@
    "id": "L6",
    "kind": "the claim's assumption, against the evidence",
    "tag": "contradicted",
-   "shows": "the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=absent) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session",
+   "shows": "the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session",
    "source": "L2 and L3",
    "inputs": [
     "L2",
@@ -521,10 +522,10 @@
   ]
  },
  "local_run": {
-  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51382630008",
-  "commit": "aa65d8b988333f8d99c1e9c9af935d673dba158e",
+  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51383123586",
+  "commit": "1ab41dd19bad2af19f82f2f943744e3e2ee5d251",
   "apk_sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
-  "produced_at": "2026-12-23T16:34:01Z",
+  "produced_at": "2026-12-23T16:36:37Z",
   "device": {
    "serial": "EMULATOR37X3X10X0",
    "api": "30",
@@ -679,7 +680,7 @@
  },
  "ai": {
   "used": true,
-  "when": "2026-12-23T16:34:01Z",
+  "when": "2026-12-23T16:36:37Z",
   "how": "an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links",
   "validated_by": "the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it",
   "attestation": null
@@ -688,20 +689,20 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.00026584900001580536
+    "seconds": 0.00025132800001870237
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
-    "seconds": 0.117,
+    "seconds": 25.607,
     "why": null
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.4093142250000028
+    "seconds": 0.3881444890000125
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.41356137200000376
+    "seconds": 0.39282116199998995
    },
    {
     "phase": "human review",
@@ -714,7 +715,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 0.9401414460000224
+  "total_seconds": 26.38821697900002
  },
  "gaps": [
   {
