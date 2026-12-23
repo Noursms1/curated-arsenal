@@ -2575,7 +2575,8 @@ def api_run_tool(tool_id: str):
     # second was more permissive than the surface that offers it. The handle is
     # read first so a malformed one is still a bad request rather than a refusal.
     if targets:
-        _policy_gate_or_deny(body, program, lookup, allow_attested, tool_class)
+        call.fields["policy_gate"] = _policy_gate_or_deny(
+            body, program, lookup, allow_attested, tool_class)
     elif tool_class == program_rules.CLASS_OFFLINE:
         # A local file has no scope entry to match, so the scope check has nothing
         # to say about it - and this route used to start such a run without asking
@@ -2588,7 +2589,8 @@ def api_run_tool(tool_id: str):
         lookup, source = _scope_lookup(body, program)
         lookup = _memo_lookup(lookup)
         call.fields["scope_lookup"] = lookup
-        _policy_gate_or_deny(body, program, lookup, _allow_attested(body), tool_class)
+        call.fields["policy_gate"] = _policy_gate_or_deny(
+            body, program, lookup, _allow_attested(body), tool_class)
 
     # What the tool produces against what the program accepts. A run whose whole
     # output is a class the program rejects is traffic that can report nothing,
@@ -2670,6 +2672,12 @@ def api_run_tool(tool_id: str):
         # submission from this payload reads the answer instead of the claim.
         payload["submission"] = _class_filter.submission_gate(
             shown, payload.get("findings") or [])
+    # What the gate read and what it decided, beside the result it allowed: the
+    # policy hash, when it was read, which reader read it, the reading itself and
+    # the sentence it stands on. A run that says "allowed" without saying what it
+    # read is an assertion; this is the record of a reading.
+    if call.fields.get("policy_gate"):
+        payload["program_policy"] = dict(call.fields["policy_gate"])
     if call.fields.get("intigriti_conduct"):
         payload["intigriti_conduct"] = dict(call.fields["intigriti_conduct"])
     if call.fields.get("bugcrowd_conduct"):
@@ -2742,6 +2750,8 @@ def api_run_tool(tool_id: str):
         context=(
             ([dict(_class_filter.present(class_decision), kind="class_filter")]
              if class_decision else [])
+            + ([dict((call.fields or {}).get("policy_gate") or {}, kind="program_policy")]
+               if (call.fields or {}).get("policy_gate") else [])
             + ([{"kind": "package", "sha256": package["sha256"],
                  "size": package["size"], "filename": package["filename"]}]
                if package else [])
@@ -3097,7 +3107,8 @@ def _program_policy(scope: Any, allow_attested: bool = False,
     allows the run at all. With no policy text and no profile the verdict is
     "unknown", which refuses rather than permits.
     """
-    from engine import program_rules
+    from engine import program_matrix, program_rules
+    from engine import program_automation
 
     handle = handle or getattr(scope, "program", None)
     if scope is None and not handle:
@@ -3162,11 +3173,25 @@ def _program_policy(scope: Any, allow_attested: bool = False,
             if item.get("id") == "automated_scanning" and item.get("state") == "needs_validation":
                 requirement = item.get("quote")
                 break
+    source = (scope_profile or profile) if isinstance(scope_profile or profile, dict) else {}
     return {
         "status": verdict.get("status"),
         "message": verdict.get("message"),
         "sentence": sentence,
         "requirement": requirement,
+        # What the gate read, so the record can be audited instead of trusted: the
+        # hash of the exact text, when it was read, and which reader read it.
+        "read": {
+            "policy_sha256": program_automation.policy_hash(policy_text),
+            "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "reader": program_matrix.READER_VERSION,
+            "policy_chars": len(policy_text or ""),
+            "source": (source.get("source") or {}).get("url"),
+            "fetched_at": (source.get("source") or {}).get("fetched_at"),
+        },
+        # The guard's own answer, which is what decides whether silence was read
+        # as silence: value, the sentence it stands on, and why.
+        "automation_reading": verdict.get("automation_reading"),
         "decided_by": verdict.get("decided_by") or "rules",
         "profile": verdict.get("profile"),
         "profile_state": verdict.get("profile_state"),
