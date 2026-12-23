@@ -83,6 +83,46 @@ or the policy has not been read, in which case the run is refused and the refusa
 says identification was not established rather than that the program requires a
 header. A requirement that is recorded and cannot be formed still refuses, and
 the refusal names both files a requirement can be recorded in.
+### An observation model: the run, the verdict, and the record between them
+`626b786` - on `observation/run-verdict-and-loop`.
+
+A verdict that says "this is what Arsenal saw" needs three records that the
+model did not have, and the first is the one everything else rests on.
+
+**The run.** One exchange with the target: the request and the response with
+their hashes, the tool and the version and the script hash, the scope, policy and
+identification checks that allowed it, the timing, the count of requests, and the
+reason when nothing was sent. A refusal carries a named reason from a closed
+vocabulary, because an absence cannot be counted or argued with.
+
+**Admissibility beside the verdict.** A target outside the program's scope, or a
+class its policy excludes, does not contradict that the vulnerability is real; it
+means the program will not take it. That is `ineligible` or `refused`, a separate
+record, and `beside()` refuses to build a record where a blocking state and an
+`unsupported` verdict appear together.
+
+**The verdict.** `cannot_determine`, `supported`, `unsupported` - with
+`contradicted` the only route to the last, and every revision pinning the
+evidence set it judged and linking the hash of the one before it.
+
+Around them: a pin set by content hash (profile, rules, class library, taxonomy,
+scope matcher, this package, the policy and scope snapshots, the entry, the
+evidence set) that refuses to write a record with a hole in it; policy text
+stored once by hash with each read its own snapshot carrying program, source,
+time, reader, completeness and visibility, and no token ever stored; a review
+screen that is a preview bound to its input hashes and the engine version and
+raises if anything tries to use it as a verdict; a word ban that applies to the
+app's own words and not to a verbatim quote; and an audit chain with a sequence,
+a canonical payload and a signature, which reports an unanchored entry as a
+problem instead of calling a list of hashes proof.
+
+The loop on top is one read-only replay: admissibility first, one GET/HEAD/OPTIONS
+under the program's rate and identification requirements, a full run record, and
+a verdict that moves from `cannot_determine` to `supported` by that run alone -
+or refuses and names why. Of the eleven program profiles, four refuse it outright
+(coinbase and slack because automation is not stated, vimeo and basecamp because
+it is forbidden) and five state permission and name an identification header, so
+the header record is a prerequisite for the demo rather than a convenience.
 
 ### Every key declares what it may spend, and a null ceiling is gone
 `60ad132` - on `main` by merge from `feat/explicit-key-limits`.
