@@ -34,6 +34,12 @@ from typing import Any, Dict, List, Optional
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROFILES_FILE = os.path.join(BASE_DIR, "config", "program_profiles.json")
+# A program can ask for an identification header before anybody has read its
+# policy into a profile. That is a smaller fact than a profile - a header name
+# and the value to send - and it lives in its own file rather than as a profile
+# with empty fields, because a profile claims a policy was read and this claims
+# nothing of the kind. See load_identification.
+IDENTIFICATION_FILE = os.path.join(BASE_DIR, "config", "program_identification.json")
 
 # The states a profile may use for a field. "not_stated" is a fact about the
 # policy text, and it is never a permission.
@@ -107,6 +113,7 @@ _FIELDS = ("automation", "identification", "request_rate", "testing_window")
 
 
 _CACHE: Dict[str, Any] = {"mtime": None, "payload": None}
+_IDENTIFICATION_CACHE: Dict[str, Any] = {"mtime": None, "payload": None}
 
 
 def load_profiles(path: Optional[str] = None) -> Dict[str, Any]:
@@ -132,6 +139,56 @@ def load_profiles(path: Optional[str] = None) -> Dict[str, Any]:
         _CACHE["mtime"] = mtime
         _CACHE["payload"] = payload
     return payload
+
+
+def load_identification(path: Optional[str] = None) -> Dict[str, Any]:
+    """The identification records, keyed by the handle a program is reached under.
+
+    A missing file is not an error: it means no program has an identification
+    record, which is the state the refusal was written for. A file that exists
+    but does not hold an object under "programs" is an error, because that is a
+    record nobody can read rather than no record at all.
+    """
+    target = path or IDENTIFICATION_FILE
+    try:
+        mtime = os.path.getmtime(target)
+    except OSError:
+        return {"programs": {}}
+    if path is None and _IDENTIFICATION_CACHE["payload"] is not None and _IDENTIFICATION_CACHE["mtime"] == mtime:
+        return _IDENTIFICATION_CACHE["payload"]
+    with open(target, "r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+    programs = payload.get("programs")
+    if not isinstance(programs, dict):
+        raise ValueError("program_identification.json must hold an object under 'programs'")
+    payload["programs"] = programs
+    if path is None:
+        _IDENTIFICATION_CACHE["mtime"] = mtime
+        _IDENTIFICATION_CACHE["payload"] = payload
+    return payload
+
+
+def identification_record(program: Optional[str],
+                          records: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """The identification record for a handle or one of its aliases, or None.
+
+    None is the normal answer for a program nobody has recorded a header for.
+    It is not permission to run: the caller that needs an identification header
+    refuses in that case, which is the whole point of the distinction.
+    """
+    wanted = normalise_handle(program)
+    if not wanted:
+        return None
+    programs = (records or load_identification()).get("programs") or {}
+    record = programs.get(wanted)
+    if record is not None:
+        return record
+    for key, candidate in programs.items():
+        names = {normalise_handle(key), normalise_handle(candidate.get("handle"))}
+        names.update(normalise_handle(alias) for alias in candidate.get("aliases") or [])
+        if wanted in names:
+            return candidate
+    return None
 
 
 def normalise_handle(handle: Optional[str]) -> str:
@@ -776,33 +833,8 @@ def render_required_value(value: Any, handle: Optional[str] = None,
     return rendered, None
 
 
-def required_headers(profile: Optional[Dict[str, Any]],
-                     handle: Optional[str] = None) -> Dict[str, Any]:
-    """The headers a program requires on every request, and the ones it cannot have.
-
-    A program can require a user agent and a request header (Intigriti publishes
-    both as fields). The profile carries them already rendered; this reads the
-    block the same way whichever source built it, so a run does not need to know
-    where the requirement came from.
-
-    "problems" is not decoration: a required header that cannot be formed is a
-    reason to refuse the run, because testing without the header a program asked
-    for is testing the program asked not to receive.
-    """
-    if not profile:
-        # Not a clean-looking empty: a caller that checks "problems" must see that
-        # there was nothing to read, or a run wired to a program with no profile
-        # looks guarded and carries no identification at all.
-        return {"headers": {}, "problems": [
-            "no profile to read the required headers from: the run would carry no identification header"]}
-    block = profile.get("required_headers")
-    if not isinstance(block, dict):
-        return {"headers": {}, "problems": [
-            "the profile carries no required_headers block: the run would carry no identification header"]}
-    if block.get("explicitly_none") is True:
-        # A program that requires no header is a decision, and it is written as one.
-        # It must not read the same as a block that was never filled in.
-        return {"headers": {}, "problems": []}
+def _render_required_block(block: Dict[str, Any], handle: Optional[str]) -> Dict[str, Any]:
+    """One required-headers block rendered: the headers to send, and the problems."""
     headers: Dict[str, str] = {}
     problems = [str(item) for item in block.get("problems") or [] if str(item or "").strip()]
     for name, value in (block.get("headers") or {}).items():
@@ -817,3 +849,109 @@ def required_headers(profile: Optional[Dict[str, Any]],
             continue
         headers[text] = rendered
     return {"headers": headers, "problems": problems}
+
+
+# Four answers to one question, and the run record has to say which one it got.
+# They are different statements and a reader must not have to infer which: a
+# policy that states no requirement is not the same as a policy nobody has read,
+# and neither is the same as a requirement that could not be formed.
+STATE_POLICY_STATES_NONE = "policy_states_none"
+STATE_POLICY_REQUIRES = "policy_requires"
+STATE_IDENTIFICATION_RECORDED = "identification_recorded"
+STATE_POLICY_NOT_READ = "policy_not_read"
+STATE_IDENTIFICATION_UNANSWERED = "policy_read_unanswered"
+
+IDENTIFICATION_NOT_REQUIRED = (
+    "no identification requirement in the program's policy")
+IDENTIFICATION_NOT_ESTABLISHED = (
+    "identification was not established: this program's policy has not been read, so whether it "
+    "asks for a header is unknown")
+IDENTIFICATION_UNANSWERED = (
+    "identification was not established: the program's policy has been read, but the profile does "
+    "not answer whether it asks for a header")
+
+
+def identification_note(block: Optional[Dict[str, Any]]) -> str:
+    """The sentence a run record carries about identification, from the block.
+
+    One sentence per state, because the states are not interchangeable: a run
+    that says "not established" when the policy was read and asks for nothing is
+    claiming an unknown that does not exist, and one that stays silent leaves the
+    reader to guess which of the four happened.
+    """
+    block = block or {}
+    state = block.get("state")
+    sent = ", ".join(sorted(block.get("headers") or {}))
+    if state == STATE_POLICY_STATES_NONE:
+        return IDENTIFICATION_NOT_REQUIRED
+    if state == STATE_POLICY_REQUIRES:
+        return "the program's policy states an identification requirement, and this run sent %s" % sent
+    if state == STATE_IDENTIFICATION_RECORDED:
+        return ("the program's identification requirement is recorded outside a profile, and this "
+                "run sent %s" % sent)
+    if state == STATE_POLICY_NOT_READ:
+        return IDENTIFICATION_NOT_ESTABLISHED
+    if state == STATE_IDENTIFICATION_UNANSWERED:
+        return IDENTIFICATION_UNANSWERED
+    return IDENTIFICATION_NOT_ESTABLISHED
+
+
+# The refusal is read by whoever hits it, at the moment a run stops, and the two
+# places a requirement can be recorded are not guessable from the code. So the
+# message names both, with the key each one lives under.
+WHERE_THE_REQUIREMENT_GOES = (
+    "To record it, add the program under 'programs' in config/program_profiles.json with the "
+    "header its policy asks for, or - when nobody has read the policy yet - an identification "
+    "record under 'programs' in config/program_identification.json carrying that header."
+)
+
+
+def required_headers(profile: Optional[Dict[str, Any]],
+                     handle: Optional[str] = None,
+                     program: Optional[str] = None) -> Dict[str, Any]:
+    """The headers a program requires on every request, and the ones it cannot have.
+
+    A program can require a user agent and a request header (Intigriti publishes
+    both as fields). The profile carries them already rendered; this reads the
+    block the same way whichever source built it, so a run does not need to know
+    where the requirement came from.
+
+    A program with no profile can still have an identification record: the header
+    it asks for, recorded on its own because the policy has not been read. That
+    record is read here, and only when there is no profile to read instead - a
+    profile is the fuller answer and it wins. `program` is the handle the record
+    is keyed by; a caller that does not pass it gets the profile-only behaviour,
+    which refuses when there is no profile.
+
+    "problems" is not decoration: a required header that cannot be formed is a
+    reason to refuse the run, because testing without the header a program asked
+    for is testing the program asked not to receive. "unknown_program" marks the
+    one problem that is about the record rather than the header: nothing at all is
+    known about this program's identification.
+    """
+    if not profile:
+        record = identification_record(program)
+        if record is not None:
+            rendered = _render_required_block(record, handle)
+            rendered["source"] = "identification_record"
+            rendered["state"] = STATE_IDENTIFICATION_RECORDED
+            return rendered
+        # Not a clean-looking empty: a caller that checks "problems" must see that
+        # there was nothing to read, or a run wired to a program with no profile
+        # looks guarded and carries no identification at all.
+        return {"headers": {}, "problems": [
+            "no profile to read the required headers from: the run would carry no identification "
+            "header. " + WHERE_THE_REQUIREMENT_GOES],
+            "unknown_program": True, "state": STATE_POLICY_NOT_READ}
+    block = profile.get("required_headers")
+    if not isinstance(block, dict):
+        return {"headers": {}, "problems": [
+            "the profile carries no required_headers block: the run would carry no identification "
+            "header. " + WHERE_THE_REQUIREMENT_GOES], "state": STATE_IDENTIFICATION_UNANSWERED}
+    if block.get("explicitly_none") is True:
+        # A program that requires no header is a decision, and it is written as one.
+        # It must not read the same as a block that was never filled in.
+        return {"headers": {}, "problems": [], "state": STATE_POLICY_STATES_NONE}
+    rendered = _render_required_block(block, handle)
+    rendered["state"] = STATE_POLICY_REQUIRES
+    return rendered
