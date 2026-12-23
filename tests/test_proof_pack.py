@@ -689,3 +689,119 @@ def test_the_rendered_pack_says_nothing_about_the_app_being_safe():
             window = lowered[max(0, match.start() - 24):match.start()]
             assert any(negation in window for negation in proof_pack._NEGATIONS), \
                 "%r appears without a denial near it" % word
+
+
+# --------------------------------------------------------------------------
+# The same observation twice
+#
+# The proposal step asks this before it commits a record and a megabyte of
+# screens: an unchanged build and harness produce the same outcomes, captures and
+# logs, and only the clock and the run URL differ. A record that differs only in
+# those is the record already committed, and the screens must not be re-committed
+# because a status-bar clock changed the PNG.
+
+def _record(**overrides):
+    record = {
+        "format": "local-run/1",
+        "case": "pp-northwind-tickets-4-2-1",
+        "produced_at": "2026-12-23T13:16:21Z",
+        "source": {"workflow": ".github/workflows/proof-pack-sample.yml",
+                   "script": "scripts/proof_pack_sample_run.sh",
+                   "run": "https://github.com/Noursms1/curated-arsenal/actions/runs/1",
+                   "commit": "a" * 40},
+        "device": {"api": "30", "serial": "EMULATOR1"},
+        "apk": {"sha256": "b" * 64, "package": "com.northwind.tickets"},
+        "probe": {"outcome": "started_with_result",
+                  "response": {"data_back": {"extras": {"token": "NW-DEMO-TOKEN-0001"}}},
+                  "screenshots": [{"at": "01-after-send", "captured": True,
+                                   "path": "evidence/screens/declared-00-01-after-send.png",
+                                   "bytes": 540386}],
+                  "logcat_target": ["12-22 13:16:12.502  9001  9001 I App: started"]},
+        "probe_seconds": 11.64,
+        "exit_code": 0,
+        "refusal": None,
+    }
+    record.update(overrides)
+    return record
+
+
+def test_the_same_observations_with_a_new_clock_and_run_url_are_the_same():
+    first = _record()
+    second = _record(produced_at="2026-12-23T18:00:00Z", probe_seconds=12.9)
+    second["source"] = dict(second["source"], run="https://github.com/x/y/actions/runs/2")
+    assert proof_pack.same_observations(first, second), \
+        "a different clock and run URL are not a different observation"
+
+
+def test_one_changed_observation_is_a_different_record():
+    first = _record()
+    second = _record()
+    second["probe"]["outcome"] = "refused"
+    assert not proof_pack.same_observations(first, second)
+
+
+def test_a_capture_whose_image_bytes_differ_is_the_same_observation():
+    """The emulator's clock changes the PNG and its size; it does not change what ran.
+
+    Keeping the size in the comparison would let a status-bar clock defeat the skip
+    and put a megabyte of screens in the history for a sample that did not change.
+    """
+    first = _record()
+    second = _record()
+    second["probe"]["screenshots"] = [{"at": "01-after-send", "captured": True,
+                                       "path": "evidence/screens/declared-00-01-after-send.png",
+                                       "bytes": 539049}]
+    assert proof_pack.same_observations(first, second)
+
+
+def test_a_capture_that_moved_to_another_point_is_a_different_record():
+    first = _record()
+    second = _record()
+    second["probe"]["screenshots"] = [{"at": "02-after-2s", "captured": True,
+                                       "path": "evidence/screens/declared-00-02-after-2s.png",
+                                       "bytes": 540386}]
+    assert not proof_pack.same_observations(first, second)
+
+
+def test_a_capture_that_did_not_happen_is_a_different_record():
+    first = _record()
+    second = _record()
+    second["probe"]["screenshots"] = [{"at": "01-after-send", "captured": False,
+                                       "reason": "screencap wrote no bytes"}]
+    assert not proof_pack.same_observations(first, second)
+
+
+def test_the_comparison_does_not_change_the_records_it_compares():
+    first = _record()
+    second = _record()
+    proof_pack.same_observations(first, second)
+    assert first["produced_at"] == "2026-12-23T13:16:21Z"
+    assert "run" in first["source"]
+
+
+def test_a_record_that_is_not_an_object_is_refused_rather_than_compared():
+    with pytest.raises(ValueError):
+        proof_pack.observation_of(["not", "a", "record"])
+
+
+def test_the_cli_answers_the_proposal_step(tmp_path):
+    """0 for the same observation, 1 for a different one, 2 for a record it cannot read."""
+    script = os.path.join(ROOT, "scripts", "proof_pack_record_same.py")
+    committed = tmp_path / "committed.json"
+    fresh = tmp_path / "fresh.json"
+    committed.write_text(json.dumps(_record()), encoding="utf-8")
+    fresh.write_text(json.dumps(_record(produced_at="2026-12-23T19:00:00Z")), encoding="utf-8")
+
+    same = subprocess.run([sys.executable, script, "--committed", str(committed),
+                           "--fresh", str(fresh)], capture_output=True, text=True)
+    assert same.returncode == 0, same.stdout + same.stderr
+
+    fresh.write_text(json.dumps(_record(probe={"outcome": "crash"})), encoding="utf-8")
+    different = subprocess.run([sys.executable, script, "--committed", str(committed),
+                                "--fresh", str(fresh)], capture_output=True, text=True)
+    assert different.returncode == 1
+
+    broken = subprocess.run([sys.executable, script, "--committed", str(committed),
+                             "--fresh", str(tmp_path / "missing.json")],
+                            capture_output=True, text=True)
+    assert broken.returncode == 2, "an unreadable record is not an answer"

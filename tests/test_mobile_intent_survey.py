@@ -535,3 +535,23 @@ def test_the_callers_own_probe_keeps_its_shape(tmp_path, monkeypatch):
     record = _probe(tmp_path, False, monkeypatch)
     assert "screenshots" not in record, \
         "the hand-named intent's record is the one the pack reads and it does not change"
+
+
+def test_a_capture_past_the_run_budget_is_recorded_as_not_taken(tmp_path):
+    """A screen the run will not keep must not be named in the record."""
+    budget = [survey.SCREEN_BUDGET_BYTES]
+    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-09", "01-after-send",
+                                 budget=budget)
+    assert shot["captured"] is False
+    assert "path" not in shot
+    assert "budget" in shot["reason"]
+    assert budget[0] == survey.SCREEN_BUDGET_BYTES, "a refused capture charges nothing"
+    assert not os.path.isdir(os.path.join(str(tmp_path), "evidence", "screens", "x"))
+
+
+def test_a_capture_charges_its_own_bytes_against_the_budget(tmp_path):
+    budget = [0]
+    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-00", "01-after-send",
+                                 budget=budget)
+    assert shot["captured"] is True
+    assert budget[0] == shot["bytes"] > 0
