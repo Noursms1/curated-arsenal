@@ -38,19 +38,19 @@
  "code": [
   {
    "path": "engine/program_profiles.py",
-   "line": 305,
+   "line": 306,
    "symbol": "automation_state",
    "what": "applies the section rule to the state a profile recorded, so a permission recorded under Denial of Service is read as a prohibition"
   },
   {
    "path": "engine/program_profiles.py",
-   "line": 461,
+   "line": 482,
    "symbol": "automation_section",
    "what": "reads the heading the sentence is really under from the policy text rather than from the profile's own label"
   },
   {
    "path": "engine/program_profiles.py",
-   "line": 526,
+   "line": 543,
    "symbol": "section_problems",
    "what": "reports the disagreement, so the record can be checked rather than remembered"
   }
