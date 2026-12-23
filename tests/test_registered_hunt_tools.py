@@ -74,9 +74,11 @@ def test_each_states_its_output_class_where_a_reader_meets_it():
 def test_the_declared_class_is_the_one_the_filter_can_read():
     """A class the library does not know would read as a pass everywhere, so it is checked here.
 
-    Two of the three produce no reportable class at all. That is not a pass and not a
-    hole: the class filter answers `needs_decision` for them, which is the catalogue
-    saying an inventory row and a code location are not findings.
+    Two of the three produce no reportable class at all: an inventory of hosts and
+    a map of where a bundle reads its values are not findings. Since 2026-12-23
+    they say so themselves - each carries `emits_no_findings` - so the filter
+    passes them by the rule written for that case rather than parking them on a
+    decision nobody could ever make for them.
     """
     from engine import class_filter
 
@@ -87,7 +89,13 @@ def test_the_declared_class_is_the_one_the_filter_can_read():
     assert set(row["output_classes"]) <= set(class_filter.declared_classes())
     assert class_filter.decide("surface_map", [])["decision"] == class_filter.PASSES
     for tool_id in ("passive_enum", "binding_map"):
-        assert class_filter.decide(tool_id, [])["decision"] == class_filter.NEEDS_DECISION, tool_id
+        declared = class_filter.load_declarations()["tools"][tool_id]
+        assert declared["emits_no_findings"] is True, tool_id
+        assert not declared.get("output_classes"), tool_id
+        decision = class_filter.decide(tool_id, [])
+        assert decision["decision"] == class_filter.PASSES, tool_id
+        assert decision["emits_no_findings"] is True, tool_id
+
 
 
 def test_each_has_a_review_that_says_what_it_was_checked_against():

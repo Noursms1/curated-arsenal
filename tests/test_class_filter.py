@@ -111,62 +111,66 @@ def test_a_refused_override_does_not_silently_pass_the_run():
     assert decision["override"]["ok"] is False
 
 
-def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for():
-    """The catalogue declares no output classes, so the file must not pretend.
+def test_every_declaration_names_a_known_class_or_no_finding_at_all():
+    """The file grows; its shape is the invariant, not the count.
 
-    Case 3 is load-bearing precisely because of this: every tool starts there
-    until someone writes a declaration and answers for it. Eight rows have been
-    answered for, and this asserts the set exactly, so a ninth cannot arrive
-    without someone saying here what answered for it.
+    Until 2026-12-23 this test asserted the exact set of twelve ids, so that a
+    declaration could not arrive without someone saying here what answered for
+    it. The set is now a product decision that grows in batches - the observation
+    loop's seven rows, the inventory tools that produce no finding, and the APK
+    and hunt rows that came before - so the exact set is the wrong thing to pin.
+    What must hold for every row, whatever the count, is the shape:
 
-    What answered for `dex_code` (2026-12-22): it walks one APK's instruction
-    stream on disk and sends nothing, so its row is `local_file_read` and its one
-    class is `hardcoded_secret`, a credential compiled into the app. Its `why`
-    says what it does not claim: a process started, a class loaded at run time or
-    a reflection call is a family a review starts from, not a finding, until a
-    proof shows it is reachable with data an attacker controls.
+    * an action, and a `why` that says what the row answers for and what it does
+      not claim;
+    * either classes from `engine/class_library.py`, or `emits_no_findings` - and
+      never both, because a row that says both has not decided what it produces;
+    * a tool id the catalogue carries, or one of the two manual tools the hunt
+      path registers by hand before the catalogue learned about them.
 
-    What answered for `surface_map`: it sends read-only requests to an in-scope host
-    and records what came back with nobody signed in, so its row can only be the
-    missing-authorization class, as a lead the two-account control proves. Its review
-    and description say the same thing, and its test holds all three together.
-
-    What answered for the two APK rows (35ee366): each declares
-    `local_file_read` - it reads files on disk and sends nothing - and each
-    names only classes that exist in `engine/class_library.py`. Their `why`
-    also says what they do not claim: routing keys and permission or signer
-    moves name no class on their own.
+    A class the library does not know is still the sharpest failure this test
+    can catch: `decide` refuses it, but a made-up class that happened to match a
+    profile row would read as a pass it never earned.
     """
+    import json
+    import os
+
     declarations = class_filter.load_declarations()
-    # The three tools the hunt's path uses, and the APK reader the package path
-    # uses, have been answered for. Every other tool in the catalogue is still a
-    # decision waiting to be made.
-    assert sorted(declarations["tools"]) == [
-        "apk_deeplink_map",
-        "apk_surface",
-        "apk_version_diff",
-        "bugcrowd_scope_manifest",
-        "bugcrowd_submission",
-        "dex_code",
-        "http_security_header_scanner",
-        "intigriti_scope_manifest",
-        "intigriti_submission",
-        "manual_get_under_guard",
-        "manual_get_waypoint_edge_check",
-        "surface_map",
-    ]
+    known = set(class_filter.declared_classes())
+    assert known, "the class library is unreadable, so nothing below can be checked"
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    catalogue = {tool["id"] for tool in
+                 json.load(open(os.path.join(root, "data", "tools.json")))["tools"]}
+    registered_by_hand = {"manual_get_under_guard", "manual_get_waypoint_edge_check"}
+
     assert "brute_force" in declarations["prohibited_actions"]
-    row = declarations["tools"]["http_security_header_scanner"]
-    assert row["action"] == "read"
-    # A declaration may only name classes the library knows: a made-up class
-    # would read as a pass for every program whose list does not mention it.
-    assert row["output_classes"]
-    known = class_filter.declared_classes()
-    assert set(row["output_classes"]) <= set(known)
-    for tool_id in ("crtsh", "nuclei_scan", "tls_analysis", "subdomain_takeover"):
-        assert tool_id not in declarations["tools"]
-    # The package reader's row names every class it can produce, and a class it
-    # cannot produce would be a pass it never earned.
+    assert len(declarations["tools"]) > 12, (
+        "the batch that answered for the observation loop and the inventory tools is gone")
+
+    for tool_id, row in sorted(declarations["tools"].items()):
+        assert tool_id in catalogue or tool_id in registered_by_hand, (
+            "%r is declared and no tool by that id exists" % tool_id)
+        assert set(row) <= {"action", "output_classes", "emits_no_findings", "why"}, (
+            "%r carries a key the filter does not read: %s" % (tool_id, sorted(row)))
+        assert str(row.get("action") or "").strip(), "%r declares no action" % tool_id
+        assert str(row.get("why") or "").strip(), (
+            "%r does not say what it answers for" % tool_id)
+        classes = row.get("output_classes") or []
+        if row.get("emits_no_findings") is True:
+            assert not classes, (
+                "%r both names classes and declares that it emits none" % tool_id)
+            continue
+        assert classes, "%r names no output classes" % tool_id
+        assert set(classes) <= known, (
+            "%r names a class the library does not know: %s"
+            % (tool_id, sorted(set(classes) - known)))
+
+    # The rows that were answered for by hand keep their own reasons, and a
+    # change to them should be a visible edit rather than a silent one.
+    header_row = declarations["tools"]["http_security_header_scanner"]
+    assert header_row["action"] == "read"
+    assert set(header_row["output_classes"]) <= known
     package_row = declarations["tools"]["apk_surface"]
     assert package_row["action"] == "local_file_read"
-    assert set(package_row["output_classes"]) <= set(known)
+    assert set(package_row["output_classes"]) <= known

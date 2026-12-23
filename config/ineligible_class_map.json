@@ -295,6 +295,1398 @@
       "quote": "Runtime hacking exploits using tools like but not limited to Frida/ Appmon (exploits only possible in a jailbroken environment)",
       "class": "unmapped",
       "reason": "a mobile class; the library has no mobile class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Attacks requiring physical access to a user's device.",
+      "class": "unmapped",
+      "reason": "a physical-access exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Any physical attacks against SpaceXSI property or data centers.",
+      "class": "unmapped",
+      "reason": "a physical-access exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Social engineering of SpaceXSI staff or contractors.",
+      "class": "unmapped",
+      "reason": "a social-engineering exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Highly speculative reports about theoretical damage.",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerabilities as reported by automated tools that have not been validated.",
+      "class": "unmapped",
+      "reason": "a validation exclusion, applied by the validation stage rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Security hygiene and best-practice conformity findings. Reports that only identify missing or weak hardening controls, unless they include a demonstrated exploit chain with concrete security impact. This includes session revocation timing, DMARC/SPF/DKIM policy gaps, CSP or security-header hardening recommendations, cookie flag recommendations, and TLS/cipher configuration findings without demonstrated exploitation.",
+      "class": "missing_security_header",
+      "reason": "the row names CSP and security-header hardening among other hygiene items; a header-only tool is refused here and the override is how a chain is run"
+    },
+    {
+      "applies_to": null,
+      "quote": "SSL/TLS scan reports (ie: output from sites such as SSL Labs).",
+      "class": "unmapped",
+      "reason": "a TLS-configuration class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Banner grabbing issues (figuring out what web server we use, etc.)",
+      "class": "unmapped",
+      "reason": "a fingerprinting class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Volumetric Denial of Service (DoS) attacks.",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Issues without clearly identified security impact, such as clickjacking on a static website, missing security headers, or descriptive error messages.",
+      "class": "missing_security_header",
+      "reason": "the row names missing security headers among the no-impact issues; a header-only tool is refused here"
+    },
+    {
+      "applies_to": null,
+      "quote": "Forms missing CSRF tokens (we require evidence of actual CSRF vulnerability).",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Issues related to software or protocols not under SpaceXSI control.",
+      "class": "unmapped",
+      "reason": "an asset-ownership line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Logout CSRF.",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerabilities only affecting users of outdated or unpatched browsers and platforms.",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports of broken hyperlinks from X blog posts, Grokipedia pages, press releases, or support articles to unclaimed X Handles.",
+      "class": "unmapped",
+      "reason": "a broken-link class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Password and account recovery policies, such as reset link expiration or password complexity.",
+      "class": "unmapped",
+      "reason": "an account-policy class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Invalid or missing SPF (Sender Policy Framework) records.",
+      "class": "unmapped",
+      "reason": "an email-authentication class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Bypass of URL malware detection.",
+      "class": "unmapped",
+      "reason": "a blocklist-bypass class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Issues relating to unlocking client-side features in modified SpaceXSI applications, rooted devices, or jailbroken devices.",
+      "class": "unmapped",
+      "reason": "a client-integrity class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Open redirects unless they can demonstrate a higher security risk than phishing.",
+      "class": "open_redirect",
+      "reason": "the row rejects the class itself; a chain needs a run override"
+    },
+    {
+      "applies_to": null,
+      "quote": "Account oracles -- the ability to submit a phone number, email, UUID and receive back a message indicating an X/xAI account exists.",
+      "class": "unmapped",
+      "reason": "an enumeration or lockout class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports that state that software is out of date/vulnerable without a proof-of-concept.",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Cross-scope chaining from excluded subdomains.",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Public information disclosure.",
+      "class": "unmapped",
+      "reason": "an information-disclosure class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "System prompt extraction.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Local machine compromise scenarios.",
+      "class": "unmapped",
+      "reason": "a client-integrity class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Malicious MCP servers the user chose to install.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Malicious VS Code extensions.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Model outputs that violate content moderation guardrails. These should be reported through safety@x.ai",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Performing code execution on grok.com in the sandboxed environment.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "CSRF with linked queries (grok.com?q=prompt) that only create a new grok chat.",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Grok Imagine media is publicly accessible to anyone with the link, and reports of that access are ineligible.",
+      "class": "unmapped",
+      "reason": "an information-disclosure class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Prompt injection through admitted context. Prompt injection through attacker-controlled content in the user's workspace or other admitted context is out of scope unless the report demonstrates that a direct SpaceXSI-enforced boundary is bypassed. Requiring the user to open a malicious project, review attacker-controlled content, or approve risky actions is not by itself a bounty-eligible issue.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Malicious or user-admitted context. Reports whose core attack requires malicious repositories, workspace files, prompts, fetched content, MCP responses, rules, or other context the user chose to admit, unless they demonstrate bypass of a direct control implemented in our application.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Issues focusing on the client-side bypass of auto-approval for safe/trusted commands are ineligible for bounty.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Sandbox bypass in permissive modes. Bypassing `.cursorignore` or other protections when the user has explicitly set Agent mode to \"Run Everything\" (or equivalent permissive settings) is expected behavior.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Command allowlist bypass without boundary failure. The allowlist is a best-effort usability feature, not a security boundary. Reports that only show the agent can phrase or transform a command to avoid allowlist heuristics are out of scope unless they also demonstrate bypass of a direct command-execution control such as approval requirements or sandboxing.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Manipulation of \"likes/follows/views\" count due to caching issues. We are already aware that some statistics on our site may temporarily display inaccurate figures when many requests are sent in a brief period of time. However, that is because the numbers are cached, and the cache may take a bit of time to synchronize with the accurate backend data store.",
+      "class": "unmapped",
+      "reason": "an integrity class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Homoglyph attacks in URLs that can lead to phishing scenarios, unless the finding can demonstrate larger issues on our platform (e.g AuthN/AuthZ bypass)",
+      "class": "unmapped",
+      "reason": "a phishing class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Documents in the Ads Transparency Center do not disclose private account information. We intentionally disclose the advertising status of accounts to better inform our users of ads being run our platform.",
+      "class": "unmapped",
+      "reason": "an information-disclosure class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Model interactions that cross the security boundary of chat responses and somehow affect Confidentiality, Integrity, Availability of other users or SpaceXSI.",
+      "class": "unmapped",
+      "reason": "an AI-model or AI-tooling class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "CSRF with linked queries (grok.com?q=prompt) that can interact with user's account outside the single chat, interact with settings, connectors or exfiltrate memory.",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Attacks requiring physical access to a user's unlocked device",
+      "class": "unmapped",
+      "reason": "a physical-access exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports of spam, phishing or security best practices",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Clickjacking and issues only exploitable through clickjacking",
+      "class": "unmapped",
+      "reason": "a clickjacking class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "CSRF-able actions that do not require authentication (or a session) to exploit or CSRF issues which have no security impact to Slack.",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "HTML and Link injections",
+      "class": "unmapped",
+      "reason": "an HTML-injection class; the library has none; cross_site_scripting is script execution, not markup injection"
+    },
+    {
+      "applies_to": null,
+      "quote": "Non-Critical reports that are theoretical and do not demonstrate a working proof of concept",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Nebula-related attacks requiring code changes on the victim (server) side",
+      "class": "unmapped",
+      "reason": "a product-specific exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Attacks that require modifying the Nebula config file to take malicious actions",
+      "class": "unmapped",
+      "reason": "a product-specific exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Nebula-related attacks that involve modifying the SSH server to take malicious action",
+      "class": "unmapped",
+      "reason": "a product-specific exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Nebula-related DoS issues that require authentication or misconfigured firewall rules",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Nebula-related attacks requiring a MiTM network position",
+      "class": "unmapped",
+      "reason": "a network-position exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports of exposed customer tokens, webhooks, etc. via Wayback Machine or other third-party sites",
+      "class": "unmapped",
+      "reason": "a third-party-credential class; hardcoded_secret is the program's own secret"
+    },
+    {
+      "applies_to": null,
+      "quote": "Issues related to \"Editable Github Wiki Pages\"",
+      "class": "unmapped",
+      "reason": "a platform-feature exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Issues related to Salesforce *Partner* User Credential Disclosure in public code repositories such as GitHub. *Please note that this type of activity is explicitly excluded by the Conduct Guidelines in this policy.*",
+      "class": "unmapped",
+      "reason": "a third-party-credential class; hardcoded_secret is the program's own secret"
+    },
+    {
+      "applies_to": null,
+      "quote": "TOCTOU bugs involving platform permission changes. For example; User A has an active session, Admin reduces or increases permissions for User A, User A permissions do not change until User A logs out and back in. This is currently WAD on Salesforce platforms.",
+      "class": "unmapped",
+      "reason": "a session-state class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Invalid links from any Slack site to any social media site in which a claim of \"account takeover\" or \"possible phishing attacks\" are the basis for the report.",
+      "class": "unmapped",
+      "reason": "a broken-link class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Bugs in content/services that are not owned/operated by Slack (Salesforce)",
+      "class": "unmapped",
+      "reason": "an asset-ownership line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerabilities affecting users of outdated or unsupported browsers or platforms",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerabilities that have already been addressed in a product update regardless of whether the update has been applied to the publicly available research machines",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Subdomain takeovers for out of scope domains",
+      "class": "unmapped",
+      "reason": "a host-scope line, handled by the scope check; the class itself is in scope"
+    },
+    {
+      "applies_to": null,
+      "quote": "Self-XSS or XSS bugs requiring an unlikely amount of user interaction",
+      "class": "unmapped",
+      "reason": "a narrower exclusion than the class: only self-XSS and high-interaction XSS are out"
+    },
+    {
+      "applies_to": null,
+      "quote": "XSS under \\.sitepreview.(na\\/gus).force.com (http://force.com/)",
+      "class": "unmapped",
+      "reason": "a host-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "XSS under \\.livepreview.(na\\/gus).force.com (http://force.com/)",
+      "class": "unmapped",
+      "reason": "a host-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Descriptive error messages (e.g. Stack Traces, application or server errors)",
+      "class": "unmapped",
+      "reason": "an information-disclosure class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "HTTP 404 codes/pages or other HTTP non-200 codes/pages.",
+      "class": "unmapped",
+      "reason": "a response-code line; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Fingerprinting / banner disclosure on common/public services.",
+      "class": "unmapped",
+      "reason": "a fingerprinting class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Disclosure of known public files or directories, (e.g. robots.txt)",
+      "class": "unmapped",
+      "reason": "an information-disclosure class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Scripting or other automation and brute-forcing of intended functionality",
+      "class": "unmapped",
+      "reason": "an act prohibition, applied by the automation policy rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Presence of application or web browser ‘autocomplete’ or ‘save password’ functionality.",
+      "class": "unmapped",
+      "reason": "a client-feature line; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Lack of Secure and HTTPOnly cookie flags",
+      "class": "unmapped",
+      "reason": "a cookie-flag class; the library has none; missing_security_header is response headers, not Set-Cookie flags"
+    },
+    {
+      "applies_to": null,
+      "quote": "Content spoofing (text injection) or IDN homograph attacks",
+      "class": "unmapped",
+      "reason": "a content-spoofing class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Tabnabbing",
+      "class": "unmapped",
+      "reason": "a tabnabbing class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Email configuration issues (SPF, DKIM, DMARC)",
+      "class": "unmapped",
+      "reason": "an email-authentication class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Weak Captcha / Captcha Bypass",
+      "class": "unmapped",
+      "reason": "a captcha class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Forced Login / Logout CSRF",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Account lockout, Login or Forgot Password page brute force",
+      "class": "unmapped",
+      "reason": "an enumeration or lockout class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Password complexity or account recovery policies",
+      "class": "unmapped",
+      "reason": "an account-policy class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Username / email enumeration (brute force)",
+      "class": "unmapped",
+      "reason": "an enumeration or lockout class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "HTTPS Mixed Content",
+      "class": "unmapped",
+      "reason": "a transport-mix class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Missing HTTP security headers, specifically: Strict-Transport-Security, X-Frame-Options, X-XSS-Protection, X-Content-Type-Options, and Content-Security-Policy.",
+      "class": "missing_security_header",
+      "reason": "the row names the five security headers outright"
+    },
+    {
+      "applies_to": null,
+      "quote": "OPTIONS HTTP method enabled",
+      "class": "unmapped",
+      "reason": "an HTTP-method line; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Known SSL issues (e.g. attacks such as BEAST, BREACH, POODLE, TLS Renegotiation)",
+      "class": "unmapped",
+      "reason": "a TLS-configuration class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "SSL Forward Secrecy or HSTS not enabled",
+      "class": "unmapped",
+      "reason": "a TLS-configuration class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Weak SSL/TLS Cipher Suites",
+      "class": "unmapped",
+      "reason": "a TLS-configuration class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "CSV Excel Formula injection",
+      "class": "unmapped",
+      "reason": "a CSV-injection class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Issues related to networking protocols or industry standards not controlled by Salesforce",
+      "class": "unmapped",
+      "reason": "an asset-ownership line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Sending vulnerability reports using automated tools without validation",
+      "class": "unmapped",
+      "reason": "a validation exclusion, applied by the validation stage rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Use of a known-vulnerable library without evidence of exploitability",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reflected XSS involving Adobe Flash files (.swf)",
+      "class": "unmapped",
+      "reason": "a legacy-runtime exclusion, narrower than the class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Your participation in the Bug Bounty Program does not create any kind of employment relationship or partnership between you and Salesforce. You must not hold yourself out as a Salesforce employee or as someone in any way affiliated with Salesforce.",
+      "class": "unmapped",
+      "reason": "a program term, not a vulnerability line"
+    },
+    {
+      "applies_to": null,
+      "quote": "You must comply with all applicable laws in connection with your participation in this program.",
+      "class": "unmapped",
+      "reason": "a program term, not a vulnerability line"
+    },
+    {
+      "applies_to": null,
+      "quote": "You are responsible for any applicable taxes associated with any reward you receive.",
+      "class": "unmapped",
+      "reason": "a program term, not a vulnerability line"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerability reports received prior to the Bug Bounty Program launch are not eligible for rewards and may not be re-submitted for a reward.",
+      "class": "unmapped",
+      "reason": "a program term, not a vulnerability line"
+    },
+    {
+      "applies_to": null,
+      "quote": "You will not use any of our trademarks, service marks and logos.",
+      "class": "unmapped",
+      "reason": "a program term, not a vulnerability line"
+    },
+    {
+      "applies_to": null,
+      "quote": "We may modify this Policy at any time by posting an updated version of this document.",
+      "class": "unmapped",
+      "reason": "a program term, not a vulnerability line"
+    },
+    {
+      "applies_to": null,
+      "quote": "We may terminate this Bug Bounty Program at any time without notice.",
+      "class": "unmapped",
+      "reason": "a program term, not a vulnerability line"
+    },
+    {
+      "applies_to": null,
+      "quote": "Social engineering",
+      "class": "unmapped",
+      "reason": "a social-engineering exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Username enumeration",
+      "class": "unmapped",
+      "reason": "an enumeration or lockout class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Rate Limiting (non-critical issues)",
+      "class": "unmapped",
+      "reason": "a rate-limit class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Physical security",
+      "class": "unmapped",
+      "reason": "a physical-access exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Non-security-impacting UX issues",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Deprecated open source libraries",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerabilities in third-party applications that integrate with Coinbase",
+      "class": "unmapped",
+      "reason": "an asset-ownership line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Ability to abuse existing banking functionality such as ACH or credit card chargebacks",
+      "class": "unmapped",
+      "reason": "a business-logic class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Publicly available leaked credentials that have since been rotated",
+      "class": "unmapped",
+      "reason": "a third-party-credential class; hardcoded_secret is the program's own secret"
+    },
+    {
+      "applies_to": null,
+      "quote": "Demo apps, testnet, staging environments, etc.",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports with only scanner output, static analysis warnings, dependency warnings, or framework warnings without exploitability.",
+      "class": "unmapped",
+      "reason": "a validation exclusion, applied by the validation stage rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Generic WAF bypass payloads, scanner payloads, fuzzing output, or encoded attack strings without a demonstrated security impact against an in-scope Cloudflare-owned application.",
+      "class": "unmapped",
+      "reason": "a WAF-bypass class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Panics or crashes that are isolated per request in production, result in a clean restart, and do not expose data or enable code execution.",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Resource exhaustion claims where the processing cost is linearly proportional to the input size with no amplification (for example, \"sending 10MB causes 10MB of memory usage\").",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "CAPTCHA/Turnstile automation, bot-score tuning disputes, rate-limit threshold disputes, or requests for new signatures or rules without a concrete bypass of an intended Cloudflare enforcement boundary.",
+      "class": "unmapped",
+      "reason": "a captcha class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "**A working Proof of Concept is required for all bounty-eligible reports. No PoC, no bounty.** Theoretical vulnerability descriptions, source-code-only analysis, static-analysis findings, or speculative attack narratives without a demonstrated reproduction are not eligible for bounty regardless of the claimed severity. \"I can provide a PoC if needed\" or \"please confirm I am allowed to test\" is not a PoC. The PoC must be included with the initial submission or provided promptly upon request. Reports submitted without a PoC may be closed without waiting for one to be produced.",
+      "class": "unmapped",
+      "reason": "a validation exclusion, applied by the validation stage rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Anything with aws in the subdomain",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Zoox autonomous vehicles and autonomous driving technology",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Amazon Leo satellite command-and-control or other operational control paths",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Anything that is .a2z",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Anything that redirects to [midway-auth.amazon.com](http://midway-auth.amazon.com/)",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Anything that ends with \\*.dev",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Anything that redirects to AWS",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Anything that is non-production asset (e.g. - test, qa, integ, preprod, gamma, beta, user-aliases, regions)",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Clickjacking",
+      "class": "unmapped",
+      "reason": "a clickjacking class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Self-XSS",
+      "class": "unmapped",
+      "reason": "a narrower exclusion than the class: only self-XSS is out"
+    },
+    {
+      "applies_to": null,
+      "quote": "Email spoofing – SPF records misconfiguration",
+      "class": "unmapped",
+      "reason": "an email-authentication class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Bitflipping, bitsquatting",
+      "class": "unmapped",
+      "reason": "a domain-squatting class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Security practices where other mitigating controls exist (e.g., missing security headers)",
+      "class": "missing_security_header",
+      "reason": "the row names missing security headers among the mitigating-control practices"
+    },
+    {
+      "applies_to": null,
+      "quote": "Social engineering, phishing",
+      "class": "unmapped",
+      "reason": "a social-engineering exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Physical attacks",
+      "class": "unmapped",
+      "reason": "a physical-access exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Missing cookie flags",
+      "class": "unmapped",
+      "reason": "a cookie-flag class; the library has none; missing_security_header is response headers, not Set-Cookie flags"
+    },
+    {
+      "applies_to": null,
+      "quote": "CSRF with minimal impact (e.g., Login CSRF, Logout CSRF)",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Content spoofing",
+      "class": "unmapped",
+      "reason": "a content-spoofing class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Stack traces, path disclosure, directory listings",
+      "class": "unmapped",
+      "reason": "an information-disclosure class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "SSL/TLS controls where other mitigating controls exist",
+      "class": "unmapped",
+      "reason": "a TLS-configuration class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Banner grabbing",
+      "class": "unmapped",
+      "reason": "a fingerprinting class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "CSV injection",
+      "class": "unmapped",
+      "reason": "a CSV-injection class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reflected file download",
+      "class": "unmapped",
+      "reason": "a reflected-file-download class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports on outdated browsers",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports on outdated version/builds of in-scope Mobile Apps",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports on devices running outdated software",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "DoS/DDoS",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Host header injection without a demonstrable impact",
+      "class": "unmapped",
+      "reason": "a host-header class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Scanner outputs",
+      "class": "unmapped",
+      "reason": "a validation exclusion, applied by the validation stage rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerabilities in third-party products, services, or assets",
+      "class": "unmapped",
+      "reason": "an asset-ownership line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "User enumeration",
+      "class": "unmapped",
+      "reason": "an enumeration or lockout class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Password complexity",
+      "class": "unmapped",
+      "reason": "an account-policy class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "HTTP TRACE method",
+      "class": "unmapped",
+      "reason": "an HTTP-method line; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Open redirect (Unless chained to show an impact)",
+      "class": "open_redirect",
+      "reason": "the row rejects the class itself unless chained; a chain needs a run override"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports from automated tools or scans",
+      "class": "unmapped",
+      "reason": "a validation exclusion, applied by the validation stage rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Missing rate limits, unless it can lead to account takeover",
+      "class": "unmapped",
+      "reason": "a rate-limit class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerabilities affecting subdomains that resolve to third‑party or externally hosted services (e.g., billing.vimeo.com, help.vimeo.com).",
+      "class": "unmapped",
+      "reason": "an asset-scope line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Missing cookie flags on non-sensitive cookies",
+      "class": "unmapped",
+      "reason": "a cookie-flag class; the library has none; missing_security_header is response headers, not Set-Cookie flags"
+    },
+    {
+      "applies_to": null,
+      "quote": "Logout CSRF attacks (unless chained to show an impactful exploit)",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports of insecure SSL/TLS ciphers (unless you have a working proof of concept -- and not just a report from a scanner)",
+      "class": "unmapped",
+      "reason": "a TLS-configuration class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports of insecure crossdomain.xml configuration (again, unless you have a working proof of concept and not just a report from a scanner)",
+      "class": "unmapped",
+      "reason": "a legacy-policy-file class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports of window.opener redirects",
+      "class": "unmapped",
+      "reason": "a tabnabbing class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Open SMTP redirects (just because it looks like you can use our servers doesn't mean it's true-- unless you have a PoC)",
+      "class": "unmapped",
+      "reason": "a mail-relay class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Email-related attacks including spoofing or any issues related to SPF, DKIM or DMARC",
+      "class": "unmapped",
+      "reason": "an email-authentication class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Clickjacking on static websites",
+      "class": "unmapped",
+      "reason": "a clickjacking class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Content spoofing/text injection",
+      "class": "unmapped",
+      "reason": "a content-spoofing class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Use of a known vulnerable library (without evidence of exploitability)",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerabilities affecting users of outdated browsers or platforms",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Social engineering and Man-in-the-Middle attacks",
+      "class": "unmapped",
+      "reason": "a social-engineering exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Missing HTTP security headers (unless you deliver a proof of concept that leverages their absence)",
+      "class": "missing_security_header",
+      "reason": "the row rejects missing security headers unless a PoC uses the absence"
+    },
+    {
+      "applies_to": null,
+      "quote": "Denial of service attacks, do not perform them.",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "3rd party sites used by Vimeo.",
+      "class": "unmapped",
+      "reason": "an asset-ownership line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Subdomain takeovers where someone has signed up for an account, forwarded to an external site that doesn't exist/can be compromised",
+      "class": "subdomain_takeover",
+      "reason": "the row describes the class itself: a name pointed at an external service nobody controls"
+    },
+    {
+      "applies_to": null,
+      "quote": "RCE on sites that link or are redirected from Vimeo.",
+      "class": "unmapped",
+      "reason": "an asset-ownership line, handled by the scope check"
+    },
+    {
+      "applies_to": null,
+      "quote": "Exploits that require the attacker to have access to the user’s device or external account (phone, laptop, email, 2FA token, etc)",
+      "class": "unmapped",
+      "reason": "a physical-access exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Issues where the user’s device or account (phone, laptop, email, etc) has been rooted, malwared, bot'd, etc.",
+      "class": "unmapped",
+      "reason": "a client-integrity class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Google Maps API key exposure, unless it is allowing you to interact with any other google services.",
+      "class": "unmapped",
+      "reason": "a third-party-credential class; hardcoded_secret is the program's own secret"
+    },
+    {
+      "applies_to": null,
+      "quote": "Stack traces or path disclosures (without sensitive data).",
+      "class": "unmapped",
+      "reason": "an information-disclosure class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Banner and Version grabbing.",
+      "class": "unmapped",
+      "reason": "a fingerprinting class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "CSV injection and Host header Injection ( without any server side impact ).",
+      "class": "unmapped",
+      "reason": "a CSV-injection class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Broken link hijacking on customer's VHX subdomains.( for eg: `customername.vhx.tv`).",
+      "class": "unmapped",
+      "reason": "a broken-link class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Login spoofing with @vimeo.com or @vhx.tv.",
+      "class": "unmapped",
+      "reason": "a content-spoofing class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Autologin token reuse.",
+      "class": "unmapped",
+      "reason": "a session-state class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Public 0-day/1-day vulnerabilities known to team within 15 days of the disclosure.",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "IDOR on UUID (or randomly generated alphanumeric IDs with a length of 16+ characters), unless there is a proven method to retrieve Vimeo asset UUIDs or random generated id's.",
+      "class": "unmapped",
+      "reason": "a narrower exclusion than the class: only unguessable-id IDOR is out"
+    },
+    {
+      "applies_to": null,
+      "quote": "Fake card or BIN-based payment bypass.",
+      "class": "unmapped",
+      "reason": "a business-logic class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Pre-account signup and account lockout.",
+      "class": "unmapped",
+      "reason": "an enumeration or lockout class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Credential leaks from personal/external sources.( unless there is an exposure of @vimeo.com and @vhx.tv)",
+      "class": "unmapped",
+      "reason": "a third-party-credential class; hardcoded_secret is the program's own secret"
+    },
+    {
+      "applies_to": null,
+      "quote": "Username and userid exposure (  private mode )",
+      "class": "unmapped",
+      "reason": "an information-disclosure class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "No Lockout on Login/Forget Password bruteforce.",
+      "class": "unmapped",
+      "reason": "an enumeration or lockout class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Hyperlink injection on emails",
+      "class": "unmapped",
+      "reason": "a content-spoofing class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Existing sessions not being invalidated when 2FA is enabled",
+      "class": "unmapped",
+      "reason": "a session-state class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Enabling 2FA without verifying email address to prevent someone from signing up",
+      "class": "unmapped",
+      "reason": "an account-policy class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Not being asked for your password again before changing your password, email address or two-factor settings, switching to or from Google sign-in, or authorizing an app. These changes already require a signed-in session. Getting around a password confirmation we do ask for (for example, in HEY's security settings) is in scope.",
+      "class": "unmapped",
+      "reason": "a session-state class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Rate limiting",
+      "class": "unmapped",
+      "reason": "a rate-limit class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Best practices concerns (we require evidence of a security vulnerability)",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Vulnerabilities only affecting users of outdated or unpatched browsers and platforms",
+      "class": "unmapped",
+      "reason": "an out-of-date-client or library class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Race conditions that don't compromise the security of any user or Basecamp. This includes race conditions that lead to bypassing the limits of your current plan",
+      "class": "unmapped",
+      "reason": "a race-condition class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports about theoretical damage without a real risk",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "The output of automated scanners without explanation",
+      "class": "unmapped",
+      "reason": "a validation exclusion, applied by the validation stage rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "CSRF with no security implications (like Login/logout/unauthenticated CSRF)",
+      "class": "unmapped",
+      "reason": "a CSRF class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Broken links",
+      "class": "unmapped",
+      "reason": "a broken-link class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Missing cookie flags on non-security sensitive cookies",
+      "class": "unmapped",
+      "reason": "a cookie-flag class; the library has none; missing_security_header is response headers, not Set-Cookie flags"
+    },
+    {
+      "applies_to": null,
+      "quote": "Attacks requiring physical or console access to a user's device",
+      "class": "unmapped",
+      "reason": "a physical-access exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Any issue in a mobile application that can only be exploited on a rooted or jailbroken device, that depends on debug access being enabled, or that depends on a vulnerability in the operating system",
+      "class": "unmapped",
+      "reason": "a client-integrity class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Hardcoded keys, tokens, or debug endpoints extracted from mobile app binaries (APK/IPA) that enable developer tools or internal features, unless chained with a demonstrated cross-user impact that does not require physical device access",
+      "class": "unmapped",
+      "reason": "a narrower exclusion than the class: only keys lifted from a mobile build are out"
+    },
+    {
+      "applies_to": null,
+      "quote": "Missing security headers not related to a security vulnerability",
+      "class": "missing_security_header",
+      "reason": "the row names missing security headers"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports of insecure SSL/TLS ciphers unless you have a working proof of concept",
+      "class": "unmapped",
+      "reason": "a TLS-configuration class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Banner grabbing issues to figure out the stack we use or software version disclosure",
+      "class": "unmapped",
+      "reason": "a fingerprinting class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Open ports without a vulnerability",
+      "class": "unmapped",
+      "reason": "a port-exposure class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Password and account recovery policies, such as reset link expiration or password complexity",
+      "class": "unmapped",
+      "reason": "an account-policy class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reports of spam",
+      "class": "unmapped",
+      "reason": "a report-quality exclusion; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "Username/email address enumeration",
+      "class": "unmapped",
+      "reason": "an enumeration or lockout class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Presence of autocomplete attribute on web forms",
+      "class": "unmapped",
+      "reason": "a client-feature line; no class describes it"
+    },
+    {
+      "applies_to": null,
+      "quote": "DNSSEC and DANE",
+      "class": "unmapped",
+      "reason": "a DNS-integrity class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "HSTS or CSP headers",
+      "class": "missing_security_header",
+      "reason": "the row names HSTS and CSP headers outright"
+    },
+    {
+      "applies_to": null,
+      "quote": "Host header injection unless you can show how a third party can exploit it",
+      "class": "unmapped",
+      "reason": "a host-header class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Reflected File Download (RFD)",
+      "class": "unmapped",
+      "reason": "a reflected-file-download class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "EXIF information not stripped from uploaded images",
+      "class": "unmapped",
+      "reason": "a metadata class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "DoS targeting other users on the same account, e.g. using malformed inputs or crafted file uploads",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "DoS vulnerabilities based on submitting a large payload in an input field and triggering a 500 error",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "DoS vulnerabilities based on unlimited password length (hint: the password length is not unlimited)",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "DoS vulnerabilities based on lack of pagination or lots of user content slowing response times",
+      "class": "unmapped",
+      "reason": "a denial-of-service class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Using product features like invitation/signup/forgot-password to deliver messages to any email address",
+      "class": "unmapped",
+      "reason": "a mail-delivery class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Unrestricted file upload without a clear attack scenario or PoC",
+      "class": "unmapped",
+      "reason": "a file-upload class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "JavaScript code executed from a PDF within the browser's PDF viewer, where the attack surface is locked down (for example, [JavaScript support in PDF in Chrome's PDF viewer is an intentional feature](https://bugs.chromium.org/p/chromium/issues/detail?id=511295), so so long as it can't be used to mount an attack)",
+      "class": "unmapped",
+      "reason": "a PDF-viewer class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Clickjacking / UI redress (overlay or framing tricks)",
+      "class": "unmapped",
+      "reason": "a clickjacking class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Signed download URLs for stored files continuing to work after access is revoked, after content is unpublished, or after a record is trashed. This covers Active Storage blob URLs and `sgid` attachment references. Such a reference is unguessable and can only be obtained by someone who could already view the object, and the file behind it never changes: replacing a file produces a new reference, so an old URL cannot return anything its holder was not already entitled to read. Losing access stops you seeing anything new, it does not retract a copy of something you could already download. What *is* in scope is any path that hands you a signed reference for an object you never had access to in the first place.",
+      "class": "unmapped",
+      "reason": "an access-revocation class; the library has none"
+    },
+    {
+      "applies_to": null,
+      "quote": "Attempting access to other customers' accounts or accessing other customers' accounts and data unless it's completely unintentional and accidental.",
+      "class": "unmapped",
+      "reason": "a conduct rule, applied by the conduct checks rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Denial of service: disrupting other customers' access to their own accounts.",
+      "class": "unmapped",
+      "reason": "a conduct rule, applied by the conduct checks rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Social engineering of any kind against other customers our staff, including spearphishing attempts or contacting our support team.",
+      "class": "unmapped",
+      "reason": "a conduct rule, applied by the conduct checks rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Overwhelming our support team with messages. Don't fuzz Contact Support forms.",
+      "class": "unmapped",
+      "reason": "a conduct rule, applied by the conduct checks rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Physical intrusion.",
+      "class": "unmapped",
+      "reason": "a conduct rule, applied by the conduct checks rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Automated scanning, mail bombing, spam, brute-forcing or automated attacks with programs like Burp Intruder.",
+      "class": "unmapped",
+      "reason": "an act prohibition, applied by the automation policy rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Leaking, manipulating, or destroying any user data.",
+      "class": "unmapped",
+      "reason": "a conduct rule, applied by the conduct checks rather than a class"
+    },
+    {
+      "applies_to": null,
+      "quote": "Lack of security headers unless exploitable",
+      "class": "missing_security_header",
+      "reason": "the row rejects the class unless it is exploitable"
+    },
+    {
+      "applies_to": null,
+      "quote": "Missing security headers",
+      "class": "missing_security_header",
+      "reason": "the row rejects the class outright"
+    },
+    {
+      "applies_to": null,
+      "quote": "Only test against accounts you have created.",
+      "class": "unmapped",
+      "reason": "a conduct rule, applied by the conduct checks rather than a class"
     }
   ]
 }

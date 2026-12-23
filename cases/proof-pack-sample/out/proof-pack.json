@@ -147,9 +147,9 @@
   ]
  },
  "coverage": {
-  "library_classes": 12,
-  "mapped": 10,
-  "needs_variant": 7,
+  "library_classes": 16,
+  "mapped": 14,
+  "needs_variant": 9,
   "unmapped": [
    {
     "class": "android_insecure_build",
@@ -178,7 +178,7 @@
   },
   "read_at": "2026-12-22",
   "refusal_code": "vrt_class_unmapped",
-  "sentence": "10 of the library's 12 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 7 of those need a variant chosen before a priority exists. 2 are refused: `android_insecure_build`, `android_dangerous_permission`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22."
+  "sentence": "14 of the library's 16 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 9 of those need a variant chosen before a priority exists. 2 are refused: `android_insecure_build`, `android_dangerous_permission`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22."
  },
  "findings": [
   {
@@ -688,7 +688,7 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.002739819999987958
+    "seconds": 0.002079308000020319
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
@@ -697,11 +697,11 @@
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.2501435499998479
+    "seconds": 0.3165050849999034
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.2651656499999717
+    "seconds": 0.3300287780000417
    },
    {
     "phase": "human review",
@@ -714,7 +714,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 12.158049019999808
+  "total_seconds": 12.288613170999966
  },
  "gaps": [
   {
