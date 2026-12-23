@@ -130,6 +130,14 @@ GENERIC_COLUMNS = ("id", "_id", "rowid", "_rowid_", "uuid", "name", "type",
 # cap is visible to a reader rather than being the shape of the result.
 MAX_DECLARED = 8
 
+# The most screen bytes one run will keep. A capture of the sample's screen is
+# about 540 KB, so this is roughly seven screens: enough for a handful of declared
+# links, and a bound rather than an open tap. It is applied where the record is
+# written, not where the files are copied to the repository, because a record that
+# names a screen nobody kept is a dangling reference and the point of the budget is
+# to stop that happening rather than to trim it afterwards.
+SCREEN_BUDGET_BYTES = 4 * 1024 * 1024
+
 # A declared link the run did not send, with the reason beside it. It never comes
 # from the harness - the harness only answers for intents it was given - and it is
 # deliberately not in REACHABLE, so a link nobody could send cannot read as a pass.
@@ -1513,6 +1521,10 @@ def probe_device(device, args, out_dir):
     if declared is not None:
         by_name = dict((component["name"], component) for component in components)
         records = []
+        # One allowance for the whole run, shared by every declared link, so a
+        # manifest with many links cannot multiply the screens a single run adds
+        # to the record and, through it, to the repository.
+        screen_budget = [0]
         for index, link in enumerate(declared["links"]):
             target_component = by_name.get(link["component"])
             if target_component is None:
@@ -1531,7 +1543,8 @@ def probe_device(device, args, out_dir):
                 link_intent["marker"] = link_marker
             link_record = probe_once(device, args, target_component, link_intent,
                                      link_marker, network, out_dir=out_dir,
-                                     label="declared-%02d" % index, screenshots=True)
+                                     label="declared-%02d" % index, screenshots=True,
+                                     screen_budget=screen_budget)
             link_record["declared"] = {
                 "filter": link["filter"], "action": link["action"],
                 "data": link["data"], "categories": link["categories"],
@@ -1556,7 +1569,7 @@ def probe_device(device, args, out_dir):
     return record, 0
 
 
-def capture_screen(device, out_dir, label, at):
+def capture_screen(device, out_dir, label, at, budget=None):
     """One screen, taken and recorded - or recorded as not taken.
 
     `device.screenshot` answers whether it wrote bytes, and that answer is the
@@ -1564,7 +1577,15 @@ def capture_screen(device, out_dir, label, at):
     failed, wrote nothing, or raised is an entry with `captured: false` and the
     reason: a record with no screenshot entry would be a record nobody can tell
     from one where the screen was not asked for.
+
+    `budget` is one run's allowance in bytes, a one-item list so every capture in
+    the run shares it. A capture taken after the allowance is spent is recorded as
+    not taken, with the budget named, and no file is written - so the cap can never
+    leave a record pointing at a screen that was not kept.
     """
+    if budget is not None and budget[0] >= SCREEN_BUDGET_BYTES:
+        return {"at": at, "captured": False,
+                "reason": "the run's screen budget of %d bytes is spent" % SCREEN_BUDGET_BYTES}
     directory = os.path.join(out_dir, "evidence", "screens")
     os.makedirs(directory, exist_ok=True)
     path = os.path.join(directory, "%s-%s.png" % (_safe(label), at))
@@ -1575,12 +1596,15 @@ def capture_screen(device, out_dir, label, at):
                 "reason": "the capture raised %s: %s" % (type(exc).__name__, exc)}
     if not captured or not os.path.isfile(path) or os.path.getsize(path) == 0:
         return {"at": at, "captured": False, "reason": "screencap wrote no bytes"}
+    size = os.path.getsize(path)
+    if budget is not None:
+        budget[0] += size
     return {"at": at, "captured": True, "path": os.path.relpath(path, out_dir),
-            "bytes": os.path.getsize(path)}
+            "bytes": size}
 
 
 def probe_once(device, args, component, intent, marker, network, out_dir=None,
-               label=None, screenshots=False):
+               label=None, screenshots=False, screen_budget=None):
     """One intent, sent and observed, with everything the device will say about it.
 
     The record is the shape the probe has always written, so the declared links
@@ -1601,7 +1625,7 @@ def probe_once(device, args, component, intent, marker, network, out_dir=None,
     response = send_intent(device, args.harness_package, intent, args.target)
     screens = []
     if screenshots:
-        screens.append(capture_screen(device, out_dir, label, "01-after-send"))
+        screens.append(capture_screen(device, out_dir, label, "01-after-send", screen_budget))
     logtext = device.logcat()
     pids = [pid for pid in device.pidof(args.target).split() if pid]
     dump = flatten_views(shell_views(device, marker)) if marker else ""
@@ -1619,7 +1643,7 @@ def probe_once(device, args, component, intent, marker, network, out_dir=None,
     time.sleep(2)
     after_late = device.observe(args.target)
     if screenshots:
-        screens.append(capture_screen(device, out_dir, label, "02-after-2s"))
+        screens.append(capture_screen(device, out_dir, label, "02-after-2s", screen_budget))
     outcome, detail = classify(response)
     crashed = bool(after.get("crash_lines")) or (before["alive"] and not after["alive"])
     record = {

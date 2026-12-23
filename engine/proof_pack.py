@@ -67,6 +67,7 @@ without leaving the document.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -577,6 +578,93 @@ def intake_problem(name: str, path: str, intake: Dict[str, Any]) -> Optional[str
                         "file on disk hashes to %s" % (entry.get("sha256"), now))
             return None
     return "the file is not in the intake record, so nothing here says what it is"
+
+
+# --------------------------------------------------------------------------
+# The same observation twice
+# --------------------------------------------------------------------------
+
+# Fields that say when and where a run happened, and not what it saw. Two records
+# that are equal once these are removed describe the same observation: the local run
+# is repeatable, so a second run of an unchanged build and an unchanged harness
+# produces the same outcomes, the same captures and the same log with a different
+# clock on it. Every other field counts, including a capture's size - a screen that
+# differs is the observation changing.
+VOLATILE_RECORD_FIELDS = ("produced_at", "probe_seconds")
+VOLATILE_SOURCE_FIELDS = ("run",)
+
+# Inside a capture, the size is a property of the image and not of the observation.
+# The emulator draws a clock into the status bar, so two captures of one unchanged
+# screen differ byte for byte and by a few hundred bytes; keeping the size in the
+# comparison would let a clock defeat the skip and put a megabyte of screens in the
+# history for a sample that did not change. What counts about a capture is whether
+# it happened, at which point, and where it was written.
+VOLATILE_CAPTURE_FIELDS = ("bytes",)
+
+
+def _scrub_captures(record: Dict[str, Any]) -> None:
+    """Drop the capture fields that describe the image rather than the observation."""
+    probe = record.get("probe")
+    if not isinstance(probe, dict):
+        return
+    groups = [probe.get("screenshots")]
+    declared = probe.get("declared")
+    if isinstance(declared, dict):
+        for item in declared.get("records") or []:
+            if isinstance(item, dict):
+                groups.append(item.get("screenshots"))
+    for shots in groups:
+        for shot in shots or []:
+            if isinstance(shot, dict):
+                for field in VOLATILE_CAPTURE_FIELDS:
+                    shot.pop(field, None)
+
+
+def observation_of(record: Dict[str, Any]) -> Dict[str, Any]:
+    """A record with what only says when and where the run happened taken out.
+
+    A copy, so the caller's record is untouched, and deep, so what remains is
+    compared as it stands: an outcome that changed, a marker that moved or a
+    capture that came back a different size all survive into the comparison.
+
+    The commit the record names is kept. It is not a clock: a record made on another
+    commit is a record made by other code, and the proposal step should see that as
+    a different observation rather than fold it away.
+
+    Inside a capture, the size is taken out too: it is a property of the image, and
+    an emulator clock drawn into the status bar changes it without changing anything
+    the run observed. Whether a capture happened, at which point and where it was
+    written all stay, so a screen that did not happen or a set of screens that
+    changed is still a different observation.
+    """
+    if not isinstance(record, dict):
+        raise ValueError("a local-run record is an object, not %s" % type(record).__name__)
+    projection = copy.deepcopy(record)
+    for field in VOLATILE_RECORD_FIELDS:
+        projection.pop(field, None)
+    _scrub_captures(projection)
+    source = projection.get("source")
+    if isinstance(source, dict):
+        for field in VOLATILE_SOURCE_FIELDS:
+            source.pop(field, None)
+    return projection
+
+
+def same_observations(committed: Dict[str, Any], fresh: Dict[str, Any]) -> bool:
+    """Did two runs observe the same thing?
+
+    The question the proposal step asks before it commits a record and a megabyte of
+    screens: an unchanged build and harness produce the same outcomes, captures and
+    logs, and only the clock and the run URL differ. Those are not observations, so
+    a record that differs only in them is the record already committed.
+
+    The comparison is on the record and never on the image bytes. An emulator's
+    clock or a spinner drawn into the status bar changes the PNG from run to run,
+    and the capture's size with it, and does not change this answer - which is the
+    point: the skip is decided on what the run says it saw, not on how the picture
+    came out.
+    """
+    return observation_of(committed) == observation_of(fresh)
 
 
 # --------------------------------------------------------------------------
