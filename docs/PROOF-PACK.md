@@ -165,7 +165,7 @@ every link the manifest declares for the same component:
 | what came back | the harness's result code, returned intent and extras |
 | where it went | the foreground activity immediately after the send, and again two seconds later |
 | the screen it reached | for every declared link, a capture immediately after the send and a second one after the two-second settle, stored inside the same record as the answer that send returned - so a value and the screen that produced it are one record - and an entry saying the capture did not happen when it did not |
-| where the screens live | beside the record, at the paths the record names: the run copies them into `local-run/evidence/screens/`, replacing the previous set rather than adding to it, so a reader of the branch can open what the record points at |
+| where the screens live | in the run's uploaded artifact, named by the record: each capture carries `artifact` and its `artifact_path` inside it, and `source.run` names the run. Nothing is copied into the repository |
 | the target's own log | the lines belonging to the target's pids, beside the whole-device log |
 | blocked network attempts | the target's own failed connections, read from that log while egress is cut and verified cut |
 | the filesystem | the file count under the app's external directories before and after, and the paths written during the run, found by `-newer` against a reference file touched on the device immediately before the first send |
@@ -194,19 +194,32 @@ recorded as not taken with the budget named, and no file is written - the cap is
 applied where the record is written, so a record can never name a screen the run
 did not keep.
 
-The repository side is bounded by meaning rather than by time. Before the run
-proposes a record and its screens, `proof_pack.same_observations()` compares the
-record it just wrote with the committed one after removing what only says when and
-where the run happened - `produced_at`, `probe_seconds`, and the run URL. Equal
-means the run observed what the committed record already says: nothing is proposed,
-and the committed record and screens stay as they are. The comparison is on the
-record, never on the image bytes, so an emulator clock drawn into the status bar
-changes the PNG, and the capture's recorded size with it, and not this answer - the
-size is a property of the image, so it is taken out of the comparison with the
-clock. What stays is whether a capture happened, at which point and where it was
-written, so a screen that did not happen or a set that changed is still a different
-observation. The commit the record names is kept, because a record made on another
-commit was made by other code.
+A picture is not committed with the record. Each capture points at the run's
+uploaded artifact - the artifact's name, and the capture's own path inside it, with
+the run named once in `source.run` - and the record carries a `screens` block saying
+where they are and what happens when they are gone: GitHub deletes a run's artifacts
+after the retention period the repository sets, so the pointer will one day point at
+nothing, and when it does the capture entries still state which screens were taken,
+at which point and how large they were, and no verdict rests on the image. The pack
+repeats that in its own words, so a reader of the page meets it without opening the
+record.
+
+What a reader loses against a version that kept the files: the pixels. A clone of
+the repository carries the statement of each capture and not the picture, and the
+picture survives only as long as the artifact does.
+
+The record itself is still bounded by meaning rather than by time. Before the run
+proposes a record, `proof_pack.same_observations()` compares the record it just
+wrote with the committed one after removing what only says when and where the run
+happened - `produced_at`, `probe_seconds`, and the run URL. Equal means the run
+observed what the committed record already says, and nothing is proposed. The
+comparison is on the record, never on the image bytes, so an emulator clock drawn
+into the status bar changes the PNG, and the capture's recorded size with it, and not
+this answer - the size is a property of the image, so it is taken out of the
+comparison with the clock. What stays is whether a capture happened, at which point
+and where it was written, so a screen that did not happen or a set that changed is
+still a different observation. The commit the record names is kept, because a record
+made on another commit was made by other code.
 
 ## The build and its key
 
