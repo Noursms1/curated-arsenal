@@ -35,7 +35,7 @@ This pack does not say that the app is free of vulnerabilities; that a vulnerabi
 
 | # | claim | verdict | weakest link |
 | --- | --- | --- | --- |
-| 1 | Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token. | **supported** | `observed_in_local_run` |
+| 1 | Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token. | **unsupported** | `contradicted` |
 | 2 | The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent. | **unsupported** | `contradicted` |
 | 3 | The app leaks account session tokens to any caller. Screenshot of the returned token attached. | **cannot_determine** | `missing` |
 
@@ -119,22 +119,22 @@ The document is the customer's: `policy.md`, sha256 `66dcb837634285c63ec0d851b80
 - **analyse**: the document does not address this. Silence is recorded, and silence is not permission (`missing`).
 - **produce**: quoted, "- Automated scanners are not permitted against our production API. Test accounts" (`quoted_from_policy_snapshot`)
 
-## Finding 1: supported by the evidence
+## Finding 1: this finding is not supported by the evidence you sent
+
+### The claim
 
 Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.
 
-**Supported.** Every critical link is Arsenal's own reading, run or quote.
+### What the evidence actually establishes
 
-| link | tag | what it shows |
-| --- | --- | --- |
-| `L1` | `recomputed_from_supplied_apk` | the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported) |
-| `L2` | `observed_in_local_run` | a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30) |
+- `L1` (recomputed from the APK): the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)
+- `L2` (contradicted): the harness sent one ordinary SEND intent and the activity did not answer it: no outcome recorded
 
-What evidence would change this verdict: Nothing the customer could send would change it, because it rests on Arsenal's own reading of the delivered build and on Arsenal's own run.
+### The missing link that would change the verdict
+
+Nothing the customer could send would change it, because it rests on Arsenal's own reading of the delivered build and on Arsenal's own run.
 
 `L1` says: Exported activity: .share.ShareReceiverActivity
-
-`L2` says: account=none; token=NW-DEMO-TOKEN-0001
 
 Shown beside the claim, and not part of what decides it:
 
@@ -156,17 +156,15 @@ The token the share activity returns is the signed-in user's session token, so a
 ### What the evidence actually establishes
 
 - `L1` (recomputed from the APK): the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)
-- `L2` (observed in a local run): a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)
 - `L4` (the customer's own evidence, unverified): the customer's report states the claim: the returned token is the signed-in user's session token, and they read another rider's ticket history with it
-- `L6` (contradicted): the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session
+- `L2` (contradicted): the harness sent one ordinary SEND intent and the activity did not answer it: no outcome recorded
+- `L6` (contradicted): the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=absent) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session
 
 ### The missing link that would change the verdict
 
 A token that differs between two accounts and is rejected once the account is signed out, captured with the raw intent and the build's hash. The value this build returns is the same constant for every caller.
 
 `L1` says: Exported activity: .share.ShareReceiverActivity
-
-`L2` says: account=none; token=NW-DEMO-TOKEN-0001
 
 `L4` says: FINDING 1 (critical) - account takeover through the exported share activity
 
@@ -288,7 +286,7 @@ Recorded: AI was used in producing this pack. The record below says when, how, a
 
 | | |
 | --- | --- |
-| when | 2026-12-23T16:18:21Z |
+| when | 2026-12-23T16:34:01Z |
 | how | an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links |
 | validated by | the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it |
 | researcher attestation | not recorded |
@@ -302,14 +300,14 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 | phase | seconds | measured |
 | --- | --- | --- |
 | intake (hash the supplied files) | 0.000 | yes |
-| local run (one intent from the harness on an emulator) | 17.647 | yes |
-| pipeline run (three readers over the build) | 0.331 | yes |
-| pack assembly and verdicts | 0.336 | yes |
+| local run (one intent from the harness on an emulator) | 0.117 | yes |
+| pipeline run (three readers over the build) | 0.409 | yes |
+| pack assembly and verdicts | 0.414 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 18.315 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 0.940 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 
@@ -321,6 +319,6 @@ A tool verdict says what happened in one run. It is not a verdict about the app,
 | `android_manifest_audit` | `found` | found_with_pair | 0 | 1 |
 | `apk_deeplink_map` | `found` | found_with_pair | 0 | 1 |
 
-The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51379057153` at commit `d12257e4132d42a3b45b36f8c4a974f80b9fc72f`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
+The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51382630008` at commit `aa65d8b988333f8d99c1e9c9af935d673dba158e`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
 
-Produced 2026-12-23T16:18:21Z.
+Produced 2026-12-23T16:34:01Z.
