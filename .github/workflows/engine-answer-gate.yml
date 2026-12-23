@@ -1,0 +1,46 @@
+name: Engine answer gate
+
+# Nour's rule, 2026-12-23: a pull request that changes the run path or a
+# data-file consumer does not merge until a skill record with
+# `answered_by: engine` exists for the question it answers. This workflow is
+# that rule as a check. It runs on the pull request's own body, so editing the
+# body re-runs it, and it fails closed: no body, no question, no record, no
+# reason - each of those is a failure with a sentence saying what is missing.
+#
+# It is deliberately its own workflow rather than a step in ci.yml: a rule that
+# blocks a merge has to be visible as its own check, and a red check named
+# "Engine answer gate" says what is wrong where a red test job does not.
+
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-answer-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  engine-answer:
+    name: an engine answer or a recorded waiver
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: The pull request names its question, and a record answers it
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -o pipefail
+          git fetch --quiet origin "${{ github.base_ref }}"
+          python3 scripts/engine_answer_gate.py \
+            --base "origin/${{ github.base_ref }}" \
+            --body-file <(printf '%s' "$PR_BODY")
