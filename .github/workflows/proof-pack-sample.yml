@@ -299,11 +299,17 @@ jobs:
           # annotation carrying the line and the command's own message.
           trap 'code=$?; echo "::error title=proposal step failed at line $LINENO (exit $code)::$BASH_COMMAND"' ERR
           set +e
-          python3 scripts/proof_pack_generated_changes.py | tee -a "$GITHUB_STEP_SUMMARY"
+          manifest="$RUNNER_TEMP/generated.json"
+          python3 scripts/proof_pack_generated_changes.py --manifest "$manifest" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" -eq 10 ]; then
             exit 0
+          fi
+          if [ "$rc" -eq 12 ]; then
+            echo "::error title=the generated set is incomplete::this run did not produce the record and the pack, so there is nothing to propose and a proposal built from it would be a wiped tree; the missing paths are above"
+            exit 1
           fi
           if [ "$rc" -ne 0 ]; then
             echo "::error title=generated file outside the allowed paths::this run changed files the job is not allowed to propose; the list is above"
@@ -342,19 +348,39 @@ jobs:
           # The commit is the proposal branch's tree with the generated paths taken
           # from this run's worktree. Building it on that tip is what makes the push
           # a fast-forward, so an open proposal is updated rather than force-pushed.
-          export GIT_INDEX_FILE="$RUNNER_TEMP/proposal.index"
-          git read-tree "$parent"
-          git add -- cases/proof-pack-sample/sample.apk cases/proof-pack-sample/signed.json \
-                     cases/proof-pack-sample/local-run/observation.json \
-                     cases/proof-pack-sample/out
-          tree=$(git write-tree)
-          if [ "$tree" = "$(git rev-parse "$parent^{tree}")" ]; then
-            echo "nothing to propose: the proposal branch already carries these files" \
-              | tee -a "$GITHUB_STEP_SUMMARY"
+          # The tree is the base tree, pinned by SHA, with only this run's generated
+          # files over it - not the parent's tree plus additions. That is what makes
+          # the three consequences of the rule true rather than hoped for: a file
+          # that used to be generated and is not generated now is absent from the
+          # overlay and the diff against the parent names its deletion; a file that
+          # exists in the base and stops being overlaid reverts to its base content
+          # instead of disappearing; and a manual edit made on the proposal branch
+          # does not survive the next run, because the branch's own tree is not its
+          # parent here. scripts/proof_pack_proposal_tree.py holds the rule and its
+          # tests; this step only hands it the three inputs.
+          base_tree=$(git rev-parse HEAD^{tree})
+          # The message says what this branch is, because the next run replaces its
+          # tree: an edit made here by hand is not carried forward, and a reader who
+          # does not know that will think the edit was lost by accident.
+          message=$(printf '%s\n\n%s\n%s\n%s\n' \
+            "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID" \
+            "This branch belongs to the device run. Its tree is the base tree at" \
+            "$base_tree with only that run's generated files over it, so a hand edit made" \
+            "on this branch does not survive the next run.")
+          set +e
+          commit=$(python3 scripts/proof_pack_proposal_tree.py \
+                     --base-tree "$base_tree" --parent "$parent" \
+                     --manifest "$manifest" --message "$message" \
+                     | tee -a "$GITHUB_STEP_SUMMARY")
+          tree_rc=$?
+          set -e
+          if [ "$tree_rc" -eq 10 ]; then
             exit 0
           fi
-          commit=$(git commit-tree "$tree" -p "$parent" \
-            -m "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID")
+          if [ "$tree_rc" -ne 0 ] || [ -z "$commit" ]; then
+            echo "::error title=the proposal tree could not be built::see the step output above"
+            exit 1
+          fi
           if ! push_error=$(git push origin "$commit:refs/heads/$branch" 2>&1); then
             echo "::error title=the proposal push was refused::$push_error"
             exit 1
