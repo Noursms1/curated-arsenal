@@ -82,9 +82,9 @@ def _install_guard(targets, program=None, handle=None):
             "refused: no program named, so no identification header could be built. Every request this script "
             "sends has to carry one; pass --program.")
     profile = program_profiles.get_profile(program)
-    if not profile:
+    if not profile and program_profiles.identification_record(program) is None:
         raise SystemExit("refused: no profile for program %r, so the run would carry no identification header" % program)
-    block = program_profiles.required_headers(profile, handle=handle)
+    block = program_profiles.required_headers(profile, handle=handle, program=program)
     if block["problems"]:
         raise SystemExit("refused: " + "; ".join(block["problems"]))
     program_headers.install(block["headers"])
