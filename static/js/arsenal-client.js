@@ -78,6 +78,20 @@
         };
     }
 
+    /* The two headers a scan needs so the server can read the program's own
+     * scope. One function, so a surface that sends them cannot name a
+     * different store or a different header than the rest of the page: the
+     * workbench scanners built their own headers once and sent none of these,
+     * and the server answered "no HackerOne credentials were sent" while the
+     * credential sat in the same tab. */
+    function hackeroneHeaders() {
+        const creds = hackeroneCredentials();
+        if (!creds.username || !creds.token) {
+            return {};
+        }
+        return { "X-HackerOne-Username": creds.username, "X-HackerOne-Token": creds.token };
+    }
+
     function setHackeroneCredentials(username, token) {
         if (username) {
             sessionStorage.setItem(H1_USER, username.trim());
@@ -299,11 +313,7 @@
         if (key) {
             headers["X-Arsenal-Key"] = key;
         }
-        const creds = hackeroneCredentials();
-        if (creds.username && creds.token) {
-            headers["X-HackerOne-Username"] = creds.username;
-            headers["X-HackerOne-Token"] = creds.token;
-        }
+        Object.assign(headers, hackeroneHeaders());
         /* Both pairs travel, and the body's program_source says which one the
          * request is for. The server refuses a program named as Intigriti when
          * no Intigriti token arrived, rather than falling back to HackerOne. */
@@ -574,11 +584,16 @@
             .replace(/"/g, "&quot;");
     }
 
-    function renderSettings(containerId) {
+    function renderSettings(containerId, options) {
         const container = document.getElementById(containerId);
         if (!container) {
             return;
         }
+        /* The attested switch is a real choice only where a scan can run with no
+         * program named: a selected program is strict, and the workbench scanners
+         * always name one. A panel that cannot honour the switch asks for it to be
+         * left out rather than showing a control that does nothing. */
+        const offerAttested = !options || options.attested !== false;
         container.innerHTML =
             '<div class="h1-settings">' +
             '<h3>Arsenal API key</h3>' +
@@ -621,8 +636,10 @@
             "Opening a program reads it.</p>" +
             '<div class="program-list" id="h1-program-list"></div>' +
             '<span id="h1-programs-status" class="h1-status"></span>' +
-            '<label class="h1-filter"><input type="checkbox" id="h1-allow-attested" /> ' +
-            "Allow a scan HackerOne did not verify, recorded as attested</label>" +
+            (offerAttested
+                ? '<label class="h1-filter"><input type="checkbox" id="h1-allow-attested" /> ' +
+                  "Allow a scan HackerOne did not verify, recorded as attested</label>"
+                : "") +
             '<div id="h1-program-detail"></div>' +
             "</div>" +
             '<h3>Intigriti</h3>' +
@@ -2583,6 +2600,7 @@
         hasKey: hasKey,
         clearKey: clearKey,
         hackeroneCredentials: hackeroneCredentials,
+        hackeroneHeaders: hackeroneHeaders,
         setHackeroneCredentials: setHackeroneCredentials,
         clearHackeroneCredentials: clearHackeroneCredentials,
         intigritiAttestation: intigritiAttestation,
