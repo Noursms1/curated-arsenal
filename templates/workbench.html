@@ -79,7 +79,7 @@
     <script src="/static/js/arsenal-client.js?v={{ static_version }}"></script>
     <script>
     document.addEventListener('DOMContentLoaded', function () {
-        arsenal.renderSettings('h1-settings');
+        arsenal.renderSettings('h1-settings', { attested: false });
 
         var search = document.getElementById('wb-search');
         var rows = Array.prototype.slice.call(document.querySelectorAll('.tool-row'));
@@ -99,9 +99,22 @@
             status.textContent = label + ': running...';
             out.hidden = true;
             var headers = { 'Content-Type': 'application/json', 'X-Arsenal-Key': sessionStorage.getItem('arsenalApiKey') || '' };
+            /* The HackerOne pair travels with the scan, built by arsenal-client
+             * from the one store the programs panel above writes to. This panel
+             * built its own headers once and sent neither, so a run under a
+             * program whose policy he had just read was refused as "no
+             * credentials were sent" while the credential was in the tab. */
+            Object.assign(headers, arsenal.hackeroneHeaders());
+            var body = { target: target, program: program };
+            if (program) {
+                /* A named program is checked strictly: the target has to match
+                 * that program's scope as the platform returns it, not a looser
+                 * path that could accept a declaration instead. */
+                body.scope_mode = 'program';
+            }
             try {
                 var response = await fetch(path, { method: 'POST', headers: headers,
-                    body: JSON.stringify({ target: target, program: program }) });
+                    body: JSON.stringify(body) });
                 var data = await response.json();
                 status.textContent = label + ': ' + response.status + ' ' +
                     ((data.error && data.error.message) || (data.result && data.result.status) || '');
