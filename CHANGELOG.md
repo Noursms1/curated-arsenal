@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-23
 
+### Every key declares what it may spend, and a null ceiling is gone
+`60ad132` - on `main` by merge from `feat/explicit-key-limits`.
+
+The free plan shipped `rate_limit_per_minute: null`. Null has no defined meaning:
+it read as "no limit" to a caller who was refused and as "the deployment default"
+to whoever wrote it, so a free key had no published ceiling at all - and ten a
+minute alone would still be fourteen thousand a day. Every plan now declares a
+per-minute rate, a daily quota for costly operations and a concurrency ceiling,
+a file that declares a null is refused when it is read, and the keys that were on
+the null plan are converted to an explicit number with the conversion written to
+an append-only event list: what changed, from what, to what, and why.
+
+The numbers, as chosen: free ten a minute, a hundred costly operations a day, one
+at a time; pro sixty, a thousand, three; team a hundred and twenty, five
+thousand, five. A costly operation is one that runs a tool or a scan; a sign-in
+check and a settings read spend none of the quota. The quota day is UTC. Over the
+concurrency ceiling the next invocation is refused rather than queued, and the
+slot is released on success, on failure, on timeout and by lease expiry.
+
+A 429 now names the latest moment the caller may come back - the window opening,
+the quota reset, or whichever is later - from one reading of the clock, so the
+time it names and the seconds it names cannot disagree. `/settings` shows the
+holder the number, what is left, when it resets and when the key expires; the
+admin view shows the same number from the same function.
+
 ### What was observed before `cfbe523` landed
 `cfbe523` - written after that commit was pushed, as its own commit, rather than
 back-dated into it.
@@ -44,6 +69,7 @@ hash. What stays is a deletion record naming when, who and what kind of object,
 and nothing else - not the person, the address, an object id or the key. `GET
 /api/admin/deletions` reads them, and every deletion writes the same line to the
 audit log: stderr, and `ARSENAL_ADMIN_LOG` when a deployment has a volume.
+
 
 ### The validation gate is merged as a rejection gate, and no finding has been validated yet
 `fb25357` - `CHANGELOG.md`, and the six commits it merges: `9ffe134`, `345f0a6`,

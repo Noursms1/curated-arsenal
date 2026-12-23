@@ -315,22 +315,25 @@ def test_path_argument_outside_the_sandbox_is_refused(client, auth):
     assert payload["error"]["code"] == "invalid_request"
 
 
-def test_rate_limit_returns_429_with_retry_after(client, auth, monkeypatch):
-    monkeypatch.setenv("ARSENAL_RATE_LIMIT_PER_MINUTE", "1")
+def test_rate_limit_returns_429_with_retry_after(client, auth):
+    """The ceiling is the plan's declared number, and the refusal names the retry.
+
+    It used to be ARSENAL_RATE_LIMIT_PER_MINUTE, because the free plan carried a null
+    that meant "whatever the deployment allows". A plan now declares its number and
+    that is what a caller is held to; the variable still governs routes with no plan
+    behind them, which `tests/test_invocation_limits.py` holds.
+    """
     from engine import security
 
     security.LIMITER.reset()
-    first = client.post(
-        "/api/run_tool/cidr_subnet_calculator", json={"args": ["10.0.0.0/8"]}, headers=auth
-    )
-    assert first.status_code == 200
-    second = client.post(
-        "/api/run_tool/cidr_subnet_calculator", json={"args": ["10.0.0.0/8"]}, headers=auth
-    )
-    assert second.status_code == 429
-    assert second.headers["Retry-After"]
-    payload = assert_envelope(second, "denied")
+    for _ in range(10):
+        assert client.get("/api/whoami", headers=auth).status_code == 200
+    refused = client.get("/api/whoami", headers=auth)
+    assert refused.status_code == 429
+    assert refused.headers["Retry-After"]
+    payload = assert_envelope(refused, "denied")
     assert payload["error"]["code"] == "rate_limited"
+    assert payload["error"]["detail"]["limit_per_minute"] == 10
 
 
 # ---------------------------------------------------------------- health

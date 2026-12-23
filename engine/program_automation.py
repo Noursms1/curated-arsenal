@@ -19,6 +19,8 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Dict, Optional
 
+from . import access
+
 PERMITTED = "permitted"
 FORBIDDEN = "forbidden"
 NOT_STATED = "not_stated"
@@ -135,6 +137,20 @@ def recall(store: Any, handle: str) -> Optional[Dict[str, Any]]:
     if entry.get("badge") not in BADGES:
         return None
     return entry
+
+
+def store_from_env():
+    """The badge cache, under a key of its own.
+
+    It used to share the access layer's document, which meant a badge written into
+    a store that held no access state yet created a document with no version and no
+    callers - and the access layer then read it as its own. A cache must not be able
+    to write into the document that decides who may run anything.
+    """
+    base = access.state_store_from_env()
+    if getattr(base, "kind", "") == "redis":
+        return access.RedisRestStateStore(base.url, base.token, "%s:automation" % base.prefix)
+    return access.FileStateStore(base.path + ".automation.json")
 
 
 def remember(store: Any, handle: str, badge_state: str, policy_sha256: Optional[str],

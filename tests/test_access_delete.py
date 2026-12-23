@@ -198,12 +198,29 @@ def test_a_deletion_leaves_a_record_with_no_personal_data_in_it(access_client, a
                      request["id"], caller["id"], caller["label"]):
         assert personal not in kept
 
-    # The state document itself no longer holds the request or the caller.
+    # The state document itself no longer holds the request or the caller: no
+    # address, no name, no use case, and no request record.
     document = json.dumps(access.store.load_doc())
     assert "ada@example.test" not in document
     assert "Ada Lovelace" not in document
     assert request["id"] not in document
-    assert caller["id"] not in document
+    assert '"requests": []' in document
+
+    # The caller's id does still appear, and deliberately: the event list is
+    # append-only, so the approval that created the caller keeps the id it recorded
+    # at the time, and a deletion does not rewrite history. What a deletion must not
+    # do is add a new reference to the person, so the assertion is scoped to the
+    # deletion's own records - the tombstone and the event it wrote.
+    tombstones = json.dumps(access.store.load_doc()["deletions"])
+    assert caller["id"] not in tombstones
+    assert caller["label"] not in tombstones
+    deleted_events = [event for event in access.store.load_doc()["events"]
+                      if event["action"] == "deleted"]
+    assert len(deleted_events) == 2
+    for event in deleted_events:
+        assert event["caller"] is None and event["caller_id"] is None
+        assert caller["id"] not in json.dumps(event)
+        assert caller["label"] not in json.dumps(event)
 
     # And the audit log has one line per deletion, with the same three facts.
     audit = _audit_lines(capsys)

@@ -109,9 +109,15 @@ def test_a_plan_change_is_a_field_and_takes_effect(access):
     assert access.plan_limit(caller) == 60
 
 
-def test_the_free_plan_defers_to_the_deployment_limit(access):
+def test_the_free_plan_declares_its_own_numbers(access):
+    """The ceiling is a number on the plan, not a null that defers to the deployment."""
     caller = access.authenticate(TEST_KEY)
-    assert access.plan_limit(caller) is None
+    numbers = access.limits_for(caller)
+    assert numbers["source"] == "plan"
+    assert numbers["rate_limit_per_minute"] == 10
+    assert numbers["daily_quota"] == 100
+    assert numbers["max_concurrency"] == 1
+    assert access.plan_limit(caller) == 10
 
 
 def test_an_unknown_plan_is_refused(access):
@@ -129,8 +135,10 @@ def test_a_plan_added_to_the_file_is_available_without_a_code_change(tmp_path):
                 "version": 1,
                 "default": "free",
                 "plans": [
-                    {"id": "free", "label": "Free", "rate_limit_per_minute": None},
-                    {"id": "studio", "label": "Studio", "rate_limit_per_minute": 300},
+                    {"id": "free", "label": "Free", "rate_limit_per_minute": 10,
+                     "daily_quota": 100, "max_concurrency": 1},
+                    {"id": "studio", "label": "Studio", "rate_limit_per_minute": 300,
+                     "daily_quota": 2000, "max_concurrency": 4},
                 ],
             }
         ),
@@ -148,7 +156,11 @@ def test_a_broken_plans_file_falls_back_without_locking_anyone_out(tmp_path):
     catalogue = PlanCatalogue(str(path))
     assert catalogue.load_error
     assert catalogue.default_id == "free"
-    assert catalogue.limit_for("free") is None
+    # The fallback declares the free numbers rather than leaving the ceiling unset:
+    # a file that cannot be read must not become a deployment with no limit.
+    assert catalogue.limit_for("free") == 10
+    assert catalogue.numbers_for("free") == {"rate_limit_per_minute": 10,
+                                             "daily_quota": 100, "max_concurrency": 1}
 
 
 # ---------------------------------------------------------------- requests

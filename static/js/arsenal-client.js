@@ -589,6 +589,10 @@
             '<button type="button" id="arsenal-key-save">Save and check</button>' +
             '<button type="button" id="arsenal-key-clear">Clear</button>' +
             '<span id="arsenal-key-status" class="h1-status"></span>' +
+            // What this key is allowed, in the holder's own words. It used to say
+            // "Key accepted as <label>" and nothing else, which left the holder
+            // unable to answer the one question a refusal raises: how much may I do.
+            '<p class="h1-hint" id="arsenal-key-limits"></p>' +
             '<h3>HackerOne API credentials</h3>' +
             '<p class="h1-hint">Optional. With these, a scan is checked against the ' +
             "program's real structured scope before any tool runs, and the response says " +
@@ -650,6 +654,81 @@
         const tokenInput = document.getElementById("h1-token");
         const h1Status = document.getElementById("h1-status");
 
+        /* A timestamp a person reads: the day and the time, not an ISO string that
+         * wraps in the middle of the token at a narrow width. */
+        const whenShort = function (value) {
+            const text = String(value || "");
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            if (text.length < 10) { return text; }
+            const month = months[Number(text.slice(5, 7)) - 1] || "";
+            const day = String(Number(text.slice(8, 10)));
+            if (text.length >= 16) {
+                return text.slice(11, 16) + " UTC, " + day + " " + month;
+            }
+            return day + " " + month;
+        };
+
+        /* A wait, in words rather than seconds. "in 3h 12m" answers the question a
+         * number of seconds makes the reader do arithmetic for. */
+        const humanWait = function (seconds) {
+            const total = Math.max(0, Math.round(Number(seconds) || 0));
+            const hours = Math.floor(total / 3600);
+            const minutes = Math.floor((total % 3600) / 60);
+            if (hours && minutes) { return hours + "h " + minutes + "m"; }
+            if (hours) { return hours + "h"; }
+            if (minutes) { return minutes + "m"; }
+            return total + "s";
+        };
+
+        /* The numbers this key runs under, as the server reports them. One line,
+         * because a holder needs the ceiling, what is left and when it resets, and
+         * nothing else on this page competes with it. */
+        const limitsSentence = function (result) {
+            if (!result || !result.rate_limit_per_minute) {
+                return "";
+            }
+            const parts = [];
+            parts.push((result.plan_label || result.plan || "plan") + ": " +
+                result.rate_limit_per_minute + " requests a minute");
+            parts.push(result.daily_quota + " costly operations a day");
+            parts.push(result.max_concurrency === 1
+                ? "one at a time" : result.max_concurrency + " at a time");
+            const quota = result.quota || null;
+            if (quota) {
+                parts.push(quota.remaining + " of " + quota.limit + " left today");
+                parts.push("resets " + whenShort(quota.resets_at) + ", in " +
+                    humanWait(quota.resets_in_seconds));
+            }
+            parts.push(result.key_expires_at
+                ? "expires " + whenShort(result.key_expires_at) : "no expiry");
+            if (result.limits_source === "exception" && result.limits_expires_at) {
+                parts.push("temporary exception until " + whenShort(result.limits_expires_at));
+            }
+            return "This key: " + parts.join(" \u00b7 ") + ".";
+        };
+
+        const paintLimits = function (result) {
+            const line = document.getElementById("arsenal-key-limits");
+            if (!line) { return; }
+            line.textContent = limitsSentence(result);
+        };
+
+        /* Ask the server what this key is allowed, without spending anything: the
+         * sign-in check is a cheap route, so it is not counted against the quota. */
+        const refreshLimits = async function () {
+            const key = sessionStorage.getItem(KEY) || "";
+            if (!key) { paintLimits(null); return; }
+            try {
+                const response = await fetch("/api/whoami", { headers: { "X-Arsenal-Key": key } });
+                if (!response.ok) { return; }
+                const body = await response.json();
+                paintLimits(body && body.result);
+            } catch (error) {
+                /* the check above already reports an unreachable server */
+            }
+        };
+
         const showKeyState = function () {
             if (!hasKey()) {
                 paint(keyStatus, {
@@ -665,6 +744,7 @@
                     message: "! saved in this tab, not checked yet. Save and check to confirm it."
                 }
             );
+            refreshLimits();
         };
 
         const showHackeroneState = function () {
@@ -716,6 +796,7 @@
                 const check = ok("Key accepted" + (label ? " as " + label : "") + ".");
                 writeCheck(KEY_STATE, check);
                 paint(keyStatus, check);
+                paintLimits(data.result);
                 /* Other boxes on the page read the same key from this tab, and
                  * one of them may have been refused a moment ago. Telling them
                  * the key has arrived is what clears a message that is now a
@@ -744,6 +825,7 @@
             clearKey();
             writeCheck(KEY_STATE, null);
             keyInput.value = "";
+            paintLimits(null);
             showKeyState();
         });
 

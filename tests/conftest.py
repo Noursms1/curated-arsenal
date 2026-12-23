@@ -124,10 +124,16 @@ def clean_env(monkeypatch, tmp_path):
         "ARSENAL_ADMIN_SECRET",
     ):
         monkeypatch.delenv(name, raising=False)
-    from engine import hackerone_api, security
+    from engine import hackerone_api, quota, security
 
     security.LIMITER.reset()
     security.FORM_LIMITER.reset()
+    # The quota ledger and the concurrency guard are process-wide and the ledger
+    # remembers the store it first read, so both are reset and the store is dropped
+    # to be chosen again from this test's environment.
+    quota.QUOTA.reset()
+    quota.QUOTA._store = None
+    quota.CONCURRENCY.reset()
     # The HackerOne lookups cache per account and per program, and the program
     # records the card reads are remembered for the gate. Both are process-wide,
     # so one test could otherwise answer for another test's program.
@@ -136,6 +142,9 @@ def clean_env(monkeypatch, tmp_path):
     yield
     security.LIMITER.reset()
     security.FORM_LIMITER.reset()
+    quota.QUOTA.reset()
+    quota.QUOTA._store = None
+    quota.CONCURRENCY.reset()
     hackerone_api.CACHE.clear()
     hackerone_api._LIST_ATTRIBUTES.clear()
 

@@ -9,18 +9,31 @@ Three gates, in order, and all of them fail closed:
      no active key answers 503 and runs nothing, so a misconfigured deploy is
      closed rather than open.
 
-  2. A per-caller sliding-window rate limit. Tool routes are limited per
-     caller and, once a program resolves, per program as well, because
-     programs differ in how much automated traffic they allow.
+  2. A per-key and per-caller sliding-window rate limit. Both buckets are
+     counted at the same ceiling, so a second key under one caller cannot
+     raise it; and once a program resolves, a per-program limit applies too,
+     because programs differ in how much automated traffic they allow.
+
+  2b. On a costly route - one that runs a tool or a scan - a daily quota and a
+     concurrency slot (engine.quota), separate from cheap checks like a
+     sign-in or a settings read. An invocation spends the quota when it starts,
+     not when it succeeds, and a request refused before it starts spends
+     nothing. Over the ceiling the next invocation is refused, never queued.
 
   3. Scope: the caller names a program and the target must match an entry
      stored for that program (engine.engagements). Routes call
      ApiCall.authorize(program, target) before any tool starts.
 
+A refusal that names a time names the latest moment the caller may come back:
+the rate window opening, the quota resetting, or whichever is later. Both are
+computed from one reading of the clock, so the promise a refusal makes and the
+time it names cannot disagree.
+
 Denials never echo the secret and never list stored scope entries.
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
 import hmac
 import os
@@ -28,13 +41,13 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 from typing import Any, Callable, Deque, Dict, Optional, Set, Tuple
 
 from flask import g, jsonify, request
 
-from . import contract
+from . import contract, limits, quota
 from .access import AccessControl, AccessError
 from .engagements import EngagementStore
 from .keys import KeyStore
@@ -42,6 +55,11 @@ from .scope import Authorization, ScopeDenied, ScopeError
 
 API_KEY_HEADER = "X-Arsenal-Key"
 ADMIN_HEADER = "X-Arsenal-Admin"
+
+# The identity an admin action is recorded under. It comes from the one credential
+# the admin surface accepts, never from a request body: a caller that could name
+# itself in the body could write any actor it liked into the audit log.
+ADMIN_ACTOR = "admin"
 ADMIN_SECRET_ENV = "ARSENAL_ADMIN_SECRET"
 MIN_ADMIN_SECRET_LENGTH = 32
 ADMIN_LIMIT_PER_MINUTE = 10
@@ -50,6 +68,13 @@ FORM_WINDOW_SECONDS = 600
 GLOBAL_LIMIT_ENV = "ARSENAL_RATE_LIMIT_PER_MINUTE"
 DEFAULT_GLOBAL_LIMIT = 12
 WINDOW_SECONDS = 60
+
+# What a deployment without a readable plan still enforces on a costly route. The
+# free numbers, because a fallback that enforced nothing would be the null ceiling
+# this build removed.
+COSTLY_QUOTA_ENV = "ARSENAL_COSTLY_QUOTA_PER_DAY"
+COSTLY_CONCURRENCY_ENV = "ARSENAL_COSTLY_CONCURRENCY"
+LEASE_ENV = "ARSENAL_COSTLY_LEASE_SECONDS"
 
 
 class ApiDenied(Exception):
@@ -113,6 +138,33 @@ def global_limit() -> int:
     return value if value >= 1 else DEFAULT_GLOBAL_LIMIT
 
 
+def _monotonic() -> float:
+    """The one clock the limiter reads, so a test can move it."""
+    return time.monotonic()
+
+
+def costly_quota() -> int:
+    return _env_positive_int(COSTLY_QUOTA_ENV, limits.FALLBACK_NUMBERS["daily_quota"])
+
+
+def costly_concurrency() -> int:
+    return _env_positive_int(COSTLY_CONCURRENCY_ENV,
+                             limits.FALLBACK_NUMBERS["max_concurrency"])
+
+
+def lease_seconds() -> int:
+    return _env_positive_int(LEASE_ENV, quota.DEFAULT_LEASE_SECONDS)
+
+
+def _env_positive_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return default
+    return value if value >= 1 else default
+
+
 class RateLimiter:
     """Sliding-window counter, in memory, per process.
 
@@ -139,7 +191,10 @@ class RateLimiter:
             while hits and hits[0] <= cutoff:
                 hits.popleft()
             if len(hits) >= limit:
-                retry_after = max(1, int(round(self.window_seconds - (moment - hits[0]))))
+                # Rounded up: a caller who waits exactly as long as the refusal said
+                # and is refused again has been given a false promise.
+                remaining = self.window_seconds - (moment - hits[0])
+                retry_after = max(1, int(remaining) + (1 if remaining > int(remaining) else 0))
                 return False, 0, retry_after
             hits.append(moment)
             return True, max(0, limit - len(hits)), 0
@@ -191,6 +246,10 @@ class ApiCall:
     tool_version: Optional[str] = None
     fields: Dict[str, Any] = field(default_factory=dict)
     authorized_programs: Set[str] = field(default_factory=set)
+    account_id: str = ""
+    numbers: Optional[Dict[str, Any]] = None
+    slot_held: bool = False
+    quota_status: Optional[Dict[str, Any]] = None
 
     def authorize(
         self,
@@ -436,12 +495,174 @@ def _record_refusal(call: "ApiCall", denied: "ApiDenied") -> None:
         pass
 
 
+def numbers_for(caller: Any, access: Optional[AccessControl]) -> Dict[str, Any]:
+    """The numbers in force for this request: the caller's, or the deployment's.
+
+    One function answers this for the limiter, for the quota and for the settings
+    panel, so a number a caller is shown and a number a caller is held to cannot
+    come from two places.
+    """
+    if caller is not None and access is not None:
+        try:
+            return access.limits_for(caller)
+        except Exception:  # noqa: BLE001 - a broken plan record must not 500 a request
+            pass
+    return limits.deployment_numbers(global_limit(), costly_quota(), costly_concurrency())
+
+
+def _limited(
+    call: "ApiCall",
+    numbers: Dict[str, Any],
+    *,
+    blocking: str,
+    rate_retry: int = 0,
+    quota_status: Optional[Dict[str, Any]] = None,
+    concurrency: Optional[Dict[str, Any]] = None,
+) -> ApiDenied:
+    """A 429 that names the latest moment the caller may come back.
+
+    Every cause that is blocking is listed with its own time, and both the header and
+    ``retry_after_seconds`` carry the latest of them: a caller told to come back at
+    the earliest reset would be refused again, which is a false promise. Each time is
+    the one its own counter produced - the quota's reset is the ledger's midnight, not
+    "now plus a rounded number of seconds" - and the seconds are that counter's own
+    count, so the time named and the seconds named cannot disagree.
+    """
+    moment = limits.utcnow()
+    causes = []
+    if blocking == "rate" and rate_retry:
+        causes.append({
+            "code": "rate_limited",
+            "until": limits.format_utc(moment + timedelta(seconds=rate_retry)),
+            "seconds": rate_retry,
+            "what": "the %d-per-minute window opens" % numbers["rate_limit_per_minute"],
+        })
+    if quota_status is not None and quota_status.get("remaining", 1) <= 0:
+        causes.append({
+            "code": "quota_exhausted",
+            "until": quota_status["resets_at"],
+            "seconds": quota_status["resets_in_seconds"],
+            "what": "the daily quota resets at 00:00 UTC",
+        })
+    if concurrency is not None:
+        causes.append({
+            "code": "concurrency_limited",
+            "until": limits.format_utc(
+                moment + timedelta(seconds=concurrency["slot_frees_in_seconds"])),
+            "seconds": concurrency["slot_frees_in_seconds"],
+            "what": "a slot frees, or its lease expires",
+        })
+    if not causes:
+        causes.append({
+            "code": blocking_code(blocking),
+            "until": limits.format_utc(moment + timedelta(seconds=WINDOW_SECONDS)),
+            "seconds": WINDOW_SECONDS,
+            "what": "the window opens",
+        })
+    latest = max(causes, key=lambda cause: cause["seconds"])
+    retry_after = latest["seconds"]
+    detail: Dict[str, Any] = {
+        "limit_per_minute": numbers["rate_limit_per_minute"],
+        "window_seconds": WINDOW_SECONDS,
+        "retry_after_seconds": retry_after,
+        "retry_at": latest["until"],
+        "blocking": causes,
+        "daily_quota": numbers["daily_quota"],
+        "max_concurrency": numbers["max_concurrency"],
+        "limits_source": numbers.get("source"),
+    }
+    if quota_status is not None:
+        detail["quota"] = quota_status
+    if concurrency is not None:
+        detail["concurrency"] = concurrency
+    messages = {
+        "rate": "Rate limit reached: this key allows %d requests a minute."
+                % numbers["rate_limit_per_minute"],
+        "quota": "Daily quota reached: this key allows %d costly operations a day, and "
+                 "the day resets at 00:00 UTC." % numbers["daily_quota"],
+        "concurrency": "Already running: this key allows %d costly operation%s at a time."
+                       % (numbers["max_concurrency"],
+                          "" if numbers["max_concurrency"] == 1 else "s"),
+    }
+    return ApiDenied(
+        blocking_code(blocking),
+        "%s Nothing was spent by this request. Try again in %d second%s, at %s."
+        % (messages[blocking], retry_after, "" if retry_after == 1 else "s",
+           latest["until"]),
+        429,
+        detail,
+        {"Retry-After": str(retry_after)},
+    )
+
+
+def blocking_code(blocking: str) -> str:
+    return {"rate": "rate_limited", "quota": "quota_exhausted",
+            "concurrency": "concurrency_limited"}[blocking]
+
+
+def _apply_rate_limit(call: "ApiCall", ceiling: int) -> None:
+    """Count the request against the key and against the caller behind it.
+
+    Two buckets, one ceiling. Issuing another key for the same caller does not add a
+    window, because the second bucket is the caller and not the key.
+    """
+    moment = _monotonic()
+    rate_retry = 0
+    for bucket in ("key:%s" % call.key_label, "account:%s" % call.account_id):
+        allowed, _remaining, retry_after = LIMITER.hit(bucket + "|minute", ceiling, now=moment)
+        if not allowed:
+            rate_retry = max(rate_retry, retry_after)
+    if not rate_retry:
+        return
+    status = None
+    if call.numbers is not None:
+        try:
+            status = quota.QUOTA.status(call.account_id, call.numbers["daily_quota"])
+        except Exception:  # noqa: BLE001 - a counter that cannot be read is not the refusal
+            status = None
+    raise _limited(call, call.numbers, blocking="rate", rate_retry=rate_retry,
+                   quota_status=status)
+
+
+def _admit_costly(call: "ApiCall", numbers: Dict[str, Any]) -> None:
+    """Spend the daily quota and hold a concurrency slot, or refuse before either.
+
+    The order matters: the slot is taken before the quota is spent, and the quota is
+    spent only once the operation is certain to start. A refusal at either step
+    releases what it took, so a refused call leaves no trace on either counter.
+    """
+    ceiling = int(numbers["daily_quota"])
+    status = quota.QUOTA.status(call.account_id, ceiling)
+    if status["remaining"] <= 0:
+        raise _limited(call, numbers, blocking="quota", quota_status=status)
+    admitted, held = quota.CONCURRENCY.acquire(
+        call.account_id, numbers["max_concurrency"], now=limits.utcnow().timestamp())
+    if not admitted:
+        raise _limited(call, numbers, blocking="concurrency", quota_status=status,
+                       concurrency=held)
+    call.slot_held = True
+    spent, after = quota.QUOTA.consume(call.account_id, ceiling)
+    if not spent:
+        quota.CONCURRENCY.release(call.account_id)
+        call.slot_held = False
+        raise _limited(call, numbers, blocking="quota", quota_status=after)
+    call.quota_status = after
+
+
 def tool_route(
     store_factory: Callable[[], EngagementStore],
     key_store_factory: Callable[[], KeyStore],
     access_factory: Optional[Callable[[], AccessControl]] = None,
+    *,
+    costly: bool,
 ):
-    """Decorator for routes that can start a tool: key, status, limit, scope store."""
+    """Decorator for routes that can start a tool: key, status, limits, scope store.
+
+    ``costly`` is required and has no default. A route either runs a tool or a scan,
+    which spends the caller's daily quota and holds a concurrency slot, or it does
+    not. This build will not guess which one a new route is: a default would make the
+    next route added costly or free by accident, and both mistakes are silent.
+    """
 
     def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(view)
@@ -452,26 +673,13 @@ def tool_route(
                 access = access_factory() if access_factory is not None else None
                 call.caller_id = _authenticate(key_store, access)
                 call.key_label = call.caller_id.split(":", 1)[1]
-                call.engagements = store_factory()
                 caller = getattr(g, "arsenal_caller", None)
-                limit = global_limit()
-                if caller is not None and access is not None:
-                    plan_limit = access.plan_limit(caller)
-                    if plan_limit:
-                        # A plan may set its own ceiling; a program's own limit
-                        # is applied later and still wins.
-                        limit = plan_limit
-                allowed, _remaining, retry_after = LIMITER.hit(
-                    "%s|global" % call.caller_id, limit
-                )
-                if not allowed:
-                    raise ApiDenied(
-                        "rate_limited",
-                        "Rate limit reached. Wait before sending more requests.",
-                        429,
-                        {"retry_after_seconds": retry_after, "limit_per_minute": limit},
-                        {"Retry-After": str(retry_after)},
-                    )
+                call.account_id = caller.account_id if caller is not None else call.caller_id
+                call.engagements = store_factory()
+                call.numbers = numbers_for(caller, access)
+                _apply_rate_limit(call, call.numbers["rate_limit_per_minute"])
+                if costly:
+                    _admit_costly(call, call.numbers)
             except ApiDenied as denied:
                 return call.deny(denied)
             g.api_call = call
@@ -480,6 +688,13 @@ def tool_route(
             except ApiDenied as denied:
                 _record_refusal(call, denied)
                 return call.deny(denied)
+            finally:
+                # Released on every way out of the view: a return, a refusal, a raised
+                # fault, and a timeout that the runner turned into a response. A slot
+                # released only on success is a slot a failing tool holds forever.
+                if call.slot_held:
+                    quota.CONCURRENCY.release(call.account_id)
+                    call.slot_held = False
 
         return wrapper
 
@@ -628,5 +843,10 @@ def public_config_summary(store: EngagementStore, key_store: KeyStore) -> Dict[s
         "auth_configured": bool(key_store.active_keys),
         "api_keys": key_store.summary(),
         "rate_limit_per_minute": global_limit(),
+        "costly": {
+            "daily_quota": costly_quota(),
+            "max_concurrency": costly_concurrency(),
+            "lease_seconds": lease_seconds(),
+        },
         "engagements": store.summary(),
     }

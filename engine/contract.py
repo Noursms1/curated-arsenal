@@ -54,6 +54,12 @@ ERROR_CODES = (
     "session_refused",
     "session_unavailable",
     "rate_limited",
+    # The two refusals a costly operation can meet that a cheap one cannot: the
+    # day's quota is gone, or the key already has its one run in flight. Separate
+    # codes because they ask the caller to do different things - wait for midnight
+    # or wait for the run to finish.
+    "quota_exhausted",
+    "concurrency_limited",
     "tool_not_found",
     "tool_file_missing",
     "tool_timeout",

@@ -264,8 +264,11 @@ Be clear about the boundary:
 - **No egress control.** A tool that decides to call out will. The scope
   allowlist decides which targets are authorised, not which packets are
   possible. Put the deployment behind an egress proxy if that matters.
-- **Rate limit state is per process.** On serverless instances each instance
-  counts separately, so the limit is a guard rail, not a fleet-wide quota.
+- **Rate limit state is per process, the daily quota is not.** The per-minute
+  window and the concurrency slots are held in memory, so on serverless instances
+  each instance counts separately; the daily quota counter lives in the state
+  store, and says `durable: false` when a write fell back to memory. Either way a
+  ceiling is a guard rail, not a fleet-wide quota.
 - **A committed scope is only as good as its last commit.** If a program
   changes its scope, re-run the sync script and commit again.
 
