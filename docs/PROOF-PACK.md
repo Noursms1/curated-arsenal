@@ -165,7 +165,7 @@ every link the manifest declares for the same component:
 | what came back | the harness's result code, returned intent and extras |
 | where it went | the foreground activity immediately after the send, and again two seconds later |
 | the screen it reached | for every declared link, a capture immediately after the send and a second one after the two-second settle, stored inside the same record as the answer that send returned - so a value and the screen that produced it are one record - and an entry saying the capture did not happen when it did not |
-| where the screens live | in the run's uploaded artifact, named by the record: each capture carries `artifact` and its `artifact_path` inside it, and `source.run` names the run. Nothing is copied into the repository |
+| where the screens live | in the run's uploaded artifact, named by the record: each capture carries `artifact`, its `artifact_path` inside it, `bytes` and a `sha256` of the file as written, and `source.run` names the run. Nothing is copied into the repository. The `screens` block carries `expires_on`, read from the repository's artifact retention and the run's own creation time, or says it was not read |
 | the target's own log | the lines belonging to the target's pids, beside the whole-device log |
 | blocked network attempts | the target's own failed connections, read from that log while egress is cut and verified cut |
 | the filesystem | the file count under the app's external directories before and after, and the paths written during the run, found by `-newer` against a reference file touched on the device immediately before the first send |
@@ -220,6 +220,25 @@ comparison with the clock. What stays is whether a capture happened, at which po
 and where it was written, so a screen that did not happen or a set that changed is
 still a different observation. The commit the record names is kept, because a record
 made on another commit was made by other code.
+
+## The proposal branch belongs to the machine
+
+`proof-pack-sample-generated` is written by the device run, and its rule is that the
+commit's parent stays the previous proposal head while its tree is the base tree
+pinned by SHA with only this run's generated files over it - not the parent's tree
+plus additions. `scripts/proof_pack_proposal_tree.py` holds that rule and its tests.
+
+Three consequences follow, and each one is a test rather than a promise: a file that
+used to be generated and is not generated now is absent from the overlay, so the diff
+against the parent names its deletion; a file that exists in the base and stops being
+overlaid reverts to its base content instead of disappearing; and **a hand edit made
+on that branch does not survive the next run**, because the branch's own tree is not
+its parent here. The commit message says so, and so does the run summary, because a
+reader who does not know it will think the edit was lost by accident.
+
+The generated set is a manifest of paths with their hashes. A path outside the
+declared list is refused, and an empty set - or one without the record or the pack -
+fails the run instead of proposing a tree with the evidence removed.
 
 ## The build and its key
 
