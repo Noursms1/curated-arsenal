@@ -353,8 +353,15 @@ def run_one(tool_id, target, timeout, scope_hosts=None, expected_hosts=None):
         return dict(guard, state=CANNOT,
                     reason=payload.get("error") or (diagnostics[0] or {}).get("message")
                           or "the tool reported not_checked")
-    return dict(guard, state="reported", fired=bool(payload.get("findings")),
-                findings=len(payload.get("findings") or []))
+    fired = bool(payload.get("findings"))
+    # A control whose tool answers with a value rather than a finding is judged on
+    # the marker the spec declares: the answer a working tool prints, and the one a
+    # broken one cannot. A finding still wins when there is one.
+    marker = controls.marker_for(tool_id)
+    saw_marker = bool(marker) and marker in text
+    return dict(guard, state="reported", fired=fired or saw_marker,
+                findings=len(payload.get("findings") or []),
+                judged_by="finding" if fired else ("marker" if saw_marker else "silence"))
 
 
 class BudgetExceeded(Exception):

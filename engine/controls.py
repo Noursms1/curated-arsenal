@@ -636,6 +636,34 @@ def _fixture_key(tool_id: str, work_dir: str) -> Any:
     return (tool_id, work_dir)
 
 
+def _write_fixture(tool_id: str, spec: Dict[str, Any], name: str, subdir: str = "") -> str:
+    """A fixture file written inside the sandbox the tool runs in.
+
+    The runner refuses an argv path outside its sandbox, so a fixture in the
+    system temp directory is a control that cannot be invoked: the run fails with
+    ArgError before the tool starts, and the benchmark records a test run failure
+    instead of a measurement. Every fixture therefore lands under the work
+    directory, whether it was copied from the repository or written from the
+    table.
+    """
+    import shutil
+
+    from engine import runner as runner_model
+
+    target_dir = os.path.join(runner_model.work_dir(), "controls", tool_id, subdir)
+    os.makedirs(target_dir, exist_ok=True)
+    if spec.get("fixture_path"):
+        source = os.path.join(_ROOT, spec["fixture_path"])
+        target = os.path.join(target_dir, os.path.basename(source))
+        shutil.copyfile(source, target)
+        return target
+    suffix = spec.get("fixture_suffix") or ""
+    target = os.path.join(target_dir, "%s%s" % (name, suffix))
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(spec.get("fixture") or "")
+    return target
+
+
 def fixture_for(tool_id: str) -> Optional[str]:
     """The tool's known input: the value itself, or a file holding it.
 
@@ -648,20 +676,13 @@ def fixture_for(tool_id: str) -> Optional[str]:
         # reviewable as the file it is. The runner refuses a path outside the
         # sandbox, so the reviewed file is copied into the sandbox the tool runs
         # in rather than the sandbox being widened to reach the file.
-        import shutil
-
         from engine import runner as runner_model
 
         work = runner_model.work_dir()
         key = _fixture_key(tool_id, work)
         if key in _FIXTURES:
             return _FIXTURES[key]
-
-        source = os.path.join(_ROOT, spec["fixture_path"])
-        target_dir = os.path.join(work, "controls", tool_id)
-        os.makedirs(target_dir, exist_ok=True)
-        target = os.path.join(target_dir, os.path.basename(source))
-        shutil.copyfile(source, target)
+        target = _write_fixture(tool_id, spec, "fixture")
         _FIXTURES[key] = target
         _WRITTEN.append(target)
         return target
@@ -669,17 +690,19 @@ def fixture_for(tool_id: str) -> Optional[str]:
         return None
     if "fixture_suffix" not in spec:
         return spec["fixture"]
-    if tool_id in _FIXTURES:
-        return _FIXTURES[tool_id]
-    import tempfile
+    from engine import runner as runner_model
 
-    suffix = spec.get("fixture_suffix") or ""
-    handle = tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False, encoding="utf-8")
-    handle.write(spec["fixture"])
-    handle.close()
-    _FIXTURES[tool_id] = handle.name
-    _WRITTEN.append(handle.name)
-    return handle.name
+    # The suffix branch writes its fixture where the tool runs, not into the system
+    # temp directory: the runner refuses an argv path outside its sandbox, so a file
+    # in /tmp made the control a test run failure before the tool started.
+    work = runner_model.work_dir()
+    key = _fixture_key(tool_id, work)
+    if key in _FIXTURES:
+        return _FIXTURES[key]
+    target = _write_fixture(tool_id, spec, "fixture")
+    _FIXTURES[key] = target
+    _WRITTEN.append(target)
+    return target
 
 
 def url_for(tool_id: str) -> Optional[str]:
@@ -818,7 +841,17 @@ def verify(tool_id: str, *, runner: Any = None, timeout: int = 60) -> Dict[str, 
         return result
     argv = SPECIAL_ARGV.get(tool_id)
     argv = argv(target) if callable(argv) else [target]
-    run = (runner or runner_model.run_tool)(script, argv, timeout=timeout)
+    try:
+        run = (runner or runner_model.run_tool)(script, argv, timeout=timeout)
+    except Exception as exc:  # noqa: BLE001 - a control that cannot be run is a failure, not a verdict
+        # A tool the runner refuses to start (an argv path outside the sandbox, a
+        # missing interpreter) is a failed control, not an exception for the caller
+        # to absorb: the run has to be able to say the check was not proven.
+        result = {"state": FAILED, "tool_id": tool_id, "target": target,
+                  "expected": expected(tool_id), "fired": False,
+                  "detail": "the control could not be run: %s: %s" % (type(exc).__name__, exc)}
+        _VERIFIED[tool_id] = result
+        return result
     import json as _json
 
     parsed: Any = None
@@ -829,17 +862,30 @@ def verify(tool_id: str, *, runner: Any = None, timeout: int = 60) -> Dict[str, 
         except ValueError:
             parsed = None
     fired = bool((parsed or {}).get("findings")) if isinstance(parsed, dict) else False
+    # A marker is the answer an offline tool prints when its work is done: an
+    # extractor lists what it extracted and a decoder prints what it decoded, and
+    # neither of those is a finding. Without this the only controls that could
+    # ever pass were the ones that report findings, so an extractor's control
+    # could only fail however well the tool worked.
+    marker = marker_for(tool_id)
+    saw_marker = bool(marker) and bool(text) and marker in text
+    found = fired or saw_marker
     want = expected(tool_id)
-    ok = (fired and want == "found") or ((not fired) and want == "silent")
+    ok = (found and want == "found") or ((not found) and want == "silent")
     result = {
         "state": PROVEN if ok else FAILED,
         "tool_id": tool_id,
         "target": target,
         "expected": want,
         "fired": fired,
+        "marker": marker,
+        "saw_marker": saw_marker,
+        "judged_by": "finding" if fired else ("marker" if saw_marker else "silence"),
         "detail": (
             "the check found the condition its control is built to contain"
             if ok and fired else
+            "the check printed the marker its control is built to produce"
+            if ok and saw_marker else
             "the check stayed silent on a control built to be found"
             if not ok else
             "the check behaved as expected on its control"
