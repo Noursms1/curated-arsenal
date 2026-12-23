@@ -24,7 +24,7 @@ is not a pass.
 
 Date: 2026-12-23
 
-Evidence: run 2026-12-23 00:34 UTC against help.sketchfab.com, developer.playcanvas.com and kit.snapchat.com: 3 findings entered the gate, 0 came out validated, 3 not_validated, 3 requests used, and no host outside the three the case records name was touched. The open-redirect finding is not passed, but the sentence it comes out with is 'the response no longer carries "open redirect through the return_to parameter (//evil.com)"', a description no answer can satisfy: the gate never read the Location at all. The two SQLi findings fail the same way. That is the predicate defect the next change fixes for the redirect class.
+Evidence: run 2026-12-23 00:34 UTC and again at 00:35 UTC after the confirmation predicate was fixed, against help.sketchfab.com, developer.playcanvas.com and kit.snapchat.com: 3 findings entered the gate, 0 came out validated, 3 not_validated, 3 requests used in each run, and no host outside the three the case records name was touched. The redirect finding is what the fix changes: before it the gate said 'the response no longer carries "open redirect through the return_to parameter (//evil.com)"', a description no answer can carry; after it the gate says 'the Location names help.sketchfab.com, the same host the request went to: the payload was carried in the query and the browser went nowhere', which is the withdrawal note in the gate's own words. The two SQLi findings still come out not_validated with the first kind of sentence, which is the defect the next change fixes.
 """
 from __future__ import annotations
 

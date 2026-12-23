@@ -28,6 +28,7 @@ from __future__ import annotations
 import re
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import parse_qsl, urlsplit
 
 from engine import container, program_rules
 from engine.findings import report_block, report_fields, sort_findings
@@ -81,6 +82,19 @@ BLIND_KINDS = frozenset({
 
 _ABSENT_WORDS = ("missing", "absent", "not set", "not present", "no ",
                  "lacks", "without", "unset", "omitted")
+
+# A redirect finding is a statement about one header: the destination the answer
+# named. What confirms it is the host in that header, never the payload appearing
+# somewhere in the response - a locale redirect that carries the parameter along
+# (`/?return_to=//example.org/` answering `Location: /en/?return_to=//example.org/`)
+# contains the payload twice and sends the browser nowhere, and that is a finding
+# that was raised on a live host and withdrawn.
+REDIRECT_KINDS = frozenset({
+    "open_redirect", "open_redirect_bypass", "open-redirect", "openredirect",
+    "redirect", "unvalidated_redirect",
+})
+
+_LOCATION_HEADER = re.compile(r"^location:\s*(?P<value>\S.*)$", re.IGNORECASE | re.MULTILINE)
 
 _REQUEST_LINE = re.compile(r"^(?P<method>[A-Z]{3,8})\s+(?P<path>\S+)\s+HTTP/\d(?:\.\d)?$")
 # The catalogue's tools record the request they sent as a label - "GET <url>" -
@@ -281,6 +295,78 @@ def absent_marker_of(finding: Dict[str, Any]) -> str:
         if match:
             return match.group(1)
     return marker_of(finding)
+
+
+def _host_of(value: Any) -> str:
+    """The host a URL or a bare host names, lowercased, or "" when it names none."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        return (urlsplit(text).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def location_of(response: Dict[str, Any]) -> Optional[str]:
+    """The Location the answer carried, read from the headers it recorded."""
+    text = str((response or {}).get("excerpt") or (response or {}).get("text") or "")
+    match = _LOCATION_HEADER.search(text)
+    return match.group("value").strip() if match else None
+
+
+def redirect_payload(finding: Dict[str, Any]) -> Optional[str]:
+    """The destination the tool put in the request, read from the URL it sent.
+
+    A redirect finding's evidence is the request line, so the payload is not
+    beside it the way a reflected-XSS tool writes one: it is in the query. Reading
+    the human sentence instead compares a description against a page, which no
+    answer can satisfy.
+    """
+    request = extract_request(finding)
+    if request is None:
+        return None
+    try:
+        query = urlsplit(str(request.get("url") or "")).query
+    except ValueError:
+        return None
+    for _, value in parse_qsl(query, keep_blank_values=True):
+        if value and ("//" in value or "://" in value):
+            return value
+    return None
+
+
+def confirm_redirect(finding: Dict[str, Any],
+                     response: Dict[str, Any]) -> Tuple[bool, str]:
+    """Whether the answer still redirects to the host the payload asked for.
+
+    The comparison is on the parsed host of the Location, at both ends: the
+    destination has to be a different host from the one the request went to, and
+    it has to be the payload's host. A payload that appears in the Location's
+    query while the Location stays on the target's own host is the false positive
+    this class is famous for, and a lookalike host (`example.org.evil.test`) is
+    not the payload's host.
+    """
+    location = location_of(response)
+    if not location:
+        return False, "The answer carries no Location header, so nothing was redirected."
+    target = str(finding.get("target") or "").strip()
+    request = extract_request(finding) or {}
+    target_host = _host_of(target) or _host_of(request.get("url"))
+    location_host = _host_of(location)
+    if not location_host:
+        return False, ("The Location is %r, a path on this site, so the browser was not "
+                       "sent off it." % location)
+    if target_host and location_host == target_host:
+        return False, ("The Location names %s, the same host the request went to: the "
+                       "payload was carried in the query and the browser went nowhere."
+                       % location_host)
+    payload_host = _host_of(redirect_payload(finding))
+    if payload_host and (location_host == payload_host
+                         or location_host.endswith("." + payload_host)):
+        return True, "The Location names %s, the host the payload asked for." % location_host
+    return False, ("The Location names %s, which is neither the host the request went to "
+                   "nor the host the payload asked for." % location_host)
 
 
 _STATUS_IN_EVIDENCE = re.compile(r"HTTP/\d(?:\.\d)?\s+(?P<code>\d{3})")
@@ -515,27 +601,32 @@ def validate_findings(
                                   request=request))
             could_not += 1
             continue
-        text = _lower(response.get("text"))
-        marker = _lower(marker_of(finding))
-        # The payload is what the tool sent; the description of the parameter is
-        # not a string any response is expected to carry.
-        payload = _lower(payload_of(finding))
-        mode = mode_of(finding)
-        if payload and mode == "present":
-            token = payload
-        elif mode == "absent":
-            token = _lower(absent_marker_of(finding))
+        if kind in REDIRECT_KINDS:
+            # The class's own proof: the destination host in the Location header,
+            # not a string anywhere in the answer.
+            confirmed, detail = confirm_redirect(finding, response)
         else:
-            token = marker
-        still_there = bool(token) and token in text
-        if mode == "absent":
-            confirmed = not still_there
-            detail = ("The condition is still absent from the response." if confirmed else
-                      "The response now carries %r, which it did not before." % token)
-        else:
-            confirmed = still_there
-            detail = ("The response still carries %r." % token if confirmed else
-                      "The response no longer carries %r." % token)
+            text = _lower(response.get("text"))
+            marker = _lower(marker_of(finding))
+            # The payload is what the tool sent; the description of the parameter is
+            # not a string any response is expected to carry.
+            payload = _lower(payload_of(finding))
+            mode = mode_of(finding)
+            if payload and mode == "present":
+                token = payload
+            elif mode == "absent":
+                token = _lower(absent_marker_of(finding))
+            else:
+                token = marker
+            still_there = bool(token) and token in text
+            if mode == "absent":
+                confirmed = not still_there
+                detail = ("The condition is still absent from the response." if confirmed else
+                          "The response now carries %r, which it did not before." % token)
+            else:
+                confirmed = still_there
+                detail = ("The response still carries %r." % token if confirmed else
+                          "The response no longer carries %r." % token)
         state = VALIDATED if confirmed else NOT_VALIDATED
         before = original_status(finding)
         if state == VALIDATED and before and _status_class(before) != _status_class(
