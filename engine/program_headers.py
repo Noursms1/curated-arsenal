@@ -70,6 +70,17 @@ if _scope:
         import sys as _sys
         _sys.stderr.write("arsenal: the scope guard did not install")
 
+_log = os.environ.get("%(log_env)s", "").strip()
+if _log:
+    try:
+        import atexit
+
+        import net_guard as _guard
+
+        atexit.register(_guard.dump_connections, _log)
+    except Exception:  # a child that cannot log its connections is still guarded
+        pass
+
 _handle = os.environ.get("%(handle_env)s", "").strip()
 if _handle:
     try:
@@ -79,7 +90,7 @@ if _handle:
     except Exception:  # never break a tool because a header could not be added
         pass
 ''' % {"headers_env": HEADERS_ENV, "handle_env": "ARSENAL_HACKERONE_HANDLE",
-       "scope_env": "ARSENAL_SCOPE_HOSTS"}
+       "scope_env": "ARSENAL_SCOPE_HOSTS", "log_env": "ARSENAL_GUARD_LOG"}
 
 # Headers a caller may not set through this path. A Host or Content-Length that
 # does not match the request body breaks the request rather than identifying it,

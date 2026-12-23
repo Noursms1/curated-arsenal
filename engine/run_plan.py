@@ -450,7 +450,16 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
                          "samples": positives + negatives},
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
                     "expected_requests": positives + negatives,
-                    "request_unit": "tool_invocation"},
+                    "request_unit": "tool_invocation",
+                    # A floor, not an exact count: every served sample must reach the fixture
+                    # server at least once, so a run that did its work cannot judge fewer
+                    # connections than served samples. More is legitimate - a retry, a tool
+                    # that makes several requests - so above the floor is recorded and
+                    # compared across runs rather than refused. An exact pin needs a measured
+                    # run to fix it, and inventing one today would be a number nobody measured.
+                    "expected_connections": sum(1 for step in steps
+                                                if "served" in (step.get("input") or {})),
+                    "connections_rule": "floor: one judged connection per served sample"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
                    {"path": "docs/runs/<plan>/approval.json", "kind": "approval"},
@@ -625,6 +634,10 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
     if not isinstance(network.get("expected_requests"), int):
         bad("expected_requests", "the plan does not state how many requests it expects, so a "
                                  "deviation cannot be noticed")
+    if not isinstance(network.get("expected_connections"), int):
+        bad("expected_connections",
+            "the plan does not state the floor of connections its samples need, so a run that "
+            "judged none cannot be told from a run that judged what it should")
     if network.get("mode") == "scoped" and not network.get("scope"):
         bad("scope", "a scoped run with no scope is a run with no limit")
 

@@ -63,6 +63,7 @@ def _plan(steps=None, **overrides):
         "denominators": {"positives": positives, "negatives": negatives,
                          "samples": positives + negatives},
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
+                    "expected_connections": 0,
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
@@ -367,7 +368,7 @@ def test_a_secret_shaped_value_in_the_output_refuses_publication(tmp_path):
 def test_a_network_attempt_in_disabled_mode_stops_the_run(tmp_path):
     """A request in disabled mode is recorded, not ignored."""
     plan = _plan(network={"mode": "disabled", "scope": [], "expected_requests": 2,
-                          "request_unit": "tool_invocation"})
+                          "request_unit": "tool_invocation", "expected_connections": 0})
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
                 "detail": "'example.test' is not in this run scope, so the request was not sent"},
@@ -659,3 +660,44 @@ def test_a_plan_nobody_approved_has_no_approval_file_and_no_record(tmp_path):
     assert refused.value.code == "approval_missing"
     assert not (tmp_path / "approval.json").exists()
     assert run_evidence.actuals(plan["plan_sha256"], directory=str(tmp_path)) == []
+
+
+# --------------------------------------------------------------------------
+# The connections floor: below it stops, above it is recorded, unknown refuses
+# --------------------------------------------------------------------------
+def _floor_plan(floor):
+    return _plan(network={"mode": "local_only", "scope": ["127.0.0.1"],
+                          "expected_requests": 2, "request_unit": "tool_invocation",
+                          "expected_connections": floor})
+
+
+def test_fewer_judged_connections_than_served_samples_stops_the_run(tmp_path):
+    """Below the floor is a stop: a run cannot need fewer connections than samples it served."""
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 connections=1, directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "connections_below_floor"
+    assert actual["connections"] == 1
+
+
+def test_more_judged_connections_than_the_floor_is_recorded_not_refused(tmp_path):
+    """Above the floor is legitimate: retries and multi-request tools, recorded for comparison."""
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 connections=7, directory=str(tmp_path), root=ROOT)
+    assert actual["state"] != run_evidence.FAILED_GUARD
+    assert actual["connections"] == 7
+
+
+def test_an_unknown_connection_count_does_not_publish_against_a_floor(tmp_path):
+    """No child log is not zero: the record states unknown and the write is refused."""
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 connections=None, directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "connections_unknown"
+    assert actual["connections"] is None

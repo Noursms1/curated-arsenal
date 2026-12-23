@@ -278,6 +278,21 @@ def build_env(sandbox: str, extra: Optional[Dict[str, str]] = None) -> Dict[str,
     return env
 
 
+GUARD_LOG_NAME = "guard-log.json"
+
+
+def _guard_connections(path: str) -> Optional[int]:
+    """How many connections the child's guard judged, or None when it wrote no log.
+
+    None is not zero: a child that wrote no log is a fact the record states, and reading it
+    as "no connections" would turn a missing count into a passing one.
+    """
+    from . import net_guard
+
+    entries = net_guard.read_connections(path)
+    return None if entries is None else len(entries)
+
+
 def prepare_header_bootstrap(
     sandbox: str,
     handle: Optional[str],
@@ -318,6 +333,10 @@ def prepare_header_bootstrap(
             # an absent list must never read as "no limit".
             env[net_guard.SCOPE_ENV] = json.dumps(
                 [str(item) for item in (scope_hosts or [])], sort_keys=True)
+            # The child writes the connections it judged here, on exit. The run reads it
+            # before this directory is removed, so the count comes from the process that
+            # made the decisions.
+            env[net_guard.LOG_ENV] = os.path.join(sandbox, GUARD_LOG_NAME)
         if handle:
             env[hackerone_header.HANDLE_ENV] = handle
         return env
@@ -587,6 +606,8 @@ def run_tool(
                 encoding="utf-8",
                 errors="replace",
             )
+            result["connections"] = _guard_connections(
+                os.path.join(bootstrap, GUARD_LOG_NAME))
         except subprocess.TimeoutExpired:
             result.update(
                 status="timeout",

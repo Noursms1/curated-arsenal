@@ -187,7 +187,9 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
         "changed_outside_permitted": run_plan.snapshot_diff(
             before, after, permitted=[entry["path"] for entry in writes]),
     }
-    common = dict(samples=samples, requests=len(samples),
+    judged = [entry.get("connections") for entry in results.values() if entry.get("sides")]
+    connections = None if any(value is None for value in judged) else sum(judged)
+    common = dict(samples=samples, requests=len(samples), connections=connections,
                   temp_files=temp_files if temp_files is not None else controls.written_files(),
                   network_attempts=run_evidence.network_attempts(samples),
                   writes=writes, tree=tree, stopped=stopped, root=base,
@@ -310,12 +312,16 @@ def measure(timeout=45, scope_hosts=None, budget=None):
         entry = {"status": status, "version": ver.get(tool_id, "?"),
                  "positive": positive, "negatives": negatives,
                  "sides": 2 if negatives else 1}
+        # Every connection the child's guard judged, summed over this tool's samples. None
+        # when a child wrote no log: a missing count must not read as zero.
+        judged = []
         if budget is not None and invocations >= budget:
             raise BudgetExceeded(
                 "the plan authorised %d tool invocations and the schedule has more: the run "
                 "stopped before the next one" % budget, results)
         invocations += 1
         pos = run_one(tool_id, positive, timeout, scope_hosts=scope_hosts)
+        judged.append(pos.get("connections"))
         if pos["state"] == "reported":
             entry["positive_state"] = TP if pos["fired"] else FN
             entry["positive_findings"] = pos["findings"]
@@ -332,11 +338,14 @@ def measure(timeout=45, scope_hosts=None, budget=None):
                     "stopped before the next one" % budget, results)
             invocations += 1
             neg = run_one(tool_id, negative, timeout, scope_hosts=scope_hosts)
+            judged.append(neg.get("connections"))
             if neg["state"] == "reported":
                 entry["negative_states"].append(FP if neg["fired"] else TN)
             else:
                 entry["negative_states"].append(neg["state"])
                 entry.setdefault("negative_reason", neg.get("reason"))
+        entry["connections"] = (None if any(value is None for value in judged)
+                               else sum(judged))
         if entry["negative_states"]:
             fired = [state for state in entry["negative_states"] if state == FP]
             entry["negative_state"] = fired[0] if fired else entry["negative_states"][0]

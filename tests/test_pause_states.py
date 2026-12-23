@@ -60,6 +60,7 @@ def _plan(steps=None):
         "denominators": {"positives": positives, "negatives": negatives,
                          "samples": positives + negatives},
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
+                    "expected_connections": 0,
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},

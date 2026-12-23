@@ -555,6 +555,25 @@ def compare(plan: Dict[str, Any], actual: Dict[str, Any],
                 % (network.get("expected_requests"), network.get("request_unit"),
                    actual.get("requests")))
 
+    floor = network.get("expected_connections")
+    # A floor of zero asks nothing of the run: there is no connection the plan says must
+    # happen, so an unknown count is not a failure. Any floor above zero is a claim, and a
+    # run that cannot show it met the claim does not publish.
+    if isinstance(floor, int) and floor > 0:
+        judged = actual.get("connections")
+        if judged is None:
+            # A child that wrote no log leaves the count unknown. Unknown is not a pass:
+            # a run that cannot say how many connections its guard judged has not shown
+            # that its samples reached the fixture server at all.
+            deviate("connections_unknown", "refuse_write",
+                    "no child reported the connections its guard judged, so the plan's floor "
+                    "of %d cannot be checked; the record states the count as unknown" % floor)
+        elif judged < floor:
+            deviate("connections_below_floor", "stop",
+                    "the plan's floor is %d judged connections, one per served sample, and the "
+                    "run's children judged %d: fewer connections than served samples is a run "
+                    "that did not reach what it measured" % (floor, judged))
+
     stopped = actual.get("stopped") or {}
     if stopped.get("code"):
         # A run that stopped because an input had not arrived is blocked, not failed: the
@@ -728,7 +747,7 @@ def decide(plan: Dict[str, Any], actual: Dict[str, Any], decision: str, decided_
 
 
 def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[Dict[str, Any]],
-           requests: int, network_attempts: int = 0,
+           requests: int, connections: Optional[int] = None, network_attempts: int = 0,
            writes: Optional[Sequence[Dict[str, str]]] = None,
            secrets_findings: Optional[Sequence[str]] = None,
            tree: Optional[Dict[str, Any]] = None,
@@ -772,6 +791,9 @@ def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[D
         "samples": list(samples),
         "counts": counts,
         "requests": requests,
+        # What the children's guards judged, or None when a child wrote no log. None is
+        # stated rather than read as zero, because zero is a claim about the run.
+        "connections": connections,
         "network": {"mode": (plan.get("network") or {}).get("mode"),
                     "attempts": network_attempts},
         "tree": tree or {},
