@@ -1256,19 +1256,18 @@ def _run_headers(profile: Optional[Dict[str, Any]], body: Dict[str, Any], source
 
     A program can have an identification record without a policy profile - the
     header it asks for is one fact, and the policy is a reading of everything
-    else - and that record is what closes this run. A program with neither still
-    sends no header on this path, which is the behaviour it had before: this
-    route has never refused a program it knows nothing about, and the single-tool
-    route is the one that reads the policy and refuses. Reading it here would put
-    a network call in front of every recon run on a deployment with no HackerOne
-    key, which is a different decision from the one this change makes.
-    """
-    from engine import program_profiles
+    else - and that record is what closes this run.
 
-    if not profile and program_profiles.identification_record(program) is None:
-        return {}
-    block = program_profiles.required_headers(
-        profile, handle=_identification_handle(body, source), program=program
+    A program with neither has its policy read here, exactly as the single-tool
+    route reads it: no header goes out unless this run read the policy and found
+    it asks for none. A read that fails refuses with its reason and never falls
+    back to a reading taken earlier. The cost is one program-detail fetch per run
+    on a program nobody has profiled, which is the same call the panel makes when
+    a program is opened; it is paid once per run, not once per host, and only for
+    programs that have no profile and no record.
+    """
+    block = _identification_block(
+        body, program, source, profile, _identification_handle(body, source)
     )
     if block.get("problems"):
         raise _identification_denied(block)
@@ -1327,6 +1326,40 @@ def _policy_snapshot(result: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _identification_from_brief(brief: Dict[str, Any],
+                               snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    """One brief's identification answer, with the snapshot it was read from.
+
+    The same item the badge is built from, read the same way: a policy that names
+    a header is a requirement this run cannot form, and a policy that names none
+    is a measurement rather than an unknown.
+    """
+    from engine import program_profiles
+
+    item = next(
+        (entry for entry in (brief or {}).get("items") or []
+         if isinstance(entry, dict) and entry.get("id") == "required_identification"),
+        {},
+    )
+    quotes = [quote for quote in (item.get("quotes") or []) if quote]
+    if item.get("quote") and item["quote"] not in quotes:
+        quotes.insert(0, item["quote"])
+    if quotes:
+        return {
+            "headers": {},
+            "problems": [program_profiles.IDENTIFICATION_NAMED_IN_PROSE],
+            "state": program_profiles.STATE_IDENTIFICATION_NAMED_IN_PROSE,
+            "snapshot": snapshot,
+            "quotes": quotes[:2],
+        }
+    return {
+        "headers": {},
+        "problems": [],
+        "state": program_profiles.STATE_POLICY_READ_SILENT,
+        "snapshot": snapshot,
+    }
+
+
 def _identification_from_policy(program: str, source: str,
                                 handle: Optional[str]) -> Dict[str, Any]:
     """The identification answer, read from the program's policy for this run.
@@ -1344,10 +1377,33 @@ def _identification_from_policy(program: str, source: str,
     from engine import hackerone_api, program_profiles
 
     if source != "hackerone":
-        # The other platforms carry their identification as a field, so a program
-        # on them always has a profile; this is the unknown case, unchanged.
-        return program_profiles.required_headers(None, handle=handle, program=program)
-    username, token = _require_hackerone_credentials()
+        # An engagement can carry the policy text it was authorised by. That text
+        # is the document this run stands on, so it is read here like any other:
+        # a run whose engagement carries no policy has not had its policy read,
+        # and that is a refusal rather than an unidentified run.
+        text = _policy_from_engagement(program)
+        if not text:
+            return program_profiles.required_headers(None, handle=handle, program=program)
+        from engine import program_automation, program_brief
+
+        brief = program_brief.build(text, [], read_ok=True, truncated=False, handle=program)
+        snapshot = {
+            "sha256": program_automation.policy_hash(text),
+            "read_at": contract.utc_now(),
+            "source": "the policy text this program's engagement carries",
+        }
+        return _identification_from_brief(brief, snapshot)
+    try:
+        username, token = _require_hackerone_credentials()
+    except ApiDenied as denied:
+        # A deployment with no key cannot read the policy, so this run cannot
+        # answer the identification question. That is a refusal about the run,
+        # not a bad request: the reason travels with it.
+        return {
+            "headers": {},
+            "problems": ["the policy could not be read for this run (%s)" % denied.message],
+            "state": program_profiles.STATE_POLICY_READ_FAILED,
+        }
     try:
         result = hackerone_api.fetch_program_detail(program, username, token, fresh=True)
     except hackerone_api.HackerOneError as exc:
@@ -1362,30 +1418,8 @@ def _identification_from_policy(program: str, source: str,
             "problems": ["this program publishes no policy text to read"],
             "state": program_profiles.STATE_POLICY_READ_FAILED,
         }
-    brief = (result or {}).get("brief") or {}
-    item = next(
-        (entry for entry in brief.get("items") or []
-         if isinstance(entry, dict) and entry.get("id") == "required_identification"),
-        {},
-    )
-    quotes = [quote for quote in (item.get("quotes") or []) if quote]
-    if item.get("quote") and item["quote"] not in quotes:
-        quotes.insert(0, item["quote"])
-    snapshot = _policy_snapshot(result)
-    if quotes:
-        return {
-            "headers": {},
-            "problems": [program_profiles.IDENTIFICATION_NAMED_IN_PROSE],
-            "state": program_profiles.STATE_IDENTIFICATION_NAMED_IN_PROSE,
-            "snapshot": snapshot,
-            "quotes": quotes[:2],
-        }
-    return {
-        "headers": {},
-        "problems": [],
-        "state": program_profiles.STATE_POLICY_READ_SILENT,
-        "snapshot": snapshot,
-    }
+    return _identification_from_brief(
+        (result or {}).get("brief") or {}, _policy_snapshot(result))
 
 
 def _identification_block(body: Dict[str, Any], program: Optional[str], source: str,

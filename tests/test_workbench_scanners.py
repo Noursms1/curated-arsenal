@@ -117,6 +117,17 @@ new Function(inline[1])();
 """
 
 
+@pytest.fixture(autouse=True)
+def _identification_answer(policy_read_named_nothing):
+    """The run starts; the identification gate has its own tests elsewhere.
+
+    The engagement in these fixtures carries no policy text and the test
+    deployment has no HackerOne key, so a recon run would be refused before the
+    thing under test ran. tests/test_program_identification.py covers the gate.
+    """
+    return policy_read_named_nothing
+
+
 def _run(mode):
     harness = os.path.join(BASE_DIR, "tests", "_workbench_harness.js")
     with open(harness, "w", encoding="utf-8") as handle:

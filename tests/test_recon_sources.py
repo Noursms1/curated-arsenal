@@ -16,6 +16,17 @@ from engine.sources.states import SourceOutcome
 
 
 # ---------------------------------------------------------------- the states
+@pytest.fixture(autouse=True)
+def _identification_answer(policy_read_named_nothing):
+    """The run starts; the identification gate has its own tests elsewhere.
+
+    The engagement in these fixtures carries no policy text and the test
+    deployment has no HackerOne key, so a recon run would be refused before the
+    thing under test ran. tests/test_program_identification.py covers the gate.
+    """
+    return policy_read_named_nothing
+
+
 def test_the_four_states_are_closed():
     assert states.STATES == ("answered", "empty", "blocked", "could_not_ask")
 

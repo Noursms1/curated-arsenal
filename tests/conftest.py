@@ -12,6 +12,28 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+@pytest.fixture
+def policy_read_named_nothing(monkeypatch):
+    """Answer the identification gate the way a run whose policy was read does.
+
+    The stored engagement these fixtures carry has no policy text and the test
+    deployment has no HackerOne key, so a run through the recon routes is refused
+    before it starts. That is the gate working, and tests/test_program_identification.py
+    covers it. Tests about what the chain does with a run need the run to start,
+    so they say what the read found: this program's policy names no
+    identification header, read for this run from a snapshot.
+    """
+    import app as A
+
+    monkeypatch.setattr(A, "_identification_block", lambda *a, **k: {
+        "headers": {},
+        "problems": [],
+        "state": "policy_read_silent",
+        "snapshot": {"sha256": "test-snapshot", "read_at": "2026-12-23T00:00:00Z",
+                     "source": "test"},
+    })
+
+
 TEST_KEY = "test-key-0123456789abcdefghijklmnop"
 REVOKED_KEY = "revoked-key-0123456789abcdefghij"
 PROGRAM = "test-program"

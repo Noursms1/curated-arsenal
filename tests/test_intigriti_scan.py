@@ -343,7 +343,7 @@ def test_an_unnamed_source_with_two_credentials_is_refused(client, auth, monkeyp
     assert h1_calls == []
 
 
-def test_a_named_hackerone_program_never_asks_intigriti(client, auth, monkeypatch):
+def test_a_named_hackerone_program_never_asks_intigriti(client, auth, monkeypatch, policy_read_named_nothing):
     intigriti_calls = []
     stub_intigriti(monkeypatch, calls=intigriti_calls)
     stub_chain(monkeypatch)
