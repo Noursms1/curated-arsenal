@@ -16,8 +16,9 @@ The acceptance this file holds, in the words it was asked for:
 
 Counting rules, tested here rather than assumed: an accepted invocation counts when it
 starts, even if it fails afterwards; a request refused before it starts spends
-nothing; a concurrency slot is released on success, on failure, on timeout and by
-lease expiry when the process holding it never comes back.
+nothing; a run the scope guard refused before it let a connection out spends nothing
+either, because it sent nothing; a concurrency slot is released on success, on failure,
+on timeout and by lease expiry when the process holding it never comes back.
 """
 from __future__ import annotations
 
@@ -257,6 +258,66 @@ def test_a_request_refused_before_it_starts_spends_nothing(shared):
     finally:
         quota.CONCURRENCY.release(ACCOUNT)
     assert quota.QUOTA.status(ACCOUNT, 100)["used"] == 0
+
+
+def test_a_run_the_guard_refused_spends_no_scan(shared, monkeypatch):
+    """The refusal says the request was not sent, so the day keeps that scan.
+
+    A run refused at the scope guard has sent nothing: charging it spends the
+    allowance on work that did not happen, which is the same mistake as charging
+    a request refused before it started. The guard's own log is the evidence, and
+    it is read rather than the tool's word for what it did.
+    """
+    client, a = shared["client"], shared["a"]
+    monkeypatch.setattr(app_module, "_run_one", lambda *args, **kwargs: {
+        "status": "error", "error_code": "tool_failed",
+        "message": "'in-scope.test' is not in this run scope, so the request was not sent",
+        "stdout": "", "stderr": "", "exit_code": 1, "duration_ms": 1,
+        "connections": 1,
+        "guard": [{"host": "in-scope.test", "port": 443, "claimed_host": None,
+                   "verdict": "refused", "cause": "outside_approved_scope",
+                   "reason": "the request was not sent"}],
+    })
+    refused = client.post("/api/run_tool/%s" % TOOL, json=ARGV, headers=a)
+    assert refused.status_code == 502
+    assert quota.QUOTA.status(ACCOUNT, 100)["used"] == 0
+
+
+def test_a_run_that_got_one_connection_out_keeps_its_charge(shared, monkeypatch):
+    """A refund is for a run that sent nothing, not for a run that failed.
+
+    The first connection went out and the second was refused, so the work the
+    counter measures happened and the scan stays spent.
+    """
+    client, a = shared["client"], shared["a"]
+    monkeypatch.setattr(app_module, "_run_one", lambda *args, **kwargs: {
+        "status": "error", "error_code": "tool_failed", "message": "the tool exited 1",
+        "stdout": "", "stderr": "boom", "exit_code": 1, "duration_ms": 1,
+        "connections": 2,
+        "guard": [
+            {"host": "in-scope.test", "port": 443, "claimed_host": None,
+             "verdict": "allowed", "cause": None, "reason": None},
+            {"host": "elsewhere.test", "port": 443, "claimed_host": None,
+             "verdict": "refused", "cause": "outside_approved_scope",
+             "reason": "the request was not sent"},
+        ],
+    })
+    failed = client.post("/api/run_tool/%s" % TOOL, json=ARGV, headers=a)
+    assert failed.status_code == 502
+    assert quota.QUOTA.status(ACCOUNT, 100)["used"] == 1
+
+
+def test_a_run_that_wrote_no_guard_log_keeps_its_charge(shared, monkeypatch):
+    """No log is not a refund: an unmeasured run is charged like any other."""
+    client, a = shared["client"], shared["a"]
+    monkeypatch.setattr(app_module, "_run_one", lambda *args, **kwargs: {
+        "status": "error", "error_code": "tool_failed", "message": "the tool exited 1",
+        "stdout": "", "stderr": "boom", "exit_code": 1, "duration_ms": 1,
+        "connections": None, "guard": None,
+    })
+    failed = client.post("/api/run_tool/%s" % TOOL, json=ARGV, headers=a)
+    assert failed.status_code == 502
+    assert quota.QUOTA.status(ACCOUNT, 100)["used"] == 1
 
 
 # ---------------------------------------------------------------- the slot

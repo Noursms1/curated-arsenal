@@ -4,11 +4,16 @@
 Two counters, one document each in the state store the access layer already uses.
 
 The daily counter is the quota: one number per account per UTC calendar day. It is
-spent when a costly operation starts and never given back, because the work happened
-whether or not it produced anything - a scan that fails has still sent the requests,
-and a quota that refunds a failure is a quota a failing tool can spend without limit.
-A request refused before it started spends nothing: the counter is written only once
-the operation is admitted.
+spent when a costly operation starts, and a failure does not give it back, because
+the work happened whether or not it produced anything - a scan that fails has still
+sent the requests, and a quota that refunds a failure is a quota a failing tool can
+spend without limit. A request refused before it started spends nothing: the counter
+is written only once the operation is admitted.
+
+The one refund is the case where the premise does not hold: a run the scope guard
+refused before it let a single connection out sent nothing, so it did not do the work
+the counter measures. Its own log is the evidence, and `refund` is the only way back
+in. A run that got even one connection out is charged like any other.
 
 The concurrency guard is in this process, and it holds a lease rather than a flag. A
 flag released only by the code returning is a slot that is never released when the
@@ -183,6 +188,40 @@ class QuotaLedger:
             "limit": int(limit),
             "used": used + 1,
             "remaining": max(0, int(limit) - used - 1),
+            "resets_at": limits.format_utc(reset),
+            "resets_in_seconds": limits.seconds_until(reset, now=moment),
+            "durable": durable,
+        }
+
+    def refund(self, account: str, limit: int,
+               now: Optional[Any] = None) -> Optional[Dict[str, Any]]:
+        """Give back one scan that was spent but never left the building.
+
+        Called only for a run whose own guard refused every connection it judged,
+        so nothing was sent: charging the day for it would spend the allowance on
+        work that did not happen, which is the same mistake as charging a request
+        that was refused before it started.
+
+        Returns the status after the refund, or None when there was nothing to
+        give back - a counter already at zero is not pushed below it, and a caller
+        that never spent does not gain a scan. A store that cannot be written
+        falls back to this process's memory exactly as `consume` does.
+        """
+        moment = now or limits.utcnow()
+        day = limits.quota_day(moment)
+        reset = limits.quota_reset(moment)
+        doc, durable = self._load()
+        entry = self._entry(doc["accounts"], account, day)
+        used = max(0, int(entry["used"]))
+        if used <= 0:
+            return None
+        entry["used"] = used - 1
+        durable = self._save(doc)
+        return {
+            "day": day,
+            "limit": int(limit),
+            "used": used - 1,
+            "remaining": max(0, int(limit) - used + 1),
             "resets_at": limits.format_utc(reset),
             "resets_in_seconds": limits.seconds_until(reset, now=moment),
             "durable": durable,

@@ -898,3 +898,44 @@ def test_the_run_route_applies_the_policy_gate_the_panel_applies(client, auth, m
     assert payload["error"]["detail"]["reason"] == "policy_blocked"
     assert payload["status"] != "ok"
     assert asked["tool_class"] == program_rules.tool_class("crtsh")
+
+
+# ------------------------------------------------- what the scope guard is given
+@pytest.mark.parametrize("argument", [
+    "in-scope.test",
+    "https://in-scope.test",
+    "http://in-scope.test:8443/a?b=1",
+    "https://IN-SCOPE.test/",
+])
+def test_the_scope_guard_is_given_the_host_behind_the_argument(
+        argument, client, monkeypatch, profile, declare_tools):
+    """The guard compares hosts, so the route has to give it a host.
+
+    A program lists its assets by host and the scope check reads the argument
+    with extract_host, so "https://api.tumblr.com" and "api.tumblr.com" are the
+    same target to it. The guard was handed the argument itself, and a URL never
+    equals the host it names: the run was refused as out of scope one step after
+    the scope check admitted it, with nothing sent. Whatever form the argument
+    takes, the guard gets the host, and the guard allows it.
+    """
+    declare_tools('http_security_header_scanner')
+    from engine import net_guard, runner
+
+    captured = {}
+
+    def fake_run_tool(script, args=None, **kwargs):
+        captured.update(kwargs)
+        return {"status": "ok", "exit_code": 0, "stdout": "", "stderr": "",
+                "timed_out": False, "duration_ms": 0}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run_tool)
+    response = client.post(
+        "/api/run_tool/http_security_header_scanner",
+        json={"allow_attested": True, "args": [argument], "program": PROGRAM},
+        headers={"X-Arsenal-Key": TEST_KEY},
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert captured["scope_hosts"] == [SCOPE_HOST]
+    # The guard itself allows it. This is the refusal the run actually hit:
+    # 'api.tumblr.com' is not in this run scope, with the URL as the entry.
+    net_guard.check(SCOPE_HOST, 443, captured["scope_hosts"], [])

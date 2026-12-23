@@ -205,8 +205,12 @@
                 }
             } catch (e) {
                 out.innerText = "Error: " + e.message;
+            } finally {
+                /* Every way out of a run re-enables the button: the refusal path
+                 * returns from inside the try, and a button left disabled with no
+                 * message reads as a page that has stopped working. */
+                btn.disabled = false;
             }
-            btn.disabled = false;
         }
 
         /* The panel itself lives in static/js/suggestions.js, shared with the
