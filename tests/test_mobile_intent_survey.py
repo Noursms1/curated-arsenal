@@ -365,3 +365,75 @@ def test_the_harness_echoing_its_own_intent_is_not_a_flow():
     hits = survey.find_marker(marker, {"outcome": "started"}, echo + "\n" + carried + "\n", "", [])
     assert len(hits) == 1, "only the line that is not the harness's own echo counts"
     assert "GrabCore" in hits[0]["evidence"]
+
+
+# --- the declared surface ---------------------------------------------------
+#
+# The run used to send one intent a person typed. These tests hold the reader
+# that replaces the typing: what the manifest declares, read from the delivered
+# build, is the list of intents the probe sends, and a link the device will not
+# let an unprivileged app send is a recorded result rather than a missing row.
+
+SAMPLE_APK = os.path.join(ROOT, "cases", "proof-pack-sample", "sample.apk")
+SAMPLE_COMPONENT = "com.northwind.tickets.share.ShareReceiverActivity"
+
+
+def test_the_declared_link_is_read_from_the_build_rather_than_typed():
+    declared = survey.declared_intents(SAMPLE_APK, "com.northwind.tickets", SAMPLE_COMPONENT)
+    assert declared["total"] == 1
+    link = declared["links"][0]
+    assert link["action"] == "android.intent.action.SEND"
+    assert link["data"] == "northwind://share"
+    assert link["component"] == SAMPLE_COMPONENT
+    assert declared["apk"]["sha256"], "the record names the build the declaration was read from"
+
+
+def test_a_component_that_declares_no_filter_declares_nothing():
+    """The sample's service is exported=false and carries no filter: no links, not one blank."""
+    declared = survey.declared_intents(
+        SAMPLE_APK, None, "com.northwind.tickets.internal.SyncService")
+    assert declared["total"] == 0
+    assert declared["links"] == []
+
+
+def test_the_cap_is_named_and_what_it_dropped_is_kept():
+    declared = survey.declared_intents(SAMPLE_APK, None, "ShareReceiverActivity", max_links=0)
+    assert declared["links"] == []
+    assert declared["total"] == 1
+    assert declared["beyond_cap"][0]["data"] == "northwind://share", \
+        "a link past the cap is listed, not dropped"
+
+
+def test_a_link_the_run_did_not_send_is_a_result_and_never_a_pass():
+    link = {"component": SAMPLE_COMPONENT, "kind": "activity", "filter": 0,
+            "action": "android.intent.action.SEND", "data": "northwind://share",
+            "categories": []}
+    record = survey.not_attempted(link, "the component is not exported")
+    assert record["outcome"] == survey.NOT_ATTEMPTED
+    assert record["detail"] == "the component is not exported"
+    assert record["marker_hits"] == []
+    assert survey.NOT_ATTEMPTED not in survey.REACHABLE, \
+        "an unsent link must not be countable as reachable"
+
+
+def test_the_filesystem_record_says_what_changed_and_what_could_not_be_read():
+    change = survey.filesystem_change(2, 5, ["/sdcard/Android/data/p/files/a"], "p", "/data/local/tmp/r")
+    assert change["delta"] == 3
+    assert change["touched"] == ["/sdcard/Android/data/p/files/a"]
+    assert change["private_dir"] is None or "run-as" in change["private_dir"]
+    unreadable = survey.filesystem_change(None, None, [], "p", None)
+    assert unreadable["delta"] is None, "an unreadable directory is not a zero"
+
+
+def test_the_target_log_keeps_the_targets_own_lines():
+    log = ("12-22 13:16:12.501  1333  1333 I System: something\n"
+           "12-22 13:16:12.502  9001  9001 I App: what the app did\n")
+    assert survey.target_lines(log, ["9001"]) == [log.splitlines()[1]]
+    assert survey.target_lines(log, []) == [], "no process, no attribution"
+
+
+def test_outbound_attempts_are_not_attributed_when_the_target_was_not_running():
+    log = "12-22 13:16:12.600  1333  1333 E Foo: Unable to resolve host grab.com"
+    assert survey.target_attempts(log, []) == [], \
+        "the device's own noise is not the app's attempt"
+    assert survey.target_attempts(log, ["1333"]), "but it is an attempt once the pid is the target's"

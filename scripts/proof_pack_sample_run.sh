@@ -11,6 +11,13 @@
 # came back from. That record is what the pack reads, and the pack refuses it if
 # the hash it names is not the hash of the file the pack is about.
 #
+# The intent named on the command line below is kept, and it is not the only one
+# sent: `--declared` reads the manifest of the build and sends every intent and
+# deep link the probed component declares, so the record carries the app's own
+# surface rather than one intent a person typed. The hand-named intent stays as
+# the primary record so a reader can compare the two, and the declared pass lands
+# beside it in `probe.declared`.
+#
 # A refusal is a red job, because the run did not happen. "The component refused
 # the caller" is a result and leaves the job green: the record says which it was.
 set -uo pipefail
@@ -41,6 +48,7 @@ python3 engine/mobile_intent_survey.py \
   --probe "$SAMPLE_COMPONENT" \
   --probe-action android.intent.action.SEND \
   --probe-data "northwind://share" \
+  --declared \
   --out "$OUT" \
   --mode offline
 rc=$?

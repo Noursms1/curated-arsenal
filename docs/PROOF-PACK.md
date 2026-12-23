@@ -152,6 +152,37 @@ Rebuild the pack from the committed build and run record:
 `--check` compares the committed pack with what the pipeline produces now,
 excluding the clock and the measured timings.
 
+## What the run extracts, and what it does not
+
+The local run is the only place the pack's behaviour evidence comes from, so what
+it records decides what a claim can rest on. Probe mode of
+`engine/mobile_intent_survey.py` records this, for the caller's intent and for
+every link the manifest declares for the same component:
+
+| extraction | how |
+| --- | --- |
+| the declared surface | `--declared` reads the manifest of the delivered build with `data/scripts/_apk_package.py` and sends one intent per action and data pair, capped at eight; links past the cap are listed rather than dropped |
+| what came back | the harness's result code, returned intent and extras |
+| where it went | the foreground activity immediately after the send, and again two seconds later |
+| the target's own log | the lines belonging to the target's pids, beside the whole-device log |
+| blocked network attempts | the target's own failed connections, read from that log while egress is cut and verified cut |
+| the filesystem | the file count under the app's external directories before and after, and the paths written during the run, found by `-newer` against a reference file touched on the device immediately before the first send |
+| the marker | where a value only this run knows turned up: the result, the log, the system dump, a file |
+
+Three limits are recorded rather than left for a reader to assume.
+`/data/data/<package>` is not read: it needs `run-as`, which needs a debuggable
+build, and the field says so. A declared link whose component the device reports
+as not exported is recorded `not_attempted` with the reason, and that state is not
+in `REACHABLE`, so a link nobody could send cannot read as a pass. A component
+that is exported behind a permission is still sent, because the platform refusing
+an unprivileged caller is an observation and a better one than a note saying we
+did not try.
+
+An intent a person chose and the app's declared surface are kept apart: the first
+is `probe`, the second is `probe.declared`. The first is what somebody thought to
+try, the second is what the build says it accepts, and a reader is entitled to
+see which one an item came from.
+
 ## The build and its key
 
 The sample's build is signed with one fixed test key, the same key every time, and
@@ -200,7 +231,6 @@ implied. Arsenal reads the delivered copy and records its hash; the file is not
 rewritten.
 
 ## What the pack does not do
-
 - It does not decide whether a finding is worth submitting. `docs/PROOF.md` and
   `engine/acceptance.py` own that.
 - It does not read an APK itself. `apk_surface`, `android_manifest_audit` and

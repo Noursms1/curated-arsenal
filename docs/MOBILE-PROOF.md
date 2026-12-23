@@ -95,6 +95,10 @@ until the run shows it looked, and a refused finding is silence with a reason.
 `engine/mobile_intent_survey.py` is the stage's driver. `--program <handle>`
 attaches the program's policy, quoted, to a survey's report; with `--finding
 <path>` a probe run judges the finding it produced and writes the decision into
-`probe.json` and the run summary. A survey's ranked list is reachability, and the
-render says so: until a boundary is recorded and a human chain written down beside
-it, the proof stage refuses the candidate.
+`probe.json` and the run summary. A probe with `--declared` sends the links the
+build's manifest declares, not only the intent a caller named, so what the record
+shows is the app's own surface being exercised: see "What the run extracts" in
+`docs/PROOF-PACK.md` for what that records and what it deliberately does not. A
+survey's ranked list is reachability, and the render says so: until a boundary is
+recorded and a human chain written down beside it, the proof stage refuses the
+candidate.
