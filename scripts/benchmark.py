@@ -782,7 +782,7 @@ def main(argv=None):
                         "no_such_run", "there is no execution record %s for this plan"
                         % args.resume)
                 verdict = run_evidence.can_resume(
-                    previous, inputs_changed=bool(run_evidence.preflight(plan)))
+                    previous, inputs_changed=bool(run_evidence.preflight(plan, directory=args.plan_dir)))
                 if not verdict["allowed"]:
                     raise run_evidence.EvidenceError("cannot_resume", verdict["why"])
             else:

@@ -24,6 +24,7 @@ Exit codes, the same convention as `scripts/preflight.py`:
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import sys
@@ -115,6 +116,9 @@ def main(argv=None):
             print("refused: %s" % exc, file=sys.stderr)
             return 1
         stored = run_plan.save(plan, directory=args.plan_dir)
+        # generated.json is written by run_plan.save(), the one function that puts a plan on
+        # disk, so every path that saves a plan records when it was generated.
+        generated = os.path.join(os.path.dirname(stored), run_plan.GENERATED_NAME)
         if args.out:
             with open(args.out, "w", encoding="utf-8") as handle:
                 json.dump(plan, handle, indent=2, sort_keys=True)
@@ -125,6 +129,7 @@ def main(argv=None):
         else:
             print(_summary(plan))
             print("stored    %s" % stored)
+            print("generated %s (beside the plan, not covered by the hash)" % generated)
             if args.out:
                 print("written   %s" % args.out)
         return 0

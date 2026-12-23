@@ -78,6 +78,7 @@ over its record with its own hash field removed.
 | --- | --- |
 | `code_commit` | the commit the code came from, which need not be HEAD |
 | `code` | a sha256 per code path the run executes, including the matrix that decides which samples run |
+| `instrument_sha256` | one hash over the manifest of the measured subject: every tool script, the registry, and the local modules and data files those scripts reach |
 | `fixture_set_hash` | one hash over every fixture, in step order |
 | `steps` | the samples, typed |
 | `denominators` | positives, negatives and samples, counted from the steps |
@@ -120,21 +121,33 @@ library build that differs from the approved one is a different measurement. *Re
 denominators from the steps. A tree with uncommitted changes cannot be planned, because no
 commit describes the code that would run. *Refused by* `tree_dirty`.
 
-**P9.** The code paths a plan may be about are a fixed set (`CODE_PATHS`). A plan cannot
-widen the thing it governs by naming another file. *Refused by* `code_path`.
+**P9.** Two lists, two meanings, and the approval binds both. `CODE_PATHS` is the
+**measuring instrument**: the planner, the guard, the runner, the controls, the matrix and
+the document that schedules them - a fixed set, because a plan that could name another file
+could widen the thing that governs it. `instrument_sha256` is the **measured subject**:
+every tool script the registry lists, the registry's own bytes, and the local modules and
+data files those scripts reach, hashed from their bytes and stored as a manifest beside the
+plan. A plan that carried one and not the other would bind the instrument and leave the
+subject free to change, which is what this row used to say. *Refused by* `code_path`,
+`instrument_missing`, `instrument_write`.
 
 ## 4. The guard before the work
 
 **G1.** `authorise()` runs before any request and before any write, and it checks the plan
 against the tree as it is now: the code hashes, the fixtures, `code_commit` as an ancestor
-of HEAD, the environment, the network mode and scope, the write paths, and the presence of
-every secret the plan names as required. *Refused by* `code_changed`, `fixture_changed`,
-`input_missing`, `code_commit_not_in_history`, `environment_changed`, `network_mode`,
-`scope`, `write_path`, `secret_missing`.
+of HEAD, the environment, the network mode and scope, the write paths, the presence of
+every secret the plan names as required, and the instrument manifest - the manifest is
+beside the plan, it hashes to `instrument_sha256`, every file it names still hashes to what
+it says, and every tool the plan measures with is in it. *Refused by* `code_changed`,
+`fixture_changed`, `input_missing`, `code_commit_not_in_history`, `environment_changed`,
+`network_mode`, `scope`, `write_path`, `secret_missing`, `instrument_changed`.
 
 **G2.** A commit that carries the plan is newer than the commit the plan names, and that is
-normal. The guard compares the code paths and the fixtures, and asks git only whether
-`code_commit` is in this history. A commit that changes a tool is a different run.
+normal. The guard compares the code paths and the fixtures, asks git only whether
+`code_commit` is in this history, and checks the instrument manifest, which is what makes a
+newer commit that changes a tool a different run. Without the manifest this row would be
+false: the eight code paths do not include a single tool, so a commit that edited one and
+re-sealed the registry would have passed.
 
 **G3.** The approval must name this plan's hash. Any change to the plan, one denominator
 included, changes its hash, and the old approval does not cover the new plan. *Refused by*
@@ -180,6 +193,16 @@ fixture server, one temp directory and one machine produce failures that belong 
 so while interference is possible no failure is interpretable and no number is publishable.
 A lock whose process is gone is still a person's decision: the refusal says so and names the
 command that releases it.
+
+**G5a.** The hash covers the plan's content and nothing else. `created_at` is not a plan field:
+a timestamp inside the document made the hash change when nothing else had, so two generations
+of the same tree produced two numbers and a person was asked to approve a moment rather than a
+plan. The generation time is recorded beside the plan in `generated.json`, written once, and
+**the hash does not cover it**: a change to the time is not detectable by the hash. That is the
+one fact the hash no longer speaks for, and it is the whole of what it no longer speaks for -
+the rows, the declarations, the steps, the code hashes, the fixtures and the writes are all
+inside it. A plan that carries `created_at` is refused rather than hashed with a field a reader
+could edit without the number moving.
 
 **G6d.** The mandate is not an object two functions pass to each other. It is the approval
 hash, the plan hash, the claim path and the attempt id, hashed together

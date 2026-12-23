@@ -11,6 +11,7 @@ to accept has not been seen to fire.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import tempfile
@@ -54,12 +55,12 @@ def _plan(steps=None, **overrides):
         "plan_version": run_plan.PLAN_VERSION,
         "schema": run_plan.SCHEMA,
         "kind": "benchmark",
-        "created_at": "2026-12-22T20:00:00Z",
         "code_commit": run_plan.code_commit(ROOT),
         "dataset": run_plan.BENCHMARK_DATASET,
         "code": [{"path": rel, "sha256": run_plan.file_hash(os.path.join(ROOT, rel))}
                  for rel in ("scripts/benchmark.py", "engine/controls.py")],
         "environment": run_plan.environment(),
+        "instrument_sha256": run_plan.instrument_hash(run_plan.instrument_manifest(ROOT)),
         "fixture_set_hash": run_plan.fixture_set_hash(steps),
         "steps": steps,
         "denominators": {"positives": positives, "negatives": negatives,
@@ -71,6 +72,7 @@ def _plan(steps=None, **overrides):
                     "request_unit": "tool_invocation"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
+                   {"path": "docs/runs/<plan>/instrument.json", "kind": "instrument"},
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "attempts": {"path": "docs/runs/<plan>/attempts/"},
         "release_conditions": [dict(row) for row in run_plan.RELEASE_CONDITIONS],
@@ -246,7 +248,7 @@ def test_a_plan_is_immutable_and_an_edited_one_is_refused(tmp_path):
     path = run_plan.save(plan, directory=str(tmp_path))
     assert run_plan.save(plan, directory=str(tmp_path)) == path, "the same plan is the same file"
     edited = json.loads(open(path, encoding="utf-8").read())
-    edited["created_at"] = "2026-12-23T00:00:00Z"
+    edited["steps"][0]["timeout_s"] = 30
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(edited, handle)
     with pytest.raises(run_plan.PlanError) as refused:
@@ -280,7 +282,7 @@ def test_a_secret_is_a_name_and_never_a_value():
     assert "secret_name" in str(refused.value)
 
     with pytest.raises(run_plan.PlanError) as refused:
-        run_plan.validate(_plan(created_at="sk-live-0123456789abcdef"))
+        run_plan.validate(_plan(temp_files={"path": "/tmp/sk-live-0123456789abcdef"}))
     assert "secret_value_found" in str(refused.value)
 
 
@@ -417,7 +419,13 @@ def test_the_code_commit_may_be_older_than_the_commit_that_carries_the_plan(tmp_
 
 
 def test_a_changed_code_path_is_refused_at_execution(tmp_path):
-    """A newer commit that changes a tool is a different run and needs a new plan."""
+    """A changed path the plan names as code is refused at execution.
+
+    This is the instrument half only: `engine/controls.py` is one of the eight CODE_PATHS.
+    The subject half - a tool's own bytes changing while those eight stand still - is
+    tests/test_instrument_binding.py::test_a_newer_commit_that_edits_a_tool_and_reseals_it_is_refused_before_the_work,
+    which is the case this docstring used to claim for a test that only moved a code path.
+    """
     plan = _plan()
     plan["code"] = [{"path": "engine/controls.py", "sha256": "0" * 64}]
     plan = run_plan.seal(plan)
@@ -580,7 +588,9 @@ def test_the_plan_permits_only_the_writes_the_run_makes(monkeypatch):
     # The approval is an input to the run, not one of its writes: it is recorded by the
     # person who gave it, before the run starts, and a permitted list that included it would
     # authorise the run to write a decision it never made.
-    assert kinds == ["report", "plan", "execution record", "receipt", "attempts"]
+    # "instrument" is the manifest of the measured subject: written by the plan generator
+    # beside the plan, and permitted here because it is the file the plan's own hash names.
+    assert kinds == ["report", "plan", "instrument", "execution record", "receipt", "attempts"]
     assert not any("approval" in entry["path"] for entry in plan["writes"])
     assert plan["writes"][0]["path"] == "docs/BENCHMARK.md"
     for entry in plan["writes"][1:]:
@@ -589,8 +599,8 @@ def test_the_plan_permits_only_the_writes_the_run_makes(monkeypatch):
 
     resolved = run_plan.permitted_paths(plan, "run-abc123")
     assert "<run>" not in " ".join(resolved) and "<plan>" not in " ".join(resolved)
-    assert resolved[2].endswith("/actual-run-abc123.json")
-    assert resolved[3].endswith("/receipt-run-abc123.json")
+    assert any(path.endswith("/actual-run-abc123.json") for path in resolved)
+    assert any(path.endswith("/receipt-run-abc123.json") for path in resolved)
     assert all(path.startswith("docs/") for path in resolved)
 
 
@@ -776,7 +786,9 @@ def test_a_second_plan_at_the_same_hash_is_refused_as_not_immutable(tmp_path):
     plan = _plan()
     target = tmp_path / plan["plan_sha256"]
     target.mkdir(parents=True)
-    other = _plan(created_at="2026-12-22T21:00:00Z")
+    other = _plan()
+    other["steps"][0]["timeout_s"] = 30
+    other["plan_sha256"] = run_plan.plan_hash(other)
     (target / "plan.json").write_text(json.dumps(other), encoding="utf-8")
     with pytest.raises(run_plan.PlanError) as refused:
         run_plan.save(plan, directory=str(tmp_path))
@@ -804,6 +816,7 @@ def test_an_approval_scope_that_is_neither_one_run_nor_template_is_refused(tmp_p
 
 def test_a_decision_without_a_person_who_took_it_is_refused(tmp_path):
     plan = _plan()
+    run_plan.save(plan, directory=str(tmp_path), root=ROOT)
     paused = run_evidence.record(plan, {}, samples=_samples(2), requests=1,
                                  directory=str(tmp_path), root=ROOT)
     assert paused["state"] == run_evidence.PAUSED_NEEDS_DECISION, paused["reason"]
@@ -814,6 +827,7 @@ def test_a_decision_without_a_person_who_took_it_is_refused(tmp_path):
 
 def test_a_decision_edited_after_it_was_written_is_refused(tmp_path):
     plan = _plan()
+    run_plan.save(plan, directory=str(tmp_path), root=ROOT)
     paused = run_evidence.record(plan, {}, samples=_samples(2), requests=1,
                                  directory=str(tmp_path), root=ROOT)
     assert paused["state"] == run_evidence.PAUSED_NEEDS_DECISION, paused["reason"]
@@ -958,6 +972,7 @@ def test_a_stop_wins_over_a_drift_found_afterwards(tmp_path):
 def test_a_run_blocked_before_work_is_not_a_failed_guard_for_having_no_samples(tmp_path):
     """A run that never started has no samples; that is the block, not a missing sample."""
     plan = _plan()
+    run_plan.save(plan, directory=str(tmp_path), root=ROOT)
     actual = run_evidence.record(plan, {}, samples=[], requests=0,
                                  stopped={"code": "input_missing", "detail": "the fixture is not there"},
                                  directory=str(tmp_path), root=ROOT)
@@ -1006,13 +1021,17 @@ def test_the_plan_declares_what_each_stage_writes(monkeypatch):
     monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
     plan = run_plan.build_benchmark_plan(root=ROOT)
     stages = plan["stage_writes"]
-    assert stages["plan generation"] == ["docs/runs/<plan>/plan.json"]
+    assert stages["plan generation"] == ["docs/runs/<plan>/plan.json",
+                                         "docs/runs/<plan>/instrument.json"]
     assert stages["approval"] == ["docs/runs/<plan>/approval.json"]
     assert "docs/BENCHMARK.md" in stages["run"]
     assert "docs/runs/<plan>/plan.json" in stages["run"]
     assert "twice" in stages["note"]
     run_paths = [entry["path"] for entry in plan["writes"]]
-    assert run_paths == stages["run"]
+    # The permitted list is every path this plan may write, across the stages that write:
+    # the generator writes the plan and its instrument manifest, the run writes the report
+    # and its own records.
+    assert sorted(run_paths) == sorted(set(stages["plan generation"]) | set(stages["run"]))
 
 
 def test_a_plan_copy_that_is_not_the_approved_plan_refuses_the_write(tmp_path):
@@ -1215,3 +1234,179 @@ def test_a_mandate_taken_for_another_plan_is_refused(tmp_path):
                               directory=str(tmp_path), evidence_root=str(tmp_path),
                               mandate=mandate)
     assert refused.value.code == "approval_scope"
+
+
+def test_the_same_content_hashes_the_same_twice(monkeypatch):
+    """A real regeneration, not a re-read: the hash is reproducible from the content.
+
+    The defect: created_at was inside the document, so two generations of the same tree a
+    second apart produced two hashes and a person was asked to approve a number that
+    described a moment rather than a plan.
+    """
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    first = run_plan.build_benchmark_plan(root=ROOT)
+    second = run_plan.build_benchmark_plan(root=ROOT)
+    assert first["plan_sha256"] == second["plan_sha256"], (
+        "two generations of the same content hashed differently")
+    assert "created_at" not in first
+    assert run_plan.plan_hash(json.loads(json.dumps(first))) == first["plan_sha256"]
+
+
+def test_a_plan_that_carries_a_creation_time_is_refused():
+    """The timestamp lives beside the plan, where the hash does not pretend to cover it."""
+    plan = _plan()
+    plan["created_at"] = "2026-12-23T00:00:00Z"
+    plan["plan_sha256"] = run_plan.plan_hash(plan)
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.validate(plan, root=ROOT)
+    assert refused.value.code == "created_at"
+
+
+def test_the_generation_time_is_recorded_beside_the_plan_and_not_in_it(tmp_path, monkeypatch):
+    """generated.json says when this content was first generated; the plan says what it is."""
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    code = run_plan_cli.main(["--plan-dir", str(tmp_path), "plan", "benchmark",
+                              "--out", str(tmp_path / "copy.json")])
+    assert code == 0
+    plan = json.load(open(str(tmp_path / "copy.json"), encoding="utf-8"))
+    generated = os.path.join(str(tmp_path), plan["plan_sha256"], "generated.json")
+    assert os.path.isfile(generated), generated
+    record = json.load(open(generated, encoding="utf-8"))
+    assert record["plan_sha256"] == plan["plan_sha256"]
+    assert record["generated_at"]
+    assert "created_at" not in plan
+
+
+def test_the_sidecar_is_written_by_save_so_every_path_that_stores_a_plan_dates_it(tmp_path,
+                                                                                monkeypatch):
+    """Not the CLI's private habit: the one function that writes a plan on disk dates it.
+
+    A programmatic caller that saves gets the record; a caller that only builds a plan in
+    memory has nothing on disk and dates nothing. The first generation of a hash keeps its
+    time, so saving the same plan again does not rewrite it.
+    """
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    stored = run_plan.save(plan, directory=str(tmp_path))
+    sidecar = os.path.join(os.path.dirname(stored), run_plan.GENERATED_NAME)
+    assert os.path.isfile(sidecar)
+    first = json.load(open(sidecar, encoding="utf-8"))
+    assert first["plan_sha256"] == plan["plan_sha256"]
+    assert first["generated_at"]
+    run_plan.save(plan, directory=str(tmp_path))
+    assert json.load(open(sidecar, encoding="utf-8")) == first, (
+        "saving the same plan again rewrote the generation time")
+
+
+def test_a_stored_plan_loads_back_to_the_hash_it_was_saved_under(tmp_path):
+    """Generate, save, load: the document that comes back is the one that went in, and the
+    sidecar beside it names that hash.
+
+    The hash is only a contract if a stored plan can be read back to it. Two things can
+    break that without any file changing: a loader that reads the document under different
+    rules than the writer sealed it with, and a sidecar naming a plan that is no longer the
+    one beside it. Either makes the approval's hash unverifiable at the moment it is needed,
+    which is the moment after something has gone wrong.
+    """
+    plan = _plan()
+    stored = run_plan.save(plan, directory=str(tmp_path), root=ROOT)
+    loaded = run_plan.load(stored, root=ROOT)
+    assert loaded == plan, "the plan read back is not the plan written"
+    assert loaded["plan_sha256"] == run_plan.plan_hash(loaded) == plan["plan_sha256"]
+    sidecar = json.load(open(os.path.join(os.path.dirname(stored), run_plan.GENERATED_NAME),
+                            encoding="utf-8"))
+    assert sidecar["plan_sha256"] == loaded["plan_sha256"], (
+        "the sidecar names %s and the plan that loads beside it hashes to %s"
+        % (sidecar["plan_sha256"], loaded["plan_sha256"]))
+
+
+
+def test_the_generated_plan_round_trips_through_disk_unchanged(tmp_path, monkeypatch):
+    """The real document, not a small fixture: thirty-eight steps, their inputs and their
+    hashes, written and read back to the same hash.
+
+    A small plan can round-trip while the generated one cannot - a fixture path with a
+    non-ASCII byte, a nested input that the writer orders differently from the reader, a
+    number that arrives as something else. The plan that gets approved is the generated one,
+    so the generated one is the one this test stores and reloads.
+    """
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    stored = run_plan.save(plan, directory=str(tmp_path))
+    loaded = run_plan.load(stored, root=ROOT)
+    assert loaded == plan, "the generated plan read back is not the plan that was written"
+    assert loaded["plan_sha256"] == run_plan.plan_hash(loaded)
+    sidecar = json.load(open(os.path.join(os.path.dirname(stored), run_plan.GENERATED_NAME),
+                            encoding="utf-8"))
+    assert sidecar["plan_sha256"] == loaded["plan_sha256"], (
+        "the sidecar names %s and the generated plan that loads beside it hashes to %s"
+        % (sidecar["plan_sha256"], loaded["plan_sha256"]))
+    assert len(loaded["steps"]) == loaded["denominators"]["samples"] > 1
+
+
+# --------------------------------------------------------------------------
+# The canonical form, pinned
+# --------------------------------------------------------------------------
+# A known document, the exact bytes `canonical()` must produce for it, and the hash of
+# those bytes. Every rule in the docstring has a place in this text:
+#
+#   sorted keys, at every depth      "a" < "big" < "ctl" < "nested" < "z", and inside
+#                                    "nested", "alpha" < "beta"
+#   no whitespace between tokens     `,` and `:` with nothing after them
+#   UTF-8 characters, not escapes    "é", "β" and "→" appear as themselves
+#   control characters are escaped   the 0x01 in "ctl" is the six characters \u0001
+#   integers only, written in full   -1, 0 and a thirty-digit integer, no exponent
+#   true, false, null                the only literals
+#
+# If any of that changes, this test fails here rather than every hash in the project
+# changing silently and every approval in the record becoming unverifiable.
+CANONICAL_FIXTURE = {
+    "a": [1, 0, -1, True, False, None],
+    "big": 123456789012345678901234567890,
+    "ctl": "a\u0001b",
+    "nested": {"beta": "β", "alpha": "é"},
+    "z": "a→b",
+}
+CANONICAL_TEXT = ('{"a":[1,0,-1,true,false,null],"big":123456789012345678901234567890,'
+                  '"ctl":"a\\u0001b","nested":{"alpha":"é","beta":"β"},"z":"a→b"}')
+CANONICAL_SHA256 = "a6ee7260185ce710fdec2469adf85a0eaf4436422a4d4dfb6609b13cbb3d6b07"
+
+
+def test_the_canonical_form_is_pinned_by_a_known_document():
+    """The bytes, not just the hash: a changed escaping rule is a change to every hash in
+    the project, and this names which rule moved."""
+    assert run_plan.canonical(CANONICAL_FIXTURE) == CANONICAL_TEXT
+    # The hash is of the literal text, not of whatever the code happens to produce: this
+    # line recomputes it from the pinned bytes, so the two literals check each other.
+    assert hashlib.sha256(CANONICAL_TEXT.encode("utf-8")).hexdigest() == CANONICAL_SHA256
+    assert run_plan.plan_hash(CANONICAL_FIXTURE) == CANONICAL_SHA256
+
+
+def test_the_simplest_document_hashes_to_its_pinned_value():
+    """One key, one value, one hash. A reader reimplementing the form has a second, tiny
+    case to check against, and a change to the form cannot hide in a large document."""
+    assert run_plan.canonical({"k": "v"}) == '{"k":"v"}'
+    assert run_plan.plan_hash({"k": "v"}) == (
+        "666c1aa02e8068c6d5cc1d3295009432c16790bec28ec8ce119d0d1a18d61319")
+
+
+def test_the_hash_field_itself_is_outside_the_hash():
+    """`plan_sha256` is removed before hashing, so the same content seals to the same hash
+    however many times it is sealed - and a document carrying a different hash for the same
+    content is a document that was edited."""
+    once = run_plan.seal(dict(CANONICAL_FIXTURE))
+    twice = run_plan.seal(dict(once))
+    assert once == twice
+    assert run_plan.plan_hash(once) == CANONICAL_SHA256
+    assert run_plan.plan_hash(twice) == CANONICAL_SHA256
+
+
+@pytest.mark.parametrize("value", [0.0, -0.0, 1.5, float("nan"), float("inf")])
+def test_no_float_has_a_canonical_form_negative_zero_included(value):
+    """Negative zero is the case worth naming: it compares equal to 0 and prints as -0.0,
+    so a form that accepted it would carry two spellings of one value into a hash. It is
+    refused like every other float rather than normalised to 0, because normalising is a
+    rule a reader has to know and cannot see in the document."""
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.canonical({"n": value})
+    assert refused.value.code == "canonical_number"
