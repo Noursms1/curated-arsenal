@@ -602,6 +602,12 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in STOP_CONDITIONS],
         "release_conditions": [dict(condition) for condition in RELEASE_CONDITIONS],
+        # The plan declares how many rows each guard list carries, and the loader compares the
+        # declaration with the rows. A second release condition is then a change to this
+        # declaration - visible in the diff, and covered by a new approval - rather than a
+        # number the code remembers and refuses.
+        "guard_row_counts": {"stop_conditions": len(STOP_CONDITIONS),
+                             "release_conditions": len(RELEASE_CONDITIONS)},
     }
     validate(document, root=base)
     return seal(document)
@@ -779,16 +785,35 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
     if network.get("mode") == "scoped" and not network.get("scope"):
         bad("scope", "a scoped run with no scope is a run with no limit")
     release_rows = document.get("release_conditions")
-    if not isinstance(release_rows, list) or len(release_rows) != 1:
+    if not isinstance(release_rows, list):
         bad("release_conditions",
-            "the plan does not carry its release condition, or carries more than the one it "
-            "has: a release is a separate act from a stop and is listed separately")
-    elif any(str(row.get("code")) in {str(entry.get("code"))
-                                      for entry in document.get("stop_conditions") or []}
-             for row in release_rows):
-        bad("release_conditions",
-            "a release condition is also listed as a stop condition, so one fact would be "
-            "counted twice and a list of stop conditions would stop meaning one thing")
+            "the plan does not carry a release_conditions list, so a release condition has "
+            "nowhere to be declared")
+        release_rows = []
+    # Permanent, schema-level: a fact is declared once. This says nothing about how many
+    # conditions a plan may have - only that the same code cannot appear twice, in one list
+    # or across the two.
+    stop_codes = [str(row.get("code")) for row in document.get("stop_conditions") or []]
+    release_codes = [str(row.get("code")) for row in release_rows]
+    duplicated = sorted({code for code in stop_codes + release_codes
+                         if (stop_codes + release_codes).count(code) > 1})
+    if duplicated:
+        bad("guard_rows_duplicated",
+            "these guard codes are declared more than once across the two lists: %s. One fact "
+            "declared twice would be counted twice" % ", ".join(duplicated))
+    # This plan's own declaration, compared with its own rows. A count that changes changes
+    # this declaration, which the diff shows and a new approval covers.
+    declared = document.get("guard_row_counts")
+    if not isinstance(declared, dict):
+        bad("guard_row_counts",
+            "the plan does not declare how many rows each guard list carries, so a row that "
+            "appeared or vanished would not be a visible change")
+    else:
+        for name, rows in (("stop_conditions", stop_codes), ("release_conditions", release_codes)):
+            if declared.get(name) != len(rows):
+                bad("guard_row_counts",
+                    "the plan declares %r %s rows and carries %d: the declaration and the rows "
+                    "are one fact and they disagree" % (declared.get(name), name, len(rows)))
     attempts = document.get("attempts")
     if not isinstance(attempts, dict) or not str(attempts.get("path") or "").strip():
         bad("attempts",

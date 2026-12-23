@@ -66,6 +66,8 @@ def _plan(steps=None, **overrides):
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "attempts": {"path": "docs/runs/<plan>/attempts/"},
         "release_conditions": [dict(row) for row in run_plan.RELEASE_CONDITIONS],
+        "guard_row_counts": {"stop_conditions": len(run_plan.STOP_CONDITIONS),
+                             "release_conditions": len(run_plan.RELEASE_CONDITIONS)},
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }

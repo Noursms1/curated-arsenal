@@ -74,6 +74,8 @@ def _plan(steps=None, **overrides):
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "attempts": {"path": "docs/runs/<plan>/attempts/"},
         "release_conditions": [dict(row) for row in run_plan.RELEASE_CONDITIONS],
+        "guard_row_counts": {"stop_conditions": len(run_plan.STOP_CONDITIONS),
+                             "release_conditions": len(run_plan.RELEASE_CONDITIONS)},
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
         "stage_writes": {"run": ["docs/BENCHMARK.md"]},
@@ -369,3 +371,43 @@ def test_the_release_condition_is_its_own_list_and_not_a_stop_condition():
     assert not (stop_codes & release_codes), (
         "one fact listed as both a stop and a release condition: %r" % (stop_codes & release_codes))
     assert "release_reason" not in stop_codes
+
+
+def test_a_second_release_condition_is_a_declaration_change_and_not_a_refusal(monkeypatch):
+    """The count is this plan's fact, not a number the code remembers.
+
+    A plan with two release conditions is refused only when its own declaration still says
+    one: the rows and the declaration disagree. Declared as two, the same two rows validate,
+    so a future condition enters by diff and by approval rather than by an edit to a constant.
+    """
+    rows = [dict(row) for row in run_plan.RELEASE_CONDITIONS]
+    rows.append({"code": "release_after_publication", "action": "refuse_release",
+                 "detail": "a claim is not released after the run it belongs to published"})
+    stops = [dict(row) for row in run_plan.STOP_CONDITIONS]
+    document = _plan()
+    document["release_conditions"] = rows
+    document["guard_row_counts"] = {"stop_conditions": len(stops),
+                                     "release_conditions": 1}
+    document["plan_sha256"] = run_plan.plan_hash(document)
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.validate(document, root=ROOT)
+    assert refused.value.code == "guard_row_counts"
+
+    document["guard_row_counts"] = {"stop_conditions": len(stops),
+                                     "release_conditions": len(rows)}
+    document["plan_sha256"] = run_plan.plan_hash(document)
+    run_plan.validate(document, root=ROOT)
+
+
+def test_one_guard_code_in_both_lists_is_refused():
+    """Permanent, schema-level: a fact is declared once, in one list."""
+    document = _plan()
+    row = dict(run_plan.RELEASE_CONDITIONS[0])
+    document["stop_conditions"] = list(document["stop_conditions"]) + [row]
+    document["guard_row_counts"] = {
+        "stop_conditions": len(document["stop_conditions"]),
+        "release_conditions": len(document["release_conditions"])}
+    document["plan_sha256"] = run_plan.plan_hash(document)
+    with pytest.raises(run_plan.PlanError) as refused:
+        run_plan.validate(document, root=ROOT)
+    assert refused.value.code == "guard_rows_duplicated"
