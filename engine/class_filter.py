@@ -284,7 +284,7 @@ def _decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
         "reason": ("every class this tool produces is one this program rejects: %s"
                    % ", ".join(sorted(rejected_here))),
         "classes": classes,
-        "suppressed": rejected_here,
+        "program_excluded_classes": rejected_here,
         "quote": rejected[rejected_here[0]].get("quote"),
         "override": honoured,
     }
@@ -364,7 +364,7 @@ def submission_gate(decision: Optional[Dict[str, Any]],
         return {"allowed": True, "blocked": [], "reason": None}
     excluded = [str(name) for name in (decision.get("program_excluded_classes")
                                        or decision.get("suppressed") or [])]
-    if decision.get("decision") != PARTIAL or not excluded:
+    if not excluded:
         return {"allowed": True, "blocked": [], "reason": None}
     rows = [row for row in (findings or []) if isinstance(row, dict)]
     if not rows:
