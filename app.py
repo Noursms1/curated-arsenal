@@ -2378,6 +2378,14 @@ def api_run_tool(tool_id: str):
         payload["session"] = dict(call.fields["session"])
         if call.fields.get("session_note"):
             payload["session_note"] = call.fields["session_note"]
+    # The gate runs inside the run, on the target this call was authorised for.
+    # It sits before the redaction so anything the re-issue brings back is
+    # redacted like the rest of the result.
+    validated_findings, validation_summary = _validation_stage(
+        call, body, payload.get("findings") or [], targets[0] if targets else None)
+    payload["findings"] = validated_findings
+    if validation_summary:
+        payload["validation"] = validation_summary
     # Nothing the session carried may come back out in readable form; its own
     # label, program and host are not material and stay readable.
     payload = sessions.scrub_document(payload, _session_secrets(call), _session_keep(call))
@@ -3320,6 +3328,12 @@ def api_workflow_recon():
             )
 
     result["findings"] = _workflow_findings(report, scans)
+    # The gate runs here, inside the run: every scan above ran on a host this
+    # call was authorised for, and a re-issue is one more request against it.
+    result["findings"], validation_summary = _validation_stage(
+        call, body, result["findings"], target)
+    if validation_summary:
+        result["validation"] = validation_summary
     # The order's own count: which of its runs examined something and which did
     # not, kept apart so a scan of three hosts cannot read as three results when
     # only one of them looked.
@@ -3511,6 +3525,9 @@ def api_smart_scan():
     )
     if (call.fields or {}).get("session"):
         _note_tools(call, session_tools)
+    # The gate runs here, inside the run: every tool above ran on a target this
+    # call was authorised for, and a re-issue is one more request against it.
+    collected, validation_summary = _validation_stage(call, body, collected, target)
     # Everything the tools produced goes through the same redaction before it is
     # recorded, returned or exported.
     _secrets = _session_secrets(call)
@@ -3544,6 +3561,7 @@ def api_smart_scan():
             "target": target,
             "detected_type": target_type,
             "findings": collected,
+            "validation": validation_summary,
             "summary": decorated["summary"],
             "diagnostics": decorated.get("diagnostics") or [],
             "no_findings_line": decorated.get("no_findings_line"),
@@ -4334,11 +4352,17 @@ def _validation_headers(call, body: Dict[str, Any]) -> Tuple[Dict[str, str], str
 
 def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
               target: str, run: Optional[Dict[str, Any]] = None,
-              lookup: Any = None) -> Dict[str, Any]:
+              lookup: Any = None, rate_seconds: Optional[float] = None,
+              max_requests: Optional[int] = None,
+              stage: str = "endpoint") -> Dict[str, Any]:
     """Re-issue what each finding recorded, under the program's rules.
 
     The gate has already authorised the target before this is reached: nothing
     here sends a request the caller was not allowed to make.
+
+    `rate_seconds` and `max_requests` exist for the run's own stage, which has a
+    rate and a request budget of its own to stay inside. Called from the endpoint
+    they come from the request, exactly as before.
     """
     program = call.authorization.program if call.authorization else None
     # The program profile decides whether re-issuing is allowed at all. The
@@ -4348,15 +4372,20 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
     policy, policy_source, policy_note, policy_read_at = _resolve_policy(
         call, body, run, lookup)
     headers, headers_source = _validation_headers(call, body)
+    if rate_seconds is None:
+        rate_seconds = float(body.get("rate_seconds") or validation.DEFAULT_RATE_SECONDS)
+    if max_requests is None:
+        max_requests = int(body.get("max_requests") or validation.DEFAULT_MAX_REQUESTS)
     validated, summary = validation.validate_findings(
         findings,
         policy=policy,
         handle=program,
-        rate_seconds=float(body.get("rate_seconds") or validation.DEFAULT_RATE_SECONDS),
-        max_requests=int(body.get("max_requests") or validation.DEFAULT_MAX_REQUESTS),
+        rate_seconds=float(rate_seconds),
+        max_requests=int(max_requests),
         headers=headers,
     )
     summary["summary"] = validation.summary_line(summary)
+    summary["stage"] = stage
     summary["policy_source"] = policy_source
     summary["headers_source"] = headers_source
     if policy_read_at:
@@ -4364,6 +4393,42 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
     if policy_note:
         summary["policy_note"] = policy_note
     return {"findings": validated, "validation": summary}
+
+
+def _validation_stage(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
+                      target: Optional[str]) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """Give every finding that leaves a run a state, before the run closes.
+
+    The same gate the endpoint calls, moved to where the run is still open. It is
+    the run's own stage rather than a later reader's step because re-issuing a
+    finding puts a request on the target: that request has to sit under the scope,
+    the rate and the policy gate the run itself was authorised under, and a
+    request sent from a display step has none of them.
+
+    A run with no target has no scope entry and no request to re-issue, so it is
+    left as it was: a local file is not a finding a request can confirm. A stage
+    that fails costs the run nothing - the findings keep their states absent
+    rather than the run losing its result.
+    """
+    items = [item for item in findings or [] if isinstance(item, dict)]
+    if not items or not target:
+        return list(findings or []), None
+    try:
+        result = _validate(call, body, items, target, stage="run")
+    except Exception as exc:  # noqa: BLE001 - a stage failure is not a run failure
+        return list(findings or []), {
+            "stage": "run",
+            "state": "failed",
+            "total": len(items),
+            "validated": 0,
+            "not_validated": 0,
+            "could_not_validate": len(items),
+            "summary": (
+                "The validation stage could not run (%s: %s), so these findings carry "
+                "no state and none of them is submittable." % (type(exc).__name__, exc)
+            ),
+        }
+    return result["findings"], result["validation"]
 
 
 @app.route("/api/sessions", methods=["GET", "POST", "DELETE"])
