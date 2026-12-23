@@ -38,3 +38,29 @@ duplicate closures would send them to do the same thing again.
 The table is knowledge and the diagnosis is arithmetic over the symptoms given. It works
 with no API key, which matters because a blocked researcher is exactly the person who
 cannot authenticate their way to the answer.
+
+## Findings carry their class id, and admissibility is judged after validation
+
+Recorded 2026-12-23, not built. The class filter records which classes a program
+excludes (`engine/class_filter.py`, `program_excluded_classes`), and
+`class_filter.submission_gate` stops a submission whose findings cannot be shown
+to be outside them. That gate is the narrow guard: it refuses rather than
+decides.
+
+The shape this should take is not "drop findings before validation". Validity of
+evidence and admissibility to a program are different questions, and deleting
+evidence is a loss. The right shape is three stages:
+
+1. **the finding carries its class id** - from the tool that produced it, or
+   assigned by hand in the review step, because a class inferred from a
+   description is the plausible-but-wrong row this repository already refuses;
+2. **validation judges the proof** - unchanged, and it never consults a
+   program's list;
+3. **an eligibility stage after validation marks the excluded findings, blocks
+   them from the submission bundle, and leaves them in the record** - so a
+   response never says two things at once, and nothing an analyst may need is
+   deleted.
+
+Until stage 1 exists, the gate refuses the whole submission rather than
+guessing which findings are outside, and the refusal names the classes to
+assign.
