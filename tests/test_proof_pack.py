@@ -805,3 +805,31 @@ def test_the_cli_answers_the_proposal_step(tmp_path):
                              "--fresh", str(tmp_path / "missing.json")],
                             capture_output=True, text=True)
     assert broken.returncode == 2, "an unreadable record is not an answer"
+
+
+def test_the_pack_says_where_the_screens_are_when_the_record_points_at_them():
+    """A pack that stays silent would read as a run that captured nothing."""
+    a_pack = proof_pack.pack(
+        case={"id": "c", "title": "t"},
+        artefact={"name": "sample.apk", "sha256": "a" * 64, "bytes": 1, "package": "p",
+                  "screens_note": ("The screens are in the run artifact `proof-pack-sample-run`, "
+                                   "and GitHub deletes it one day.")},
+        policy={}, claims=[], links=[],
+        runs=[{"tool": "mobile_intent_survey", "verdict": "found", "requests_sent": 0,
+               "files_examined": 1}],
+        coverage=proof_pack.vrt_coverage(ROOT), ai={"used": False},
+        time={"phases": [], "total_seconds": 0.0},
+        generated_at="2026-12-23T12:00:00Z",
+    )
+    page = proof_pack.render(a_pack)
+    assert "proof-pack-sample-run" in page
+    assert "GitHub deletes it one day" in page
+
+
+def test_the_screens_are_no_longer_a_path_the_run_may_write():
+    """They stay in the run's artifact, so a run that writes them into the tree is refused."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import proof_pack_generated_changes as generated
+    assert not generated.is_generated(
+        "cases/proof-pack-sample/local-run/evidence/screens/declared-00-01-after-send.png")
+    assert generated.is_generated("cases/proof-pack-sample/local-run/observation.json")

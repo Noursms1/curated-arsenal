@@ -484,12 +484,16 @@ class FakeDevice(object):
         return True
 
 
-def test_a_capture_that_wrote_bytes_records_its_path_and_size(tmp_path):
-    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-00", "01-after-send")
+def test_a_capture_that_wrote_bytes_points_at_the_artifact_and_records_its_size(tmp_path):
+    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-00", "01-after-send",
+                                 artifact="proof-pack-sample-run")
     assert shot["captured"] is True
-    assert shot["path"] == os.path.join("evidence", "screens", "declared-00-01-after-send.png")
+    assert shot["artifact"] == "proof-pack-sample-run"
+    assert shot["artifact_path"] == os.path.join("evidence", "screens",
+                                                 "declared-00-01-after-send.png")
     assert shot["bytes"] > 0
-    assert os.path.isfile(os.path.join(str(tmp_path), shot["path"]))
+    assert "path" not in shot, "a runner path reads as something a reader could open"
+    assert os.path.isfile(os.path.join(str(tmp_path), shot["artifact_path"]))
 
 
 def test_a_capture_that_wrote_nothing_is_recorded_as_not_captured(tmp_path):
@@ -519,7 +523,8 @@ def _probe(tmp_path, screenshots, monkeypatch):
     network = {"mode": "offline", "verified": True, "evidence": [], "probes": []}
     return survey.probe_once(FakeDevice(), args, component, intent, None, network,
                              out_dir=str(tmp_path), label="declared-00",
-                             screenshots=screenshots)
+                             screenshots=screenshots,
+                             screen_artifact="proof-pack-sample-run")
 
 
 def test_the_screen_lives_in_the_same_record_as_the_answer(tmp_path, monkeypatch):
@@ -529,6 +534,7 @@ def test_the_screen_lives_in_the_same_record_as_the_answer(tmp_path, monkeypatch
     assert [shot["at"] for shot in record["screenshots"]] == ["01-after-send", "02-after-2s"]
     assert all(shot["captured"] for shot in record["screenshots"]), \
         "the screen and the value it produced are one record, and both captures are in it"
+    assert all(shot["artifact"] == "proof-pack-sample-run" for shot in record["screenshots"])
 
 
 def test_the_callers_own_probe_keeps_its_shape(tmp_path, monkeypatch):
@@ -555,3 +561,13 @@ def test_a_capture_charges_its_own_bytes_against_the_budget(tmp_path):
                                  budget=budget)
     assert shot["captured"] is True
     assert budget[0] == shot["bytes"] > 0
+
+
+def test_the_record_says_where_the_pictures_are_and_what_happens_when_they_are_gone():
+    """A pointer a reader cannot follow is a missing file; the record says where it goes."""
+    block = survey.screens_block("proof-pack-sample-run")
+    assert block["artifact"] == "proof-pack-sample-run"
+    assert block["in_repository"] is False
+    assert "source.run" in block["where"]
+    assert "deletes" in block["expiry"] and "nothing" in block["expiry"]
+    assert "no verdict" in block["stands_without_it"]
