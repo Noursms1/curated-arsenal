@@ -1924,12 +1924,18 @@ def _policy_for_run(call) -> Optional[Dict[str, Any]]:
     text = _policy_from_engagement(program)
     source = "engagement"
     if not text:
+        authorisation = getattr(call, "authorization", None)
+        platform_source = str(getattr(authorisation, "source", "") or "")
+        if platform_source in ("intigriti_api", "bugcrowd_api"):
+            # A run another platform verified is not asked about on HackerOne: the
+            # same handle on two platforms is two different programs, and a policy
+            # read from the wrong one would have the run standing on a rule it
+            # never saw. No policy is better than the other platform's.
+            return None
         lookup = (call.fields or {}).get("scope_lookup") or _hackerone_lookup()
         text = _scope_policy(lookup, program)
         # Name the platform the text was read from: the authorisation record
         # already carries which one verified the scope.
-        authorisation = getattr(call, "authorization", None)
-        platform_source = str(getattr(authorisation, "source", "") or "")
         source = {
             "intigriti_api": "intigriti",
             "hackerone_api": "hackerone",
@@ -1973,6 +1979,13 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             owner=_owner_of(call),
             session=(call.fields or {}).get("session"),
             program=(call.authorization.program if call.authorization else None),
+            # The code of conduct's answers travel with the run that stood on them:
+            # a recon run is kept in this history, not in the audit line, so a block
+            # written only to the audit record would be lost for every scan.
+            conduct={
+                "intigriti": (call.fields or {}).get("intigriti_conduct"),
+                "bugcrowd": (call.fields or {}).get("bugcrowd_conduct"),
+            },
             target=target, route=route, findings=findings, tools=tools,
             at=_now_iso(), scope=_scope_asset(call), status=status,
             route_checks=route_checks, context=context,
@@ -3501,6 +3514,20 @@ def api_recon():
                 )
                 if outcome.get("diagnostics"):
                     report.setdefault("diagnostics", []).extend(outcome["diagnostics"])
+    # Kept for the target's history, with the attestation it ran under. A scan
+    # that answered the code of conduct's questions has to keep them with the
+    # run: the envelope carries them back to the caller who just ran it, and the
+    # history is what a report written next week is composed from.
+    report["run_id"] = _record_history(
+        call,
+        target,
+        "recon",
+        report.get("findings") or [],
+        _history_tools(report, []),
+        status="ok",
+        route_checks=report.get("route_checks"),
+        context=report.get("context"),
+    )
     return call.respond(result=report, extra={
         "hackerone_handle": _hackerone_handle(body),
         # What the researcher attested to, in their own words, beside the run it

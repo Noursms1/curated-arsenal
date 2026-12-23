@@ -192,6 +192,7 @@ def make_run(*, program: Optional[str], target: str, route: str,
              verdict: Optional[str] = None,
              verdict_reason: Optional[str] = None,
              ai: Optional[Dict[str, Any]] = None,
+             conduct: Optional[Dict[str, Any]] = None,
              owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append.
 
@@ -247,6 +248,11 @@ def make_run(*, program: Optional[str], target: str, route: str,
             "sha256": None,
             "authenticity": None,
         },
+        # What the researcher attested before the run, in their own words, so a
+        # report written from this run can carry the disclosure it was written
+        # under instead of a summary of it. Absent, not empty, on a run that
+        # carried no attestation - and such a run is refused before it starts.
+        "conduct": {name: dict(value) for name, value in (conduct or {}).items() if value} or None,
     }
     # Every count the record carries names what it counted and over what, so a
     # zero can be read as a measured silence rather than as a clean target.

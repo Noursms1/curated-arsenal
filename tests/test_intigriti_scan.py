@@ -22,6 +22,7 @@ from __future__ import annotations
 import pytest
 
 from engine import hackerone_api, intigriti_api, recon
+from app import history_book
 from engine.sources import archive
 from engine.sources import asn as asn_source
 from engine.sources import ct, dns_intel, endpoints, http, states
@@ -155,6 +156,101 @@ def recon_body(**overrides):
     }
     body.update(overrides)
     return body
+
+
+# ------------------------------------------------------------ the run record
+DISCLOSURE = ("Two test accounts and a hand comparison of the responses; an assistant helped "
+              "tighten the write-up and every step was re-run by hand.")
+
+
+def _answers(**overrides):
+    answers = {
+        "directly_discovered": True,
+        "tested_on_target": True,
+        "understood": True,
+        "ai_used": True,
+        "ai_disclosure": DISCLOSURE,
+    }
+    answers.update(overrides)
+    return answers
+
+
+def _records(path):
+    """Every run record written to the log, oldest first."""
+    import json
+
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def test_the_answers_the_gate_asked_for_reach_the_run_record(client, auth, monkeypatch, tmp_path):
+    """The gate asking the questions and the record keeping the answers are two guarantees.
+
+    The first was tested and the second was not: a regression that dropped the
+    block from the record would have left every test green while the disclosure a
+    report was written under went missing. This asserts the fields by value, not
+    that a key exists - a key present with empty answers is the failure that
+    matters.
+    """
+    log = tmp_path / "runs.jsonl"
+    monkeypatch.setenv("ARSENAL_RUN_LOG", str(log))
+    stub_intigriti(monkeypatch)
+    stub_chain(monkeypatch)
+
+    response = client.post(
+        "/api/recon",
+        json=recon_body(ai_use=_answers()),
+        headers=dict(auth, **INTIGRITI),
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+
+    # A recon run is kept in the run history, not in the audit line, so the
+    # history entry is what has to carry the answers.
+    payload = response.get_json()
+    run_id = payload.get("run_id") or (payload.get("result") or {}).get("run_id")
+    assert run_id, "the response named no run id: %s" % sorted(payload)
+    entry = history_book().run(run_id)
+    assert entry is not None, "the run was not kept"
+    block = (entry.get("conduct") or {}).get("intigriti")
+    assert block, "the kept run carried no code-of-conduct answers"
+    assert block["status"] == "allowed"
+    assert block["answers"]["directly_discovered"] is True
+    assert block["answers"]["tested_on_target"] is True
+    assert block["answers"]["understood"] is True
+    assert block["answers"]["ai_used"] is True
+    assert block["answers"]["ai_disclosure"] == DISCLOSURE
+    assert block["disclosure"] == DISCLOSURE
+    assert block["source"].startswith("https://kb.intigriti.com")
+    assert block["quotes"], "the record kept the answers but not the rules they were given under"
+    # And the run it belongs to is a real record, not a stub written by the test.
+    assert entry["program"] == "acme"
+    assert entry["run_id"] == run_id
+
+
+@pytest.mark.parametrize("attestation", [None, _answers(understood=False), _answers(ai_disclosure="")])
+def test_a_run_the_gate_refused_writes_no_record(client, auth, monkeypatch, tmp_path, attestation):
+    """The other direction: nothing was run, so there is nothing to record.
+
+    A refusal that still wrote a record would let a report claim a run under an
+    attestation the gate never accepted - the record would outlive the refusal.
+    """
+    log = tmp_path / "runs.jsonl"
+    monkeypatch.setenv("ARSENAL_RUN_LOG", str(log))
+    stub_intigriti(monkeypatch)
+    stub_chain(monkeypatch)
+    monkeypatch.setattr(
+        recon, "run", lambda *a, **k: pytest.fail("a run the gate refused must not start"))
+
+    body = recon_body()
+    if attestation is None:
+        body.pop("ai_use", None)
+    else:
+        body["ai_use"] = attestation
+
+    response = client.post("/api/recon", json=body, headers=dict(auth, **INTIGRITI))
+    assert response.status_code == 403, response.get_data(as_text=True)
+    assert _records(log) == [], "a refused run wrote a record"
 
 
 # --------------------------------------------------------------- the platform
