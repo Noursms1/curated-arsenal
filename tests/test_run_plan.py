@@ -552,7 +552,7 @@ def test_an_inline_fixture_that_changed_is_caught_after_the_run(monkeypatch):
 # --------------------------------------------------------------------------
 # The record is in the tree, and the permitted list is the set of writes
 # --------------------------------------------------------------------------
-def test_the_plan_permits_five_writes_and_names_the_run_s_records(monkeypatch):
+def test_the_plan_permits_only_the_writes_the_run_makes(monkeypatch):
     """Every file the run writes is in the list, including the ones named after the run.
 
     The defect this replaces: the list named two tree paths nothing wrote and omitted the
@@ -561,7 +561,11 @@ def test_the_plan_permits_five_writes_and_names_the_run_s_records(monkeypatch):
     monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
     plan = run_plan.build_benchmark_plan(root=ROOT)
     kinds = [entry["kind"] for entry in plan["writes"]]
-    assert kinds == ["report", "plan", "approval", "execution record", "receipt"]
+    # The approval is an input to the run, not one of its writes: it is recorded by the
+    # person who gave it, before the run starts, and a permitted list that included it would
+    # authorise the run to write a decision it never made.
+    assert kinds == ["report", "plan", "execution record", "receipt"]
+    assert not any("approval" in entry["path"] for entry in plan["writes"])
     assert plan["writes"][0]["path"] == "docs/BENCHMARK.md"
     for entry in plan["writes"][1:]:
         assert entry["path"].startswith("docs/runs/<plan>/")
@@ -569,8 +573,8 @@ def test_the_plan_permits_five_writes_and_names_the_run_s_records(monkeypatch):
 
     resolved = run_plan.permitted_paths(plan, "run-abc123")
     assert "<run>" not in " ".join(resolved) and "<plan>" not in " ".join(resolved)
-    assert resolved[3].endswith("/actual-run-abc123.json")
-    assert resolved[4].endswith("/receipt-run-abc123.json")
+    assert resolved[2].endswith("/actual-run-abc123.json")
+    assert resolved[3].endswith("/receipt-run-abc123.json")
     assert all(path.startswith("docs/") for path in resolved)
 
 

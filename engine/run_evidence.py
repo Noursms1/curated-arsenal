@@ -782,6 +782,20 @@ def record(plan: Dict[str, Any], mandate: Dict[str, Any], *, samples: Sequence[D
         # temp file nobody accounts for is the same defect as a write nobody declared.
         "temp_files": (dict(temp_files) if isinstance(temp_files, dict)
                        else {"written": list(temp_files or [])}),
+        # The approval is published beside this record, and that is a publication decision:
+        # a person's name, their words and the time become part of the public evidence. The
+        # file carries the plan hash, the approver, the words, the scope and the expiry, and
+        # no secret of any kind.
+        "approval_publication": {
+            "path": os.path.join("docs", "runs", str(plan["plan_sha256"]), "approval.json"),
+            "approved_by": approval.get("approved_by"),
+            "approved_at": approval.get("approved_at"),
+            "words": approval.get("words"),
+            "scope": approval.get("scope"),
+            "expires_at": approval.get("expires_at"),
+            "carries": "plan hash, approver, the words of the decision, scope and expiry; "
+                       "no secret",
+        },
         "code_commit": plan.get("code_commit"),
         "head_at_run": run_plan._git(base, "rev-parse", "HEAD"),
         "code": verify_code(plan, base),
