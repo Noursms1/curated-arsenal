@@ -409,6 +409,17 @@ and renamed `scripts/launch_probe.sh`, and a `capital-launch` job runs the same 
 keeps its inputs and its check name unchanged, so nothing that reads that check name
 sees a different job.
 
+## 2026-12-23
+
+### The answers the gate asked for are kept with the run
+`6c96556` - `app.py`, `engine/history.py`, `tests/test_intigriti_scan.py`.
+
+The gate asks Intigriti's code-of-conduct questions before a scan starts and refuses a run that has not answered them, but the answers then reached the response and stopped there: a recon run kept no record at all, so the attestation a scan stood on lived only as long as the browser tab that ran it. A report composed from that run a week later could not say what it was written under.
+
+`/api/recon` now keeps its run in the target's history, and a kept run carries a `conduct` block: the answers by value, the disclosure sentence, the status, the source and the rule ids the gate quoted. The block is absent, not empty, on a run that carried no attestation - and such a run is refused before it starts, so the two tests hold both directions: kept when allowed, nothing written when refused.
+
+Recording the history surfaced a defect of its own. `_policy_for_run` fell back to the HackerOne lookup for any program with no engagement text, including a program the caller had named Intigriti, so the same handle on two platforms could have a run standing on the other platform's policy. A run another platform verified is no longer asked about on HackerOne.
+
 ## 2026-12-22
 
 ### The code inside an APK, walked instruction by instruction
