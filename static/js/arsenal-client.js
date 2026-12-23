@@ -654,6 +654,21 @@
         const tokenInput = document.getElementById("h1-token");
         const h1Status = document.getElementById("h1-status");
 
+        /* A timestamp a person reads: the day and the time, not an ISO string that
+         * wraps in the middle of the token at a narrow width. */
+        const whenShort = function (value) {
+            const text = String(value || "");
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            if (text.length < 10) { return text; }
+            const month = months[Number(text.slice(5, 7)) - 1] || "";
+            const day = String(Number(text.slice(8, 10)));
+            if (text.length >= 16) {
+                return text.slice(11, 16) + " UTC, " + day + " " + month;
+            }
+            return day + " " + month;
+        };
+
         /* A wait, in words rather than seconds. "in 3h 12m" answers the question a
          * number of seconds makes the reader do arithmetic for. */
         const humanWait = function (seconds) {
@@ -682,13 +697,13 @@
             const quota = result.quota || null;
             if (quota) {
                 parts.push(quota.remaining + " of " + quota.limit + " left today");
-                parts.push("resets " + quota.resets_at + ", in " +
+                parts.push("resets " + whenShort(quota.resets_at) + ", in " +
                     humanWait(quota.resets_in_seconds));
             }
             parts.push(result.key_expires_at
-                ? "expires " + result.key_expires_at : "no expiry");
+                ? "expires " + whenShort(result.key_expires_at) : "no expiry");
             if (result.limits_source === "exception" && result.limits_expires_at) {
-                parts.push("temporary exception until " + result.limits_expires_at);
+                parts.push("temporary exception until " + whenShort(result.limits_expires_at));
             }
             return "This key: " + parts.join(" \u00b7 ") + ".";
         };

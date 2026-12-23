@@ -203,6 +203,21 @@
         });
     }
 
+    /* A timestamp a person reads: a day and a time, not an ISO string that wraps in
+     * the middle of the token inside a narrow table cell. */
+    function whenShort(value) {
+        var text = String(value || '');
+        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        if (text.length < 10) { return text; }
+        var month = months[Number(text.slice(5, 7)) - 1] || '';
+        var day = String(Number(text.slice(8, 10)));
+        if (text.length >= 16) {
+            return text.slice(11, 16) + ' UTC, ' + day + ' ' + month;
+        }
+        return day + ' ' + month;
+    }
+
     /* What this key may spend, beside the plan that sets it. The numbers come from the
      * same answer the holder sees in /settings, so the operator and the holder cannot
      * be looking at two different ceilings. */
@@ -226,13 +241,13 @@
         cell.textContent = numbers.join(' \u00b7 ');
         var notes = [];
         if (quota && quota.resets_at) {
-            notes.push('resets ' + quota.resets_at);
+            notes.push('resets ' + whenShort(quota.resets_at));
         }
         if (caller.limits_source === 'exception' && caller.limits_expires_at) {
-            notes.push('exception until ' + caller.limits_expires_at);
+            notes.push('exception until ' + whenShort(caller.limits_expires_at));
         }
         if (caller.key_expires_at) {
-            notes.push('key expires ' + caller.key_expires_at);
+            notes.push('key expires ' + whenShort(caller.key_expires_at));
         } else {
             notes.push('no expiry');
         }
