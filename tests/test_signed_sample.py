@@ -260,11 +260,18 @@ def test_the_proposal_step_is_scoped_and_guarded():
     assert "exit 0" in refusal
     assert "::warning" in script
     assert "git push origin main" not in script
-    # The paths the step may stage are the generated set, spelled out.
-    staged = script[script.index("git add --"):]
-    staged = staged[:staged.index("\n", staged.index("cases/proof-pack-sample/out"))]
-    for path in ("sample.apk", "signed.json", "observation.json", "cases/proof-pack-sample/out"):
-        assert path in staged, path
+    # The step stages nothing by hand any more: the manifest decides what the overlay
+    # carries, and scripts/proof_pack_proposal_tree.py applies it over the base tree.
+    assert "git add" not in script, "the step stages nothing itself; the manifest does"
+    assert "scripts/proof_pack_proposal_tree.py" in script
+    for flag in ("--base-tree", "--parent", "--manifest"):
+        assert flag in script, flag
+    # What the manifest may name is still the generated set, spelled out.
+    allowlist = open(os.path.join(ROOT, "scripts", "proof_pack_generated_changes.py"),
+                     encoding="utf-8").read()
+    for path in ("sample.apk", "signed.json", "observation.json",
+                 "cases/proof-pack-sample/out/"):
+        assert path in allowlist, path
 
 
 def test_the_record_check_compares_against_the_committed_copies():

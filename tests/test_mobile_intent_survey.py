@@ -571,3 +571,18 @@ def test_the_record_says_where_the_pictures_are_and_what_happens_when_they_are_g
     assert "source.run" in block["where"]
     assert "deletes" in block["expiry"] and "nothing" in block["expiry"]
     assert "no verdict" in block["stands_without_it"]
+
+
+def test_a_capture_carries_the_hash_of_the_file_it_wrote(tmp_path):
+    """A size cannot prove a copy is the same image; a hash can."""
+    import hashlib
+    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-00", "01-after-send",
+                                 artifact="proof-pack-sample-run")
+    body = open(os.path.join(str(tmp_path), shot["artifact_path"]), "rb").read()
+    assert shot["sha256"] == hashlib.sha256(body).hexdigest()
+
+
+def test_the_screens_block_records_the_expiry_or_says_it_was_not_read():
+    assert survey.screens_block("a", "2027-03-23")["expires_on"] == "2027-03-23"
+    unknown = survey.screens_block("a")["expires_on"]
+    assert "unknown" in unknown and "not read" in unknown
