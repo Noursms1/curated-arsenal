@@ -34,6 +34,18 @@ and the engine's answer:
 Matching is punctuation-insensitive and whitespace-insensitive, so the same
 question written with a comma or a question mark is the same question.
 
+## Where the record lives
+
+The record is committed into **this** repository, under `skills/`, in the same
+pull request it answers. The check reads this working tree and nothing else: it
+has no access to another repository's files, so a record kept in the engine's own
+repository cannot satisfy it, and a rule that pointed there would fail open in
+practice - every pull request would need a waiver.
+
+The engine's registry is where the answer's provenance lives. The copy enforced
+here is the one in the pull request, and it is the one a reader of this repository
+can open.
+
 ## Saying it needs no answer
 
 A change that raises no question for the engine says so, and gives the reason:

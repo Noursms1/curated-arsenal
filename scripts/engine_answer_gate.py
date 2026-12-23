@@ -7,8 +7,10 @@ for the question it answers. This is that rule as a check, so the PR stays open
 by construction rather than by discipline.
 
 The check fails closed. It reads the pull request's own body for the question it
-answers, looks for the record, and fails with the sentence naming what is
-missing. A change that genuinely needs no engine answer has to say so and give
+answers, looks for the record in this repository's own skills/ directory, and
+fails with the sentence naming what is missing. The record is committed here, in
+the same pull request it answers: the check reads this working tree and nothing
+else, so a record kept in the engine's own repository cannot satisfy it. A change that genuinely needs no engine answer has to say so and give
 the reason, and the reason is written where a reader will find it; a silent skip
 is a failure.
 
@@ -253,7 +255,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         detail = (" Records that name this question but are not answered by the engine: %s."
                   % "; ".join(misses))
     print("engine-answer-gate: FAIL. This pull request changes %s and names the question "
-          "\"%s\", and no skills/ record with `answered_by: engine` answers it.%s Add the "
+          "\"%s\", and no skills/ record in this repository with `answered_by: engine` "
+          "answers it.%s Add the "
           "record, or have the engine answer the question first." % (
               ", ".join(touched), parsed["question"], detail))
     return 1

@@ -114,7 +114,7 @@ def test_a_record_answered_by_something_else_is_not_an_answer(tmp_path, capsys):
     code = gate.main(["--changed-file", "app.py", "--body", body, "--skills-dir", skills])
     assert code == 1
     out = capsys.readouterr().out
-    assert "no skills/ record with `answered_by: engine` answers it" in out
+    assert "no skills/ record in this repository with `answered_by: engine` answers it" in out
     assert "answered_by: model" in out
 
 
