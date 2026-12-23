@@ -151,12 +151,21 @@ STOP_CONDITIONS = (
     {"code": "run_in_progress", "action": "stop",
      "detail": "another measurement holds this directory, and two at once produce failures "
                "that belong to neither"},
-    {"code": "release_reason", "action": "stop",
-     "detail": "a claim is released by a named person for a stated reason, or not at all"},
     {"code": "sample_incomplete", "action": "stop",
      "detail": "a sample crashed, timed out or produced no report, so it measured nothing: "
                "an incomplete sample is not a negative and not a confirmed zero, and no "
                "decision completes it after the run"},
+)
+
+# Conditions on the release of a claim. Not stop conditions: nothing is running when one is
+# evaluated, so a row here refuses the release act and leaves the claim, the lock and the
+# attempt exactly as they were. Keeping them in the same list would weaken the meaning of a
+# stop condition, which is a row that stops an attempt, a measurement or a publication.
+RELEASE_CONDITIONS = (
+    {"code": "release_without_actor_or_reason", "action": "refuse_release",
+     "detail": "a release is recorded with the verified operator's identity and a reason, or "
+               "it does not happen: the actor comes from the operator identity the run is "
+               "under, not from an argument anyone can write"},
 )
 
 # A value shaped like a credential, never a name. The plan has no field for a value, so
@@ -592,6 +601,7 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
         },
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in STOP_CONDITIONS],
+        "release_conditions": [dict(condition) for condition in RELEASE_CONDITIONS],
     }
     validate(document, root=base)
     return seal(document)
@@ -768,6 +778,17 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
             "judged none cannot be told from a run that judged what it should")
     if network.get("mode") == "scoped" and not network.get("scope"):
         bad("scope", "a scoped run with no scope is a run with no limit")
+    release_rows = document.get("release_conditions")
+    if not isinstance(release_rows, list) or len(release_rows) != 1:
+        bad("release_conditions",
+            "the plan does not carry its release condition, or carries more than the one it "
+            "has: a release is a separate act from a stop and is listed separately")
+    elif any(str(row.get("code")) in {str(entry.get("code"))
+                                      for entry in document.get("stop_conditions") or []}
+             for row in release_rows):
+        bad("release_conditions",
+            "a release condition is also listed as a stop condition, so one fact would be "
+            "counted twice and a list of stop conditions would stop meaning one thing")
     attempts = document.get("attempts")
     if not isinstance(attempts, dict) or not str(attempts.get("path") or "").strip():
         bad("attempts",

@@ -159,11 +159,14 @@ a spent approval is refused as `approval_used`, and the refusal names the attemp
 it. The reason is the owner's: if a claim could be handed back and the approval used again,
 a measurement could be repeated until a result looked good and only the last one published.
 
-**G6a.** Giving a claim back is an audited act, not a refund. `scripts/run_plan.py release
+**G6a.** Giving a claim back is an audited act, not a refund, and its condition is not a stop
+condition: nothing is running when it is evaluated, so it is listed separately in the plan's
+`release_conditions` as `release_without_actor_or_reason`. The actor is the operator identity
+the run is under (`ARSENAL_OPERATOR`), never an argument someone can type, and the reason is
+the argument. A refused release leaves the claim, the lock and the attempt exactly as they
+were. `scripts/run_plan.py release
 <plan> --by <who> --reason <why>` removes the claim so the directory is usable again and
-records who released it, when and why in the attempt. The approval stays spent. A release
-with no person or no reason is refused as `release_reason`, because a silent release is the
-back door G6 closes.
+records who released it, when and why in the attempt. The approval stays spent.
 
 **G6b.** A template is never claimed and is not spent by an attempt. A template approval is
 good for repeated runs until it expires, so `one_run` is the only scope with a claim, a

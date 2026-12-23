@@ -472,8 +472,23 @@ def verify_mandate(plan: Dict[str, Any], mandate: Dict[str, Any],
     return attempt
 
 
-def release(mandate: Dict[str, Any], by: Optional[str] = None, reason: Optional[str] = None,
-            directory: Optional[str] = None) -> Dict[str, Any]:
+OPERATOR_ENV = "ARSENAL_OPERATOR"
+
+
+def operator_identity(environ: Optional[Dict[str, str]] = None) -> str:
+    """The verified operator identity the release is made under.
+
+    Read from the environment the run is started in, not from an argument: an argument is
+    something anyone can write, and a release recorded against a name that was typed is not
+    an audit. Empty when the deployment sets none, and then the release is refused.
+    """
+    source = environ if environ is not None else os.environ
+    return str(source.get(OPERATOR_ENV) or "").strip()
+
+
+def release(mandate: Dict[str, Any], reason: Optional[str] = None,
+            directory: Optional[str] = None,
+            environ: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Release the claim and the run lock for cleanup. It does not return the approval.
 
     The claim file is removed so a dead run does not block the directory forever, and the
@@ -481,12 +496,17 @@ def release(mandate: Dict[str, Any], by: Optional[str] = None, reason: Optional[
     attempt stays recorded: a release is cleanup, never a reset. A release without a person
     and a reason is refused, because a silent release is the back door this ledger closes.
     """
-    if not str(by or "").strip():
-        raise EvidenceError("release_reason",
-                            "a claim is released by a person, and the record names them")
+    actor = operator_identity(environ)
+    if not actor:
+        raise EvidenceError(
+            "release_without_actor_or_reason",
+            "no verified operator identity is set (%s), and a release is recorded against the "
+            "identity the run is under, not against a name someone typed" % OPERATOR_ENV)
     if not str(reason or "").strip():
-        raise EvidenceError("release_reason",
-                            "a claim is released for a reason, and the record carries it")
+        raise EvidenceError(
+            "release_without_actor_or_reason",
+            "a release carries the reason it was made for, and the record keeps it")
+    by = actor
     mandate = mandate or {}
     path = mandate.get("reservation")
     removed = []

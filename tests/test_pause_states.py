@@ -69,6 +69,7 @@ def _plan(steps=None):
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "attempts": {"path": "docs/runs/<plan>/attempts/"},
+        "release_conditions": [dict(row) for row in run_plan.RELEASE_CONDITIONS],
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }

@@ -73,6 +73,7 @@ def _plan(steps=None, **overrides):
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "attempts": {"path": "docs/runs/<plan>/attempts/"},
+        "release_conditions": [dict(row) for row in run_plan.RELEASE_CONDITIONS],
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
         "stage_writes": {"run": ["docs/BENCHMARK.md"]},
@@ -133,8 +134,9 @@ def test_a_released_mandate_does_not_publish(tmp_path):
     """The claim was given back, so the run it belonged to has nothing to publish on."""
     plan, stored = _approved(tmp_path)
     mandate = run_evidence.authorise(plan, directory=str(tmp_path))
-    run_evidence.release(mandate, by="Nour", reason="the command timed out",
-                         directory=str(tmp_path))
+    run_evidence.release(mandate, reason="the command timed out",
+                         directory=str(tmp_path),
+                         environ={"ARSENAL_OPERATOR": "Nour"})
     with pytest.raises(run_evidence.EvidenceError) as refused:
         _publish(tmp_path, stored, mandate)
     assert refused.value.code == "approval_released"
@@ -330,3 +332,40 @@ def test_the_fixture_server_is_one_per_process_on_its_own_port():
     assert first is controls._Server.get(), "one server per process"
     assert first.port > 0
     assert controls.url_for("xss_reflected") == "http://127.0.0.1:%d/reflect?q=1" % first.port
+
+
+def test_a_release_needs_a_verified_operator_and_a_reason(tmp_path):
+    """The actor is the operator identity the run is under, never a name someone typed.
+
+    Both refusals leave the claim and the attempt exactly as they were: a refused release is
+    not a partial release.
+    """
+    plan, _stored = _approved(tmp_path)
+    mandate = run_evidence.authorise(plan, directory=str(tmp_path))
+    claim = mandate["reservation"]
+    with pytest.raises(run_evidence.EvidenceError) as no_actor:
+        run_evidence.release(mandate, reason="the process died", directory=str(tmp_path),
+                             environ={})
+    assert no_actor.value.code == "release_without_actor_or_reason"
+    assert os.path.isfile(claim), "a refused release removed the claim"
+    with pytest.raises(run_evidence.EvidenceError) as no_reason:
+        run_evidence.release(mandate, directory=str(tmp_path),
+                             environ={"ARSENAL_OPERATOR": "Nour"})
+    assert no_reason.value.code == "release_without_actor_or_reason"
+    assert os.path.isfile(claim)
+    recorded = run_evidence.attempt_for(mandate["approval"]["approval_sha256"],
+                                        plan["plan_sha256"], str(tmp_path))
+    assert recorded["state"] == "measuring", "a refused release ended the attempt"
+    released = run_evidence.release(mandate, reason="the process died", directory=str(tmp_path),
+                                    environ={"ARSENAL_OPERATOR": "Nour"})
+    assert released["attempt"]["released_by"] == "Nour"
+
+
+def test_the_release_condition_is_its_own_list_and_not_a_stop_condition():
+    """A row that refuses a release act when nothing is running is not a stop condition."""
+    stop_codes = {row["code"] for row in run_plan.STOP_CONDITIONS}
+    release_codes = {row["code"] for row in run_plan.RELEASE_CONDITIONS}
+    assert release_codes == {"release_without_actor_or_reason"}
+    assert not (stop_codes & release_codes), (
+        "one fact listed as both a stop and a release condition: %r" % (stop_codes & release_codes))
+    assert "release_reason" not in stop_codes

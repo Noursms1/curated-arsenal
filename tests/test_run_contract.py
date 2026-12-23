@@ -65,6 +65,7 @@ def _plan(steps=None, **overrides):
                    {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
                    {"path": "docs/runs/<plan>/actual.json", "kind": "execution record"}],
         "attempts": {"path": "docs/runs/<plan>/attempts/"},
+        "release_conditions": [dict(row) for row in run_plan.RELEASE_CONDITIONS],
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in run_plan.STOP_CONDITIONS],
     }
@@ -150,8 +151,9 @@ def test_the_guard_refuses_a_second_measurement_on_a_spent_approval(tmp_path):
     assert refused.value.code == "approval_used"
     assert first["attempt_id"] in refused.value.detail
     # The release frees the claim and records itself. It does not free the approval.
-    released = run_evidence.release(first, by="Nour", reason="the command timed out",
-                                    directory=str(tmp_path))
+    released = run_evidence.release(first, reason="the command timed out",
+                                    directory=str(tmp_path),
+                                    environ={"ARSENAL_OPERATOR": "Nour"})
     assert released["released"] == [first["reservation"]]
     assert not os.path.isfile(first["reservation"])
     assert released["attempt"]["state"] == "cancelled"
@@ -322,13 +324,16 @@ def test_a_claim_left_by_a_dead_run_is_released_by_name_and_the_release_is_recor
     mandate = run_evidence.authorise(plan, directory=str(tmp_path))
     assert os.path.isfile(mandate["reservation"])
     with pytest.raises(run_evidence.EvidenceError) as anonymous:
-        run_evidence.release(mandate, reason="the process died", directory=str(tmp_path))
-    assert anonymous.value.code == "release_reason"
+        run_evidence.release(mandate, reason="the process died", directory=str(tmp_path),
+                                 environ={})
+    assert anonymous.value.code == "release_without_actor_or_reason"
     with pytest.raises(run_evidence.EvidenceError) as unreasoned:
-        run_evidence.release(mandate, by="Nour", directory=str(tmp_path))
-    assert unreasoned.value.code == "release_reason"
-    released = run_evidence.release(mandate, by="Nour", reason="the process died",
-                                    directory=str(tmp_path))
+        run_evidence.release(mandate, directory=str(tmp_path),
+                                 environ={"ARSENAL_OPERATOR": "Nour"})
+    assert unreasoned.value.code == "release_without_actor_or_reason"
+    released = run_evidence.release(mandate, reason="the process died",
+                                    directory=str(tmp_path),
+                                    environ={"ARSENAL_OPERATOR": "Nour"})
     assert released["released"] == [mandate["reservation"]]
     recorded = run_evidence.attempt_for(mandate["approval"]["approval_sha256"],
                                         plan["plan_sha256"], str(tmp_path))

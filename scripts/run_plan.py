@@ -93,8 +93,9 @@ def main(argv=None):
 
     release_cmd = sub.add_parser("release", help="give a claim back, as a recorded act")
     release_cmd.add_argument("plan")
-    release_cmd.add_argument("--by", required=True,
-                             help="who released it; the record names them")
+    release_cmd.add_argument("--by", default=None,
+                             help="ignored: the record names the operator identity the run is "
+                                  "under ($ARSENAL_OPERATOR), never an argument")
     release_cmd.add_argument("--reason", required=True,
                              help="why; the record carries it")
 
@@ -195,7 +196,11 @@ def main(argv=None):
             "attempt_id": (attempt or {}).get("attempt_id"),
         }
         try:
-            outcome = run_evidence.release(mandate, by=args.by, reason=args.reason,
+            if args.by:
+                print("note: --by is not the actor. The release is recorded against the "
+                      "operator identity the run is under (%s)." % run_evidence.OPERATOR_ENV,
+                      file=sys.stderr)
+            outcome = run_evidence.release(mandate, reason=args.reason,
                                            directory=args.plan_dir)
         except run_evidence.EvidenceError as exc:
             print("refused: %s" % exc, file=sys.stderr)
