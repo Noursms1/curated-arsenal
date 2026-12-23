@@ -42,7 +42,8 @@ apk_provenance-full-*.json
 apk_surface-full-*.json
 dex_code-full-*.json
 
-# Run plans, their approvals and their execution records.
-# Evidence about a run, not source: the plan names a commit that is in git, and an
-# approval is a fact about a conversation. See docs/RUN-PLAN.md.
+# Scratch directory for a staged run. The plan, the approval, the execution record and
+# the receipt are published in the tree, under docs/runs/<plan>/ (docs/RUN-PLAN.md U3),
+# because a record in an ignored directory is evidence nobody can check. This entry only
+# catches a run that was pointed here with ARSENAL_RUN_PLANS, which a test does.
 .arsenal/

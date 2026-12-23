@@ -603,6 +603,34 @@ def within_budget(requests_sent: Optional[int], budget: int) -> bool:
 # cache keyed by tool alone made one test's success depend on another test's work directory.
 _FIXTURES: Dict[Any, str] = {}
 
+# Every file this module writes outside the tree, in the order it wrote them. A fixture
+# that is the value itself, or a copy of one that lives in the repository, is written
+# somewhere a tool can read it; the run declares how many it writes and removes them when
+# it ends, so none of them is an unnamed write that outlives the run that made it.
+_WRITTEN: List[str] = []
+
+
+def written_files() -> List[str]:
+    """The fixture files this process has written and not yet removed."""
+    return list(_WRITTEN)
+
+
+def remove_written_files() -> Dict[str, Any]:
+    """Delete them, and say what happened: removed, and anything that would not go."""
+    removed: List[str] = []
+    failed: List[Dict[str, str]] = []
+    for path in list(_WRITTEN):
+        try:
+            os.unlink(path)
+            removed.append(path)
+        except FileNotFoundError:
+            removed.append(path)
+        except OSError as exc:
+            failed.append({"path": path, "why": str(exc)})
+    del _WRITTEN[:]
+    _FIXTURES.clear()
+    return {"removed": removed, "failed": failed}
+
 
 def _fixture_key(tool_id: str, work_dir: str) -> Any:
     return (tool_id, work_dir)
@@ -635,6 +663,7 @@ def fixture_for(tool_id: str) -> Optional[str]:
         target = os.path.join(target_dir, os.path.basename(source))
         shutil.copyfile(source, target)
         _FIXTURES[key] = target
+        _WRITTEN.append(target)
         return target
     if "fixture" not in spec:
         return None
@@ -649,6 +678,7 @@ def fixture_for(tool_id: str) -> Optional[str]:
     handle.write(spec["fixture"])
     handle.close()
     _FIXTURES[tool_id] = handle.name
+    _WRITTEN.append(handle.name)
     return handle.name
 
 

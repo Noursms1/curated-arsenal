@@ -54,7 +54,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAN_VERSION = 2
 SCHEMA = "run-plan/2"
 PLAN_DIR_ENV = "ARSENAL_RUN_PLANS"
-DEFAULT_PLAN_DIR = os.path.join(ROOT, ".arsenal", "runs")
+DEFAULT_PLAN_DIR = os.path.join(ROOT, "docs", "runs")
 
 # The dataset version the benchmark's fixtures belong to. It is named here so the plan
 # and the script that measures share one value: two copies drift, and a drift is the
@@ -279,19 +279,24 @@ def snapshot_diff(before: Dict[str, str], after: Dict[str, str],
 
 
 PLAN_PLACEHOLDER = "<plan>"
+RUN_PLACEHOLDER = "<run>"
 
 
-def permitted_paths(plan: Dict[str, Any]) -> List[str]:
-    """The paths a plan permits, with the plan's own hash substituted for `<plan>`.
+def permitted_paths(plan: Dict[str, Any], run_id: Optional[str] = None) -> List[str]:
+    """The paths a plan permits, with `<plan>` and `<run>` resolved.
 
-    A plan that names `docs/runs/<plan>/plan.json` names a path that contains the hash of
-    the document naming it, which cannot be written down before the hash exists. The
-    placeholder is the one substitution, and it is resolved from the plan's own hash, so
-    the permission and the directory cannot disagree.
+    A plan that names `docs/runs/<plan>/actual-<run>.json` names a path that contains the
+    hash of the document naming it and the id of a run that does not exist yet. Both are
+    resolved from facts the plan itself carries or the run has just made: the hash from the
+    plan, the run id from the run. The permission and the paths the run writes are then the
+    same strings, which is what makes the declared list checkable.
     """
     digest = str(plan.get("plan_sha256") or plan_hash(plan))
-    return [str(entry.get("path")).replace(PLAN_PLACEHOLDER, digest)
-            for entry in plan.get("writes") or []]
+    resolved = [str(entry.get("path")).replace(PLAN_PLACEHOLDER, digest)
+                for entry in plan.get("writes") or []]
+    if run_id:
+        resolved = [path.replace(RUN_PLACEHOLDER, str(run_id)) for path in resolved]
+    return resolved
 
 
 def file_hash(path: str) -> str:
@@ -445,10 +450,28 @@ def build_benchmark_plan(root: Optional[str] = None, timeout: int = 45,
                          "samples": positives + negatives},
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
                     "expected_requests": positives + negatives,
-                    "request_unit": "tool_invocation"},
+                    "request_unit": "tool_invocation",
+                    # A floor, not an exact count: every served sample must reach the fixture
+                    # server at least once, so a run that did its work cannot judge fewer
+                    # connections than served samples. More is legitimate - a retry, a tool
+                    # that makes several requests - so above the floor is recorded and
+                    # compared across runs rather than refused. An exact pin needs a measured
+                    # run to fix it, and inventing one today would be a number nobody measured.
+                    "expected_connections": sum(1 for step in steps
+                                                if "served" in (step.get("input") or {})),
+                    "connections_rule": "floor: one judged connection per served sample"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
-                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan copy"},
-                   {"path": "docs/runs/<plan>/actual.json", "kind": "record copy"}],
+                   {"path": "docs/runs/<plan>/plan.json", "kind": "plan"},
+                   {"path": "docs/runs/<plan>/approval.json", "kind": "approval"},
+                   {"path": "docs/runs/<plan>/actual-<run>.json", "kind": "execution record"},
+                   {"path": "docs/runs/<plan>/receipt-<run>.json", "kind": "receipt"}],
+        "temp_files": {
+            "kind": "fixture files the run writes outside the tree, for a tool to read",
+            "inline": sum(1 for step in steps if "inline" in (step.get("input") or {})),
+            "copied": sum(1 for step in steps if "path" in (step.get("input") or {})),
+            "where": "the system temporary directory",
+            "deleted": "at the end of the run, by the run; the record says how many went",
+        },
         "secrets": [],
         "stop_conditions": [dict(condition) for condition in STOP_CONDITIONS],
     }
@@ -611,6 +634,10 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
     if not isinstance(network.get("expected_requests"), int):
         bad("expected_requests", "the plan does not state how many requests it expects, so a "
                                  "deviation cannot be noticed")
+    if not isinstance(network.get("expected_connections"), int):
+        bad("expected_connections",
+            "the plan does not state the floor of connections its samples need, so a run that "
+            "judged none cannot be told from a run that judged what it should")
     if network.get("mode") == "scoped" and not network.get("scope"):
         bad("scope", "a scoped run with no scope is a run with no limit")
 
@@ -624,6 +651,12 @@ def problems(document: Dict[str, Any], root: Optional[str] = None) -> List[Dict[
                 bad("write_path", "%r is not a path inside this repository" % (path,))
             if path.count(PLAN_PLACEHOLDER) > 1:
                 bad("write_path", "%r names the plan placeholder more than once" % (path,))
+            if path.count(RUN_PLACEHOLDER) > 1:
+                bad("write_path", "%r names the run placeholder more than once" % (path,))
+            if RUN_PLACEHOLDER in path and "actual-" not in path and "receipt-" not in path:
+                bad("write_path",
+                    "%r carries the run placeholder in a path that is not a run's record"
+                    % (path,))
 
     secrets = document.get("secrets")
     if not isinstance(secrets, list):
@@ -675,12 +708,26 @@ def validate(document: Dict[str, Any], root: Optional[str] = None) -> None:
 # --------------------------------------------------------------------------
 # Storing a plan: written once, never replaced
 # --------------------------------------------------------------------------
-def plan_directory(directory: Optional[str] = None) -> str:
-    return os.path.abspath(directory or os.environ.get(PLAN_DIR_ENV) or DEFAULT_PLAN_DIR)
+def plan_directory(directory: Optional[str] = None, root: Optional[str] = None) -> str:
+    """Where the plan, its approval and its records live: in the tree, beside the report.
+
+    A record in an uncommitted directory is a local ritual, not published evidence. The
+    default is `docs/runs` under the tree the run belongs to, so a reader gets the plan, the
+    approval, the record and the receipt in the same commit as the number they describe.
+    `directory` overrides it for a run whose evidence is staged somewhere else, and
+    `ARSENAL_RUN_PLANS` overrides it for a machine that keeps records apart from the tree.
+    """
+    if directory:
+        return os.path.abspath(directory)
+    configured = os.environ.get(PLAN_DIR_ENV)
+    if configured:
+        return os.path.abspath(configured)
+    return os.path.join(os.path.abspath(root or ROOT), "docs", "runs")
 
 
-def directory_for(plan_sha256: str, directory: Optional[str] = None) -> str:
-    return os.path.join(plan_directory(directory), plan_sha256)
+def directory_for(plan_sha256: str, directory: Optional[str] = None,
+                  root: Optional[str] = None) -> str:
+    return os.path.join(plan_directory(directory, root), plan_sha256)
 
 
 def save(document: Dict[str, Any], directory: Optional[str] = None,

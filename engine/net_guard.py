@@ -40,6 +40,9 @@ import types
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 SCOPE_ENV = "ARSENAL_SCOPE_HOSTS"
+# Where a child writes the connections it judged, so the run that started it can count
+# decisions instead of counting its own calls.
+LOG_ENV = "ARSENAL_GUARD_LOG"
 ALLOWLIST_ENV = "ARSENAL_NET_ALLOWLIST"
 ALLOWLIST_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                               "config", "net_allowlist.json")
@@ -262,6 +265,33 @@ _CONNECTIONS: List[Dict[str, Any]] = _process_log()
 def connections() -> List[Dict[str, Any]]:
     """The connections the guard has judged, oldest first."""
     return [dict(entry) for entry in _CONNECTIONS]
+
+
+def dump_connections(path: str) -> None:
+    """Write the connections this process judged, for the run that started it.
+
+    The log belongs to the process that made the decisions, which is the tool's child, not
+    the run's parent. The child writes it out on exit, so the count a run reports is the
+    number of connections the guard actually judged rather than the number of calls the
+    caller remembers making.
+    """
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(connections(), handle)
+    except OSError:
+        # A child that cannot write its log has still been guarded; the run records the
+        # absence rather than treating it as zero.
+        pass
+
+
+def read_connections(path: str) -> Optional[List[Dict[str, Any]]]:
+    """The child's log, or None when it did not write one."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            entries = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    return entries if isinstance(entries, list) else None
 
 
 def reset_connections() -> None:

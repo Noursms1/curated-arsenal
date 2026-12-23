@@ -414,3 +414,31 @@ def test_an_address_is_checked_as_an_address():
     assert net_guard.check("127.0.0.1", 8080, ["127.0.0.1:8080"], []) is None
     with pytest.raises(net_guard.OutOfScope):
         net_guard.check("127.0.0.1", 8081, ["127.0.0.1:8080"], [])
+
+
+def test_the_child_reports_the_connections_its_guard_judged():
+    """The count comes from the process that made the decision, not from the caller.
+
+    The run's parent starts no connections itself, so a count read there is zero for every
+    tool. The child writes its guard log on exit and the runner reads it before the
+    directory goes.
+    """
+    inside, inside_addr = _serve()
+    try:
+        result = runner.run_tool(_write_tool(_script(inside_addr)), [], timeout=30,
+                                 scope_hosts=[inside_addr])
+        assert result["exit_code"] == 0, result["stderr"][:400]
+        assert result.get("connections") == 1, result.get("connections")
+    finally:
+        inside.shutdown()
+
+
+def test_a_child_that_wrote_no_log_reports_none_rather_than_zero():
+    """None is not zero: a missing count must not read as a passing one."""
+    inside, inside_addr = _serve()
+    try:
+        result = runner.run_tool(_write_tool(_script(inside_addr)), [], timeout=30)
+        assert result["exit_code"] == 0, result["stderr"][:400]
+        assert result.get("connections") is None
+    finally:
+        inside.shutdown()

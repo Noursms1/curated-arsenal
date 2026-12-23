@@ -63,6 +63,7 @@ def _plan(steps=None, **overrides):
         "denominators": {"positives": positives, "negatives": negatives,
                          "samples": positives + negatives},
         "network": {"mode": "local_only", "scope": ["127.0.0.1"],
+                    "expected_connections": 0,
                     "expected_requests": positives + negatives,
                     "request_unit": "tool_invocation"},
         "writes": [{"path": "docs/BENCHMARK.md", "kind": "report"},
@@ -367,7 +368,7 @@ def test_a_secret_shaped_value_in_the_output_refuses_publication(tmp_path):
 def test_a_network_attempt_in_disabled_mode_stops_the_run(tmp_path):
     """A request in disabled mode is recorded, not ignored."""
     plan = _plan(network={"mode": "disabled", "scope": [], "expected_requests": 2,
-                          "request_unit": "tool_invocation"})
+                          "request_unit": "tool_invocation", "expected_connections": 0})
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
                 "detail": "'example.test' is not in this run scope, so the request was not sent"},
@@ -546,3 +547,157 @@ def test_an_inline_fixture_that_changed_is_caught_after_the_run(monkeypatch):
     changed = [entry for entry in run_evidence.verify_fixtures(plan, ROOT)
                if entry["path"] == "inline fixture for url_extractor"]
     assert changed and changed[0]["matches"] is False
+
+
+# --------------------------------------------------------------------------
+# The record is in the tree, and the permitted list is the set of writes
+# --------------------------------------------------------------------------
+def test_the_plan_permits_five_writes_and_names_the_run_s_records(monkeypatch):
+    """Every file the run writes is in the list, including the ones named after the run.
+
+    The defect this replaces: the list named two tree paths nothing wrote and omitted the
+    receipt, so a receipt existed where nobody declared it.
+    """
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    kinds = [entry["kind"] for entry in plan["writes"]]
+    assert kinds == ["report", "plan", "approval", "execution record", "receipt"]
+    assert plan["writes"][0]["path"] == "docs/BENCHMARK.md"
+    for entry in plan["writes"][1:]:
+        assert entry["path"].startswith("docs/runs/<plan>/")
+        assert not os.path.isabs(entry["path"]) and ".." not in entry["path"].split("/")
+
+    resolved = run_plan.permitted_paths(plan, "run-abc123")
+    assert "<run>" not in " ".join(resolved) and "<plan>" not in " ".join(resolved)
+    assert resolved[3].endswith("/actual-run-abc123.json")
+    assert resolved[4].endswith("/receipt-run-abc123.json")
+    assert all(path.startswith("docs/") for path in resolved)
+
+
+def test_the_receipt_lands_where_the_plan_says_it_does(tmp_path):
+    """The record paths are in the tree, and the run's own writes are the permitted set."""
+    plan = _plan()
+    run_evidence.approve(plan, "Nour", words="go", directory=str(tmp_path))
+    stored = tmp_path / "plan.json"
+    stored.write_text(json.dumps(plan), encoding="utf-8")
+    outcome = benchmark.publish_run(_results(), str(stored),
+                                    path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
+                                    destination=str(tmp_path / "BENCHMARK.md"),
+                                    directory=str(tmp_path), evidence_root=str(tmp_path))
+    run_id = outcome["actual"]["run_id"]
+    permitted = set(run_plan.permitted_paths(plan, run_id))
+    written = {entry["path"] for entry in outcome["actual"]["writes"]}
+    assert written == permitted
+    receipt = tmp_path / plan["plan_sha256"] / ("receipt-%s.json" % run_id)
+    assert receipt.is_file(), "the receipt is not where the run's records live"
+    record = tmp_path / plan["plan_sha256"] / ("actual-%s.json" % run_id)
+    assert record.is_file()
+    # With no override the records live in the tree, beside the report they describe.
+    assert run_evidence.records_dir(plan["plan_sha256"], root="/srv/arsenal") == \
+        "/srv/arsenal/docs/runs/%s" % plan["plan_sha256"]
+    assert run_evidence.records_dir(plan["plan_sha256"], directory=str(tmp_path)) == \
+        str(tmp_path / plan["plan_sha256"])
+
+
+# --------------------------------------------------------------------------
+# The fixture files the run writes outside the tree are declared, recorded, removed
+# --------------------------------------------------------------------------
+def test_the_plan_declares_the_fixture_files_the_run_writes(monkeypatch):
+    """Two inline fixtures and three copied ones, declared before the run rather than after."""
+    from engine import controls
+
+    monkeypatch.setattr(run_plan, "tree_dirty", lambda root=ROOT: False)
+    plan = run_plan.build_benchmark_plan(root=ROOT)
+    declared = plan["temp_files"]
+    assert declared["inline"] == sum(1 for tool, spec in controls.CONTROLS.items()
+                                     if isinstance(spec.get("fixture"), str))
+    assert declared["copied"] == sum(1 for tool, spec in controls.CONTROLS.items()
+                                     if "fixture_path" in spec)
+    assert declared["inline"] == 2 and declared["copied"] == 3
+    assert "temporary" in declared["where"]
+    assert "record" in declared["deleted"]
+
+
+def test_a_fixture_file_is_removed_at_the_end_and_the_record_says_so(tmp_path, monkeypatch):
+    """The pass face: written, tracked, removed, and the count is in the record."""
+    from engine import controls
+
+    path = controls.fixture_for("url_extractor")
+    assert path and os.path.isfile(path)
+    assert path in controls.written_files(), "a file written outside the tree was not tracked"
+    outcome = controls.remove_written_files()
+    assert path in outcome["removed"] and outcome["failed"] == []
+    assert not os.path.exists(path)
+    assert controls.written_files() == []
+    # A second call is empty rather than an error: a run that removed them has nothing to do.
+    assert controls.remove_written_files() == {"removed": [], "failed": []}
+
+
+def test_the_run_record_carries_what_was_removed(tmp_path):
+    """The record names the deletion, so a reader does not have to trust that it happened."""
+    plan = _plan()
+    run_evidence.approve(plan, "Nour", words="go", directory=str(tmp_path))
+    stored = tmp_path / "plan.json"
+    stored.write_text(json.dumps(plan), encoding="utf-8")
+    outcome = benchmark.publish_run(_results(), str(stored),
+                                    path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
+                                    destination=str(tmp_path / "BENCHMARK.md"),
+                                    directory=str(tmp_path), evidence_root=str(tmp_path),
+                                    temp_files={"removed": ["/tmp/one"], "failed": []})
+    assert outcome["actual"]["temp_files"] == {"removed": ["/tmp/one"], "failed": []}
+
+
+def test_a_plan_nobody_approved_has_no_approval_file_and_no_record(tmp_path):
+    """The refusal is the state: no approval file, no record, and the run does not start.
+
+    A published approval carrying a person's name against a hash they refused is the one
+    artifact that must never exist, so absence is what the guard produces rather than a gap
+    somebody could mistake for a directory that is merely incomplete.
+    """
+    plan = _plan()
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        run_evidence.authorise(plan, directory=str(tmp_path))
+    assert refused.value.code == "approval_missing"
+    assert not (tmp_path / "approval.json").exists()
+    assert run_evidence.actuals(plan["plan_sha256"], directory=str(tmp_path)) == []
+
+
+# --------------------------------------------------------------------------
+# The connections floor: below it stops, above it is recorded, unknown refuses
+# --------------------------------------------------------------------------
+def _floor_plan(floor):
+    return _plan(network={"mode": "local_only", "scope": ["127.0.0.1"],
+                          "expected_requests": 2, "request_unit": "tool_invocation",
+                          "expected_connections": floor})
+
+
+def test_fewer_judged_connections_than_served_samples_stops_the_run(tmp_path):
+    """Below the floor is a stop: a run cannot need fewer connections than samples it served."""
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 connections=1, directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "connections_below_floor"
+    assert actual["connections"] == 1
+
+
+def test_more_judged_connections_than_the_floor_is_recorded_not_refused(tmp_path):
+    """Above the floor is legitimate: retries and multi-request tools, recorded for comparison."""
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 connections=7, directory=str(tmp_path), root=ROOT)
+    assert actual["state"] != run_evidence.FAILED_GUARD
+    assert actual["connections"] == 7
+
+
+def test_an_unknown_connection_count_does_not_publish_against_a_floor(tmp_path):
+    """No child log is not zero: the record states unknown and the write is refused."""
+    plan = _floor_plan(2)
+    approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
+    actual = run_evidence.record(plan, {"approval": approval}, samples=_samples(2), requests=2,
+                                 connections=None, directory=str(tmp_path), root=ROOT)
+    assert actual["state"] == run_evidence.FAILED_GUARD
+    assert actual["reason"]["code"] == "connections_unknown"
+    assert actual["connections"] is None

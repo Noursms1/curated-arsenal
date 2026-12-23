@@ -135,7 +135,7 @@ def _append_provenance(path, provenance):
 
 def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, root=None,
                 directory=None, resume_from=None, decision=None, decision_by=None,
-                tree_before=None, stopped=None, evidence_root=None):
+                tree_before=None, stopped=None, evidence_root=None, temp_files=None):
     """Publish a measured run, but only from a plan the run matched.
 
     The order is the point, and it is the order the contract states: the plan and the
@@ -152,11 +152,6 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     destination = destination or path
     recorded = os.path.relpath(path, base).replace(os.sep, "/") if os.path.isabs(path) else path
     plan = run_plan.load(plan_path, root=base)
-    permitted = run_plan.permitted_paths(plan)
-    published_under = os.path.dirname(permitted[1]) if len(permitted) > 1 else ""
-    plan_copy = permitted[1] if len(permitted) > 1 else ""
-    record_copy = permitted[2] if len(permitted) > 2 else ""
-    writes = [{"path": path_} for path_ in permitted]
 
     previous = None
     mandate = None
@@ -171,6 +166,19 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
 
     samples = samples_from(results)
     run_id = run_evidence.new_run_id()
+    # The run id exists before the write list does: two of the record's paths carry it, and
+    # a permission that cannot name the file the run writes is not a permission to write it.
+    permitted = run_plan.permitted_paths(plan, run_id)
+    # Selected by kind, not by position: the write list is a set of permissions, and a run
+    # that assumed an order would write the plan where the record goes the first time the
+    # list grew.
+    by_kind = {}
+    for entry, path_ in zip(plan.get("writes") or [], permitted):
+        by_kind.setdefault(str((entry or {}).get("kind") or ""), path_)
+    published_under = os.path.dirname(by_kind.get("report", ""))
+    plan_copy = by_kind.get("plan", "")
+    record_copy = by_kind.get("execution record", "")
+    writes = [{"path": path_} for path_ in permitted]
     before = tree_before if tree_before is not None else run_plan.tree_snapshot(base)
     after = run_plan.tree_snapshot(base)
     tree = {
@@ -179,7 +187,10 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
         "changed_outside_permitted": run_plan.snapshot_diff(
             before, after, permitted=[entry["path"] for entry in writes]),
     }
-    common = dict(samples=samples, requests=len(samples),
+    judged = [entry.get("connections") for entry in results.values() if entry.get("sides")]
+    connections = None if any(value is None for value in judged) else sum(judged)
+    common = dict(samples=samples, requests=len(samples), connections=connections,
+                  temp_files=temp_files if temp_files is not None else controls.written_files(),
                   network_attempts=run_evidence.network_attempts(samples),
                   writes=writes, tree=tree, stopped=stopped, root=base,
                   directory=directory, run_id=run_id)
@@ -221,14 +232,14 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     if actual["state"] == run_evidence.COMPLETED:
         # The evidence goes in beside the number: a reader in a month has the plan and the
         # record in the same commit as the table, not a hash pointing at a laptop.
-        target_dir = os.path.join(evidence, published_under)
-        os.makedirs(target_dir, exist_ok=True)
-        with open(os.path.join(evidence, plan_copy), "w", encoding="utf-8") as handle:
-            json.dump(plan, handle, indent=2, sort_keys=True)
-            handle.write("\n")
-        with open(os.path.join(evidence, record_copy), "w", encoding="utf-8") as handle:
-            json.dump(actual, handle, indent=2, sort_keys=True)
-            handle.write("\n")
+        for relative, document in ((plan_copy, plan), (record_copy, actual)):
+            if not relative:
+                continue
+            target = os.path.join(evidence, relative)
+            os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+            with open(target, "w", encoding="utf-8") as handle:
+                json.dump(document, handle, indent=2, sort_keys=True)
+                handle.write("\n")
 
     receipt = run_evidence.publish(plan, actual, staging, recorded, destination=destination,
                                    root=base, directory=directory)
@@ -301,12 +312,16 @@ def measure(timeout=45, scope_hosts=None, budget=None):
         entry = {"status": status, "version": ver.get(tool_id, "?"),
                  "positive": positive, "negatives": negatives,
                  "sides": 2 if negatives else 1}
+        # Every connection the child's guard judged, summed over this tool's samples. None
+        # when a child wrote no log: a missing count must not read as zero.
+        judged = []
         if budget is not None and invocations >= budget:
             raise BudgetExceeded(
                 "the plan authorised %d tool invocations and the schedule has more: the run "
                 "stopped before the next one" % budget, results)
         invocations += 1
         pos = run_one(tool_id, positive, timeout, scope_hosts=scope_hosts)
+        judged.append(pos.get("connections"))
         if pos["state"] == "reported":
             entry["positive_state"] = TP if pos["fired"] else FN
             entry["positive_findings"] = pos["findings"]
@@ -323,11 +338,14 @@ def measure(timeout=45, scope_hosts=None, budget=None):
                     "stopped before the next one" % budget, results)
             invocations += 1
             neg = run_one(tool_id, negative, timeout, scope_hosts=scope_hosts)
+            judged.append(neg.get("connections"))
             if neg["state"] == "reported":
                 entry["negative_states"].append(FP if neg["fired"] else TN)
             else:
                 entry["negative_states"].append(neg["state"])
                 entry.setdefault("negative_reason", neg.get("reason"))
+        entry["connections"] = (None if any(value is None for value in judged)
+                               else sum(judged))
         if entry["negative_states"]:
             fired = [state for state in entry["negative_states"] if state == FP]
             entry["negative_state"] = fired[0] if fired else entry["negative_states"][0]
@@ -689,12 +707,16 @@ def main(argv=None):
         stopped = {"code": "scope_exceeded", "detail": exc.detail}
         print("stopped: %s" % exc.detail, file=sys.stderr)
     print(json.dumps(summarise(results), indent=1))
+    # The fixtures this run wrote outside the tree go now, and the record says how many went:
+    # a temp file that outlives the run is an unnamed write nobody can audit afterwards.
+    temp_files = controls.remove_written_files()
     if args.write:
         try:
             outcome = publish_run(results, args.plan, timeout=timeout,
                                   directory=args.plan_dir, resume_from=args.resume,
                                   decision=args.decision, decision_by=args.decision_by,
-                                  tree_before=tree_before, stopped=stopped)
+                                  tree_before=tree_before, stopped=stopped,
+                                  temp_files=temp_files)
         except run_evidence.EvidenceError as exc:
             print("refused: %s" % exc, file=sys.stderr)
             print("nothing was written to %s" % REPORT, file=sys.stderr)
