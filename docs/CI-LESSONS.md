@@ -14,18 +14,20 @@ suite cannot see, and its exit codes keep the third answer honest: `0` every che
 said ok, `1` something refused, `2` nothing refused but something could not be
 established here. An `unknown` is never a pass.
 
-The status column says which of three things a row is. `enforced in CI` is a test that
-fails on the input, so a regression cannot reach `main`. `a preflight a person runs`
-is a check nothing runs for you: no job inside a run can refuse the push that cancels
-that run, so the refusal has to happen before the push, in the shell. `enforced in the
-request path` is a refusal where the request is made, so nothing reaches the wire.
+The status column says what stops the failure, in one of four ways. `enforced in CI` is
+a test that fails on the input, so a regression cannot reach `main`. `a preflight a
+person runs` is a check nothing runs for you: no job inside a run can refuse the push
+that cancels that run, so the refusal has to happen before the push, in the shell.
+`reported in the emulator job` is a verdict printed beside the job's own observation,
+which does not fail the job because the job is asking a different question. `enforced in
+the request path` is a refusal where the request is made, so nothing reaches the wire.
 
 | # | the failure | status | where it fires |
 | --- | --- | --- | --- |
 | 1 | a loop written inline in a workflow `script:` | enforced in CI | `engine.preflight.scan_workflow_text`, over this repository's own workflows |
 | 2 | a push that joins a busy concurrency group | a preflight a person runs | `engine.preflight.push_series`, `scripts/preflight.py push-gate` |
 | 3 | a token without the permission the workflow path needs | a preflight a person runs, `unknown` for a fine-grained token | `engine.preflight.token_permission` |
-| 4 | a package whose native code the device cannot map | enforced in the emulator job, and a preflight a person runs | `engine.preflight.abi_run_path` |
+| 4 | a package whose native code the device cannot map | reported in the emulator job, and a preflight a person runs | `engine.preflight.abi_run_path` |
 | 5 | an identity two sources disagree about | enforced in the request path | `engine.hackerone_header.identity_state`, called from `app._hackerone_handle` |
 
 ## 1. The emulator action runs its `script:` one line at a time
@@ -135,7 +137,10 @@ device's primary ABI, `translated` when the device advertises it behind its own,
 `cannot_run` when the device does not advertise it at all. A package with no native
 code runs anywhere. `apk_abi_check` reads the entries from the file; `scripts/preflight.py
 apk-abi` runs it from a shell; `scripts/grab_launch_probe.sh` prints its verdict into
-the job summary before the install, so the prediction is beside the observation.
+the job summary before the install, so the prediction is beside the observation. It
+does not fail the job: the job's question is whether the app launches, and a refusal
+printed next to the launch is the evidence that a failed launch is a fact about the
+ABIs. So the refusal that stops work is the preflight a person runs; the job reports.
 
 **Where it fires.** `tests/test_preflight.py`: the arm64-only package on `x86_64,x86` is
 refused and the refusal names both sides and `dlopen`; the same package on a device that
