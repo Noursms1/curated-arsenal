@@ -42,6 +42,7 @@ contents of the row.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -1553,7 +1554,8 @@ def probe_device(device, args, out_dir):
             records.append(link_record)
         declared["records"] = records
         record["declared"] = declared
-        record["screens"] = screens_block(getattr(args, "screens_artifact", None))
+        record["screens"] = screens_block(getattr(args, "screens_artifact", None),
+                                         getattr(args, "screens_expiry", None))
 
     after_files = file_count(device, args.target)
     touched = files_touched(device, args.target, reference)
@@ -1569,6 +1571,20 @@ def probe_device(device, args, out_dir):
         record["proof"] = proof_module().judge(args.program, finding)
     _write_json(os.path.join(out_dir, "probe.json"), record)
     return record, 0
+
+
+def _file_sha256(path):
+    """The hash of the capture as it was written, not of the screen it shows.
+
+    A size cannot tell a copy that turns up after the artifact expired from a
+    different picture of the same length; a hash can, which is why the entry carries
+    one. It covers the bytes on disk when the capture finished.
+    """
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def capture_screen(device, out_dir, label, at, budget=None, artifact=None):
@@ -1609,10 +1625,11 @@ def capture_screen(device, out_dir, label, at, budget=None, artifact=None):
     if budget is not None:
         budget[0] += size
     return {"at": at, "captured": True, "artifact": artifact,
-            "artifact_path": os.path.relpath(path, out_dir), "bytes": size}
+            "artifact_path": os.path.relpath(path, out_dir), "bytes": size,
+            "sha256": _file_sha256(path)}
 
 
-def screens_block(artifact):
+def screens_block(artifact, expires=None):
     """What a reader needs to find the captures, and what happens when they are gone.
 
     Written into the record rather than only into a report, because the pointer is
@@ -1626,6 +1643,7 @@ def screens_block(artifact):
                   "artifact_path each capture records; the run is named in source.run"),
         "expiry": ("GitHub deletes a run's artifacts after the retention period the "
                    "repository sets, so this pointer will one day point at nothing"),
+        "expires_on": expires or "unknown: the repository's artifact retention was not read",
         "stands_without_it": ("when the artifact is gone the capture entries still state "
                               "which screens were taken, at which point and how large they "
                               "were, and no verdict in the pack rests on the image"),
@@ -1957,6 +1975,10 @@ def main(argv=None):
     parser.add_argument("--screens-artifact", default=None,
                         help="the name this run's evidence is uploaded under; a capture "
                              "points at it instead of carrying the picture")
+    parser.add_argument("--screens-expiry", default=None,
+                        help="the date the artifact expires, computed by whoever read the "
+                             "repository's retention; omitted means it was not read and the "
+                             "record says so")
     parser.add_argument("--program", default=None,
                         help="program handle: attach its policy, quoted, and judge a "
                              "probe's finding against the proof stage's four bounds")
