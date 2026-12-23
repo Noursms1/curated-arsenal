@@ -33,6 +33,21 @@ written to the same document as the change itself, in an append-only list of
 events, so a number that moved can be read back with what it was before, what it
 became and why. Two keys that name the same ``account`` are one caller for every
 ceiling in this file: issuing another key is not a way around a limit.
+
+Deletion is the way back out. ``delete_request`` and ``delete_caller`` remove
+the record itself - the name, the address, the use case, the hash - and leave a
+record that a deletion happened: when, who did it, and what kind of object it
+was. A caller's key is revoked in the same save that removes the caller, so
+there is no moment, and no failure path, in which the record is gone and its
+key still resolves. The deletion list is what the admin view reads; the event
+list is the audit log, and a deletion writes to both in one save, from one
+reading of the clock, so the two cannot name different times or different
+actors.
+
+The document carries a version, and this build reads the versions it knows and
+refuses the rest. A version it does not know is not read in part: reading the
+fields it recognises and saving the document back is how a field nobody
+understood gets deleted.
 """
 from __future__ import annotations
 
@@ -46,6 +61,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from . import audit
 from . import contract, limits
 from .keys import hash_key
 from .plans import PlanCatalogue
@@ -60,7 +76,10 @@ REQUEST_APPROVED = "approved"
 REQUEST_REJECTED = "rejected"
 REQUEST_STATUSES = (REQUEST_PENDING, REQUEST_APPROVED, REQUEST_REJECTED)
 
-STATE_VERSION = 3
+# The document's version. Every shape this build has written is in STATE_SCHEMAS
+# below; a document that carries a version this build does not know is refused
+# rather than read in part, and every save writes the current version.
+STATE_VERSION = 4
 MAX_EVENTS = 500
 
 # The actions the event list records. A closed set: an event a reader cannot look
@@ -73,14 +92,31 @@ EVENT_APPROVED = "caller_approved"
 EVENT_SUSPENDED = "caller_suspended"
 EVENT_REACTIVATED = "caller_reactivated"
 EVENT_KEY_REISSUED = "key_reissued"
+EVENT_DELETED = "deleted"
 EVENT_ACTIONS = (EVENT_PLAN_CHANGED, EVENT_LIMITS_DECLARED, EVENT_LIMITS_CLEARED,
                  EVENT_EXCEPTION_GRANTED, EVENT_APPROVED, EVENT_SUSPENDED,
-                 EVENT_REACTIVATED, EVENT_KEY_REISSUED)
+                 EVENT_REACTIVATED, EVENT_KEY_REISSUED, EVENT_DELETED)
 
 # The plans whose committed declaration was a null ceiling. The migration gives every
 # key that was on one of them an explicit number, because "null meant the deployment's
 # own limit" is exactly the undefined meaning this build removed.
 LEGACY_NULL_PLANS = ("free",)
+
+# Who a deletion record names as the actor. The admin surface has one identity,
+# the holder of the admin secret, and nothing narrower to record: there is no
+# account behind it, and the address hash is not kept in a deletion record.
+DELETION_ACTOR = "admin"
+DELETION_KINDS = ("request", "caller")
+
+# Every shape this build has written, and the fields each one may carry. Two is
+# production before this change, and also the shape the delete branch wrote - it
+# added ``deletions`` without moving the version, which is why the field is
+# allowed on 2. Three is the limits branch, which added ``events``. Four is both.
+STATE_SCHEMAS = {
+    2: ("callers", "requests", "revoked_digests", "deletions"),
+    3: ("callers", "requests", "revoked_digests", "events"),
+    4: ("callers", "requests", "revoked_digests", "deletions", "events"),
+}
 STATE_PATH_ENV = "ARSENAL_STATE_PATH"
 STATE_URL_ENV = "ARSENAL_STATE_URL"
 STATE_TOKEN_ENV = "ARSENAL_STATE_TOKEN"
@@ -93,6 +129,7 @@ STORE_TIMEOUT_SECONDS = 5
 MIN_KEY_LENGTH = 24
 TOUCH_SECONDS = 60
 MAX_REQUESTS = 500
+MAX_DELETIONS = 200
 MAX_PENDING_PER_ADDRESS = 5
 MAX_NAME = 120
 MAX_EMAIL = 254
@@ -394,11 +431,61 @@ def _first_present(source: Dict[str, str], names) -> Optional[str]:
 
 
 # ---------------------------------------------------------------- the state
+class StateUnreadable(Exception):
+    """A document this build will not read: an unknown version, or a field of the wrong shape."""
+
+
+def state_version(payload: Dict[str, Any]) -> int:
+    """The version this document declares, or a refusal.
+
+    No version, a version that is not a whole number, and a version this build does
+    not know are all refusals. The alternative - reading the fields that look
+    familiar - is how a document from a newer build loses what that build wrote,
+    because the next save writes only what the older code understood.
+    """
+    raw = payload.get("version")
+    if raw is None:
+        raise StateUnreadable(
+            "the document carries no version, so this build cannot tell which shape "
+            "it is")
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        raise StateUnreadable("the document's version is %r, not a whole number" % (raw,))
+    if raw not in STATE_SCHEMAS:
+        raise StateUnreadable(
+            "version %d is not one this build reads; it reads %s. A document from a "
+            "newer build is refused rather than read in part, because saving it back "
+            "would drop the fields this build does not know."
+            % (raw, ", ".join(str(item) for item in sorted(STATE_SCHEMAS))))
+    return raw
+
+
+def _field(payload: Dict[str, Any], name: str, version: int) -> List[Any]:
+    """One list from the document, if this version is allowed to carry it.
+
+    A field the version does not allow is a refusal, not a field to ignore: a
+    version 2 document carrying events means the version is wrong, and guessing
+    which of the two is right is how a schema drifts without anyone deciding it.
+    """
+    if name not in STATE_SCHEMAS[version]:
+        if name in payload:
+            raise StateUnreadable(
+                "version %d cannot carry %s, and this document has it" % (version, name))
+        return []
+    value = payload.get(name)
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise StateUnreadable(
+            "%s must be a list, not %s" % (name, type(value).__name__))
+    return value
+
+
 def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Keep the records this build understands, and nothing else."""
+    """Convert one stored document to this build's shape, or refuse it."""
+    version = state_version(payload)
     callers: List[Dict[str, Any]] = []
     seen = set()
-    for entry in payload.get("callers") or []:
+    for entry in _field(payload, "callers", version):
         if not isinstance(entry, dict):
             continue
         caller_id = str(entry.get("id") or "").strip()
@@ -428,7 +515,7 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
             }
         )
     requests: List[Dict[str, Any]] = []
-    for entry in payload.get("requests") or []:
+    for entry in _field(payload, "requests", version):
         if not isinstance(entry, dict):
             continue
         request_id = str(entry.get("id") or "").strip()
@@ -449,10 +536,10 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "address_hash": entry.get("address_hash"),
             }
         )
-    revoked = [str(item).strip().lower() for item in (payload.get("revoked_digests") or [])
+    revoked = [str(item).strip().lower() for item in _field(payload, "revoked_digests", version)
                if isinstance(item, str) and str(item).strip()]
     events: List[Dict[str, Any]] = []
-    for entry in payload.get("events") or []:
+    for entry in _field(payload, "events", version):
         if not isinstance(entry, dict):
             continue
         action = str(entry.get("action") or "").strip()
@@ -471,8 +558,30 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "actor": entry.get("actor") or "system",
             }
         )
+    deletions: List[Dict[str, Any]] = []
+    for entry in _field(payload, "deletions", version):
+        if not isinstance(entry, dict):
+            continue
+        at = str(entry.get("at") or "").strip()
+        if not at:
+            continue
+        kind = str(entry.get("object") or "").strip().lower()
+        deletions.append(
+            {
+                "id": str(entry.get("id") or "").strip() or new_id("del_"),
+                "at": at,
+                "actor": str(entry.get("actor") or "").strip() or DELETION_ACTOR,
+                "object": kind if kind in DELETION_KINDS else "unknown",
+            }
+        )
+    # The conversion: whatever version this document was written in, it leaves here
+    # as the current one, carrying every field its own version allowed. A list the
+    # version did not have is empty, which is what that version meant by it; nothing
+    # is invented to fill it, so a deletion that predates the event list stays a
+    # deletion with no event rather than one with a made-up actor and time.
     return {"version": STATE_VERSION, "callers": callers, "requests": requests,
-            "revoked_digests": revoked, "events": events[-MAX_EVENTS:]}
+            "revoked_digests": revoked, "deletions": deletions,
+            "events": events[-MAX_EVENTS:]}
 
 
 class AccessControl:
@@ -559,9 +668,24 @@ class AccessControl:
             return entries
 
     def _state(self) -> Dict[str, Any]:
-        """The stored state, or one seeded from the baseline when nothing is stored."""
+        """The stored state, or one seeded from the baseline when nothing is stored.
+
+        A document this build will not read denies every caller rather than being
+        partly understood: the baseline cannot express a suspension or a deletion,
+        so answering from it would let a suspended caller through.
+        """
         try:
             payload = self.store.load_doc()
+            if payload is None:
+                return self._seed()
+            return _normalise_state(payload)
+        except StateUnreadable as exc:
+            raise AccessError(
+                "Access state cannot be read, so no key can be checked. %s" % exc,
+                code="not_configured",
+                http_status=503,
+                reason="access_state_unreadable",
+            )
         except StateUnavailable as exc:
             raise AccessError(
                 "Access state is unavailable, so no key can be checked. %s" % exc,
@@ -569,9 +693,6 @@ class AccessControl:
                 http_status=503,
                 reason="access_state_unavailable",
             )
-        if payload is None:
-            return self._seed()
-        return _normalise_state(payload)
 
     def _seed(self) -> Dict[str, Any]:
         callers = []
@@ -593,11 +714,12 @@ class AccessControl:
                 }
             )
         return {"version": STATE_VERSION, "callers": callers, "requests": [],
-                "revoked_digests": [], "events": []}
+                "revoked_digests": [], "deletions": [], "events": []}
 
     def _save(self, state: Dict[str, Any]) -> None:
         state["version"] = STATE_VERSION
         state["requests"] = _trim_requests(state.get("requests") or [])
+        state["deletions"] = _trim_deletions(state.get("deletions") or [])
         try:
             self.store.save_doc(state)
         except StateUnavailable as exc:
@@ -1225,6 +1347,126 @@ class AccessControl:
         self._save(state)
         return dict(request)
 
+    # ------------------------------------------------------------ deletion
+    def _tombstone(self, state: Dict[str, Any], object_kind: str,
+                   actor: Optional[str], moment: Optional[str] = None) -> Dict[str, Any]:
+        """The record a deletion leaves: when, who, and what kind of object.
+
+        Three facts, and deliberately nothing else. Not the object's id, because
+        an id is the thread that leads back to the person the delete was asked
+        to remove; not the label, the name, the address or the key.
+        """
+        record = {
+            "id": new_id("del_"),
+            "at": moment or _now(),
+            "actor": str(actor or "").strip() or DELETION_ACTOR,
+            "object": object_kind,
+        }
+        state.setdefault("deletions", []).append(record)
+        return record
+
+    def delete_request(self, request_id: str, actor: Optional[str] = None) -> Dict[str, Any]:
+        """Remove one access request, whatever its status, and leave a record of it.
+
+        The name, the address, the use case and the address hash go with the
+        record. A request that is not there answers 404 rather than a failure:
+        deleting a record twice is not an error worth a 500.
+        """
+        state = self._state()
+        if not any(item["id"] == request_id for item in state["requests"]):
+            raise AccessError(
+                "No such request.",
+                code="not_found",
+                http_status=404,
+                reason="request_not_found",
+            )
+        state["requests"] = [item for item in state["requests"] if item["id"] != request_id]
+        moment = _now()
+        deletion = self._tombstone(state, "request", actor, moment)
+        _append_event(
+            state, action=EVENT_DELETED, record=None, at=moment,
+            before={"object": "request"},
+            after={"object": "request", "count": 1},
+            reason="an access request was deleted, and the name, address and use case "
+                   "went with it",
+            actor=deletion["actor"],
+        )
+        # One save: the removal, the deletion record and the event land together or
+        # not at all, so there is no deletion without a record of it and no record of
+        # a deletion that did not happen.
+        self._save(state)
+        audit.record_admin_action(action="delete", actor=deletion["actor"],
+                                  object_kind="request")
+        return {"deleted": True, "object": "request", "deletion": deletion}
+
+    def delete_caller(self, ident: str, actor: Optional[str] = None) -> Dict[str, Any]:
+        """Revoke the caller's key and remove the caller, in one save.
+
+        The key is revoked before the record goes, in the same write: the digest
+        joins the revoked set and the caller leaves the document together, so
+        there is no moment and no half-failure in which the caller is gone and
+        its key still resolves. A caller whose key is live is therefore not
+        refused - it is revoked and deleted, and the answer says the key was
+        revoked.
+
+        A caller that comes from the committed key file is refused. Its key is
+        in the file, so deleting the runtime record would leave the key working
+        and the caller back on the next read; that is the one delete that could
+        leave a live key behind, and it is the one that is not offered.
+        """
+        state = self._state()
+        record = self._find_or_synthesise(state, ident)
+        if record is None:
+            raise AccessError(
+                "No such caller.",
+                code="not_found",
+                http_status=404,
+                reason="caller_not_found",
+            )
+        in_file = record.get("origin") == "baseline" or any(
+            entry["label"] == record["label"] for entry in self.baseline_entries()
+        )
+        if in_file:
+            raise AccessError(
+                "%s is issued from config/api_keys.json, not from the admin view. "
+                "Deleting it here would leave the file's key working; revoke it with "
+                "scripts/add_key.py and commit." % record["label"],
+                http_status=409,
+                reason="caller_in_baseline",
+            )
+        digest = str(record.get("sha256") or "").strip().lower()
+        revoked = [item for item in (state.get("revoked_digests") or []) if item]
+        if digest and digest not in revoked:
+            revoked.append(digest)
+        state["revoked_digests"] = revoked
+        state["callers"] = [item for item in state["callers"] if item["id"] != record["id"]]
+        moment = _now()
+        deletion = self._tombstone(state, "caller", actor, moment)
+        _append_event(
+            state, action=EVENT_DELETED, record=None, at=moment,
+            before={"object": "caller"},
+            after={"object": "caller", "count": 1, "key_revoked": bool(digest)},
+            reason="a caller was deleted; its key was revoked in the same save",
+            actor=deletion["actor"],
+        )
+        self._save(state)
+        audit.record_admin_action(action="delete", actor=deletion["actor"],
+                                  object_kind="caller")
+        return {
+            "deleted": True,
+            "object": "caller",
+            "key_revoked": bool(digest),
+            "deletion": deletion,
+        }
+
+    def list_deletions(self) -> List[Dict[str, Any]]:
+        """What deletions left behind, newest first: when, who, what kind.
+
+        Newest first by the order they were written, not by the clock: two
+        deletions inside the same millisecond must still have a fixed order.
+        """
+        return list(reversed(self._state().get("deletions") or []))
+
     # ------------------------------------------------------------ reporting
     def summary(self) -> Dict[str, Any]:
         """What /api/health may say about access: no caller, no hash, no email."""
@@ -1263,9 +1505,9 @@ def _put_record(state: Dict[str, Any], record: Dict[str, Any]) -> None:
     state["callers"].append(record)
 
 
-def _append_event(state: Dict[str, Any], *, action: str, record: Dict[str, Any],
+def _append_event(state: Dict[str, Any], *, action: str, record: Optional[Dict[str, Any]],
                   before: Any = None, after: Any = None, reason: str = "",
-                  actor: str = "admin") -> Dict[str, Any]:
+                  actor: str = "admin", at: Optional[str] = None) -> Dict[str, Any]:
     """One line in the append-only event list, in the same document as the change.
 
     Written before the document is saved, so a change and its record land together or
@@ -1276,10 +1518,15 @@ def _append_event(state: Dict[str, Any], *, action: str, record: Dict[str, Any],
         raise ValueError("unknown event action %r" % (action,))
     event = {
         "id": new_id("evt_"),
-        "at": _now(),
+        # One reading of the clock, passed in when the caller has already read it:
+        # a deletion and its event must name the same instant, not two a millisecond
+        # apart that a reader would have to decide between.
+        "at": at or _now(),
         "action": action,
-        "caller": record.get("label"),
-        "caller_id": record.get("id"),
+        # A deletion's event names the kind of object and how many went, and nothing
+        # about the person: a label here would be the record the deletion removed.
+        "caller": (record or {}).get("label"),
+        "caller_id": (record or {}).get("id"),
         "before": before,
         "after": after,
         "reason": reason,
@@ -1293,6 +1540,14 @@ def _append_event(state: Dict[str, Any], *, action: str, record: Dict[str, Any],
 
 def _newest_first(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return sorted(items, key=lambda item: item.get("created_at") or "", reverse=True)
+
+
+def _trim_deletions(deletions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Keep the newest MAX_DELETIONS records. A deletion record is small and permanent."""
+    if len(deletions) <= MAX_DELETIONS:
+        return deletions
+    ordered = sorted(deletions, key=lambda item: item.get("at") or "")
+    return ordered[-MAX_DELETIONS:]
 
 
 def _trim_requests(requests: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

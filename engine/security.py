@@ -55,6 +55,11 @@ from .scope import Authorization, ScopeDenied, ScopeError
 
 API_KEY_HEADER = "X-Arsenal-Key"
 ADMIN_HEADER = "X-Arsenal-Admin"
+
+# The identity an admin action is recorded under. It comes from the one credential
+# the admin surface accepts, never from a request body: a caller that could name
+# itself in the body could write any actor it liked into the audit log.
+ADMIN_ACTOR = "admin"
 ADMIN_SECRET_ENV = "ARSENAL_ADMIN_SECRET"
 MIN_ADMIN_SECRET_LENGTH = 32
 ADMIN_LIMIT_PER_MINUTE = 10

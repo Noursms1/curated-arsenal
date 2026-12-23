@@ -70,6 +70,51 @@ change to a key's numbers - a plan move, an exception, a migration - is appended
 to the event list in the same document, so the change and its record land
 together or not at all.
 
+## Deletion
+
+Two of the objects this layer creates can be taken back out: a request and a
+caller. `DELETE /api/admin/requests/<id>` removes the record whatever its
+status - pending, approved or rejected - and `DELETE /api/admin/callers/<id>`
+removes a caller. Both need `X-Arsenal-Admin`, like the rest of the panel, and
+both are written to the audit log.
+
+A caller's key is revoked in the same save that removes the caller. The digest
+joins the revoked set and the caller leaves the document together, so there is
+no moment, and no half-failure, in which the caller is gone and its key still
+resolves; the answer says `key_revoked: true` and the key stops at `401`
+`unknown_key`. The route does not refuse a live key: it revokes it. A delete
+that refused would leave the record in the list, which is the thing it exists
+to fix.
+
+A caller that comes from `config/api_keys.json` is refused (`409`
+`caller_in_baseline`). Its key is in the committed file, so deleting the
+runtime record would leave the key working and the caller back on the next
+read. That is the one delete that could leave a live key behind, so it is the
+one that is not offered: revoke it with `scripts/add_key.py` and commit.
+
+What is removed is the record: the name, the address, the use case, the address
+hash, the label, the note and the key hash. What stays is a deletion record -
+when, who, and what kind of object, and deliberately nothing else. Not the
+person, not the address, not the object's id, not the key:
+
+```json
+{"id": "del_...", "at": "2026-12-23T09:30:00.000Z", "actor": "admin", "object": "caller"}
+```
+
+`GET /api/admin/deletions` lists them, newest first. The same line goes to the
+audit log: stderr, and the file at `ARSENAL_ADMIN_LOG` when a deployment has a
+writable volume.
+
+A request that is not there answers `404` `not_found` with reason
+`request_not_found`, and a caller that is not there the same with
+`caller_not_found`, so deleting twice says so plainly instead of looking like a
+failure.
+
+Deleting a caller does not delete the request it came from, and does not touch
+the runs it made: `GET /api/admin/usage` and `GET /api/admin/history` keep their
+entries, under the label that caller had. Those are the record of what it did
+and are removed on their own terms, not as a side effect of this one.
+
 ## The store
 
 A serverless function keeps nothing between invocations and its filesystem is

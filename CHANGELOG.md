@@ -46,6 +46,29 @@ touch the program brief or the badge, ran 28 tests with 0 failures.
 
 Not observed: a chunk-level count for chunks 4 and 5, and a summary line from any
 single run of the whole suite.
+### A record can be deleted, and the deletion is the only thing that stays
+`bb30aaf` - `app.py`, `engine/access.py`, `engine/audit.py`,
+`tests/test_access_delete.py`, `docs/ACCESS.md`, `docs/API.md`.
+
+A walkthrough left an approved request and a suspended caller in the live store
+and there was no way to take them out: a caller that was suspended stayed in the
+list for good, and `DELETE` on either route answered `404`. `DELETE
+/api/admin/requests/<id>` now removes a request whatever its status, and
+`DELETE /api/admin/callers/<id>` removes a caller.
+
+A caller's key is revoked in the same save that removes the caller - the digest
+joins the revoked set and the record leaves the document together - so no
+delete, and no half-failure, can leave a working key behind. The route revokes
+a live key rather than refusing it, and the test says which. A caller issued
+from `config/api_keys.json` is refused (`409` `caller_in_baseline`), because its
+key is in the committed file and deleting the runtime record would leave it
+working and the caller back on the next read.
+
+The personal data goes: name, address, use case, address hash, label, note,
+hash. What stays is a deletion record naming when, who and what kind of object,
+and nothing else - not the person, the address, an object id or the key. `GET
+/api/admin/deletions` reads them, and every deletion writes the same line to the
+audit log: stderr, and `ARSENAL_ADMIN_LOG` when a deployment has a volume.
 
 
 ### The validation gate is merged as a rejection gate, and no finding has been validated yet
