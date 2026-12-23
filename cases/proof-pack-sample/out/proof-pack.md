@@ -43,13 +43,13 @@ This pack does not say that the app is free of vulnerabilities; that a vulnerabi
 
 A finding is filed under an entry in the taxonomy the receiving platform uses. The class library is what this build can describe, and this is the mapping between them, computed from the class map and checked against the vendored taxonomy rather than remembered.
 
-10 of the library's 12 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 7 of those need a variant chosen before a priority exists. 2 are refused: `android_insecure_build`, `android_dangerous_permission`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22.
+14 of the library's 16 classes map to an entry in Bugcrowd Vulnerability Rating Taxonomy 1.19.1, and 9 of those need a variant chosen before a priority exists. 2 are refused: `android_insecure_build`, `android_dangerous_permission`, each with `vrt_class_unmapped` rather than the nearest heading. The mapping was read against the taxonomy on 2026-12-22.
 
 | | |
 | --- | --- |
-| library classes | 12 |
-| mapped to an entry | 10 |
-| of those, needing a variant chosen first | 7 |
+| library classes | 16 |
+| mapped to an entry | 14 |
+| of those, needing a variant chosen first | 9 |
 | refused, the taxonomy does not describe them | 2 |
 | taxonomy | Bugcrowd Vulnerability Rating Taxonomy 1.19.1, released 2026-07-08 |
 | taxonomy file sha256 | `de0ef852121210635be0f1571160d78253e51136fedd0cc92d5635804682a821` |
@@ -301,15 +301,15 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 
 | phase | seconds | measured |
 | --- | --- | --- |
-| intake (hash the supplied files) | 0.003 | yes |
+| intake (hash the supplied files) | 0.002 | yes |
 | local run (one intent from the harness on an emulator) | 11.640 | yes |
-| pipeline run (three readers over the build) | 0.250 | yes |
-| pack assembly and verdicts | 0.265 | yes |
+| pipeline run (three readers over the build) | 0.317 | yes |
+| pack assembly and verdicts | 0.330 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 12.158 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 12.289 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 
