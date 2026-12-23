@@ -33,7 +33,7 @@ the native config lists.
 
 | carrier the manifest allows | what it would have to carry | status | what closed it, or what is left |
 | --- | --- | --- | --- |
-| `https://capitaltrading.page.link/...` (pathPrefix `/`) | the plugin's `deepLink` string, routed by `MessagesDeepLinksProcessor` | **closed** | that processor's own extractor list has thirty entries and no `ott`; the pathname match never returns the one-time-token extractor |
+| `https://capitaltrading.page.link/...` (pathPrefix `/`) | the plugin's `deepLink` string, routed by `MessagesDeepLinksProcessor` | **closed** | that processor's own extractor list has thirty entries and no `ott`, so the pathname match never returns the one-time-token extractor; and run 51204869951 on the proven build delivered exactly this carrier to `MainActivity`, which opened on its ordinary onboarding screen and did nothing - no login screen, no spinner, no error (`after-link.png` in the run's artifact) |
 | `https://capital.com/<path>` (195 explicit entries) | a native universal-links event | **closed** | `res/Wn.xml` declares 193 paths for `capital.com` with the event each fires, and none of them is `/ott`, so the plugin never fires for it |
 | `https://capitalcom.onelink.me/...` (path `*`, event `appsflyerDeepLink`) | the AppsFlyer conversion data's `af_dp`, which `initSdk` passes to `processDeferredLink` -> `processUrl` -> the pathname match that does include `/ott` | **open** | whether a caller can set `af_dp` through a OneLink click URL is an AppsFlyer configuration question; it needs their documentation, and a run with the network up if the documentation says it is reachable |
 
@@ -151,3 +151,26 @@ handed to the router, `processLoginDeepLink` for the startup dispatch, and
 `OneTimeTokenLoginACmd` for the command that carries the token to the login endpoint. Its
 verdict is `reached`, or `cannot_determine` with the reason it could not see the app's
 internals, and it says which markers it looked for either way.
+
+## What the run showed
+
+`scripts/capital_ott_probe.sh` sent the composed carrier once, from the
+zero-permission harness, with egress cut and the cut proved first. Run 51204869951 on
+the proven build (`cb84779`):
+
+- both packages installed; the target reported `versionCode=5636249 minSdk=22
+  targetSdk=32`;
+- the intent arrived as `android.intent.action.VIEW` with data
+  `https://capitaltrading.page.link/?link=https%3A%2F%2Fcapital.com%2Fott%3Ft%3Dprobe-0000-0000-0000-000000000000&apn=com.capital.trading`;
+- `outcome: started`, and `foreground_after` / `foreground_after_2s` both
+  `com.capital.trading/.MainActivity`, alive after, no crash;
+- logcat held 400 lines and **none from the app**: a release build's WebView does not
+  write to logcat, so the routing decision is not readable there;
+- the screenshot taken after the send shows the app's ordinary onboarding screen - the
+  wordmark, "One app. 4000+ markets.", the Google/Facebook/Apple buttons, "Continue with
+  Email", "Already have an account? Log in". No login screen, no spinner, no error.
+
+The probe's own verdict is `cannot_determine`, and that is the honest label for it: a
+screenshot shows a state, not a decision. The conclusion that this carrier is closed
+rests on three things together - the router's extractor list, the native path list, and
+this run where the app opened and did nothing.
