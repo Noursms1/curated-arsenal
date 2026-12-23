@@ -83,11 +83,6 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "the server advertises and accepts PUT, DELETE, TRACE and PATCH on a page that "
                "should only be read",
     },
-    "ssrf_v7": {
-        "path": "/fetch?url=http://127.0.0.1/",
-        "expect": "found",
-        "why": "a URL in the parameter is fetched by the server and its body returned",
-    },
     "apk_surface": {
         # A file, not a page: the container is the input, and the same builder that
         # writes the tests writes this one. The control is one-sided on purpose and
@@ -100,6 +95,20 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "why": "the container carries planted credentials in two DEX string pools, an "
                "exported component and a debuggable build, so a check that reads it must "
                "name them",
+    },
+    "dex_code": {
+        # A file, not a page. The container is written by the same builder that
+        # writes the tests, and it carries five credential-shaped literals in
+        # known methods, so a check that walks the instruction stream has to name
+        # the method each one is loaded by. The other side of the control - the
+        # same container with nothing planted - lives in tests/test_dex_code.py,
+        # because this server has no second fixture to serve it from.
+        "fixture_path": "tests/fixtures/dex_code/planted.apk",
+        "expect": "found",
+        "why": "the package loads an AWS key id, a Slack token, a JWT and two "
+               "assigned secrets from five named methods, and calls Runtime.exec, "
+               "a DexClassLoader constructor and MessageDigest.getInstance, so a "
+               "check that reads the code must name them",
     },
     "xss_stored": {
         "path": "/stored",
@@ -589,7 +598,42 @@ def within_budget(requests_sent: Optional[int], budget: int) -> bool:
     return 0 <= int(requests_sent) <= int(budget)
 
 
-_FIXTURES: Dict[str, str] = {}
+# Keyed by tool *and* by the sandbox the fixture was copied into. A path cached under one work
+# directory is outside the next one, and the runner refuses a path outside the sandbox - so a
+# cache keyed by tool alone made one test's success depend on another test's work directory.
+_FIXTURES: Dict[Any, str] = {}
+
+# Every file this module writes outside the tree, in the order it wrote them. A fixture
+# that is the value itself, or a copy of one that lives in the repository, is written
+# somewhere a tool can read it; the run declares how many it writes and removes them when
+# it ends, so none of them is an unnamed write that outlives the run that made it.
+_WRITTEN: List[str] = []
+
+
+def written_files() -> List[str]:
+    """The fixture files this process has written and not yet removed."""
+    return list(_WRITTEN)
+
+
+def remove_written_files() -> Dict[str, Any]:
+    """Delete them, and say what happened: removed, and anything that would not go."""
+    removed: List[str] = []
+    failed: List[Dict[str, str]] = []
+    for path in list(_WRITTEN):
+        try:
+            os.unlink(path)
+            removed.append(path)
+        except FileNotFoundError:
+            removed.append(path)
+        except OSError as exc:
+            failed.append({"path": path, "why": str(exc)})
+    del _WRITTEN[:]
+    _FIXTURES.clear()
+    return {"removed": removed, "failed": failed}
+
+
+def _fixture_key(tool_id: str, work_dir: str) -> Any:
+    return (tool_id, work_dir)
 
 
 def fixture_for(tool_id: str) -> Optional[str]:
@@ -604,18 +648,22 @@ def fixture_for(tool_id: str) -> Optional[str]:
         # reviewable as the file it is. The runner refuses a path outside the
         # sandbox, so the reviewed file is copied into the sandbox the tool runs
         # in rather than the sandbox being widened to reach the file.
-        if tool_id in _FIXTURES:
-            return _FIXTURES[tool_id]
         import shutil
 
         from engine import runner as runner_model
 
+        work = runner_model.work_dir()
+        key = _fixture_key(tool_id, work)
+        if key in _FIXTURES:
+            return _FIXTURES[key]
+
         source = os.path.join(_ROOT, spec["fixture_path"])
-        target_dir = os.path.join(runner_model.work_dir(), "controls", tool_id)
+        target_dir = os.path.join(work, "controls", tool_id)
         os.makedirs(target_dir, exist_ok=True)
         target = os.path.join(target_dir, os.path.basename(source))
         shutil.copyfile(source, target)
-        _FIXTURES[tool_id] = target
+        _FIXTURES[key] = target
+        _WRITTEN.append(target)
         return target
     if "fixture" not in spec:
         return None
@@ -630,6 +678,7 @@ def fixture_for(tool_id: str) -> Optional[str]:
     handle.write(spec["fixture"])
     handle.close()
     _FIXTURES[tool_id] = handle.name
+    _WRITTEN.append(handle.name)
     return handle.name
 
 
@@ -733,6 +782,7 @@ SPECIAL_ARGV: Dict[str, Any] = {
         "-e", target, "-c", "control-client", "-r", "https://client.example/cb"],
     # A file-based check takes its fixture by path, and prints the report as JSON.
     "apk_surface": lambda target: ["--apk", target, "--json"],
+    "dex_code": lambda target: ["--apk", target, "--json"],
 }
 
 

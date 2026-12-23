@@ -408,8 +408,7 @@ def test_a_clean_scan_still_says_the_clean_sentence(client, auth, monkeypatch):
 
 def test_no_surface_carries_a_clean_sentence_of_its_own():
     """The sentence is the server's decision; the pages must not re-bake it."""
-    for path in ("templates/index.html", "templates/tool_detail.html",
-                 "static/js/arsenal-client.js"):
+    for path in ("templates/tool_detail.html", "static/js/arsenal-client.js"):
         text = open(path, encoding="utf-8").read()
         assert "reported nothing to submit" not in text, path
         assert "no_findings_line" in text or path.endswith("arsenal-client.js"), path

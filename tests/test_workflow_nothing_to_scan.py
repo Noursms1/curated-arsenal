@@ -198,8 +198,11 @@ def test_the_page_shows_the_run_summary_the_server_built(client, auth, monkeypat
     result = response.get_json()["result"]
     assert result["summary"] == result["message"]
     assert "nothing was scanned" in result["summary"]
-    page = open(os.path.join("templates", "index.html"), encoding="utf-8").read()
-    assert "summary: result.summary" in page
+    # The workflow panel is off the public home page (the door is the proof pack), so the
+    # rendering assertion that used to live here has nothing to read. The route's answer is
+    # what this test is about, and it is asserted above.
+    assert "Auto Recon Workflow" not in open(os.path.join("templates", "index.html"),
+                                             encoding="utf-8").read()
 
 
 def test_the_chain_findings_survive_the_merge(client, auth, monkeypatch):

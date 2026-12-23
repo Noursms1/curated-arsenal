@@ -15,6 +15,8 @@ import os
 import sys
 import threading
 
+import pytest
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
@@ -63,11 +65,12 @@ def _script(address):
     )
 
 
-def _run(address, scope, name):
+def _run(address, scope, name, expected_hosts=None):
     path = os.path.join(runner.work_dir(), name)
     with open(path, "w", encoding="utf-8") as stream:
         stream.write(_script(address))
-    result = runner.run_tool(path, [], timeout=60, scope_hosts=scope)
+    result = runner.run_tool(path, [], timeout=60, scope_hosts=scope,
+                             expected_hosts=expected_hosts)
     assert result["exit_code"] == 0, result["stderr"][:600]
     line = [row for row in result["stdout"].splitlines() if row.startswith("RESULT ")]
     assert line, "the child printed no result: %r" % (result["stdout"][-400:],)
@@ -161,3 +164,65 @@ def test_the_module_can_be_imported_and_asked_before_anything_connects():
         cwd=ROOT, capture_output=True, text=True)
     assert completed.returncode == 0, completed.stderr[-400:]
     assert completed.stdout.strip() == "[]"
+
+
+def test_a_refusal_names_which_of_the_two_it_was_and_the_words_differ():
+    """Two refusals a reader must not confuse, told apart by the guard's own record.
+
+    The first is the plan contradicting itself: the host it declares for its own fixture is
+    not in the scope it declares. Nothing left the scope, and a person settles it. The
+    second is an attempt to reach a host the plan never named: the attempt happened, and no
+    decision afterwards makes it authorised. Same verdict, different cause, different words.
+    """
+    net_guard.reset_connections()
+    plan_hosts = ["127.0.0.1"]
+    scope = ["10.0.0.5"]
+
+    with pytest.raises(net_guard.OutOfScope):
+        net_guard.check("127.0.0.1", 8000, scope, [], expected=plan_hosts)
+    with pytest.raises(net_guard.OutOfScope):
+        net_guard.check("example.test", 443, scope, [], expected=plan_hosts)
+
+    declared, outside = net_guard.connections()
+    assert declared["verdict"] == outside["verdict"] == "refused"
+    assert declared["cause"] == net_guard.UNDECLARED_TARGET
+    assert outside["cause"] == net_guard.OUTSIDE_APPROVED_SCOPE
+    assert declared["reason"] != outside["reason"]
+    assert "disagrees with itself" in declared["reason"]
+    assert "outside the approved scope" in outside["reason"]
+    assert declared["host"] == "127.0.0.1" and outside["host"] == "example.test"
+
+
+def test_the_expected_hosts_name_a_refusal_and_never_allow_a_connection():
+    """The list a plan declares its targets in must not be able to widen the scope."""
+    net_guard.reset_connections()
+    with pytest.raises(net_guard.OutOfScope):
+        net_guard.check("127.0.0.1", 8000, ["10.0.0.5"], [], expected=["127.0.0.1"])
+    assert net_guard.connections()[0]["verdict"] == "refused"
+
+    # And with no scope at all: a declared target is still not an authorisation.
+    net_guard.reset_connections()
+    with pytest.raises(net_guard.OutOfScope):
+        net_guard.check("127.0.0.1", 8000, [], [], expected=["127.0.0.1"])
+    assert net_guard.connections()[0]["verdict"] == "refused"
+
+
+def test_the_cause_reaches_the_child_and_its_log():
+    """The end of the path: a child's guard log carries the cause of its refusal.
+
+    The expected hosts travel in the environment the runner sets, so the tool's own guard
+    writes the cause - not the parent, and not the sample writer.
+    """
+    inside, inside_addr = _serve()
+    try:
+        _Recorder.seen.clear()
+        reported = _run(inside_addr, ["10.0.0.5"], "declared_target.py",
+                        expected_hosts=["127.0.0.1"])
+        assert reported["outcome"] != "sent", reported
+        entry = reported["entries"][0]
+        assert entry["verdict"] == "refused"
+        assert entry["cause"] == net_guard.UNDECLARED_TARGET, entry
+        assert not _Recorder.seen
+    finally:
+        inside.shutdown()
+        inside.server_close()

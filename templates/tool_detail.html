@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ tool.name }} | Curated Arsenal</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -32,6 +33,13 @@
             
             <div class="chart-box">
                 <h3>Capabilities</h3>
+                {% if metrics_unproven %}
+                <p class="claim-label">
+                    Not measured. These five numbers come from this tool's record,
+                    not from a test.
+                    <a href="https://github.com/Noursms1/curated-arsenal/blob/main/docs/INTERFACE-CLAIMS.md">What is behind them</a>
+                </p>
+                {% endif %}
                 <canvas id="radarChart"></canvas>
             </div>
 
@@ -82,8 +90,8 @@
         </div>
     </div>
 
-    <script src="/static/js/arsenal-client.js"></script>
-    <script src="/static/js/suggestions.js"></script>
+    <script src="/static/js/arsenal-client.js?v={{ static_version }}"></script>
+    <script src="/static/js/suggestions.js?v={{ static_version }}"></script>
     <script>document.addEventListener('DOMContentLoaded', function () { arsenal.renderSettings('h1-settings'); });</script>
     <script>
         let currentOutput = "";

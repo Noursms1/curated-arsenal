@@ -42,6 +42,7 @@ contents of the row.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -87,7 +88,23 @@ REFUSALS = (
     "network_not_cut",
     "no_exported_components",
     "package_not_found",
+    # A probe asked to judge a finding it was not given a readable one for. It is
+    # refused before the device is touched, because a judgement of nothing is not
+    # a judgement.
+    "finding_unreadable",
+    # A declared-link pass reads the declaration from the build. Refused before the
+    # device is touched, for the same reason as the line above: with no build there
+    # is nothing to ask the device about.
+    "declared_without_apk",
+    # The build could not be read, so the declared surface is unknown rather than
+    # empty. The reader's own class and message travel in the detail.
+    "apk_unreadable",
 )
+
+# The proof stage's own refusals live in engine/mobile_proof.py: environment_modified,
+# requires_victim_install, access_without_boundary and human_decision_missing. They
+# are asked of a finding, not of a run, which is why they are not in the list above:
+# a run can finish cleanly and still produce nothing that may be reported.
 
 # Column and field names that say a row carries something an unprivileged app
 # should not have. Deliberately a list of nouns, not a scoring model: the reason
@@ -106,6 +123,26 @@ SENSITIVE_HINTS = (
 # Names that are in every cursor and mean nothing on their own.
 GENERIC_COLUMNS = ("id", "_id", "rowid", "_rowid_", "uuid", "name", "type",
                    "value", "data", "time", "date", "count", "status")
+
+# The most declared links one component's pass will send. Small on purpose: a
+# manifest can declare a dozen paths under one host, and a record of forty rows
+# of the same screen is not more evidence than a record of eight. Links past the
+# cap are listed in the record with their action and data, not dropped, so the
+# cap is visible to a reader rather than being the shape of the result.
+MAX_DECLARED = 8
+
+# The most screen bytes one run will keep. A capture of the sample's screen is
+# about 540 KB, so this is roughly seven screens: enough for a handful of declared
+# links, and a bound rather than an open tap. It is applied where the record is
+# written, not where the files are copied to the repository, because a record that
+# names a screen nobody kept is a dangling reference and the point of the budget is
+# to stop that happening rather than to trim it afterwards.
+SCREEN_BUDGET_BYTES = 4 * 1024 * 1024
+
+# A declared link the run did not send, with the reason beside it. It never comes
+# from the harness - the harness only answers for intents it was given - and it is
+# deliberately not in REACHABLE, so a link nobody could send cannot read as a pass.
+NOT_ATTEMPTED = "not_attempted"
 
 
 def normalise_components(dump):
@@ -195,6 +232,154 @@ def probe_intent(component, action=None, data=None, extras=None):
     if extras:
         intent["extras"] = dict(extras)
     return intent
+
+
+def package_reader():
+    """data/scripts/_apk_package.py, with its own directory on the path.
+
+    The Android surface tools already read a manifest, a DEX and a signing block,
+    and a second reader here would let two answers about one file drift. So the
+    declaration is read by that module and not by a copy of it. Imported where it
+    is used, the way proof_module() is, because this file runs as a script.
+    """
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    scripts = os.path.join(root, "data", "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import _apk_package
+
+    return _apk_package
+
+
+def absolute_name(package, name):
+    """A manifest component name as the package manager reports it."""
+    if not name:
+        return name
+    if name.startswith("."):
+        return (package or "") + name
+    if "." not in name:
+        return "%s.%s" % (package or "", name)
+    return name
+
+
+def declared_intents(apk_path, package=None, component=None, max_links=MAX_DECLARED):
+    """The intents and deep links the manifest says a component answers.
+
+    The device is the wrong place to ask this question. The package manager
+    reports exported, permission, authority and launch mode, and no intent filter
+    at all, so a survey driven by the device can only send the intent a person
+    thought of. The declaration is in the delivered copy, and the run then asks
+    the device whether it is true - which is the whole difference between a
+    candidate and an observation.
+
+    One link per action and data pair, deduplicated, because a manifest that
+    repeats a path under two filters declares one reachable URI. A filter with no
+    `<data>` element yields one link carrying its action and no data, which is how
+    an activity that only answers an action is reached. A data element written as
+    a resource reference renders as no URI and is kept as an action-only link
+    rather than guessed at.
+
+    `component` is a full name or a suffix of one, matched the same way probe mode
+    matches its component, so the caller can name `.share.ShareReceiverActivity`.
+    """
+    reader = package_reader()
+    record = reader.read_package(apk_path)
+    manifest = record.get("manifest") or {}
+    resolved_package = package or manifest.get("package")
+    links = []
+    seen = set()
+    matched = []
+    for item in manifest.get("components") or []:
+        name = absolute_name(resolved_package, item.get("name"))
+        if component and name != component and not name.endswith(component):
+            continue
+        matched.append(name)
+        for index, intent_filter in enumerate(item.get("filters") or []):
+            actions = intent_filter.get("actions") or []
+            categories = intent_filter.get("categories") or []
+            data_elements = intent_filter.get("data") or []
+            if data_elements:
+                candidates = [{"action": actions[0] if actions else None,
+                               "data": reader.render_uri(element)} for element in data_elements]
+            else:
+                candidates = [{"action": actions[0] if actions else None, "data": None}]
+            for candidate in candidates:
+                key = (candidate["action"], candidate["data"])
+                if key in seen:
+                    continue
+                seen.add(key)
+                links.append({
+                    "component": name,
+                    "kind": item.get("kind"),
+                    "filter": index,
+                    "action": candidate["action"],
+                    "data": candidate["data"],
+                    "categories": categories,
+                    "declared_exported": bool(item.get("exported")),
+                    "declared_permission": item.get("permission"),
+                })
+    return {
+        "component": matched,
+        "package": resolved_package,
+        "links": links[:max_links],
+        "total": len(links),
+        "cap": max_links,
+        "beyond_cap": links[max_links:],
+        "apk": {"path": apk_path, "sha256": (record.get("apk") or {}).get("sha256")},
+    }
+
+
+def not_attempted(link, reason):
+    """A declared link that was not sent, recorded as a result and not as a pass."""
+    return {
+        "component": link.get("component"),
+        "kind": link.get("kind"),
+        "declared": {"filter": link.get("filter"), "action": link.get("action"),
+                     "data": link.get("data"), "categories": link.get("categories")},
+        "intent": None,
+        "outcome": NOT_ATTEMPTED,
+        "detail": reason,
+        "response": None,
+        "marker": None,
+        "marker_hits": [],
+        "clean_negative": False,
+        "session": "no_session",
+    }
+
+
+def proof_module():
+    """engine/mobile_proof.py, with the repository root on the path.
+
+    This module is run as a script (`python3 engine/mobile_intent_survey.py`), so
+    the repository root is not on sys.path the way it is for an import from the
+    app. Adding it here rather than at import time keeps the script's own imports
+    as they were and makes the one dependency explicit where it is used.
+    """
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from engine import mobile_proof
+
+    return mobile_proof
+
+
+class FindingUnreadable(Exception):
+    pass
+
+
+def load_finding(path):
+    """The finding record a probe was asked to judge, or a refusal saying why not."""
+    if not path:
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            record = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise FindingUnreadable("%s: %s" % (path, exc))
+    if not isinstance(record, dict):
+        raise FindingUnreadable("%s: a finding record is a JSON object, not %s"
+                                % (path, type(record).__name__))
+    return record
 
 
 def marker_for(index, salt):
@@ -872,6 +1057,99 @@ def outbound_attempts(logtext, pids, limit=40):
     return hits
 
 
+def target_lines(logtext, pids, limit=400):
+    """The log lines that belong to the target's own processes.
+
+    The whole-device log is kept beside this, because a line the app's own process
+    did not write can still be about it. But a reader looking for what the app did
+    should not have to find it among the system's own noise, and until now that
+    was the only log the probe kept.
+    """
+    if not pids:
+        return []
+    out = []
+    for line in logtext.splitlines():
+        if any((" %s " % pid) in line for pid in pids):
+            out.append(line)
+            if len(out) >= limit:
+                break
+    return out
+
+
+def target_attempts(logtext, pids, limit=40):
+    """What the target tried and failed to reach, and nothing when it was not running.
+
+    `outbound_attempts` matches every line when it is given no pid. That is right
+    for the survey, which accumulates the target's pids across components, and
+    wrong for one probe: with no process to attribute a line to, the device's own
+    network noise would be recorded as the app's.
+    """
+    if not pids:
+        return []
+    return outbound_attempts(logtext, pids, limit)
+
+
+def external_dirs(package):
+    """The app's own directories the shell user can read.
+
+    `/data/data/<package>` is not one of them: it needs `run-as`, which needs a
+    debuggable build, and a store build is not debuggable. Naming the limit here
+    is cheaper than a reader assuming the private directory was looked at.
+    """
+    return ["/sdcard/Android/data/%s" % package, "/sdcard/Android/media/%s" % package]
+
+
+def file_count(device, package):
+    """How many files the app's external directories hold, as the shell sees them.
+
+    A count rather than a listing: it is the cheap side of "did anything change".
+    A shell that could not answer gives None, because zero files and an unreadable
+    directory are different facts and a zero would report the second as the first.
+    """
+    dirs = " ".join(shlex.quote(path) for path in external_dirs(package))
+    rc, out = device.shell("find %s -type f 2>/dev/null | wc -l" % dirs, timeout=90)
+    last = out.strip().splitlines()[-1].strip() if out.strip() else ""
+    try:
+        return int(last)
+    except ValueError:
+        return None
+
+
+def files_touched(device, package, reference, limit=200):
+    """Files under the app's external directories written after the reference file.
+
+    `-newer` against a file the shell touches on the device immediately before the
+    first send, so the comparison is on the device's own clock and not the host's.
+    Paths only: the size and the hash of each file are a different question.
+    """
+    dirs = " ".join(shlex.quote(path) for path in external_dirs(package))
+    out = device.shell_text(
+        "find %s -type f -newer %s 2>/dev/null | head -%d"
+        % (dirs, shlex.quote(reference), limit), timeout=90)
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def filesystem_change(before_count, after_count, touched, package=None, reference=None,
+                      private_note=None):
+    """What the run left behind under the app's own external directories."""
+    delta = None
+    if isinstance(before_count, int) and isinstance(after_count, int):
+        delta = after_count - before_count
+    return {
+        "dirs": external_dirs(package) if package else [],
+        "before_count": before_count,
+        "after_count": after_count,
+        "delta": delta,
+        "touched": list(touched or []),
+        "reference": reference,
+        "method": ("the file count under the app's external directories before and after the "
+                   "run, and the files written during it, found by `-newer` against a "
+                   "reference file the shell touched on the device immediately before the "
+                   "first send"),
+        "private_dir": private_note,
+    }
+
+
 def _safe(name):
     return re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_")[-90:]
 
@@ -1065,6 +1343,9 @@ def survey_device(device, args, out_dir):
     report["screenshots"] = [os.path.relpath(p, out_dir) for p in shots]
     report["artifacts"]["logcat"] = os.path.relpath(combined_log, out_dir)
     report["artifacts"]["components_dir"] = os.path.relpath(components_dir, out_dir)
+    if getattr(args, "program", None):
+        proof = proof_module()
+        report["policy_context"] = proof.policy_context(args.program, proof.load_stages())
     return report, 0
 
 
@@ -1145,8 +1426,29 @@ def observer_probe(device, args, out_dir):
 
 
 def probe_device(device, args, out_dir):
-    """One named component and one caller-specified intent, captured in full."""
+    """One named component, the intent a caller names, and the links the app declares.
+
+    Two records come out of one pass. `probe` is the caller's intent, unchanged in
+    shape: the intent a person chose, sent and observed. `probe.declared` is every
+    intent and deep link the manifest declares for that component, each sent the
+    same way, so the pack's behaviour evidence is the app's declared surface and
+    not one intent somebody typed on a command line.
+
+    A declared link whose component the device reports as not exported is recorded
+    as `not_attempted` with the reason, not dropped and not counted as a pass. A
+    component that is exported but guarded by a permission is still sent: the
+    platform refusing an unprivileged caller is an observation, and a better one
+    than a note saying we did not try.
+    """
     os.makedirs(out_dir, exist_ok=True)
+    try:
+        finding = load_finding(args.finding) if getattr(args, "program", None) else {}
+    except FindingUnreadable as exc:
+        return {"refusal": {"class": "finding_unreadable", "detail": str(exc)}}, 2
+    if getattr(args, "declared", False) and not args.apk:
+        return {"refusal": {"class": "declared_without_apk",
+                            "detail": "the declared links are read from the build, so "
+                                      "--declared needs --apk"}}, 2
     if not device.wait_for_boot():
         return {"refusal": {"class": "device_not_ready", "detail": "no boot"}}, 2
     if not device.installed(args.target):
@@ -1166,6 +1468,18 @@ def probe_device(device, args, out_dir):
     if chosen is None:
         return {"refusal": {"class": "package_not_found",
                             "detail": "no component named %s in %s" % (args.probe, args.target)}}, 2
+
+    # Read the declaration before the device is cut and before anything is sent: a
+    # build that cannot be read is a refusal that costs no device time, and a
+    # declared surface that was never read is unknown rather than empty.
+    declared = None
+    if getattr(args, "declared", False):
+        try:
+            declared = declared_intents(args.apk, args.target, chosen["name"],
+                                        max_links=getattr(args, "declared_max", MAX_DECLARED))
+        except Exception as exc:  # the reader's own Refusal carries the class and message
+            return {"refusal": {"class": "apk_unreadable",
+                                "detail": "%s: %s" % (type(exc).__name__, exc)}}, 2
 
     extras = {}
     if args.probe_extras:
@@ -1195,10 +1509,174 @@ def probe_device(device, args, out_dir):
     if not cut_ok:
         return {"refusal": {"class": "network_not_cut", "detail": "egress still worked"}}, 2
 
+    network = {"mode": mode, "verified": cut_ok, "evidence": cut_evidence, "probes": probes}
+
+    # The filesystem's own before-picture, and the reference the after-picture is
+    # measured against. Both taken before the first send, on the device's clock.
+    before_files = file_count(device, args.target)
+    reference = "/data/local/tmp/pct-run-%s.ref" % os.urandom(4).hex()
+    device.shell("rm -f %s; touch %s" % (reference, reference))
+
+    record = probe_once(device, args, chosen, intent, marker, network)
+
+    if declared is not None:
+        by_name = dict((component["name"], component) for component in components)
+        records = []
+        # One allowance for the whole run, shared by every declared link, so a
+        # manifest with many links cannot multiply the screens a single run adds
+        # to the record and, through it, to the repository.
+        screen_budget = [0]
+        for index, link in enumerate(declared["links"]):
+            target_component = by_name.get(link["component"])
+            if target_component is None:
+                records.append(not_attempted(
+                    link, "the device reports no component by this name, so there was "
+                          "nothing to send it to"))
+                continue
+            if not target_component["exported"]:
+                records.append(not_attempted(
+                    link, "the component is not exported, so another app cannot send it"))
+                continue
+            link_marker = marker_for(index + 1, os.urandom(3).hex()) if args.marker else None
+            link_intent = probe_intent(target_component, action=link["action"], data=link["data"])
+            if link_marker and target_component["kind"] != "provider":
+                link_intent["extras"] = {"pct_marker": link_marker}
+                link_intent["marker"] = link_marker
+            link_record = probe_once(device, args, target_component, link_intent,
+                                     link_marker, network, out_dir=out_dir,
+                                     label="declared-%02d" % index, screenshots=True,
+                                     screen_budget=screen_budget,
+                                     screen_artifact=getattr(args, "screens_artifact", None))
+            link_record["declared"] = {
+                "filter": link["filter"], "action": link["action"],
+                "data": link["data"], "categories": link["categories"],
+            }
+            records.append(link_record)
+        declared["records"] = records
+        record["declared"] = declared
+        record["screens"] = screens_block(getattr(args, "screens_artifact", None),
+                                         getattr(args, "screens_expiry", None))
+
+    after_files = file_count(device, args.target)
+    touched = files_touched(device, args.target, reference)
+    device.shell("rm -f %s" % reference)
+    debuggable = bool((dump.get("package") or {}).get("debuggable"))
+    record["filesystem"] = filesystem_change(
+        before_files, after_files, touched, args.target, reference,
+        private_note=("not read: /data/data/%s needs `run-as` and this pass does not use it%s"
+                      % (args.target, "" if debuggable else
+                         ", and this build is not debuggable")))
+
+    if getattr(args, "program", None):
+        record["proof"] = proof_module().judge(args.program, finding)
+    _write_json(os.path.join(out_dir, "probe.json"), record)
+    return record, 0
+
+
+def _file_sha256(path):
+    """The hash of the capture as it was written, not of the screen it shows.
+
+    A size cannot tell a copy that turns up after the artifact expired from a
+    different picture of the same length; a hash can, which is why the entry carries
+    one. It covers the bytes on disk when the capture finished.
+    """
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def capture_screen(device, out_dir, label, at, budget=None, artifact=None):
+    """One screen, taken and recorded - or recorded as not taken.
+
+    `device.screenshot` answers whether it wrote bytes, and that answer is the
+    only thing that decides whether the record names a capture at all. A capture
+    that failed, wrote nothing, or raised is an entry with `captured: false` and
+    the reason: a record with no screenshot entry would be a record nobody can tell
+    from one where the screen was not asked for.
+
+    The entry points at the picture rather than carrying it. `artifact` is the name
+    the run's evidence is uploaded under, and `artifact_path` is the capture's own
+    path inside it; the run URL is already in the record's `source.run`, so the two
+    together find the image without repeating a URL in every capture. No runner
+    path is recorded: a path on a machine that has been torn down reads as something
+    a reader could open, and it is not.
+
+    `budget` is one run's allowance in bytes, a one-item list so every capture in
+    the run shares it. A capture taken after the allowance is spent is recorded as
+    not taken, with the budget named, and no file is written - so the cap can never
+    leave a record pointing at a screen that was not kept.
+    """
+    if budget is not None and budget[0] >= SCREEN_BUDGET_BYTES:
+        return {"at": at, "captured": False,
+                "reason": "the run's screen budget of %d bytes is spent" % SCREEN_BUDGET_BYTES}
+    directory = os.path.join(out_dir, "evidence", "screens")
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, "%s-%s.png" % (_safe(label), at))
+    try:
+        captured = bool(device.screenshot(path))
+    except Exception as exc:  # a wedged adb is a fact about the capture, not the run
+        return {"at": at, "captured": False,
+                "reason": "the capture raised %s: %s" % (type(exc).__name__, exc)}
+    if not captured or not os.path.isfile(path) or os.path.getsize(path) == 0:
+        return {"at": at, "captured": False, "reason": "screencap wrote no bytes"}
+    size = os.path.getsize(path)
+    if budget is not None:
+        budget[0] += size
+    return {"at": at, "captured": True, "artifact": artifact,
+            "artifact_path": os.path.relpath(path, out_dir), "bytes": size,
+            "sha256": _file_sha256(path)}
+
+
+def screens_block(artifact, expires=None):
+    """What a reader needs to find the captures, and what happens when they are gone.
+
+    Written into the record rather than only into a report, because the pointer is
+    part of the evidence: an artifact is deleted after the retention period GitHub
+    sets for the repository, and a record that does not say so would leave a reader
+    concluding the picture is missing when it was simply never kept here.
+    """
+    return {
+        "artifact": artifact,
+        "where": ("the captures are in the run artifact named here, under the "
+                  "artifact_path each capture records; the run is named in source.run"),
+        "expiry": ("GitHub deletes a run's artifacts after the retention period the "
+                   "repository sets, so this pointer will one day point at nothing"),
+        "expires_on": expires or "unknown: the repository's artifact retention was not read",
+        "stands_without_it": ("when the artifact is gone the capture entries still state "
+                              "which screens were taken, at which point and how large they "
+                              "were, and no verdict in the pack rests on the image"),
+        "in_repository": False,
+    }
+
+
+def probe_once(device, args, component, intent, marker, network, out_dir=None,
+               label=None, screenshots=False, screen_budget=None, screen_artifact=None):
+    """One intent, sent and observed, with everything the device will say about it.
+
+    The record is the shape the probe has always written, so the declared links
+    and the caller's intent are read the same way by whoever reads either. Two
+    additions ride along for both: the log filtered to the target's own processes,
+    and the outbound attempts read from it. The whole-device log stays beside them
+    - a line another process wrote can still be about the app - but it was the only
+    log there was, and it mostly was not the app's.
+
+    With `screenshots`, the screen is captured twice: immediately after the send,
+    and again after the two-second settle. Both entries live in this record, beside
+    the result this send returned, so which screen belongs to which value is the
+    record's own structure rather than a second document somebody has to join. The
+    caller's own intent is not captured: its record keeps the shape the pack reads.
+    """
     device.clear_logs()
     before = device.observe(args.target)
     response = send_intent(device, args.harness_package, intent, args.target)
+    screens = []
+    if screenshots:
+        screens.append(capture_screen(device, out_dir, label, "01-after-send",
+                                      screen_budget, screen_artifact))
     logtext = device.logcat()
+    pids = [pid for pid in device.pidof(args.target).split() if pid]
     dump = flatten_views(shell_views(device, marker)) if marker else ""
     files = device.shell_text(
         "grep -rl -F %s /sdcard/Android/data/%s /sdcard/Android/media/%s 2>/dev/null | head -20"
@@ -1213,12 +1691,15 @@ def probe_device(device, args, out_dir):
     # the same record.
     time.sleep(2)
     after_late = device.observe(args.target)
+    if screenshots:
+        screens.append(capture_screen(device, out_dir, label, "02-after-2s",
+                                      screen_budget, screen_artifact))
     outcome, detail = classify(response)
     crashed = bool(after.get("crash_lines")) or (before["alive"] and not after["alive"])
     record = {
-        "component": chosen["name"],
-        "kind": chosen["kind"],
-        "exported": chosen["exported"],
+        "component": component["name"],
+        "kind": component["kind"],
+        "exported": component["exported"],
         "intent": intent,
         "outcome": "crash" if crashed else outcome,
         "detail": detail,
@@ -1231,13 +1712,143 @@ def probe_device(device, args, out_dir):
         "marker": marker,
         "marker_hits": hits,
         "clean_negative": bool(marker and not hits),
-        "network_mode": mode,
-        "network": {"mode": mode, "verified": cut_ok, "evidence": cut_evidence, "probes": probes},
+        "network_mode": network["mode"],
+        "network": network,
         "session": "no_session",
+        "target_pids": pids,
         "logcat": logtext.splitlines()[:400],
+        "logcat_target": target_lines(logtext, pids)[:400],
+        "outbound_attempts": target_attempts(logtext, pids),
+        "outbound_attempts_scope": ("the target's own processes" if pids else
+                                    "no target process was running, so nothing is attributed to it"),
     }
-    _write_json(os.path.join(out_dir, "probe.json"), record)
-    return record, 0
+    if screenshots:
+        record["screenshots"] = screens
+    return record
+
+
+def _cell(value, limit=300):
+    """One table cell: no pipes, no newlines, and a bound on length."""
+    text = str(value if value is not None else "")
+    text = text.replace("|", "\\|").replace("\n", " ")
+    return text[:limit]
+
+
+def render_probe(report):
+    """The probe as a reader reads it: one component, its declared links, the log.
+
+    Rendered separately from the survey because the two answer different
+    questions and a probe rendered as a survey printed `package None` over an
+    empty component table: the shape of the record is the probe's, and the page a
+    person reads should say what the probe found.
+    """
+    lines = ["### Probe: `%s` (%s)" % (report.get("component"), report.get("kind")), ""]
+    if report.get("refusal"):
+        lines.append("**Refused: `%s`** - %s" % (
+            report["refusal"]["class"], report["refusal"].get("detail", "")))
+        return "\n".join(lines)
+    network = report.get("network") or {}
+    intent = report.get("intent") or {}
+    response = report.get("response") or {}
+    lines.append("| fact | value |")
+    lines.append("| --- | --- |")
+    lines.append("| exported | %s |" % ("yes" if report.get("exported") else "no"))
+    lines.append("| intent | action `%s`, data `%s` |" % (
+        _cell(intent.get("action")), _cell(intent.get("data"))))
+    lines.append("| outcome | `%s`%s |" % (
+        _cell(report.get("outcome")),
+        (" - " + _cell(report.get("detail"))) if report.get("detail") else ""))
+    lines.append("| what came back | `%s` |" % _cell(
+        json.dumps(response.get("data_back"), default=str), 240))
+    lines.append("| foreground after | `%s` |" % _cell(report.get("foreground_after")))
+    lines.append("| target pids | %s |" % (", ".join(report.get("target_pids") or []) or "none"))
+    lines.append("| network | mode `%s`, egress blocked: %s |" % (
+        network.get("mode"), "yes" if network.get("verified") else "NO"))
+    lines.append("")
+
+    declared = report.get("declared")
+    if declared is not None:
+        lines.append("### Declared links: %s of %s sent (cap %s)" % (
+            len([r for r in declared.get("records") or []
+                 if r.get("outcome") != NOT_ATTEMPTED]),
+            declared.get("total"), declared.get("cap")))
+        lines.append("")
+        lines.append("Read from `%s` (sha256 `%s`) for `%s`. A link the device would not "
+                     "let an unprivileged app send is a row here with its reason, not a "
+                     "missing row." % (
+                         _cell((declared.get("apk") or {}).get("path"), 120),
+                         _cell((declared.get("apk") or {}).get("sha256"), 70),
+                         _cell(", ".join(declared.get("component") or []), 200)))
+        lines.append("")
+        lines.append("| # | action | data | outcome | what came back | foreground after | screen |")
+        lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+        for index, record in enumerate(declared.get("records") or []):
+            link = record.get("declared") or {}
+            back = (record.get("response") or {}).get("data_back")
+            screens = record.get("screenshots") or []
+            taken = [shot for shot in screens if shot.get("captured")]
+            if taken:
+                screen = ", ".join("`%s:%s`" % (_cell(shot.get("artifact"), 40),
+                                                _cell(shot.get("artifact_path"), 80))
+                                   for shot in taken)
+            elif screens:
+                screen = "not captured: %s" % _cell(screens[0].get("reason"), 80)
+            else:
+                screen = "not captured"
+            lines.append("| %d | `%s` | `%s` | `%s` | `%s` | `%s` | %s |" % (
+                index, _cell(link.get("action")), _cell(link.get("data")),
+                _cell(record.get("outcome")), _cell(json.dumps(back, default=str), 160),
+                _cell(record.get("foreground_after"), 160), screen))
+        if any(record.get("screenshots") for record in declared.get("records") or []):
+            lines.append("")
+            lines.append("Each screen is captured inside the record that carries the answer "
+                         "beside it, so a value and the screen that produced it are one "
+                         "record and not two documents to join.")
+        beyond = declared.get("beyond_cap") or []
+        if beyond:
+            lines.append("")
+            lines.append("Past the cap of %s, not sent: %s" % (
+                declared.get("cap"),
+                ", ".join("`%s`" % _cell(link.get("data") or link.get("action"), 80)
+                          for link in beyond)))
+        lines.append("")
+
+    hits = report.get("marker_hits") or []
+    lines.append("### Marker `%s`" % report.get("marker"))
+    lines.append("")
+    if hits:
+        for hit in hits[:10]:
+            lines.append("- %s: `%s`" % (hit.get("where"), _cell(hit.get("evidence"), 200)))
+    else:
+        lines.append("clean negative: the marker was not found outside the component that "
+                     "received it")
+    attempts = report.get("outbound_attempts") or []
+    lines.append("")
+    lines.append("### Outbound attempts by the target while offline (%d)" % len(attempts))
+    lines.append("")
+    lines.append("Scope: %s." % (report.get("outbound_attempts_scope") or "not recorded"))
+    lines.append("")
+    lines.append("```")
+    lines.extend(attempts[:15] if attempts else ["(none captured)"])
+    lines.append("```")
+    filesystem = report.get("filesystem")
+    if filesystem:
+        lines.append("")
+        lines.append("### Files under the app's external directories (%s -> %s, delta %s)" % (
+            filesystem.get("before_count"), filesystem.get("after_count"),
+            filesystem.get("delta")))
+        lines.append("")
+        touched = filesystem.get("touched") or []
+        lines.append("```")
+        lines.extend(touched[:15] if touched else ["(no file was written during the run)"])
+        lines.append("```")
+        lines.append("")
+        lines.append("Method: %s. Private directory: %s." % (
+            filesystem.get("method"), filesystem.get("private_dir")))
+    if report.get("proof"):
+        lines.append("")
+        lines.append(proof_module().render(report["proof"]))
+    return "\n".join(lines)
 
 
 def render_markdown(report):
@@ -1260,6 +1871,8 @@ def render_markdown(report):
                 lines.append("%s: %s" % (hit.get("where"), hit.get("evidence")))
             lines.append("```")
         return "\n".join(lines)
+    if report.get("component") and "intent" in report:
+        return render_probe(report)
     lines = []
     lines.append("### Exported surface survey: `%s`" % report.get("target"))
     lines.append("")
@@ -1292,6 +1905,11 @@ def render_markdown(report):
     lines.append("")
     lines.append("### Ranked candidates")
     lines.append("")
+    lines.append("A candidate is reachability, not a finding: until a boundary is recorded "
+                 "and a human chain is written down beside it, the proof stage refuses it "
+                 "as `access_without_boundary` or `human_decision_missing` "
+                 "(engine/mobile_proof.py).")
+    lines.append("")
     ranked = report.get("ranked") or []
     lines.append(render_ranked(ranked) if ranked else "(nothing to rank)")
     records = report.get("records") or []
@@ -1317,6 +1935,9 @@ def render_markdown(report):
     lines.append("```")
     lines.extend(attempts[:15] if attempts else ["(none captured)"])
     lines.append("```")
+    if report.get("proof"):
+        lines.append("")
+        lines.append(proof_module().render(report["proof"]))
     return "\n".join(lines)
 
 
@@ -1345,6 +1966,24 @@ def main(argv=None):
     parser.add_argument("--probe-extras", default=None, help='k=v,k2=v2')
     parser.add_argument("--marker-in-extras", default=None,
                         help="comma separated extra keys whose value becomes the marker")
+    parser.add_argument("--declared", action="store_true",
+                        help="also send every intent and deep link the manifest declares for "
+                             "the probed component (needs --apk)")
+    parser.add_argument("--declared-max", type=int, default=MAX_DECLARED,
+                        help="the most declared links to send for one component (default %d)"
+                             % MAX_DECLARED)
+    parser.add_argument("--screens-artifact", default=None,
+                        help="the name this run's evidence is uploaded under; a capture "
+                             "points at it instead of carrying the picture")
+    parser.add_argument("--screens-expiry", default=None,
+                        help="the date the artifact expires, computed by whoever read the "
+                             "repository's retention; omitted means it was not read and the "
+                             "record says so")
+    parser.add_argument("--program", default=None,
+                        help="program handle: attach its policy, quoted, and judge a "
+                             "probe's finding against the proof stage's four bounds")
+    parser.add_argument("--finding", default=None,
+                        help="path to the finding record to judge (probe mode with --program)")
     args = parser.parse_args(argv)
 
     device = Device(adb=args.adb, serial=args.serial)

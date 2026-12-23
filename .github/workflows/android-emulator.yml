@@ -25,7 +25,7 @@ on:
       - ".github/workflows/android-emulator.yml"
       - "scripts/build_emulator_fixture_apk.sh"
       - "scripts/emulator_capability_check.sh"
-      - "scripts/grab_launch_probe.sh"
+      - "scripts/launch_probe.sh"
       - "scripts/build_intent_harness_apk.sh"
       - "scripts/grab_intent_survey.sh"
       - "scripts/grab_deeplink_probe.sh"
@@ -36,7 +36,7 @@ on:
       - ".github/workflows/android-emulator.yml"
       - "scripts/build_emulator_fixture_apk.sh"
       - "scripts/emulator_capability_check.sh"
-      - "scripts/grab_launch_probe.sh"
+      - "scripts/launch_probe.sh"
       - "scripts/build_intent_harness_apk.sh"
       - "scripts/grab_intent_survey.sh"
       - "scripts/grab_deeplink_probe.sh"
@@ -335,7 +335,7 @@ jobs:
           emulator-options: >-
             -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save
             -gpu swiftshader_indirect -camera-back none -camera-front none
-          script: bash scripts/grab_launch_probe.sh
+          script: bash scripts/launch_probe.sh
 
       - name: Upload the probe evidence
         # The probe writes under RUNNER_TEMP (its own default) and this reads the
@@ -355,6 +355,165 @@ jobs:
           {
             echo
             echo "### Disk after (grab-launch)"
+            echo '```'
+            df -h /
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+
+  capital-launch:
+    name: launch com.capital.trading on a headless emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EMULATOR_API_LEVEL: 30
+      EMULATOR_ABI: x86_64
+      TARGET_PACKAGE: com.capital.trading
+      # Trading app by Capital.com, versionCode 5636249, served by Aptoide's pool
+      # at the URL below. The bytes were proven before this job was written, on
+      # 2026-12-23 with the repository's own apk_provenance tool: v1 and v2 both
+      # verify over the file, both signers are the same certificate,
+      # CN=Siarhei Hupalovich, sha256
+      # 7b:da:cf:08:52:15:03:3d:ba:5b:82:cb:13:1b:89:af:00:15:08:e2:13:54:80:7d:9f:d6:13:89:19:4e:60:f0,
+      # and all 4,699 of the manifest's entries are covered by the signature. The
+      # certificate names a person rather than the company, which is ordinary for a
+      # long-lived Android key and is recorded as what it is: this job proves the
+      # file is that build, not who owns the key. The hash below is what makes this
+      # job test the same build every time.
+      TARGET_APK_URL: https://pool.apk.aptoide.com/appupdater/com-capital-trading-5636249-65807989-f923a5e980c400e34ef93fc64075466f.apk
+      TARGET_APK_SHA256: 635fc03b8f1018bf3c2b17df865c5500accef08c2b04426cd60e72a6eecb8c51
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Disk baseline
+        run: |
+          set -euo pipefail
+          {
+            echo "### Disk before (capital-launch)"
+            echo '```'
+            df -h /
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Free disk space
+        # Same pruning as the capability job, for the same reason: a system image,
+        # an AVD and a 119 MB package do not fit in the runner's ~14 GB otherwise,
+        # and ENOSPC surfaces later as a boot timeout, which is the wrong diagnosis.
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk \
+            /opt/ghc /usr/local/share/boost /usr/share/swift /usr/local/graalvm
+          mapfile -t platforms < <(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V)
+          if [ "${#platforms[@]}" -gt 0 ]; then
+            keep_platform=""
+            for candidate in "${platforms[@]}"; do
+              case "$candidate" in
+                *beta*|*preview*|*canary*|-rc*) ;;
+                *) keep_platform="$candidate" ;;
+              esac
+            done
+            [ -n "$keep_platform" ] || keep_platform="${platforms[-1]}"
+            for p in "${platforms[@]}"; do
+              [ "$p" = "$keep_platform" ] || rm -rf "$p"
+            done
+            echo "kept platform: $keep_platform"
+          fi
+          mapfile -t build_tools < <(ls -1d "$sdk"/build-tools/* 2>/dev/null | sort -V)
+          if [ "${#build_tools[@]}" -gt 0 ]; then
+            keep_bt="${build_tools[-1]}"
+            for b in "${build_tools[@]}"; do
+              [ "$b" = "$keep_bt" ] || rm -rf "$b"
+            done
+            echo "kept build-tools: $keep_bt"
+          fi
+          {
+            echo
+            echo "### Disk after freeing (capital-launch)"
+            echo '```'
+            df -h /
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Fetch the package and prove it is Capital.com's build
+        # Fetched into the runner's temp directory and never committed. Two gates
+        # before it is installed: the pinned sha256, and the repository's own
+        # apk_provenance tool, which verifies the v1 and v2 signatures over these
+        # exact bytes. A file that fails either gate stops the job rather than
+        # being measured as if it were the vendor's app.
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/capital.apk"
+          curl -fsSL --retry 3 --max-time 900 -A 'curated-arsenal-ci' -o "$apk" "$TARGET_APK_URL"
+          ls -l "$apk"
+          echo "$TARGET_APK_SHA256  $apk" | sha256sum -c -
+          echo "TARGET_APK=$apk" >> "$GITHUB_ENV"
+          echo "TARGET_LAUNCH_OUT=$RUNNER_TEMP/capital-launch" >> "$GITHUB_ENV"
+          python3 data/scripts/apk_provenance.py --apk "$apk" \
+            --program capitalcom --stage analyse --package "$TARGET_PACKAGE" \
+            --expected-sha256 "$TARGET_APK_SHA256" \
+            --expected-cn "Siarhei Hupalovich" \
+            --expected-signer-sha256 7b:da:cf:08:52:15:03:3d:ba:5b:82:cb:13:1b:89:af:00:15:08:e2:13:54:80:7d:9f:d6:13:89:19:4e:60:f0 \
+            --source-url "$TARGET_APK_URL" --json > "$RUNNER_TEMP/capital-provenance.json"
+          python3 - "$RUNNER_TEMP/capital-provenance.json" <<'PYEOF'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          p = d["results"]["provenance"]
+          print("verdict:", p["verdict"], "signer:", p["signers"][0]["subject"]["CN"],
+                p["signers"][0]["sha256"], "schemes:", p["signers"][0]["schemes"])
+          if p["verdict"] != "proven":
+              raise SystemExit("package did not prove: " + json.dumps(p["checks"]))
+          PYEOF
+
+      - name: Mark emulator step start
+        run: echo "EMULATOR_STEP_T0=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Boot headless emulator, install and launch the package
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.EMULATOR_API_LEVEL }}
+          target: google_apis
+          arch: ${{ env.EMULATOR_ABI }}
+          profile: pixel_2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: >-
+            -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save
+            -gpu swiftshader_indirect -camera-back none -camera-front none
+          script: bash scripts/launch_probe.sh
+
+      - name: Upload the probe evidence
+        # The probe writes under RUNNER_TEMP (its own default) and this reads the
+        # same place. runner.temp cannot be used in the job's env block, which is
+        # why the path is resolved here instead.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capital-launch-evidence
+          path: ${{ runner.temp }}/capital-launch
+          if-no-files-found: warn
+
+      - name: Disk after
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo
+            echo "### Disk after (capital-launch)"
             echo '```'
             df -h /
             echo '```'

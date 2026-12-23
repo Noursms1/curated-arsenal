@@ -595,6 +595,22 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
                             "bytes and the signature in this pack are the ones the local "
                             "run installed."),
     }
+    # The record points at the screens instead of carrying them, so the pack says
+    # where they are in the words the record uses, and what happens when the artifact
+    # is gone. Absent when the record names no captures, and then the pack says
+    # nothing about them rather than implying there were none.
+    screens = (observation or {}).get("probe", {}).get("screens") if observation else None
+    if screens:
+        artefact["screens_note"] = (
+            "The screens this pack's run captured are not in this document or in the "
+            "repository: they are in the run artifact `%s`, at the `artifact_path` each "
+            "capture in the run record names, and the run is `%s`. GitHub deletes a run's "
+            "artifacts after the retention period the repository sets, so one day that "
+            "pointer will point at nothing; the capture entries then still state which "
+            "screens were taken, at which point and how large they were, and no verdict "
+            "here rests on the image."
+            % (screens.get("artifact"),
+               ((observation or {}).get("source") or {}).get("run")))
 
     detections = []
     for run in runs.values():
@@ -609,8 +625,8 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
 
     gaps = [
         {"needs": "the vendor's build identity",
-         "why_missing": ("the APK is signed with a key generated in the run that built it, so "
-                         "nothing ties it to the vendor's published build"),
+         "why_missing": ("the APK is signed with the case's own test-only key, not the "
+                         "vendor's, so nothing ties it to the vendor's published build"),
          "owner": "customer",
          "settles": "a vendor-signed build, or the hash the vendor published for this version"},
         {"needs": "a policy sentence covering static analysis of a supplied build",

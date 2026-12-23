@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import sys
 from pathlib import Path
 
@@ -51,6 +52,8 @@ FIXTURES = {
     "string-table": lambda: write("skill-obf.js", re_fixtures.obfuscated_bundle()),
     "native-elf": lambda: write("skill-lib.so", re_fixtures.build_elf()),
     "apk-surface": lambda: write("skill-sample.apk", re_fixtures.build_apk()[0]),
+    "dex-code": lambda: write("skill-code.apk", re_fixtures.build_code_apk()[0]),
+    "native-decompile": lambda: write("skill-rea.so", re_fixtures.build_elf()),
     "macho-surface": lambda: write("skill-App", re_fixtures.build_macho()),
 }
 
@@ -62,7 +65,7 @@ def test_the_layer_validates_with_no_problems():
 
 def test_every_skill_names_a_registered_canonical_tool_and_a_test_that_exists():
     loaded = skills.load_skills()
-    assert len(loaded) == 6
+    assert len(loaded) == 8
     tools = {tool["id"]: tool for tool in json.loads(
         (Path(BASE_DIR) / "data" / "tools.json").read_text(encoding="utf-8"))["tools"]}
     for skill in loaded:
@@ -75,11 +78,21 @@ def test_every_skill_names_a_registered_canonical_tool_and_a_test_that_exists():
 
 def test_the_order_is_the_order_the_hunt_needs():
     loaded = skills.load_skills()
-    assert [skill["order"] for skill in loaded] == [1, 2, 3, 4, 5, 6]
+    assert [skill["order"] for skill in loaded] == [1, 2, 3, 4, 5, 6, 7, 8]
     assert loaded[0]["name"] == "bundle-endpoints", "the capability with a live target runs first"
-    assert loaded[-1]["name"] == "macho-surface", "the capability with no live target runs last"
+    assert loaded[-1]["name"] == "native-decompile", (
+        "the capability that needs an environment this repository does not carry runs last")
+    assert loaded[-2]["name"] == "macho-surface", "the capability with no live target runs second to last"
     for skill in loaded:
         assert skill["why"], "%s does not say why it is in the order it is in" % skill["name"]
+
+
+# A capability whose dependency is not installed in this repository cannot print a
+# command that completes here. It still has to run to its documented refusal, by
+# name: the class below is the one its frontmatter and its skill both state, so a
+# wrapper that stopped refusing for the right reason fails this test rather than
+# passing as "needs a dependency".
+EXPECTED_REFUSAL = {"native-decompile": "rea_absent"}
 
 
 @pytest.mark.parametrize("skill", skills.load_skills(), ids=[s["name"] for s in skills.load_skills()])
@@ -87,11 +100,20 @@ def test_the_command_each_skill_prints_actually_runs(skill):
     """The worked example is executable, not illustrative."""
     path = FIXTURES[skill["name"]]()
     command = skill["example"]["command"].replace("SAMPLE", str(path))
+    command = command.replace("PROGRAM", "skill-check")
     tokens = shlex.split(command)
     assert tokens[0] == "python"
     script = os.path.join(BASE_DIR, tokens[1])
     assert os.path.isfile(script), tokens[1]
     result = runner.run_tool(script, tokens[2:], timeout=60)
+    expected = EXPECTED_REFUSAL.get(skill["name"])
+    if expected:
+        assert result["exit_code"] == 2, result["stdout"] + result["stderr"]
+        body = json.loads(result["stdout"])
+        assert body["status"] == "refused", body
+        assert body["refusal"]["class"] == expected, body
+        assert body["refusal"]["detail"], "a refusal with no reason is not an answer"
+        return
     assert result["exit_code"] == 0, result["stderr"]
     body = json.loads(result["stdout"])
     assert body["status"] == "completed", body
@@ -120,11 +142,70 @@ def test_the_app_serves_the_layer(client):
     assert response.status_code == 200
     payload = response.get_json()
     result = payload.get("result", payload)
-    assert result["total"] == 6
+    assert result["total"] == 8
     assert [entry["tool"] for entry in result["skills"]] == [
         "bundle_extract", "sourcemap_recover", "string_table_decode", "elf_surface", "apk_surface",
-        "macho_surface"]
+        "dex_code", "macho_surface", "rea_adapter"]
     assert result["problems"] == []
+
+
+def test_a_deployment_without_the_suite_says_not_verifiable_and_not_broken(tmp_path):
+    """The deployed app ships without `tests/`, and that is not a fault in the layer.
+
+    The two cases have to be told apart, because the difference is the whole point:
+    a proving test absent because it was never shipped is a check this deployment
+    cannot make, and calling it a problem is a label stronger than its evidence. A
+    proving test absent from a tree that does carry the suite is a real problem, and
+    the second half of this test holds that.
+    """
+    # A tree laid out like the deployment: the layer, the registry and the tools,
+    # and no tests directory at all.
+    deployed = tmp_path / "deployed"
+    shutil.copytree(os.path.join(BASE_DIR, "skills"), deployed / "skills")
+    (deployed / "data").mkdir()
+    shutil.copyfile(os.path.join(BASE_DIR, "data", "tools.json"), deployed / "data" / "tools.json")
+    shutil.copytree(os.path.join(BASE_DIR, "data", "scripts"), deployed / "data" / "scripts")
+
+    loaded = skills.load_skills(str(deployed / "skills" / "re"))
+    assert skills.tests_tree_present(str(deployed)) is False
+    assert skills.validate(loaded, str(deployed)) == [], (
+        "a deployment without the suite reported the layer as broken")
+
+    unverifiable = skills.unverifiable(loaded, str(deployed))
+    assert {entry["skill"] for entry in unverifiable} == {skill["name"] for skill in loaded}
+    for entry in unverifiable:
+        assert entry["why"], entry
+        assert "not part of this deployment" in entry["why"], entry
+        assert entry["check"].startswith("tests/"), entry
+
+    # The same tree with the suite present but the named test gone: a problem.
+    (deployed / "tests").mkdir()
+    for skill in loaded:
+        path = skill["example"]["check"].partition("::")[0]
+        target = deployed / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            target.write_text("# present so the file exists, empty so the function does not\n",
+                              encoding="utf-8")
+    missing = loaded[0]["example"]["check"].partition("::")[0]
+    (deployed / missing).unlink()
+    problems = skills.validate(loaded, str(deployed))
+    assert any("the proving test %r does not exist" % missing in problem for problem in problems), problems
+    assert not [entry for entry in skills.unverifiable(loaded, str(deployed))
+                if entry["check"] == missing]
+
+
+def test_the_deployment_the_app_runs_in_reports_no_problems(client, monkeypatch):
+    """What production should say: nothing wrong, and the suite named as absent.
+
+    The client runs on a tree that carries the suite, so this pins the payload's
+    shape rather than the deployed tree: both keys are present, `problems` is empty,
+    and `unverifiable` is a list. The deployed case is the test above.
+    """
+    response = client.get("/api/skills")
+    result = response.get_json().get("result", {})
+    assert result["problems"] == []
+    assert isinstance(result["unverifiable"], list)
 
 
 def test_the_playbook_sends_a_hunter_to_the_layer():

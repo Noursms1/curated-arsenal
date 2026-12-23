@@ -39,3 +39,16 @@ data/access/
 # when a caller does not ask for the short form. It is derived from an APK on
 # demand, so it is scratch, not a record: the pack keeps the fields it cites.
 apk_provenance-full-*.json
+apk_surface-full-*.json
+dex_code-full-*.json
+
+# Scratch directory for a staged run. The plan, the approval, the execution record and
+# the receipt are published in the tree, under docs/runs/<plan>/ (docs/RUN-PLAN.md U3),
+# because a record in an ignored directory is evidence nobody can check. This entry only
+# catches a run that was pointed here with ARSENAL_RUN_PLANS, which a test does.
+.arsenal/
+
+# The record scripts/presubmit.py writes: the count one local run reported and the
+# selection it used. Never committed, because it describes a run on one machine and
+# `scripts/preflight.py suite` compares it with the tree it was made from.
+.presubmit.json

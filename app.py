@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import secrets
 import io
 import json
 import os
@@ -37,9 +38,13 @@ from typing import Any, Dict, List, Optional
 from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
 
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
-                    findings as findings_model, history, identity, pipeline, program_profiles,
-                    program_rules, recon, refusals as refusals_module, runner, scan_planner,
-                    sessions, validation, container, verdict as verdict_model)
+                    findings as findings_model, history, identity, pilot as pilot_module,
+                    sample_pack as sample_module,
+                    pipeline, program_profiles, program_rules, recon, refusals as refusals_module,
+                    runner, scan_planner, sessions, validation, container,
+                    verdict as verdict_model,
+                    billing as billing_model, first_result as first_result_model,
+                    usage as usage_model)
 from engine.access import AccessControl, AccessError
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -780,8 +785,17 @@ def _intigriti_failure(exc):
             "upstream_unavailable", str(exc), 502, {"reason": "intigriti_credentials_rejected"}
         )
     if isinstance(exc, intigriti_api.IntigritiForbidden):
+        # Restricted access, not a verdict about the program: the platform answers a
+        # 403 for a permission the token lacks, terms not re-accepted, an account that
+        # is not identity-checked, and a rate limit. None of those means "no such
+        # program", and the same status is what a wrong URL gets from the web page.
         return ApiDenied(
-            "upstream_unavailable", str(exc), 502, {"reason": "intigriti_forbidden"}
+            "unauthorized", str(exc), 403,
+            {"reason": "intigriti_forbidden",
+             "restricted": True,
+             "reasons": getattr(exc, "reasons", []),
+             "causes": intigriti_api.FORBIDDEN_CAUSES,
+             "not_a_verdict": "a 403 is an answer about access, not about whether the program exists"},
         )
     return ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "intigriti_unavailable"})
 
@@ -1317,6 +1331,18 @@ def _record(
     from engine import program_headers as program_headers_module
 
     block = verdict if isinstance(verdict, dict) else {"verdict": verdict}
+    owner = _owner_of(call)
+    if owner is not None:
+        # What this key did, kept where the owner can read it back: the label,
+        # the tool, the target, when, and how the run ended. A record, not a
+        # monitor - nothing reads a caller's result on his behalf.
+        usage_book().record(
+            kind="run", label=owner.get("label"), caller_id=owner.get("id"),
+            route=request.endpoint, tool=(tool or {}).get("id"), target=target,
+            outcome=status, http_status=http_status,
+            verdict=block.get("verdict"), scan_id=call.scan_id,
+        )
+        call.fields["usage_recorded"] = True
     authorization = call.authorization
     audit.record_run(
         scan_id=call.scan_id,
@@ -1676,6 +1702,73 @@ def history_book():
         raise ApiDenied("state_unavailable", str(exc), 503)
 
 
+def usage_book():
+    """The usage record on the deployment's state store, built per call."""
+    return usage_model.Usage()
+
+
+def first_results():
+    """The first-verified-result record, built per call."""
+    return first_result_model.FirstResult()
+
+
+def _owner_of(call) -> Optional[Dict[str, Any]]:
+    """Who this request belongs to, as a run record writes it.
+
+    A request with no key label is not a caller: it is the admin view or an open
+    route, and neither of them owns a run. None is what makes a read unfiltered
+    for the admin view, so this is the one place the difference is decided.
+    """
+    label = str(getattr(call, "key_label", "") or "").strip()
+    if not label:
+        return None
+    return {"id": getattr(call, "caller_id", None) or "key:" + label, "label": label}
+
+
+def _usage_refusal(call, denied) -> None:
+    """One usage entry for an authenticated call that was refused.
+
+    Written by the route decorator rather than here when the refusal happened
+    before the view ran; this is the form the app calls when a view refuses.
+    """
+    owner = _owner_of(call)
+    if owner is None:
+        return
+    usage_book().record(
+        kind="refused", label=owner.get("label"), caller_id=owner.get("id"),
+        route=request.endpoint, tool=getattr(call, "tool_id", None),
+        target=(call.fields or {}).get("usage_target"),
+        outcome=(denied.detail or {}).get("reason") or denied.code,
+        http_status=denied.http_status, scan_id=call.scan_id,
+    )
+    call.fields["usage_recorded"] = True
+
+
+def _note_first_result(call, tools: List[Dict[str, Any]], run_id: Optional[str]) -> None:
+    """Keep this caller's first verified result, the day it happened.
+
+    Called with the run's per-tool verdicts. A not-checked run does not move the
+    threshold, and a record that cannot be written must not fail a run: the
+    threshold is a fact about the caller, not part of their result.
+    """
+    owner = _owner_of(call)
+    if owner is None or not owner.get("label"):
+        return
+    for item in tools or []:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("verdict") or "") not in verdict_model.BILLABLE:
+            continue
+        try:
+            first_results().record(
+                caller_id=owner.get("id"), label=owner["label"], run_id=run_id,
+                verdict=item.get("verdict"), at=_now_iso(),
+            )
+        except Exception:  # noqa: BLE001 - the threshold never fails a run
+            pass
+        return
+
+
 def _memo_lookup(lookup: Any) -> Any:
     """A scope lookup that asks about a program once per request.
 
@@ -1877,6 +1970,7 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
         entry = book.record(
             policy=policy,
             skip_if_empty=skip_if_empty,
+            owner=_owner_of(call),
             session=(call.fields or {}).get("session"),
             program=(call.authorization.program if call.authorization else None),
             target=target, route=route, findings=findings, tools=tools,
@@ -1889,7 +1983,9 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             environment=environment, artefact=artefact,
             manifest_sha256=manifest_sha256, job_id=job_id,
         )
-        return (entry or {}).get("run_id")
+        run_id = (entry or {}).get("run_id")
+        _note_first_result(call, tools, run_id)
+        return run_id
     except (history.HistoryError, ApiDenied):
         return None
 
@@ -2010,6 +2106,81 @@ def refusals():
     )
 
 
+@app.route("/sample")
+def sample_pack():
+    """The sample pack, rendered from the pack file on this branch, on every request.
+
+    Nothing is committed as HTML: a snapshot keeps the old words after the pack changes, and
+    the page would then be a claim about the pack that is not the pack. A pack that cannot be
+    read or does not name itself renders the "sample is unavailable" state, not an empty page.
+    """
+    page = sample_module.page(BASE_DIR)
+    return render_template("sample.html", pack=page), (200 if page["available"] else 503)
+
+
+@app.route("/workbench")
+def operator_workbench():
+    """The operator's own surface: every tool, the two scanners, and the programs.
+
+    The door at `/` sells the pack and carries no console, so the tools need a
+    route of their own. This one is not linked from the door: it is reached from
+    /settings, and every call it makes still needs the key in the browser tab.
+    Nothing here runs without that key, and nothing here is a product surface.
+    """
+    return render_template(
+        "workbench.html",
+        tools=registry().public_tools(),
+        tool_count=len(registry().public_tools()),
+    )
+
+
+@app.route("/settings")
+def operator_settings():
+    """Where the operator's own keys go.
+
+    Credentials only: no tool list, no target, no run control. The panel is the same
+    renderSettings the tool page uses, so a key is handled in one place; this page only
+    gives it a surface of its own, because a key field hidden inside a tool page is a key
+    field nobody finds.
+    """
+    return render_template("settings.html")
+
+
+_CLAIMS_DOC = {"loaded": False, "doc": None}
+
+
+def claims_register():
+    """data/interface_claims.json, read once: what is behind each number the pages show."""
+    if not _CLAIMS_DOC["loaded"]:
+        _CLAIMS_DOC["loaded"] = True
+        try:
+            with open(os.path.join(BASE_DIR, "data", "interface_claims.json"),
+                      "r", encoding="utf-8") as handle:
+                _CLAIMS_DOC["doc"] = json.load(handle)
+        except (OSError, ValueError):
+            _CLAIMS_DOC["doc"] = None
+    return _CLAIMS_DOC["doc"]
+
+
+def metrics_unproven(tool):
+    """Whether this tool's radar is the recorded debt rather than a measurement.
+
+    The label is driven by the register, not written into the template: when a
+    vector gets a real provenance the group stops saying `none` and the label
+    goes away on its own.
+    """
+    doc = claims_register()
+    if not doc:
+        return False
+    vector = (tool or {}).get("metrics") or {}
+    if not vector:
+        return False
+    for group in (doc.get("inventory") or {}).get("tool_metrics", {}).get("groups") or []:
+        if group.get("vector") == vector:
+            return group.get("state") == "none"
+    return False
+
+
 @app.route("/tool/<tool_id>")
 def tool_detail(tool_id: str):
     tool = registry().get(tool_id)
@@ -2029,6 +2200,7 @@ def tool_detail(tool_id: str):
         tool=tool,
         review=review_content,
         tool_version=registry().version_of(tool),
+        metrics_unproven=metrics_unproven(tool),
     )
 
 
@@ -2087,6 +2259,11 @@ def api_skills():
     A skill is a capability with a tool, a command and a proving test attached.
     The problems list is returned rather than swallowed: a layer that has drifted
     from its tools is visible here, not only in the suite.
+
+    Two lists, because the deployment is not the repository. This app ships without
+    `tests/`, so a skill's proving test cannot be read here - that is
+    `unverifiable`, with the reason, and it is not a problem. A proving test that is
+    missing from a tree that does carry the suite is a problem and stays one.
     """
     from engine import skills as skill_layer
 
@@ -2096,6 +2273,7 @@ def api_skills():
         "skills": skill_layer.summary(loaded),
         "total": len(loaded),
         "problems": skill_layer.validate(loaded),
+        "unverifiable": skill_layer.unverifiable(loaded),
     })
 
 
@@ -2236,6 +2414,14 @@ def api_run_tool(tool_id: str):
         payload["session"] = dict(call.fields["session"])
         if call.fields.get("session_note"):
             payload["session_note"] = call.fields["session_note"]
+    # The gate runs inside the run, on the target this call was authorised for.
+    # It sits before the redaction so anything the re-issue brings back is
+    # redacted like the rest of the result.
+    validated_findings, validation_summary = _validation_stage(
+        call, body, payload.get("findings") or [], targets[0] if targets else None)
+    payload["findings"] = validated_findings
+    if validation_summary:
+        payload["validation"] = validation_summary
     # Nothing the session carried may come back out in readable form; its own
     # label, program and host are not material and stay readable.
     payload = sessions.scrub_document(payload, _session_secrets(call), _session_keep(call))
@@ -2246,6 +2432,12 @@ def api_run_tool(tool_id: str):
         "hackerone_handle": handle,
         "verdict": (payload.get("verdict") or {}).get("verdict"),
         "billable": bool((payload.get("verdict") or {}).get("billable")),
+        # What a price may attach to: this tool's verdict, not the request. The
+        # line carries no price because this build chooses no price; it says
+        # which of the three results this run produced.
+        "billing": billing_model.order(
+            [billing_model.line(tool.get("id"), payload.get("verdict"))],
+            target=targets[0] if targets else None),
     }
     # A single tool run produces findings that have to be validated and has to
     # be visible in the target's history, so it keeps a run record like a smart
@@ -3172,6 +3364,12 @@ def api_workflow_recon():
             )
 
     result["findings"] = _workflow_findings(report, scans)
+    # The gate runs here, inside the run: every scan above ran on a host this
+    # call was authorised for, and a re-issue is one more request against it.
+    result["findings"], validation_summary = _validation_stage(
+        call, body, result["findings"], target)
+    if validation_summary:
+        result["validation"] = validation_summary
     # The order's own count: which of its runs examined something and which did
     # not, kept apart so a scan of three hosts cannot read as three results when
     # only one of them looked.
@@ -3283,6 +3481,9 @@ def api_recon():
                                         pipeline.DEFAULT_CHECK_TIMEOUT),
             per_host_per_minute=_pipeline_rate(body),
             max_requests=_pipeline_requests(body),
+            # The consent the gate needed to let this run start travels to the
+            # stage, so validation does not take a permission the run did not.
+            allow_unstated_posture=_allow_attested(body),
         )
         if body.get("pipeline_plan"):
             # The plan before anything runs: the cap, the concurrency and the
@@ -3363,6 +3564,9 @@ def api_smart_scan():
     )
     if (call.fields or {}).get("session"):
         _note_tools(call, session_tools)
+    # The gate runs here, inside the run: every tool above ran on a target this
+    # call was authorised for, and a re-issue is one more request against it.
+    collected, validation_summary = _validation_stage(call, body, collected, target)
     # Everything the tools produced goes through the same redaction before it is
     # recorded, returned or exported.
     _secrets = _session_secrets(call)
@@ -3381,6 +3585,12 @@ def api_smart_scan():
     # What the whole order of runs was worth: the runs that can be billed, the
     # ones that examined nothing, and never one number for both.
     verdicts = verdict_model.tally([item.get("verdict") for item in results])
+    # One line per tool, each on its own verdict, and a total only when every
+    # billable line is priced. This build supplies no prices, so the order says
+    # what it can bill and that it is not priced, rather than inventing a number.
+    billing = billing_model.order(
+        [billing_model.line(item.get("tool_id"), item.get("verdict")) for item in results],
+        target=target)
     decorated = sessions.scrub_document(
         _decorate_result({"findings": collected, "results": results}, "the scan"),
         _session_secrets(call), _session_keep(call))
@@ -3390,6 +3600,7 @@ def api_smart_scan():
             "target": target,
             "detected_type": target_type,
             "findings": collected,
+            "validation": validation_summary,
             "summary": decorated["summary"],
             "diagnostics": decorated.get("diagnostics") or [],
             "no_findings_line": decorated.get("no_findings_line"),
@@ -3405,6 +3616,7 @@ def api_smart_scan():
                 1 for item in results if item.get("status") == "not_checked"
             ),
             "verdicts": verdicts,
+            "billing": billing,
             "results": results,
         },
         extra={"hackerone_handle": handle},
@@ -3481,6 +3693,76 @@ def api_whoami():
     )
 
 
+def _automation_store():
+    """The deployment's store, or None when it cannot be reached.
+
+    A badge cache that is unavailable is a cache miss, not a failed request: the
+    list still answers, every row says `not stated`, and nothing claims a policy
+    was read when it was not.
+    """
+    from engine import access
+
+    try:
+        return access.state_store_from_env(BASE_DIR)
+    except Exception:  # noqa: BLE001 - see the docstring
+        return None
+
+
+def _badge_programs(result: Dict[str, Any]) -> None:
+    """Put an automation badge on every row, from what has already been read.
+
+    No policy is fetched here. A row is badged only when this deployment read that
+    program's policy before and cached the answer against its hash; everything else
+    says `not stated`, and the panel says that opening a program reads its policy.
+    """
+    from engine import program_automation
+
+    store = _automation_store()
+    for program in result.get("programs") or []:
+        if not isinstance(program, dict):
+            continue
+        entry = program_automation.recall(store, program.get("handle") or "")
+        # A cache miss is `not_read`, not `not_stated`: nothing has claimed the
+        # policy is silent, because nothing has read it at this hash.
+        badge = (entry or {}).get("badge") or program_automation.NOT_READ
+        program["automation"] = badge
+        program["automation_label"] = program_automation.LABELS[badge]
+        program["automation_source"] = "cached" if entry else "not_read"
+
+
+def _remember_program_badge(handle: str, result: Dict[str, Any]) -> None:
+    """Cache the badge the card just earned, against the policy it was read from."""
+    from engine import program_automation
+
+    store = _automation_store()
+    brief = result.get("brief") if isinstance(result, dict) else None
+    badge = program_automation.badge(brief)
+    # The hash is taken over the same assembly the collection run hashes - the
+    # prose policy, every in-scope text, every out-of-scope text, the rules of
+    # engagement, each FAQ question and answer - so two readers of one program
+    # agree by construction rather than by explanation. HackerOne publishes the
+    # first three and has no separate rules-of-engagement field and no FAQ; those
+    # parts are omitted, not faked as empty ones.
+    program_automation.remember(
+        store,
+        handle,
+        badge,
+        program_automation.policy_hash(
+            program_automation.policy_text(
+                policy=(result or {}).get("policy"),
+                in_scope=[asset.get("asset_identifier") for asset in (result or {}).get("assets") or []
+                          if isinstance(asset, dict)],
+                out_of_scope=[asset.get("asset_identifier") for asset in (result or {}).get("exclusions") or []
+                              if isinstance(asset, dict)],
+            )
+        ),
+        "live",
+    )
+    if isinstance(result, dict):
+        result["automation"] = badge
+        result["automation_label"] = program_automation.LABELS[badge]
+
+
 @app.route("/api/hackerone/programs", methods=["GET"])
 @tool_route(engagements, keys, access)
 def api_hackerone_programs():
@@ -3498,6 +3780,7 @@ def api_hackerone_programs():
         result = hackerone_api.fetch_programs(username, token)
     except hackerone_api.HackerOneError as exc:
         raise _hackerone_failure(exc)
+    _badge_programs(result)
     return call.respond(result=result)
 
 
@@ -3513,6 +3796,7 @@ def api_hackerone_program_scope(handle: str):
         result = hackerone_api.fetch_program_detail(handle, username, token)
     except hackerone_api.HackerOneError as exc:
         raise _hackerone_failure(exc)
+    _remember_program_badge(handle, result)
     return call.respond(result=result)
 
 
@@ -4123,11 +4407,17 @@ def _validation_headers(call, body: Dict[str, Any]) -> Tuple[Dict[str, str], str
 
 def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
               target: str, run: Optional[Dict[str, Any]] = None,
-              lookup: Any = None) -> Dict[str, Any]:
+              lookup: Any = None, rate_seconds: Optional[float] = None,
+              max_requests: Optional[int] = None,
+              stage: str = "endpoint") -> Dict[str, Any]:
     """Re-issue what each finding recorded, under the program's rules.
 
     The gate has already authorised the target before this is reached: nothing
     here sends a request the caller was not allowed to make.
+
+    `rate_seconds` and `max_requests` exist for the run's own stage, which has a
+    rate and a request budget of its own to stay inside. Called from the endpoint
+    they come from the request, exactly as before.
     """
     program = call.authorization.program if call.authorization else None
     # The program profile decides whether re-issuing is allowed at all. The
@@ -4137,15 +4427,25 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
     policy, policy_source, policy_note, policy_read_at = _resolve_policy(
         call, body, run, lookup)
     headers, headers_source = _validation_headers(call, body)
+    if rate_seconds is None:
+        rate_seconds = float(body.get("rate_seconds") or validation.DEFAULT_RATE_SECONDS)
+    if max_requests is None:
+        max_requests = int(body.get("max_requests") or validation.DEFAULT_MAX_REQUESTS)
     validated, summary = validation.validate_findings(
         findings,
         policy=policy,
         handle=program,
-        rate_seconds=float(body.get("rate_seconds") or validation.DEFAULT_RATE_SECONDS),
-        max_requests=int(body.get("max_requests") or validation.DEFAULT_MAX_REQUESTS),
+        rate_seconds=float(rate_seconds),
+        max_requests=int(max_requests),
         headers=headers,
+        # The same consent the run itself needed: a program whose posture was never
+        # read sends nothing unless the operator said so, and the summary records
+        # which of the two it was.
+        allow_unstated=_allow_attested(body),
     )
     summary["summary"] = validation.summary_line(summary)
+    summary["stage"] = stage
+    summary["posture_override_source"] = "request" if summary.get("posture_override") else None
     summary["policy_source"] = policy_source
     summary["headers_source"] = headers_source
     if policy_read_at:
@@ -4153,6 +4453,42 @@ def _validate(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
     if policy_note:
         summary["policy_note"] = policy_note
     return {"findings": validated, "validation": summary}
+
+
+def _validation_stage(call, body: Dict[str, Any], findings: List[Dict[str, Any]],
+                      target: Optional[str]) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """Give every finding that leaves a run a state, before the run closes.
+
+    The same gate the endpoint calls, moved to where the run is still open. It is
+    the run's own stage rather than a later reader's step because re-issuing a
+    finding puts a request on the target: that request has to sit under the scope,
+    the rate and the policy gate the run itself was authorised under, and a
+    request sent from a display step has none of them.
+
+    A run with no target has no scope entry and no request to re-issue, so it is
+    left as it was: a local file is not a finding a request can confirm. A stage
+    that fails costs the run nothing - the findings keep their states absent
+    rather than the run losing its result.
+    """
+    items = [item for item in findings or [] if isinstance(item, dict)]
+    if not items or not target:
+        return list(findings or []), None
+    try:
+        result = _validate(call, body, items, target, stage="run")
+    except Exception as exc:  # noqa: BLE001 - a stage failure is not a run failure
+        return list(findings or []), {
+            "stage": "run",
+            "state": "failed",
+            "total": len(items),
+            "validated": 0,
+            "not_validated": 0,
+            "could_not_validate": len(items),
+            "summary": (
+                "The validation stage could not run (%s: %s), so these findings carry "
+                "no state and none of them is submittable." % (type(exc).__name__, exc)
+            ),
+        }
+    return result["findings"], result["validation"]
 
 
 @app.route("/api/sessions", methods=["GET", "POST", "DELETE"])
@@ -4406,7 +4742,7 @@ def api_validate_run(run_id: str):
     call = current_call()
     body = _json_body()
     book = history_book()
-    run = book.run(run_id)
+    run = book.run(run_id, owner=_owner_of(call))
     if run is None:
         raise ApiDenied("not_found", "No run with that id is kept.", 404, {"run_id": run_id})
     target = str(run.get("target") or "").strip()
@@ -4433,11 +4769,16 @@ def api_history():
     call = current_call()
     program = (request.args.get("program") or "").strip() or None
     book = history_book()
+    owner = _owner_of(call)
     return call.respond(
         result={
             "program": program,
-            "targets": book.targets(program),
+            "targets": book.targets(program, owner=owner),
             "storage": book.storage(),
+            # Whose history this is. A caller sees its own runs; the admin view
+            # sees every caller's, and says so rather than looking identical.
+            "scope": ("every caller's runs (admin view)" if owner is None
+                      else "this key's runs: %s" % owner["label"]),
         }
     )
 
@@ -4451,8 +4792,9 @@ def api_history_target():
         raise ApiDenied("invalid_request", "target is required.", 400)
     program = (request.args.get("program") or "").strip() or None
     book = history_book()
-    latest = book.latest_with_diff(program, target)
-    runs = book.runs(program=program, target=target, limit=20)
+    owner = _owner_of(call)
+    latest = book.latest_with_diff(program, target, owner=owner)
+    runs = book.runs(program=program, target=target, limit=20, owner=owner)
     return call.respond(
         result={
             "target": target,
@@ -4473,7 +4815,7 @@ def api_history_target():
 @tool_route(engagements, keys, access)
 def api_history_run(run_id: str):
     call = current_call()
-    run = history_book().run(run_id)
+    run = history_book().run(run_id, owner=_owner_of(call))
     if run is None:
         raise ApiDenied("not_found", "No run with that id is kept.", 404,
                         {"run_id": run_id})
@@ -4484,7 +4826,7 @@ def api_history_run(run_id: str):
 @tool_route(engagements, keys, access)
 def api_history_export(run_id: str):
     call = current_call()
-    run = history_book().run(run_id)
+    run = history_book().run(run_id, owner=_owner_of(call))
     if run is None:
         raise ApiDenied("not_found", "No run with that id is kept.", 404,
                         {"run_id": run_id})
@@ -4651,6 +4993,38 @@ def _access_denied(exc: AccessError) -> ApiDenied:
     )
 
 
+# ---------------------------------------------------------------- pilot helpers
+def pilot_book():
+    """Where the pilot requests are recorded, overridable in app.config for tests."""
+    return current_app.config.get("ARSENAL_PILOT_BOOK") or pilot_module.book_from_env()
+
+
+def _prefers_html() -> bool:
+    """A browser form post gets a page; an API client gets the envelope."""
+    if _wants_json():
+        return False
+    return request.accept_mimetypes["text/html"] >= request.accept_mimetypes["application/json"]
+
+
+def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,
+                  error_field: str = ""):
+    """The form, with a refusal rendered beside the field it is about.
+
+    The idempotency key is made here, once, and travels with the submission: a resend after a
+    timeout resolves to the request that already exists instead of making a second one.
+    """
+    return render_template(
+        "pilot.html",
+        idempotency_key=secrets.token_hex(16),
+        claim_types=pilot_module.CLAIM_TYPES,
+        evidence_kinds=pilot_module.EVIDENCE_KINDS,
+        bases=pilot_module.AUTHORISATION_BASES,
+        values=values or {},
+        error=error,
+        error_field=error_field,
+    ), status
+
+
 @app.route("/request-access")
 def request_access_page():
     """The public form. It issues nothing: it writes a request and stops."""
@@ -4669,6 +5043,93 @@ def api_access_request():
         )
     except AccessError as exc:
         raise _access_denied(exc)
+    return call.respond(result=result, headers=NO_STORE)
+
+
+@app.route("/pilot")
+def pilot_page():
+    """The public way in: a request, and it takes no file."""
+    return _render_pilot()
+
+
+@app.route("/pilot", methods=["POST"])
+@form_route(bucket="pilot-request")
+def pilot_submit():
+    """Record a pilot request. It issues nothing: no case work, no pack, no access."""
+    values = {name: request.form.get(name) or ""
+              for name in ("name", "company", "email", "package_name", "claim_sentence",
+                           "claim_type", "authorisation_basis", "authorisation_detail",
+                           "needed_by", "note", "idempotency_key")}
+    values["evidence_kinds"] = request.form.getlist("evidence_kinds")
+    try:
+        record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash())
+    except pilot_module.PilotError as exc:
+        if _prefers_html():
+            return _render_pilot(values=values, error=exc.message, status=exc.http_status,
+                                 error_field=exc.field)
+        raise ApiDenied("invalid_request", exc.message, exc.http_status,
+                        {"field": exc.field} if exc.field else None)
+    if _prefers_html():
+        return render_template("pilot_received.html", record=record), 201
+    return current_call().respond(result={"request": record}, http_status=201, headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot", methods=["GET"])
+@admin_route()
+def api_admin_pilot():
+    """The pilot requests, newest first: the queue a person works through by hand."""
+    call = current_call()
+    try:
+        book = pilot_book()
+        # The old single-document key is copied across on the first read, so the deploy that
+        # turns the door on is the only step: no separate migration command to remember.
+        counts = pilot_module.ensure_migrated(book)
+        requests = pilot_module.list_requests(book)
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("internal_error", exc.message, exc.http_status, {"reason": "pilot_unreadable"})
+    return call.respond(result={"requests": requests, "total": len(requests),
+                                "migration": counts}, headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/telegram-chat-id", methods=["GET"])
+@admin_route()
+def api_admin_pilot_telegram_chat_id():
+    """Read the bot's latest chat id and show it to the owner. It sends nothing."""
+    call = current_call()
+    try:
+        chat_id = pilot_module.latest_chat_id()
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("internal_error", exc.message, exc.http_status,
+                        {"reason": "pilot_telegram_read"})
+    return call.respond(result={"chat_id": chat_id,
+                                "variable": pilot_module.TELEGRAM_CHAT_ENV},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/<case_id>/notify", methods=["POST"])
+@admin_route()
+def api_admin_pilot_notify(case_id: str):
+    """Try the announcement again for one request. The request itself is not touched."""
+    call = current_call()
+    try:
+        record = pilot_module.retry_notification(case_id, pilot_book())
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("receipt_not_found" if exc.http_status == 404 else "internal_error",
+                        exc.message, exc.http_status, {"reason": "pilot_notify"})
+    return call.respond(result={"request": record, "notification": record.get("notification")},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/<case_id>", methods=["DELETE"])
+@admin_route()
+def api_admin_pilot_delete(case_id: str):
+    """Delete one pilot request by its case id, and nothing else."""
+    call = current_call()
+    try:
+        result = pilot_module.delete(case_id, pilot_book())
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("receipt_not_found" if exc.http_status == 404 else "internal_error",
+                        exc.message, exc.http_status, {"reason": "pilot_delete"})
     return call.respond(result=result, headers=NO_STORE)
 
 
@@ -4792,6 +5253,29 @@ def api_admin_set_plan(caller_id: str):
     return call.respond(result={"caller": caller}, headers=NO_STORE)
 
 
+@app.route("/api/admin/callers/<caller_id>/reissue", methods=["POST"])
+@admin_route()
+def api_admin_reissue(caller_id: str):
+    """Mint a new key for an existing caller. The old one stops resolving on the next request."""
+    call = current_call()
+    try:
+        caller, plaintext = access().reissue(caller_id)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    return call.respond(
+        result={
+            "caller": caller,
+            "key": plaintext,
+            "key_shown_once": True,
+            "note": (
+                "Only the hash is stored. Copy this key now: it cannot be shown again. "
+                "The previous key for this caller stopped working."
+            ),
+        },
+        headers=NO_STORE,
+    )
+
+
 @app.route("/api/admin/callers/<caller_id>/suspend", methods=["POST"])
 @admin_route()
 def api_admin_suspend(caller_id: str):
@@ -4802,6 +5286,107 @@ def api_admin_suspend(caller_id: str):
     except AccessError as exc:
         raise _access_denied(exc)
     return call.respond(result={"caller": caller}, headers=NO_STORE)
+
+
+@app.route("/api/admin/history", methods=["GET"])
+@admin_route()
+def api_admin_history():
+    """Every caller's runs, with the label each one belongs to.
+
+    The admin view is the only reader that sees across callers. It is the same
+    document the callers read, filtered the other way, so a run cannot be in one
+    view and not the other.
+    """
+    call = current_call()
+    program = (request.args.get("program") or "").strip() or None
+    book = history_book()
+    try:
+        rows = book.runs(program=program, limit=200)
+        targets = book.targets(program)
+    except history.HistoryError as exc:
+        raise ApiDenied("state_unavailable", str(exc), 503)
+    return call.respond(
+        result={
+            "program": program,
+            "runs": [
+                {
+                    "run_id": row.get("run_id"),
+                    "at": row.get("at"),
+                    "route": row.get("route"),
+                    "program": row.get("program"),
+                    "target": row.get("target"),
+                    "verdict": row.get("verdict"),
+                    "owner": (history.owner_of(row) or {}).get("label"),
+                    "counts": row.get("counts"),
+                }
+                for row in rows
+            ],
+            "targets": targets,
+            "storage": book.storage(),
+            "scope": "every caller's runs (admin view)",
+        },
+        headers=NO_STORE,
+    )
+
+
+@app.route("/api/admin/history/run/<run_id>", methods=["GET"])
+@admin_route()
+def api_admin_history_run(run_id: str):
+    call = current_call()
+    run = history_book().run(run_id)
+    if run is None:
+        raise ApiDenied("not_found", "No run with that id is kept.", 404, {"run_id": run_id})
+    return call.respond(result={"run": run, "owner": history.owner_of(run)},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/history/claim", methods=["POST"])
+@admin_route()
+def api_admin_history_claim():
+    """Give the runs kept before owners existed to one caller.
+
+    The runs made before this record carried an owner belong to nobody, so a
+    caller that had history yesterday would open the panel to an empty list
+    today. This is the one-time move that hands them back, and it says how many
+    runs it moved.
+    """
+    call = current_call()
+    body = _json_body()
+    label = str(body.get("label") or "").strip()
+    if not label:
+        raise ApiDenied("invalid_request", "label is required: name the caller the "
+                        "unowned runs belong to.", 400, {"reason": "label_required"})
+    try:
+        moved = history_book().claim_unowned({"id": "key:" + label, "label": label})
+    except history.HistoryError as exc:
+        raise ApiDenied("state_unavailable", str(exc), 503)
+    return call.respond(result=moved, headers=NO_STORE)
+
+
+@app.route("/api/admin/usage", methods=["GET"])
+@admin_route()
+def api_admin_usage():
+    """What each key did: the label, the tool, the target, when, and how it ended.
+
+    A record, not a monitor: it answers a question asked after the fact, and it
+    never reads a caller's result.
+    """
+    call = current_call()
+    label = (request.args.get("label") or "").strip() or None
+    try:
+        limit = int(request.args.get("limit") or 50)
+    except ValueError:
+        raise ApiDenied("invalid_request", "limit must be a number.", 400)
+    book = usage_book()
+    return call.respond(
+        result={
+            "entries": book.entries(label=label, limit=min(max(limit, 1), 500)),
+            "counts": book.counts(),
+            "storage": book.storage(),
+            "first_verified_result": first_results().summary(),
+        },
+        headers=NO_STORE,
+    )
 
 
 @app.route("/api/admin/callers/<caller_id>/reactivate", methods=["POST"])

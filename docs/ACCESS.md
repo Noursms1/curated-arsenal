@@ -98,3 +98,20 @@ way a suspension can be lifted without a decision, so keep the database.
 - Last-used is written at most once a minute per process, and only when the store
   is writable. It is a convenience for the admin view, not an audit trail; the
   run records in `engine/audit.py` remain the audit trail.
+
+## What each key did
+
+A key handed to somebody outside leaves a record. Every authenticated tool call
+writes one entry in `engine/usage.py`: the caller's label, the tool, the target,
+the time, and how the call ended - the run's status and verdict for a run, the
+refusal code and HTTP status for a call that was refused. No key, no hash and no
+credential is ever written, and a refusal says the call was refused rather than
+what would have run.
+
+It is a record, not a monitor: nothing alerts, polls, or reads a caller's result
+on the owner's behalf. `GET /api/admin/usage` (admin secret) returns the entries,
+counts per label and per outcome, and what the record is using. The entries live
+in the same state store as the rest of the access layer, under a fixed entry
+ceiling and byte budget, oldest dropped first and counted in `dropped`. A store that cannot be
+written never fails the caller's request: losing a line is worse than a wrong
+answer, but refusing work over it is worse still.

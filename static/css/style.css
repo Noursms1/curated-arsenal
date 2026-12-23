@@ -69,7 +69,17 @@ pre { margin: 0; border-radius: 8px; }
 #reportText { width: 100%; height: 400px; background: #000; color: #00ffcc; font-family: monospace; padding: 15px; margin-bottom: 15px; box-sizing: border-box; }
 .modal-btn { background: var(--accent); color: #000; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
 
-@media (max-width: 900px) { .detail-layout { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+    /* One column, and the column may shrink below its content's min-content width:
+       `1fr` alone is minmax(auto, 1fr), so a long code line or a canvas sized by
+       Chart.js kept the track at 468px inside a 390px phone and the page scrolled
+       sideways. Measured, not guessed: the sidebar and the content section were
+       both 468 wide in a 390 viewport before this rule. */
+    .detail-layout { grid-template-columns: minmax(0, 1fr); }
+    .detail-layout > * { min-width: 0; }
+    .chart-box canvas { max-width: 100%; height: auto; }
+    .meta-box code, .terminal-output, .terminal-header { overflow-wrap: anywhere; }
+}
 
 /* CVE Panel */
 .cve-panel {
@@ -162,6 +172,10 @@ pre { margin: 0; border-radius: 8px; }
 .h1-settings .h1-instruction { margin-top: 4px; color: #8b949e; font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
 .h1-settings .h1-exclusions { margin: 0 0 6px 16px; padding: 0; font-size: 11px; color: #ff7b72; }
 .h1-settings pre.h1-policy { margin: 4px 0 6px 0; padding: 8px; max-height: 220px; overflow: auto; background: #000; border: 1px solid #30363d; border-radius: 4px; font-size: 11px; line-height: 1.5; color: #c9d1d9; white-space: pre-wrap; }
+.h1-settings ul.h1-causes { margin: 6px 0 0 14px; padding: 0; font-size: 12px; line-height: 1.45; }
+.h1-settings ul.h1-causes > li { margin: 0 0 8px; }
+.h1-settings .h1-source { color: #8b949e; font-style: italic; }
+.h1-settings .h1-unlock { color: #00ffcc; }
 .h1-settings details.h1-more-problems { margin: 4px 0 0; padding: 2px 8px; border-left: 2px solid #30363d; }
 .h1-settings details.h1-more-problems > summary { cursor: pointer; font-size: 12px; color: #8b949e; padding: 2px 0; }
 .h1-settings details.h1-more-problems > summary:hover { color: #c9d1d9; }
@@ -445,3 +459,301 @@ details.raw-output > summary.raw-output-label:hover { color: var(--accent); }
 .coverage { background: #0d1117; border: 1px solid var(--accent); border-radius: 8px; padding: 14px 18px; margin: 20px 0; }
 .coverage p { margin: 4px 0; font-size: 14.5px; }
 @media (max-width: 720px) { .refusal-readings { grid-template-columns: 1fr; } }
+
+/* The door: what the product is, the sample, the price, and the one way in. */
+.door { max-width: 760px; margin: 0 auto 10px; text-align: left; }
+.door h2 { color: var(--text); font-size: 30px; line-height: 1.2; margin: 0 0 12px; }
+.door .door-lead { font-size: 16px; line-height: 1.6; color: #c9d1d9; margin: 0 0 10px; }
+.door .door-line { font-size: 14px; line-height: 1.6; color: #8b949e; margin: 0 0 10px; }
+.door-actions { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 20px 0 6px; }
+.door-cta { background: var(--accent); color: #000; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 6px; }
+.door-cta:hover { background: #00e6b8; }
+.door-link { color: var(--accent); text-decoration: none; font-size: 14px; border-bottom: 1px solid rgba(0, 255, 204, .35); padding-bottom: 2px; }
+.door-verdicts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0 8px; }
+.door-verdict { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: left; }
+.door-verdict code { display: block; color: var(--accent); font-size: 13px; margin-bottom: 6px; }
+.door-verdict p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #8b949e; }
+.door-price { font-size: 14px; color: #c9d1d9; border-left: 3px solid var(--accent); padding-left: 12px; margin: 20px 0; }
+.door-price strong { color: var(--text); }
+.door-not { font-size: 12.5px; line-height: 1.6; color: #8b949e; }
+.inventory-head { max-width: 760px; margin: 40px auto 0; text-align: left; border-top: 1px solid var(--border); padding-top: 24px; }
+.inventory-head h2 { font-size: 20px; color: var(--text); margin: 0 0 8px; }
+.inventory-head p { font-size: 13px; line-height: 1.6; color: #8b949e; margin: 0; }
+@media (max-width: 720px) { .door-verdicts { grid-template-columns: 1fr; } }
+
+/* The sample pack page: the pack itself, rendered, with its tables readable. */
+.sample-pack { max-width: 900px; margin: 0 auto; padding: 0 20px 60px; }
+.sample-pack h1 { font-size: 26px; color: var(--text); margin: 24px 0 10px; }
+.sample-pack h2 { font-size: 21px; color: var(--accent); margin: 34px 0 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.sample-pack h3 { font-size: 16px; color: var(--text); margin: 22px 0 8px; }
+.sample-pack p, .sample-pack li { font-size: 14px; line-height: 1.65; color: #c9d1d9; }
+.sample-pack blockquote { margin: 14px 0; padding: 10px 16px; border-left: 3px solid #d29922; background: #1b1608; color: #e6edf3; font-size: 13.5px; }
+.sample-pack blockquote p { margin: 4px 0; font-size: 13.5px; }
+.sample-pack table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; display: block; overflow-x: auto; }
+.sample-pack th, .sample-pack td { text-align: left; padding: 8px 10px; border: 1px solid var(--border); vertical-align: top; }
+.sample-pack th { background: #161b22; color: #8b949e; font-weight: normal; }
+.sample-pack code { background: #161b22; padding: 1px 5px; border-radius: 3px; font-size: 12px; color: #e6edf3; word-break: normal; overflow-wrap: normal; white-space: nowrap; }
+.sample-pack strong { color: #fff; }
+.sample-pack hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+
+/* The pilot request form: a checkbox line reads as one sentence, not a block. */
+.access-box .pilot-check { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; font-size: 13px; color: #c9d1d9; line-height: 1.45; }
+.access-box .pilot-check input { width: auto; margin: 3px 0 0; }
+.access-box select { width: 100%; box-sizing: border-box; background: #000; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 4px; font-family: inherit; font-size: 14px; }
+.access-box select:focus { border-color: var(--accent); outline: none; }
+
+/* A refusal points at the field it is about, not only at the top of the form. */
+.access-box .field-error { border-color: #ff7b72 !important; }
+.field-error-text { margin: 6px 0 0; font-size: 12.5px; color: #ff7b72; line-height: 1.45; }
+
+/* The title sits on the same left edge as the door block under it. */
+header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
+.access-box .pilot-check input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 2px 0 0; flex: 0 0 16px; }
+
+/* A tag is one word: it never breaks inside itself, and the table scrolls instead. */
+.sample-pack td code, .sample-pack th code { white-space: nowrap; }
+
+/* The evidence checkboxes are part of the page, not the browser's default in a dark theme. */
+.access-box .pilot-check input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  width: 16px; height: 16px; flex: 0 0 16px; margin: 3px 0 0;
+  border: 1px solid #30363d; border-radius: 3px; background: #000;
+  position: relative; cursor: pointer;
+}
+.access-box .pilot-check input[type="checkbox"]:hover { border-color: var(--accent); }
+.access-box .pilot-check input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+.access-box .pilot-check input[type="checkbox"]:checked::after {
+  content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 9px;
+  border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.access-box .pilot-check input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pilot-aside { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; color: #8b949e; }
+
+/* A narrow screen: the tables keep their answers in view by tightening, not by shrinking
+   a tag or hiding the verdict. The row number is decorative and goes first. */
+@media (max-width: 560px) {
+  .sample-pack { padding: 0 12px 48px; }
+  .sample-pack table { font-size: 11.5px; }
+  .sample-pack th, .sample-pack td { padding: 6px 7px; }
+  .sample-pack code { font-size: 10.5px; padding: 1px 3px; }
+  .sample-pack td code, .sample-pack th code { white-space: nowrap; }
+}
+
+/* A pack table that is wider than its column scrolls inside its own box, so the page never
+   scrolls sideways and no column is cut off without a scrollbar to say it is there. */
+.sample-pack .table-scroll { max-width: 100%; overflow-x: auto; margin: 0 0 10px; }
+/* A long identifier in a sentence or a list item must break rather than widen the page: a
+   path or a hash with no spaces in it is what pushed this page sideways at 390 px. */
+.sample-pack p, .sample-pack li, .sample-pack li code, .sample-pack p code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;   /* a code token with nowrap is what widened the page, not the words */
+}
+.sample-pack .table-scroll table { margin-bottom: 0; }
+
+/* A phone gets the three answers as cards, built from the table's own rows, so the two
+   renderings cannot disagree. Above the breakpoint the table is the only rendering. */
+.verdict-cards { display: none; }
+.sample-scroll-hint { display: none; }
+@media (max-width: 700px) {
+  .verdict-cards { display: grid; gap: 12px; margin: 4px 0 18px; }
+  .verdict-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .verdict-card .verdict-claim { margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; color: #c9d1d9; }
+  .verdict-card .verdict-answer { margin: 0; }
+  .verdict-card .verdict-answer code { font-size: 17px; font-weight: bold; color: var(--accent); background: none; padding: 0; }
+  .verdict-card .verdict-link { margin: 8px 0 0; font-size: 11.5px; color: #8b949e; }
+  .verdict-card .verdict-link code { font-size: 11.5px; }
+  /* A card wraps: a long identifier inside one must not widen the card past the screen. */
+  .verdict-card, .verdict-card code, .verdict-card p { overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+  .sample-pack .verdict-table { display: none; }
+  .sample-scroll-hint { display: block; margin: 6px 0 18px; font-size: 11.5px; color: #8b949e; }
+  /* A table that scrolls says so, with a scrollbar that is actually drawn. */
+  .sample-pack table { scrollbar-width: thin; scrollbar-color: var(--accent) #161b22; }
+  .sample-pack table::-webkit-scrollbar { height: 8px; }
+  .sample-pack table::-webkit-scrollbar-track { background: #161b22; border-radius: 4px; }
+  .sample-pack table::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+}
+
+/* The one line at the end of the door, where the tool panels used to be. */
+.door-close { max-width: 760px; margin: 26px auto 0; text-align: left; font-size: 12.5px; line-height: 1.6; color: #8b949e; }
+
+/* Operator settings: the key surface, and nothing else. A field is 48px and 16px so a
+   phone does not zoom on focus, the label sits above it, and a button takes its own line
+   instead of crowding the field beside it. */
+.door-operator { margin-top: 10px; }
+.settings-surface { max-width: 620px; margin: 0 auto; padding: 0 16px 48px; }
+.settings-surface .settings-note { font-size: 13px; line-height: 1.6; color: #8b949e; border-left: 2px solid var(--accent); padding-left: 12px; margin: 0 0 8px; }
+.settings-surface .h1-settings { border: none; background: transparent; padding: 0; }
+.settings-surface .h1-settings h3 { font-size: 15px; margin: 26px 0 4px; }
+.settings-surface .settings-label { display: block; font-size: 13px; color: #c9d1d9; margin: 16px 0 6px; }
+.settings-surface .h1-settings input { height: 48px; font-size: 16px; margin-bottom: 2px; }
+.settings-surface .settings-help { font-size: 12.5px; line-height: 1.5; color: #8b949e; margin: 0 0 10px; }
+.settings-surface .h1-settings button:not(.program-row) { display: block; width: 100%; height: 44px; margin: 10px 0 0; font-size: 14px; }
+.settings-surface .h1-settings .h1-hint { font-size: 12.5px; }
+
+/* ── The door: one type scale, one spacing rhythm, and verdicts that differ by state ──
+   The page argues that it says what it does and does not judge, so nothing here is
+   decoration: the scale and the steps are the whole visual system, and the only colour
+   that does work is the verdict word's. */
+.door-page {
+    --fs-meta: 12.5px;
+    --fs-small: 14px;
+    --fs-body: 16.5px;
+    --fs-lead: 19px;
+    --fs-h2: 22px;
+    --fs-h1: 38px;
+    --s-1: 8px;
+    --s-2: 16px;
+    --s-3: 24px;
+    --s-4: 40px;
+    --s-5: 64px;
+    --measure: 66ch;
+    --ink: #e6edf3;
+    --ink-soft: #9aa7b4;
+    --line: rgba(255, 255, 255, .10);
+    background: #0b0f14;
+    color: var(--ink);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.door-page .site-head, .door-page .site-main, .door-page .site-foot {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 var(--s-3);
+    text-align: left;
+}
+.door-page header, .door-page main { background: none; border: none; }
+.door-page .site-head { padding-top: var(--s-5); padding-bottom: var(--s-4); border-bottom: 1px solid var(--line); }
+.door-page .eyebrow {
+    font-size: var(--fs-meta);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 var(--s-3);
+}
+.door-page .site-title {
+    font-size: var(--fs-h1);
+    line-height: 1.12;
+    letter-spacing: -.02em;
+    font-weight: 600;
+    margin: 0 0 var(--s-2);
+    max-width: 20ch;
+}
+.door-page .lede {
+    font-size: var(--fs-lead);
+    line-height: 1.55;
+    color: var(--ink-soft);
+    max-width: var(--measure);
+    margin: 0 0 var(--s-3);
+}
+.door-page .cta-row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.door-page .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* Without this the UA's light button face shows through, and a quiet button
+       reads as a disabled one: pale text on pale fill at 390 on the workbench. */
+    background: transparent;
+    min-height: 48px;
+    padding: 0 var(--s-3);
+    border-radius: 6px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid transparent;
+}
+.door-page .btn-primary { background: #00d9b0; color: #06231d; }
+.door-page .btn-primary:hover { background: #24e8c1; }
+.door-page .btn-quiet { border-color: var(--line); color: var(--ink); }
+.door-page .btn-quiet:hover { border-color: rgba(255, 255, 255, .3); }
+.door-page .price { font-size: var(--fs-small); color: var(--ink-soft); margin: 0; max-width: var(--measure); line-height: 1.6; }
+.door-page .price strong { color: var(--ink); font-weight: 600; }
+.door-page .site-main { padding-top: var(--s-4); padding-bottom: var(--s-4); }
+.door-page .section { margin: 0 0 var(--s-5); }
+.door-page .section:last-child { margin-bottom: 0; }
+.door-page .section-title {
+    font-size: var(--fs-h2);
+    font-weight: 600;
+    letter-spacing: -.01em;
+    margin: 0 0 var(--s-2);
+}
+.door-page .section p { font-size: var(--fs-body); line-height: 1.65; color: var(--ink-soft); max-width: var(--measure); margin: 0 0 var(--s-2); }
+.door-page .section p:last-child { margin-bottom: 0; }
+.door-page .verdicts { list-style: none; padding: 0; margin: var(--s-3) 0 0; display: grid; gap: var(--s-2); }
+.door-page .verdict {
+    border: 1px solid var(--line);
+    border-left-width: 3px;
+    border-radius: 4px;
+    padding: var(--s-2) var(--s-3);
+    background: rgba(255, 255, 255, .02);
+}
+.door-page .verdict-word {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    margin-bottom: 4px;
+}
+.door-page .verdict p { font-size: var(--fs-small); line-height: 1.55; margin: 0; color: var(--ink-soft); max-width: var(--measure); }
+.door-page .verdict-supported { border-left-color: #00d9b0; }
+.door-page .verdict-supported .verdict-word { color: #00d9b0; }
+.door-page .verdict-unsupported { border-left-color: #ff8f6b; }
+.door-page .verdict-unsupported .verdict-word { color: #ff8f6b; }
+.door-page .verdict-undetermined { border-left-color: #7f8ea3; }
+.door-page .verdict-undetermined .verdict-word { color: #b7c3d0; }
+.door-page .site-foot { border-top: 1px solid var(--line); padding-top: var(--s-3); padding-bottom: var(--s-5); }
+.door-page .site-foot p { font-size: var(--fs-small); line-height: 1.6; color: var(--ink-soft); margin: 0 0 var(--s-1); max-width: var(--measure); }
+.door-page .site-foot a, .door-page .section a { color: #7ee7d2; text-decoration: none; border-bottom: 1px solid rgba(126, 231, 210, .35); }
+.door-page .foot-operator { font-size: var(--fs-meta); }
+@media (max-width: 520px) {
+    .door-page { --fs-h1: 29px; --fs-lead: 17.5px; --fs-h2: 20px; --fs-body: 16px; }
+    .door-page .site-head { padding-top: var(--s-4); }
+    .door-page .site-main { padding-top: var(--s-3); }
+    .door-page .section { margin-bottom: var(--s-4); }
+    .door-page .btn { width: 100%; }
+}
+
+/* The program list carries the automation answer per row. The badge is a label, not
+   a control: a row is a button, the badge sits inside it, and the state decides the
+   colour while the words carry the meaning. */
+.program-filter { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 12px 0 6px; color: #c9d1d9; }
+.program-hint { font-size: 12px; line-height: 1.5; color: #8b949e; margin: 0 0 10px; }
+.program-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.h1-settings .program-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; width: 100%; padding: 10px 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; cursor: pointer; }
+.h1-settings .program-row:hover { border-color: #4b5563; }
+.h1-settings .program-name { grid-column: 1; grid-row: 1; font-size: 14px; color: #e6edf3; }
+.h1-settings .program-handle { grid-column: 1; grid-row: 2; font-size: 12px; color: #8b949e; }
+.h1-settings .program-badge { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 11.5px; padding: 4px 8px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.h1-settings .program-badge-permitted { color: #00d9b0; border-color: rgba(0, 217, 176, .5); background: rgba(0, 217, 176, .08); }
+.h1-settings .program-badge-forbidden { color: #ff8f6b; border-color: rgba(255, 143, 107, .5); background: rgba(255, 143, 107, .08); }
+.h1-settings .program-badge-not-stated { color: #9aa7b4; border-color: rgba(154, 167, 180, .4); }
+.h1-settings .program-empty { font-size: 13px; color: #8b949e; }
+@media (max-width: 520px) { .h1-settings .program-badge { font-size: 11px; padding: 3px 7px; } .h1-settings .program-row { padding: 10px; } }
+
+/* The workbench: the operator's own page. Same scale and steps as the door, with
+   a form that reads as a form and a tool list that scans quickly. */
+.workbench-form { margin: 0 0 16px; }
+.workbench-form input { width: 100%; box-sizing: border-box; height: 48px; font-size: 16px; padding: 0 12px; background: #000; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; margin-bottom: 4px; }
+.workbench-form .cta-row { margin: 14px 0 6px; }
+.workbench-form .btn { cursor: pointer; font-family: inherit; }
+.workbench-out { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 12px; font-size: 12px; line-height: 1.5; color: #c9d1d9; overflow: auto; max-height: 420px; }
+.workbench-search { width: 100%; box-sizing: border-box; height: 48px; font-size: 16px; padding: 0 12px; background: #000; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; margin: 0 0 12px; }
+.tool-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tool-row { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 6px; }
+.tool-row a { color: #7ee7d2; text-decoration: none; font-size: 15px; }
+.tool-meta { font-size: 12px; color: #8b949e; }
+
+/* A number the page shows that is not measured: said where the number is, not
+   only in a document nobody opens. Driven by data/interface_claims.json. */
+.claim-label {
+    margin: 0 0 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #8b949e;
+}
+.claim-label a {
+    color: inherit;
+    text-decoration: underline;
+}

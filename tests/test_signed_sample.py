@@ -242,36 +242,48 @@ def test_a_change_outside_the_generated_set_is_refused_and_named(tmp_path):
 
 def test_the_proposal_step_is_scoped_and_guarded():
     """The one write in the workflow proposes generated files and stops."""
-    import yaml
-    document = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows",
-                                                "proof-pack-sample.yml"), encoding="utf-8"))
-    assert document["permissions"] == {"contents": "read"}
-    job = document["jobs"]["local-run"]
-    assert job["permissions"] == {"contents": "write", "pull-requests": "write"}
-    step = next(item for item in job["steps"]
-                if item.get("name", "").startswith("Propose the generated files"))
-    assert "refs/heads/proof-pack-sample-generated" in step["if"]
-    script = step["run"]
+    text = open(os.path.join(ROOT, ".github", "workflows",
+                             "proof-pack-sample.yml"), encoding="utf-8").read()
+    head, _, job = text.partition("jobs:")
+    assert "permissions:\n  contents: read" in head
+    assert "    permissions:\n      contents: write\n      pull-requests: write" in job
+    start = text.index("- name: Propose the generated files in a pull request")
+    step = text[start:]
+    assert "refs/heads/proof-pack-sample-generated" in step
+    script = step
     assert "--force" not in script
     assert "gh pr create" in script
     assert "gh pr merge" not in script
+    # A refused pull request is a warning, not a red job: the branch carries the
+    # files, and the pipeline must not teach people to ignore red over a convenience.
+    refusal = script[script.index("no pull request was opened"):]
+    assert "exit 0" in refusal
+    assert "::warning" in script
     assert "git push origin main" not in script
-    # The paths the step may stage are the generated set, spelled out.
-    staged = script[script.index("git add --"):]
-    staged = staged[:staged.index("\n", staged.index("cases/proof-pack-sample/out"))]
-    for path in ("sample.apk", "signed.json", "observation.json", "cases/proof-pack-sample/out"):
-        assert path in staged, path
+    # The step stages nothing by hand any more: the manifest decides what the overlay
+    # carries, and scripts/proof_pack_proposal_tree.py applies it over the base tree.
+    assert "git add" not in script, "the step stages nothing itself; the manifest does"
+    assert "scripts/proof_pack_proposal_tree.py" in script
+    for flag in ("--base-tree", "--parent", "--manifest"):
+        assert flag in script, flag
+    # What the manifest may name is still the generated set, spelled out.
+    allowlist = open(os.path.join(ROOT, "scripts", "proof_pack_generated_changes.py"),
+                     encoding="utf-8").read()
+    for path in ("sample.apk", "signed.json", "observation.json",
+                 "cases/proof-pack-sample/out/"):
+        assert path in allowlist, path
 
 
 def test_the_record_check_compares_against_the_committed_copies():
     """A check that reads the files the same job regenerated always passes."""
-    import yaml
-    document = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows",
-                                                "proof-pack-sample.yml"), encoding="utf-8"))
-    step = next(item for item in document["jobs"]["local-run"]["steps"]
-                if item.get("name", "").startswith("Say whether the committed record"))
-    assert "git show HEAD:cases/proof-pack-sample/out/proof-pack.md" in step["run"]
-    assert "--against" in step["run"]
+    text = open(os.path.join(ROOT, ".github", "workflows",
+                             "proof-pack-sample.yml"), encoding="utf-8").read()
+    step = text[text.index("- name: Say whether the committed pack"):]
+    assert "git show HEAD:cases/proof-pack-sample/out/proof-pack.md" in step
+    assert "--against" in step
+    # Rebuilt from the record in HEAD, not from this run's: the record carries the
+    # run's own timestamps, so a rebuild from a new one differs every time.
+    assert "committed-observation.json" in step
 
 
 def test_the_workflow_checks_the_signature_before_it_installs():

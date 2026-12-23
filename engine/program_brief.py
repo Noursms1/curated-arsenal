@@ -78,6 +78,12 @@ HEADLINES = {
         "under this program's policy"
     ),
     "not_stated": "not stated in this program's policy",
+    # The policy names automation and refuses something around it - a report, a
+    # submission - without saying whether a scan may run.
+    "refusal": (
+        "not stated for scanning: the policy refuses something automated output "
+        "produces, which is not the same as forbidding the scan"
+    ),
     "stated": "the policy states it",
 }
 
@@ -190,9 +196,15 @@ def _collect(
     extra = 0
     if not text:
         return found, extra
+    # Matching happens on a copy where markdown emphasis and quote markers are
+    # blanked to spaces. Same length, so every offset still points into the real
+    # policy and a quote stays the program's own words: "do *not* use automatic
+    # scanners" is a prohibition, and the asterisks are the policy's formatting,
+    # not part of the sentence.
+    probe = _matching_view(text)
     for phrase in section.get("phrases") or []:
         expression = program_rules.compile_phrase(phrase)
-        for match in expression.finditer(text):
+        for match in expression.finditer(probe):
             if avoid and any(begin <= match.start() < stop for begin, stop in avoid):
                 continue
             sentence = program_rules.sentence_around(text, match.start(), match.end())
@@ -217,6 +229,38 @@ def _collect(
                 )
             break
     return found, extra
+
+
+EMPHASIS = str.maketrans({"*": " ", "_": " ", ">": " ", "`": " "})
+
+
+def _matching_view(text: str) -> str:
+    """The policy with formatting characters blanked, at the same length.
+
+    Every replacement is one character for one character, so a match found here
+    maps to the same span in the original and the quote a reader sees is the
+    program's own sentence.
+    """
+    return text.translate(EMPHASIS)
+
+
+def _in_refusal(patterns: Dict[str, Any], quote: Optional[str]) -> bool:
+    """Whether a quoted sentence sits in a refusal, rather than a permission.
+
+    The sibling of the rate-field trap: a policy can name automated tools and
+    still refuse what they produce. Dropbox writes "sending reports from
+    automated tools without verifying them will immediately disqualify the
+    report" - the words read like a statement about automated tools, and the
+    sentence disqualifies them. A permission is never taken from a sentence that
+    refuses something.
+    """
+    if not quote:
+        return False
+    probe = _matching_view(quote)
+    for phrase in _section(patterns, "refusal_context").get("phrases") or []:
+        if program_rules.compile_phrase(phrase).search(probe):
+            return True
+    return False
 
 
 INELIGIBLE_HEADING = re.compile(
@@ -295,6 +339,7 @@ def _automated_item(
     forbidden: List[Dict[str, Any]],
     allowed: List[Dict[str, Any]],
     requirement: Optional[List[Dict[str, Any]]] = None,
+    patterns: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """The automation line, from the policy text and nothing else.
 
@@ -308,6 +353,23 @@ def _automated_item(
         # whether a run happens.
         item.update(state="forbidden", headline=HEADLINES["forbidden"], open=True)
         return item
+    if patterns is not None:
+        refused = [entry for entry in (requirement or []) + (allowed or [])
+                   if _in_refusal(patterns, entry.get("quote"))]
+        if refused:
+            # A permission quoted out of a sentence that refuses something is not a
+            # permission, and it is not a prohibition on scanning either. Dropbox
+            # writes "sending reports from automated tools without verifying them
+            # will immediately disqualify the report": the sentence refuses the
+            # submission, says nothing about whether a scan may run, and sets a
+            # 5 requests/sec limit. Reading that as "scanning is forbidden" is the
+            # mirror of the rate-field trap, and the honest answer is that this
+            # policy does not say. The sentence is kept as the quote so the card
+            # shows what it does say.
+            item = _item("automated_scanning", refused)
+            item.update(state="not_stated", headline=HEADLINES["refusal"], open=True,
+                        refusal=True)
+            return item
     if requirement:
         item = _item("automated_scanning", requirement)
         item.update(
@@ -606,7 +668,7 @@ def build(
         )
         if not forbidden and not requirement:
             allowed, _ = _collect(_section(patterns, "automated_scanning_allowed"), text, used, 1)
-        items["automated_scanning"] = _automated_item(forbidden, allowed, requirement)
+        items["automated_scanning"] = _automated_item(forbidden, allowed, requirement, patterns=patterns)
 
         identification_section = _section(patterns, "required_identification")
         identification, _ = _collect(

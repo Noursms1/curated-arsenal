@@ -152,6 +152,94 @@ Rebuild the pack from the committed build and run record:
 `--check` compares the committed pack with what the pipeline produces now,
 excluding the clock and the measured timings.
 
+## What the run extracts, and what it does not
+
+The local run is the only place the pack's behaviour evidence comes from, so what
+it records decides what a claim can rest on. Probe mode of
+`engine/mobile_intent_survey.py` records this, for the caller's intent and for
+every link the manifest declares for the same component:
+
+| extraction | how |
+| --- | --- |
+| the declared surface | `--declared` reads the manifest of the delivered build with `data/scripts/_apk_package.py` and sends one intent per action and data pair, capped at eight; links past the cap are listed rather than dropped |
+| what came back | the harness's result code, returned intent and extras |
+| where it went | the foreground activity immediately after the send, and again two seconds later |
+| the screen it reached | for every declared link, a capture immediately after the send and a second one after the two-second settle, stored inside the same record as the answer that send returned - so a value and the screen that produced it are one record - and an entry saying the capture did not happen when it did not |
+| where the screens live | in the run's uploaded artifact, named by the record: each capture carries `artifact`, its `artifact_path` inside it, `bytes` and a `sha256` of the file as written, and `source.run` names the run. Nothing is copied into the repository. The `screens` block carries `expires_on`, read from the repository's artifact retention and the run's own creation time, or says it was not read |
+| the target's own log | the lines belonging to the target's pids, beside the whole-device log |
+| blocked network attempts | the target's own failed connections, read from that log while egress is cut and verified cut |
+| the filesystem | the file count under the app's external directories before and after, and the paths written during the run, found by `-newer` against a reference file touched on the device immediately before the first send |
+| the marker | where a value only this run knows turned up: the result, the log, the system dump, a file |
+
+Three limits are recorded rather than left for a reader to assume.
+`/data/data/<package>` is not read: it needs `run-as`, which needs a debuggable
+build, and the field says so. A declared link whose component the device reports
+as not exported is recorded `not_attempted` with the reason, and that state is not
+in `REACHABLE`, so a link nobody could send cannot read as a pass. A component
+that is exported behind a permission is still sent, because the platform refusing
+an unprivileged caller is an observation and a better one than a note saying we
+did not try.
+
+An intent a person chose and the app's declared surface are kept apart: the first
+is `probe`, the second is `probe.declared`. The first is what somebody thought to
+try, the second is what the build says it accepts, and a reader is entitled to
+see which one an item came from. The caller's own record is not captured: the
+screen belongs to the declared links, whose answers a reader has to match to a
+screen, and adding a field to `probe` would change the record the pack reads.
+
+A screen costs about half a megabyte, so the run carries a budget:
+`SCREEN_BUDGET_BYTES` in `engine/mobile_intent_survey.py` is four megabytes for a
+whole run, shared by every declared link. A capture taken after it is spent is
+recorded as not taken with the budget named, and no file is written - the cap is
+applied where the record is written, so a record can never name a screen the run
+did not keep.
+
+A picture is not committed with the record. Each capture points at the run's
+uploaded artifact - the artifact's name, and the capture's own path inside it, with
+the run named once in `source.run` - and the record carries a `screens` block saying
+where they are and what happens when they are gone: GitHub deletes a run's artifacts
+after the retention period the repository sets, so the pointer will one day point at
+nothing, and when it does the capture entries still state which screens were taken,
+at which point and how large they were, and no verdict rests on the image. The pack
+repeats that in its own words, so a reader of the page meets it without opening the
+record.
+
+What a reader loses against a version that kept the files: the pixels. A clone of
+the repository carries the statement of each capture and not the picture, and the
+picture survives only as long as the artifact does.
+
+The record itself is still bounded by meaning rather than by time. Before the run
+proposes a record, `proof_pack.same_observations()` compares the record it just
+wrote with the committed one after removing what only says when and where the run
+happened - `produced_at`, `probe_seconds`, and the run URL. Equal means the run
+observed what the committed record already says, and nothing is proposed. The
+comparison is on the record, never on the image bytes, so an emulator clock drawn
+into the status bar changes the PNG, and the capture's recorded size with it, and not
+this answer - the size is a property of the image, so it is taken out of the
+comparison with the clock. What stays is whether a capture happened, at which point
+and where it was written, so a screen that did not happen or a set that changed is
+still a different observation. The commit the record names is kept, because a record
+made on another commit was made by other code.
+
+## The proposal branch belongs to the machine
+
+`proof-pack-sample-generated` is written by the device run, and its rule is that the
+commit's parent stays the previous proposal head while its tree is the base tree
+pinned by SHA with only this run's generated files over it - not the parent's tree
+plus additions. `scripts/proof_pack_proposal_tree.py` holds that rule and its tests.
+
+Three consequences follow, and each one is a test rather than a promise: a file that
+used to be generated and is not generated now is absent from the overlay, so the diff
+against the parent names its deletion; a file that exists in the base and stops being
+overlaid reverts to its base content instead of disappearing; and **a hand edit made
+on that branch does not survive the next run**, because the branch's own tree is not
+its parent here. The commit message says so, and so does the run summary, because a
+reader who does not know it will think the edit was lost by accident.
+
+The generated set is a manifest of paths with their hashes. A path outside the
+declared list is refused, and an empty set - or one without the record or the pack -
+fails the run instead of proposing a tree with the evidence removed.
+
 ## The build and its key
 
 The sample's build is signed with one fixed test key, the same key every time, and
@@ -200,7 +288,6 @@ implied. Arsenal reads the delivered copy and records its hash; the file is not
 rewritten.
 
 ## What the pack does not do
-
 - It does not decide whether a finding is worth submitting. `docs/PROOF.md` and
   `engine/acceptance.py` own that.
 - It does not read an APK itself. `apk_surface`, `android_manifest_audit` and

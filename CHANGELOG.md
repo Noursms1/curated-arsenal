@@ -7,89 +7,647 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+## 2026-12-23
+
+### The record points at the screens instead of carrying them
+`560f547` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
+`scripts/build_proof_pack_sample.py`, `scripts/proof_pack_sample_run.sh`,
+`scripts/proof_pack_generated_changes.py`, `.github/workflows/proof-pack-sample.yml`,
+`tests/test_mobile_intent_survey.py`, `tests/test_proof_pack.py`, `docs/PROOF-PACK.md`.
+
+Keeping the pictures beside the record cost about a megabyte of emulator
+screenshots per run for a sample that does not change, and the history kept every
+one. So the record now points instead: each capture carries the run artifact's name
+and its own path inside it, and the run is named once in `source.run` rather than in
+every capture. Nothing under `evidence/screens` is copied into the tree, and the
+generated-path allowlist no longer admits it.
+
+A pointer that expires silently would be the same failure as a missing file, so the
+record carries a `screens` block that says the pictures are not in the repository,
+that GitHub deletes a run's artifacts after the retention period, and that when that
+happens the capture entries still state what was taken, at which point and how large,
+with no verdict resting on the image. The pack says the same thing on its own page.
+
+The capture's runner path is gone rather than relabelled: it read as something a
+reader could open, and it was never that. What a reader loses against the version
+that kept the files is the pixels; a clone carries the statement of each capture and
+not the picture.
+
+
+### A run that observed the same thing proposes nothing
+`8cc76f5` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_record_same.py`,
+`engine/proof_pack.py`, `tests/test_proof_pack.py`, `docs/PROOF-PACK.md`.
+
+Keeping the screens with the record bounded one run and not the history: every run
+writes a new `produced_at` and run URL, so every run proposed a record and about
+1.03 MiB of screens, and a hundred runs would leave a hundred mebibytes of emulator
+screenshots behind for a sample that never changed.
+
+The proposal step now compares first. `engine/proof_pack.same_observations()` takes
+out what only says when and where the run happened - `produced_at`,
+`probe_seconds`, the run URL - and if what remains is equal the run proposes
+nothing and leaves the committed record and screens in place. The comparison is on
+the record and never on the image bytes: an outcome that changed, a marker that
+moved, a capture that did not happen or one recorded at another point all count,
+while the capture's recorded size does not, because it is a property of the image
+and an emulator clock drawn into the status bar changes it without changing what the
+run observed. `scripts/proof_pack_record_same.py` answers 0, 1 or 2 for the shell,
+and anything but 0 is proposed, so a record that cannot be read is reviewed rather
+than skipped.
+
+
+### The screen a declared link reached is part of the record that carries its answer
+`f8d757a` - `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`,
+`docs/PROOF-PACK.md`.
+
+Every declared link is now captured twice, immediately after the send and again
+after the two-second settle, and both captures are stored inside that link's own
+record beside the response the same send returned. A value and the screen that
+produced it are one record rather than two documents to join. A capture that wrote
+no bytes or raised is an entry saying so, with the reason, instead of a missing
+entry that reads the same as a screen nobody asked for. The caller's own intent is
+not captured: its record is the one the pack reads and it keeps its shape.
+
+
+### The proof run sends what the app declares, not only the intent a person typed
+`a4af6ea` - `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`,
+`scripts/proof_pack_sample_run.sh`, `docs/PROOF-PACK.md`, `docs/MOBILE-PROOF.md`.
+
+Probe mode takes `--declared`: the manifest of the delivered build is read by the
+reader the Android surface tools already share, and every action and data pair the
+probed component declares is sent through the same zero-permission harness, capped
+at eight with the links past the cap listed rather than dropped. A link the device
+reports as not exported is recorded `not_attempted` with its reason and is not
+reachable, so a link nobody could send cannot read as a pass; a component exported
+behind a permission is still sent, because the platform refusing an unprivileged
+caller is an observation.
+
+The same pass records the log filtered to the target's own pids beside the
+whole-device log, the target's failed outbound attempts (`outbound_attempts()`
+existed and only the survey ever called it), and the files under the app's external
+directories before and after the run, with `/data/data/<package>` recorded as not
+read because `run-as` needs a debuggable build.
+
+`probe` keeps its shape, so the pack and the sample's drift check read what they
+read before; the new material is `probe.declared`. Probe mode also renders its own
+page now: it was rendered as a survey, which printed `package None` over an empty
+component table.
+
+### What was observed before `cfbe523` landed
+`cfbe523` - written after that commit was pushed, as its own commit, rather than
+back-dated into it.
+
+Observed before pushing `cfbe523`: one full-suite run on the same change reached 96%
+of 228 test files with no failure, then the process ended without printing its
+summary; chunks 0-3 (152 files) ran 3,084 tests with 0 failures, 0 errors and 9
+skips; the five `test_validation_*` files, the only files in the unobserved tail that
+touch the program brief or the badge, ran 28 tests with 0 failures.
+
+Not observed: a chunk-level count for chunks 4 and 5, and a summary line from any
+single run of the whole suite.
+
+### The validation gate is merged as a rejection gate, and no finding has been validated yet
+`fb25357` - `CHANGELOG.md`, and the six commits it merges: `9ffe134`, `345f0a6`,
+`e4ab189`, `05b15bb`, `8706f9a`, `88de034`.
+
+Merging this makes the gate a rejection gate. It does not make it a proof of
+validation, and the number of findings it has validated is still zero.
+
+That is the result of the first real test rather than a shortfall in it. The three
+findings that were raised on real hosts and withdrawn were re-run through the gate,
+and it judges none of them: with the posture rule in place it sends nothing at all,
+because neither snapchat nor epicgames has a posture that was read, and with the
+operator's override recorded it judges one and refuses the other two for stated
+reasons. A gate that will not send on the operator's authority alone, and will not
+call a finding gone when it never compared anything, produces rejections before it
+produces confirmations. The first confirmed finding will be the first time a program's
+posture was read and a recorded request still carried its condition.
+
+The three findings, row by row, with the override recorded: developer.playcanvas.com,
+`could_not_validate` (`no_comparable_evidence` - a boolean-differential names no value
+to compare); kit.snapchat.com, `could_not_validate` (`no_comparable_evidence` - the
+same); help.sketchfab.com, `not_validated` (the answer was a 302 whose Location named
+help.sketchfab.com, the same host the request went to, so the payload was carried in
+the query and the browser went nowhere). Without the override all three are
+`could_not_validate` with `posture_unknown` and no request is sent.
+
+### A tool page is as wide as the phone it is on
+`65d8182` - `templates/tool_detail.html`, `static/css/style.css`.
+
+Every tool page laid out at 980px and was shrunk to fit a phone, because the page
+had no viewport meta - the reason the key fields were hard to find. With the meta
+added the page was still 468px wide inside a 390 viewport: `1fr` is
+`minmax(auto, 1fr)`, so the grid track kept its content's min-content width. The
+narrow rule is now `minmax(0, 1fr)` with `min-width: 0` on the children, the radar
+canvas capped at 100%, and long code and terminal lines wrapped. Measured at 320,
+390 and 1280: `scrollWidth` equals `innerWidth` at all three.
+
+### One policy assembly, one hash
+`4ac1595` - `engine/program_automation.py`, `app.py`,
+`tests/test_program_automation.py`.
+
+The badge cached a hash of the prose policy alone, while the collection run hashed
+its own assembly of in-scope, out-of-scope, rules of engagement and FAQ text, so the
+two could never be compared. `policy_text()` now joins the prose policy, every
+in-scope text, every out-of-scope text, the rules-of-engagement description and each
+FAQ question with its answer, a blank line between, UTF-8 with replacement, and the
+badge hashes that. HackerOne, which feeds the cache, publishes three of the four
+parts: it has no separate rules-of-engagement field and no FAQ, and the missing
+parts are named in the `pdqcomprivate` decision record rather than faked.
+
+The hash is built from the parts each platform actually publishes, not from a fixed
+five. A program whose platform gains a field, or a reader that assembles one more,
+gets a different hash for the same unchanged policy - so "the hash changed" here
+means "the input changed", and it is not evidence that the program rewrote
+anything.
+
+**The hash input changed, so cached badges keyed to the old hash miss.** Until each
+program's policy is read again, its row reads `not stated`. That is the safe
+direction - a miss never shows a permission - and it is not a regression: the list
+will look emptier for a while. A badge is also comparable within a platform and not
+across platforms, because the two publish different fields; the workbench says so
+where the program list is.
+
+### The claims check is a registry, the debt is visible where the numbers are
+`9909ee1`, `f994530` - `app.py`, `templates/tool_detail.html`,
+`templates/workbench.html`, `static/css/style.css`, `.github/workflows/ci.yml`,
+`hunt-scripts/interface_claims_register.py`, `data/interface_claims.json`,
+`docs/INTERFACE-CLAIMS.md`, `tests/test_interface_claims.py`.
+
+It classified the numbers that exist and did not fail the build on them, so calling
+it a gate was wrong: main is green with 276 numbers at `none`. It is a registry. The
+tool page prints "Not measured. These five numbers come from this tool's record, not
+from a test" under the radar, driven by the register, so the label goes when a vector
+earns a provenance. CI runs the register as its own step, and a test runs that exact
+command against a `tools.json` that gained one unsourced record and reads exit 1;
+with the rule renamed the test goes red, which is how it was shown to fire. The
+register also stopped claiming the confidence score orders the tool listing - it
+does not; it only picks the canonical tool in a group - and the workbench says so
+where the tool list is.
+
+### A bare scanning prohibition is forbidden, and the decision carries its history
+`8a20422` - `config/program_brief.json`, `tests/test_program_automation.py`.
+
+"Scanning is strictly prohibited." names no automation, so the parse left it `not
+stated` and the call was the owner's. He made it: it forbids automated scanning. The
+record says what changed and why: classified `not_stated` before, the phrase set had
+no bare scanning prohibition, the gap is closed by adding
+`scanning is (strictly) prohibited|forbidden`, and the classification changes because
+the rule changed, not because the text did. It says nothing about rate and nothing
+about manual testing, and neither is inferred. Prohibitions found on the 115-row
+export go from 24 of 25 to 25 of 25.
+
+### A permission is not taken from a sentence that refuses something
+`3c968bc` - `config/program_brief.json`, `engine/program_brief.py`,
+`tests/test_program_automation.py`.
+
+Dropbox writes "sending reports from automated tools without verifying them will
+immediately disqualify the report". The words name automated tools, the sentence
+refuses what they produce, and the parse read it as a permission - the rate-field
+trap one level down. A `refusal_context` phrase family marks a sentence that
+disqualifies, rejects or declines, and a permission or a validation requirement
+quoted out of one is `forbidden`, with the refusal sentence kept as the quote.
+### A program whose posture was never read gets no validation request
+`8706f9a` - `engine/validation.py`, `engine/pipeline.py`, `app.py`,
+`tests/test_validation.py`, `tests/test_validation_posture.py`,
+`tests/test_validation_reissue.py`, `tests/test_validation_stage.py`,
+`tests/test_validation_redirect.py`, `hunt-scripts/replay_withdrawn_findings.py`,
+`hunt-scripts/manifest.json`.
+
+The gate confirms a finding by re-issuing its own request, and it did that on any
+program whose rules it could not read: the summary said "unknown" and the request
+went out on the operator's authority, with nothing behind it. It is the rule the
+automation badge already follows now - permitted only where the policy was read. A
+program with no posture gets no validation request and every finding says
+`could_not_validate` with `posture_unknown`. The operator can still say yes
+explicitly: the consent travels with the run, and the summary records
+`posture_override` and its source rather than presenting an override as a
+permission. Three requests went to three real hosts before this rule existed, on the
+operator's authority alone. On the three withdrawn findings: by default 3 entered and
+none was judged, with no request sent; with the override recorded, 3 were judged and
+1 request was used.
+
+### A finding is only "not validated" when the gate actually compared something
+`05b15bb` - `engine/validation.py`, `tests/test_validation_evidence.py`.
+
+`not_validated` means the request was re-issued, the same condition was compared, and
+it was gone. The gate also used it when it could not find anything to compare: a tool
+that records its evidence as a request line leaves no payload beside the request, so
+the gate matched the finding's own description against the answer - and a sentence no
+answer carries is "absent" every time. On the two withdrawn SQLi findings it said the
+response no longer carried `' parameter arsenal'`, which reads as "the condition is
+gone". A finding whose record states its condition as a description and names no value
+that was sent now comes out `could_not_validate` with `no_comparable_evidence`, and no
+request is spent on it. Whitespace is the test: a payload, a header name and a version
+string are one token; a sentence is not.
+
+### An open redirect is confirmed by the Location's host, not by the payload in the text
+`e4ab189` - `engine/validation.py`, `tests/test_validation_redirect.py`,
+`hunt-scripts/replay_withdrawn_findings.py`, `hunt-scripts/manifest.json`.
+
+A locale redirect that carries the parameter along -
+`/?return_to=//example.org/` answering `Location: /en/?return_to=//example.org/` -
+contains the payload twice and sends the browser nowhere. It was raised as a
+vulnerable open redirect on a live host and withdrawn. The tool reads the Location's
+host now; the gate did not read the Location at all, so the same finding would have
+been confirmed again one step later. A redirect finding is judged on that header: the
+Location's host has to differ from the host the request went to, and has to be the host
+the payload asked for. A lookalike (`example.org.evil.test`) is not the payload's host,
+and a relative Location is a path on this site. The payload is read from the query of
+the recorded request, because a redirect tool records a request line and writes no
+payload beside it.
+
+### The three withdrawn findings are re-run through the gate, and the run says what it could not read
+`345f0a6` - `hunt-scripts/replay_withdrawn_findings.py`, `hunt-scripts/manifest.json`.
+
+Three findings were raised on live hosts and withdrawn, and not one of their case
+records carries a validation state: the gate existed and had never touched a real
+finding. `hunt-scripts/replay_withdrawn_findings.py` rebuilds each finding from its
+case record - the recorded target with the payload the record names - says in every
+line that the request was rebuilt, and sends nothing under `--dry-run`. It is recorded
+in the hunt-scripts manifest with the five fields. The first run answered 0 of 3
+validated, and the sentences it answered with are what produced the two changes above.
+
+### Validation runs inside the run, under the run's own limits
+`9ffe134` - `engine/pipeline.py`, `app.py`, `tests/conftest.py`,
+`tests/test_validation_stage.py`.
+
+The gate was an endpoint somebody called afterwards, so every finding a run produced
+was a candidate presented as a result. It is a stage of the run now, after the findings
+are collected and before the run closes, on all three routes that produce them. Because
+a re-issue puts a request on the target, the stage is held to the run's own plan: the
+profile the gate decided under, the per-host rate over the module's one-a-second floor,
+and what is left of the run's request cap rather than a fresh one. A run suspended
+because the target showed strain sends nothing further. A run with no target - a local
+file - is left as it was, because there is no scope entry and no request to re-issue. A
+stage that fails costs the run nothing: the findings keep their states absent rather
+than the run losing its result.
+
+### Every number on a tool page now carries a state and a source, and the ones that do not are the inventory
+`794fba7` - `data/interface_claims.json`, `docs/INTERFACE-CLAIMS.md`,
+`hunt-scripts/interface_claims_register.py`, `hunt-scripts/manifest.json`,
+`tests/test_interface_claims.py`.
+
+The tool pages draw an Accuracy / Coverage / Ease of Use / Speed / Stealth radar and
+order the listing by a confidence score, and neither number was measured. 143 of the
+175 records carry the same vector; the score is the review file's existence, 90 when
+`data/reviews/<id>.md` is there and 50 when it is not.
+
+The register names those numbers and gives each one the state it is actually in:
+computed from rows with the computation named and resolvable in the tree, a recorded
+decision with where it was decided and who, a quote with its source and the date it
+was read, or none of the three. `none` is an answer and not a label: it is allowed
+only in the inventory, it carries the date the debt was frozen and a sentence saying
+what would make the number legitimate, and a number that arrives tomorrow cannot come
+in that way. Nothing is labelled to make a build pass - a hand-set score in a group
+that says computed fails, a computed state that names nothing in the tree fails, a
+record carrying a number no group covers fails, and a group whose count the registry
+does not have fails.
+
+The inventory is what there is to decide on: `docs/INTERFACE-CLAIMS.md`, generated
+from the register, lists every value in use with the records that carry it, its state
+and what would make it legitimate. It reads: 170 records carrying a vector in 20
+values, 143 of them identical; 175 scores, of which 69 are the review-file formula
+and 106 state a value it does not produce, in 8 values. Counted from the registry,
+not typed.
+
+The script is the first entry in `hunt-scripts/`, recorded the way the rule of
+2026-12-23 asks - the problem it solved, the input, the output, the date and the
+evidence, in its own header and in the manifest - and the check refuses a script in
+that directory that is not recorded, a record whose fields disagree with the script,
+or an entry whose script is gone.
+
+### A probe that asks whether a composed link reaches the token login
+`f9bb3b0` - `scripts/capital_ott_probe.sh`, `.github/workflows/capital-ott-probe.yml`.
+
+The one-time-token page ends with a question it could not answer from the code: whether a
+device's dynamic-link handling returns a composed URL's `link` value as the deep link the
+router matches on. This is the run that asks it. One link, sent once, from the
+zero-permission harness to `MainActivity`, with the network cut and the cut proved before
+the intent goes out; the token in it is synthetic, so the stage can show the routing and
+cannot show a login.
+
+The answer is read from the app's own log lines rather than from a summary: the dynamic
+link being handed to the router, the startup dispatch, and the command that carries the
+token. A run that cannot see those lines reports `cannot_determine` with the reason and the
+markers it looked for, which is a different thing from a run that saw the link and nothing
+happened.
+
+It is its own workflow file. `android-emulator.yml` starts the Grab jobs on any push that
+touches it, and there is a standing instruction that nothing goes to a Grab host, so a
+probe that needs its own run cannot share that file.
+
+### A link whose path is /ott logs the app in with the token it carries
+`da76360` - `cases/capital-com-one-time-token.md`.
+
+The app's deep-link routing lives in its own JavaScript, so that is where it was read.
+The Firebase dynamic-link handler passes the plugin's `deepLink` string to the router; the
+router matches on the pathname alone; `/ott` is one of the 34 registered selectors; its
+extractor turns the query's `t` into an `ONE_TIME_TOKEN` event; and the startup handler's
+`onOneTimeToken` logs in with that token whenever the app is not already logged in. There
+is no screen and no confirmation between the link and the login request.
+
+The manifest decides what can be delivered. On `capital.com` all 195 `https` entries name
+their path or pattern explicitly and `/ott` is not among them; `capitaltrading.page.link`
+is claimed with `pathPrefix="/"` on both schemes, which is the host a composed dynamic
+link would use.
+
+The page records this as a code path and says what it does not establish: that a composed
+dynamic link reaches the router as an attacker's `deepLink`, that a token minted for one
+account is accepted on another device, and that an operator can obtain a token for their
+own account at all. Each one decides whether it is reportable, and the emulator probe is
+the next stage rather than a conclusion.
+
+### The exported Facebook shim loads nothing, and the page says so
+`ae4a283` - `cases/capital-com-route-to-webview.md`.
+
+The WebView walk said two components load a URL taken from an Intent and named
+`com.facebook.CustomTabActivity` as one of them. The method table does not support that:
+the activity has five methods and none of them calls `loadUrl` or `loadData`. What its
+`onCreate` does is read the intent's data string, put it into `CustomTabMainActivity`'s
+`EXTRA_URL` and start that activity for a result. `CustomTabMainActivity` is not exported,
+and the URL it opens is a Facebook dialog URL in Chrome, built from a caller-supplied
+action string that cannot change the host.
+
+The count of Intent to WebView-load paths in this build is one:
+`saschpe/android/customtabs/WebViewActivity.onCreate`, which is not exported. The page also
+said ten methods call a WebView load; the table has 56 across 42 classes. The wrong lines
+stay in the page struck through, with the measured table and the predicate that produces it
+underneath, so a reader sees what was corrected instead of a page that quietly changed.
+
+The emulator probe queued behind that claim is dropped rather than run: it would have sent
+three URIs to a component that never loads them. The remaining surface is the app's own web
+layer, where the deep links are actually routed, and the next probe drives that.
+
+### No deep link reaches a native WebView load; one exported shim opens a URL it is given
+`7454be6` - `cases/capital-com-route-to-webview.md`.
+
+The question that decides whether the Capital.com surface is worth anything was answered
+from the method table rather than from an assumption. `MainActivity`, which every one of
+the 197 deep links lands on, has two methods: `<init>` and `onCreate`. `onCreate` reads
+one thing from the intent - the boolean extra `cdvStartInBackground` - and loads the URL
+from the Cordova configuration, not the URI it was opened with. So a deep link opens the
+app and the app's own web layer routes it; no native code hands the URI to a WebView.
+
+Two components do load a URL taken from an Intent. `com.facebook.CustomTabActivity` is
+exported with no permission, which is its purpose: any app can ask the trading app to
+show a page in a custom tab. `saschpe/android/customtabs/WebViewActivity` does the same
+and is not exported, so another app cannot reach it. Everything else that calls `loadUrl`
+is the app's own Cordova layer, driven by its JavaScript.
+
+The exported shim is a candidate and not a finding: the impact it could demonstrate is
+presentation, and a custom tab carries the browser's session rather than the app's
+WebView state. Whether it can be made to load a `javascript:` or `intent:` URI, or reach
+an app-owned origin with the app's own cookies, is a test for the harness on the
+emulator, not a reading of the DEX.
+
+### The DEX reader stops refusing a package over a five-byte array
+`1976e5e` - `data/scripts/dex_code.py`, `tests/test_dex_code.py`.
+
+`dex_code` walks every instruction stream and refuses the package when a stream does
+not end exactly where its header says, which is the rule that keeps it from reporting a
+method nobody wrote. The width it gave a `fill-array-data` payload was wrong: it rounded
+the array's bytes up to four and added two units for each block, so a five-byte array
+read as four units instead of three. The walk then ended one unit past the method's own
+count and refused the whole file.
+
+The Capital.com store build is where it showed: `classes.dex`, `code_item` at 3860276,
+17 units, payload ident `0x0300`, `element_width` 1, `size` 5. The package now decodes -
+8,134 classes and 65,455 methods in `classes.dex`, 7,825 and 59,168 in `classes2.dex`,
+9,058 and 65,390 in `classes3.dex` - and the regression test is the method's own bytes,
+so the padding rule is pinned to what ART writes rather than to what the spec reads like.
+
+### The Capital.com surface, read offline: 197 deep links and one unguarded provider
+`e98c646` - `cases/capital-com-surface.json`.
+
+With gate 4 open, the store build was read without installing anything. The manifest
+audit resolves the effective export state rather than the declared attribute: three
+activities are reachable by any app with no permission, four receivers, one service and
+one provider. `com.capital.trading.MainActivity` answers 197 deep links over three
+schemes - 195 https, the Firebase Dynamic Links host, and one `fbconnect://` - and every
+one of them is reachable by an app holding no permission. The paths are the app's own
+screens: `addAccount`, `mt4LoginDetails`, `trading/uploadDocument`, `resumeRegistration`,
+`trading/resetPassword`, `fundAccount`, `historyFunds`, `liveChat`, and a pair of
+regex path patterns of the shape `capital.com/.*-aandeelprijs`.
+
+`com.facebook.FacebookContentProvider` is exported with no permission and no read or
+write permission on it, which is the one component on the list that hands another app a
+data path rather than a screen. `apk_surface` also reports a Google API key literal in
+`classes2.dex`, and the program's own out-of-scope list closes third-party keys that are
+restricted or cannot reach sensitive data - so that is a candidate only if the key turns
+out to be unrestricted and able to do something privileged, and the test that settles it
+is named rather than assumed.
+
+None of this is a finding yet. An exported component and a deep link are the surface, not
+the impact, and this program says so in the same sentence that closes the seven mobile
+classes: what pays is a demonstrated impact across a trust boundary. The next stage is
+the one that answers it - what each of those paths does with its parameters, and whether
+any of them reaches a WebView, a file or a privileged action with caller-controlled data.
+
+### The store build of the Capital.com app runs on the emulator, so gate 4 is open
+`ab8fd9f` - `config/mobile_environments.json`, `cases/capital-com-route.json`.
+
+The route said the path was blocked at the environment gate and named the test that
+settles it. The test ran: the pinned store build of `com.capital.trading` (sha256
+635fc03b8f1018bf3c2b17df865c5500accef08c2b04426cd60e72a6eecb8c51, version 1.66.0) was
+fetched, proven by `apk_provenance`, installed with `adb install` returning 0, and
+launched cold into `com.capital.trading/.MainActivity`.
+
+The process was still alive and holding window focus at 61 seconds. Logcat carried 5,769
+lines and an empty crash buffer, with no Play Integrity, SafetyNet, tamper or root check
+firing; DroidGuard started and the app kept running. Nothing was sent beyond what the app
+itself did on launch, nothing was instrumented and the APK was not modified, so the
+observation is of the vendor's build as it ships.
+
+That observation is recorded in `config/mobile_environments.json` with the run, the
+commit, the probe and the artifact that produced it, which is the only way the gate reads
+an entry at all. With it the route moves: gates 1 to 7 now read open or bounded, and the
+first stop is gate 8, the Signal requirement, which asks a HackerOne question of an
+Intigriti program and is recorded as unknown rather than assumed.
+
+### Capital.com is a recorded program, and its store build gets the same launch probe
+`5010876` - `config/mobile_stages.json`, `data/policies/capitalcom.md`,
+`cases/capital-com-program.json`, `cases/capital-com-program-page.txt`,
+`cases/capital-com-apk-provenance.json`, `cases/capital-com-route.json`,
+`.github/workflows/android-emulator.yml`, `scripts/launch_probe.sh`.
+
+The wave moved to an Intigriti program, and the chain's first question is the same one
+it asks of any program: what does the live policy say about each stage. Capital.com's
+page was read at 00:13 on 2026-12-23, signed out, and kept as it came in
+`cases/capital-com-program-page.txt`; the scope and the tooling ceiling came from the
+researcher API in the same pass. The record quotes the sentences the states rest on:
+`discover` is not governed, `unpack` and `analyse` are offline, and `produce` is
+bounded - the in-scope sentence allows a demonstrated impact, and the exclusions close
+the means and the results around it (no runtime manipulation in a modified environment,
+nothing that only works on a rooted device, no crash-only result on a malformed scheme,
+and no report that is only an automated scanner's output). Seven mobile classes are
+closed by name, so a lead has to cross a trust boundary rather than sit inside one of
+the seven.
+
+`engine/mobile_route.py` then answered for a produce lead before any work was done: the
+path is blocked at gate 4, the environment, and the gate names what settles it - install
+the store build on the emulator, launch it, read logcat for a Play Integrity or
+root-detection refusal, and record the run, the commit and the probe beside the result.
+That answer is in `cases/capital-com-route.json`.
+
+The store build was fetched from Aptoide's pool and proven before anything was written:
+`apk_provenance` reports `proven`, with v1 and v2 both verifying over the bytes, both
+signers the same certificate (CN=Siarhei Hupalovich, sha256 7b:da:cf:08:52:15:03:3d),
+all 4,699 manifest entries covered, package `com.capital.trading`, sha256
+635fc03b8f1018bf3c2b17df865c5500accef08c2b04426cd60e72a6eecb8c51. The certificate names
+a person rather than the company; the record says so instead of reading ownership into
+it.
+
+The second half is the gate's own test. `grab-launch` proved the pattern for one
+package; the probe it calls is now parameterised (`TARGET_PACKAGE`, `TARGET_APK`,
+`TARGET_APK_SHA256`, `TARGET_LAUNCH_OUT`, with the Grab-named variables still honoured)
+and renamed `scripts/launch_probe.sh`, and a `capital-launch` job runs the same body for
+`com.capital.trading` with its URL and hash pinned and its signer expected. Grab's job
+keeps its inputs and its check name unchanged, so nothing that reads that check name
+sees a different job.
+
 ## 2026-12-22
 
-### The generated record reaches the repository by a pull request, from a job that may write nothing else
-`PENDING` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_generated_changes.py`, `tests/test_signed_sample.py`.
+### The code inside an APK, walked instruction by instruction
+`5c7c53b` - `data/scripts/dex_code.py`, `skills/re/dex-code/SKILL.md`, `tests/test_dex_code.py`, `tests/re_fixtures.py`, `docs/REVERSE-ENGINEERING.md`, `config/program_rules.json`, `engine/controls.py`.
 
-The device run produces a record and a pack that have to reach the repository, and the run itself may not push them: a job that writes its own result is a job whose result nobody reviewed. The workflow now opens a pull request with the generated files and stops. The write is on that one job, not the workflow, and `scripts/proof_pack_generated_changes.py` is what limits it: the generated set is named exactly, a run that changed nothing proposes nothing, and a run that changed anything outside that set fails and names the file rather than committing it.
+The APK reader before this one says in its own limits what it cannot do: it attributes a string to the DEX that carries it and not to the method that loads it, because that needs the instruction stream. This is that step. `dex_code` reads the method tables, the class data and every code item, walks each method's instructions far enough to resolve the strings it loads, the methods it calls, the fields it touches and the types it builds, hashes each method's own instruction bytes, and runs the catalogue's own credential detector over the literals the code actually loads - so a hit is a class and a method rather than a string in a pool. It also inventories the API families a review starts from: process execution, reflection, dynamic code loading, WebView bridges, crypto, SMS, each carrying the call that reaches it.
 
-The proposal commit is built on the proposal branch's own tip with only the generated paths taken from the run's worktree, so an open proposal is updated by a fast-forward and no force is needed. The step is guarded on the branch name it creates, so the run that a pull request triggers cannot open another, and the guard does not depend on a commit marker.
+The proving step is a re-derivation rather than a reading. Every literal the tool attributes to a method is found by scanning that method's own bytes for the `const-string` carrying the literal's pool index, a path with no decoder in it, and required to be absent from the methods that do not load it. The same container built without the credentials reports none while the API inventory is unchanged; one instruction unit off one method moves exactly that method's digest; an opcode the format does not define and an instruction too wide for the units the method declares both refuse the package with the checksum and signature recomputed, so the reader has to notice the defect itself. The fixture is a DEX written field by field, now with a map list, so a real parser accepts it: androguard reads the same file and reports the same classes, methods and per-method literals, in a check that skips where it is not installed because it is not a dependency.
 
-### The check now reads the document, not only the data behind it
-`PENDING` - `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack.py`, `.github/workflows/proof-pack-sample.yml`.
+Credential values are redacted in the payload and kept only in the local full document, on the rule that a report carrying the secret is a second leak.
 
-`--check` compared `out/proof-pack.json` with what the pipeline builds and said nothing about `out/proof-pack.md`, the file a customer actually reads. The markdown could drift from the pipeline while CI stayed green, which is a false assurance of the kind this product exists to argue against, sitting in the product's own repository.
+### REA behind one gate, and its answer recorded as a claim
+`ec9385f` - `data/scripts/rea_adapter.py`, `skills/re/native-decompile/SKILL.md`, `tests/test_rea_adapter.py`, `docs/REA-ADMISSION.md`, `docs/REVERSE-ENGINEERING.md`, `tests/test_admission.py`, `tests/test_rea_admission.py`.
 
-`--check` now renders the pack the way the writer does, including the phase that measures the render, and compares the result with the committed markdown after neutralising the two things a rebuild cannot reproduce: the clock and the measured seconds. A difference names the file and the first line that differs, so the reader is sent to the line rather than to the document. Two tests hold it: one writes a pack, edits one line of the markdown, and requires the check to fail and name the file; the other requires the untouched copy to pass, so the first is testing the edit and not the check.
+The owner's decision was that REA stays for disassembly and reassembly as suits the files, and `docs/REA-ADMISSION.md` listed the conditions a wrapper would have to meet. They are code now, and `rea_adapter` is the only path from this repository to it: the version pinned to `rea-agents 7.2.0`, enforced on the installed distribution and again on the version the server reports at the handshake; Ghidra only, passed explicitly on every call; an allow-list of two capabilities with the server's own tool list read at the handshake, so a capability it does not advertise is refused by name; stdio only, because REA's HTTP listener is plain HTTP with no client authentication; nothing installed at run time, so an absent package is a refusal rather than a download; the program and the target on every call, with the binary confined to the run's sandbox.
 
-The sample workflow's path filter also named the app source but not the signed sample, its manifest or the pin, so committing a rebuilt sample started no run at all. The gate that exists to check the signed build would never have run on the commit that changes it.
+What the answer is worth is in the payload. A decompiler's reading is not a finding, so it arrives with `confidence: tentative` and a `claims` field naming the comparison that would make it evidence. **That comparison is not made**: admission condition 7 needs the real server and a Ghidra licence, and neither is installed here, so today the wrapper refuses with `rea_absent` and the skill says so in the same words. The gate and the transport are proved against a stand-in MCP server laid out the way pip lays a distribution out - same entry point, same JSON-RPC frames - one test per admission condition, including a server that offers `run_process` and `push_to_device` and is still answered only an allow-listed capability.
 
-### A failing suite keeps its report, and a test stops assuming where the repository lives
-`cca0cd3` - `.github/workflows/ci.yml`, `tests/test_case_files.py`.
+### A run belongs to its caller, a price belongs to a verdict, and a key leaves a record
+`1e083fd` - `app.py`, `engine/history.py`, `engine/billing.py`, `engine/first_result.py`, `engine/usage.py`, `engine/security.py`, `tests/test_billing.py`, `tests/test_first_result.py`, `tests/test_usage.py`, `tests/test_history_owner.py`, `tests/test_ownership_api.py`, `docs/RUN_HISTORY.md`, `docs/MONEY.md`, `docs/ACCESS.md`.
 
-A red suite that reports a count and not a test name is a red nobody can act on. On 2026-12-22 a single failure on Python 3.10 could not be named by anyone: the job log needs an authenticated session, and the annotation carries only totals. The suite already writes a junit report, so CI now uploads it as `junit-python-<version>` when the suite fails, on failure only and without touching any existing step.
+A client token went out into the world today and three things were true at once: any key could read every caller's runs, nothing said what a run was worth before billing it, and nothing recorded what a token did.
 
-`tests/test_case_files.py` asserted that the default case file's path does not contain `/tmp/`, which fails for anyone whose checkout lives under the system temp directory. The property it was reaching for is containment in the repository, and that is what it now checks, with the scratch-directory check kept for the case it was meant for: a default that lands in scratch while the repository is somewhere else.
+**Ownership.** Every kept run now carries its owner - the caller's key label and caller id - and every read is filtered by it: the target list, the target detail, one run, its export, and the validate route that can rewrite a run's findings. Another caller's run answers `404` rather than `403`, because whether it exists is that caller's information. The admin view is the only reader that sees across callers, and `POST /api/admin/history/claim` hands the runs kept before owners existed to one caller by label, once, saying how many it moved and `Nothing to move` the second time. A key that used to read everything now reads its own runs; that is the change.
 
-### CI builds the sample unsigned, and the signed build has to prove it is the same content
-`e90080b` - `scripts/verify_signed_sample.py`, `scripts/sign_proof_pack_sample.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_signed_sample.py`.
+**The gate.** `engine/billing.py` prices a tool's verdict, not a request: a price attaches to `found` or `no_finding_in_checked_scope` and is refused by name on `not-checked`, an order counts billable and not-checked runs separately and never adds them, an order with an unpriced billable line has no total rather than a wrong one, and a price is a whole number of a named currency's minor unit. This build supplies no price - the mechanism is here, the business model is not. `engine/first_result.py` keeps the state a rule about "after the first successful hunt" needs and which did not exist: per caller, the day and the run they first had a verified result, and only `found` or `no_finding_in_checked_scope` can set it. Nothing enforces it.
 
-The device run used to build the app and sign it in the same job, which meant the runner held the key. It no longer does, in either direction: CI cannot sign, so it cannot be talked into signing something else, and a signed file arriving from outside is not trusted until it proves what it is.
+**The record.** `engine/usage.py` writes one entry per authenticated tool call - label, tool, target, time, outcome - into the deployment's state store, bounded and counted, and a failed write never fails a caller's request. A refused call is its own kind of entry, which is the line that answers what a token tried. `GET /api/admin/usage` reads it, with counts per label and the first-verified-result summary. A record, not a monitor: nothing alerts, polls, or reads a caller's result.
 
-The shape is three steps. CI builds the app unsigned from the commit under test and writes `unsigned.json`: the source commit, the file's hash, the digest of every entry outside `META-INF/`, and the pinned build-tools version. The signing happens off the runner with the case's one test-only key and leaves `signed.json`: the same source commit, the unsigned hash it was made from, the signed file's hash and the certificate fingerprint. CI then refuses, before an emulator boots, a signed build that is missing, whose manifest names another commit (stale), whose certificate is not the pin, whose manifest hash is not the file's hash, or whose content differs from the build it just made. Each refusal has its own exit code and its own sentence, because each one tells an operator something different to do.
+### The capability page's numbers come from the repository, and a test keeps them there
+`PENDING` - `scripts/generate-registry.py`, `tests/test_capability_map.py`, `docs/capability-map.json`.
 
-The content comparison is per entry, not whole-file, and that is not a detail. A signature changes the bytes on purpose, and the zip writer stamps a time into each entry, so two builds of one source have different whole-file hashes: comparing those would fail every run. What is stable is the content of every entry outside `META-INF/`, so that is what is compared, and the signature scheme can change without the check breaking.
+A published page maps the tool registry against a client's roadmap, and every number on it comes from this repository: the generator reads `data/tools.json`, `engine/controls.py`, `engine/class_library.py`, `skills/re` and `docs/BENCHMARK.md`, writes the page's `registry.ts` stamped with the commit, and writes `docs/capability-map.json` as the snapshot the page is checked against. It also refuses to finish when the page names a tool id that is not in the registry, which is how one was caught.
 
-The build-tools version is now pinned and recorded in `unsigned.json`. Left to float, a runner image update changes aapt2 and d8 under a commit that did not change, the entry digests move, and the signed build reads as stale when nothing about the source did. A toolchain change that reads as a source change is the kind of false signal that teaches people to override the check.
+`tests/test_capability_map.py` holds the snapshot to the rows it was generated from - id counts, the live and retired id lists, the functional groups, the skills, the classes and the fixture counts - so a page that states counts cannot drift the way `docs/TARGET-TYPES.md` did. The snapshot was regenerated against `main` when this landed, and it moved: 175 ids rather than 173, 94 live rather than 92, 39 fixtures rather than 38, because the APK instruction reader and the REA gate arrived on `main` after the page was first built. The lock is what makes that visible instead of letting the page keep yesterday's counts.
 
-### One fixed test key for the sample, and a pipeline that cannot re-sign anything
-`5ed6c96` - `cases/proof-pack-sample/signer.json`, `scripts/build_proof_pack_sample_apk.sh`, `scripts/build_proof_pack_sample.py`, `engine/proof_pack.py`, `.github/workflows/proof-pack-sample.yml`, `docs/PROOF-PACK.md`, `tests/test_proof_pack.py`.
 
-The sample's build was signed with a key made in the job that built it, which meant
-the signer and the hash changed every run: the next build could not be installed
-over the last one, and the fingerprint a reader would compare was a fact about the
-job rather than about the build. It is now one fixed test key. Its fingerprint is
-pinned in `cases/proof-pack-sample/signer.json`, the build refuses a keystore that
-does not match the pin, and a test checks the committed build against the pin, so a
-changed key fails loudly instead of quietly producing a different build. The
-keystore and its passwords are repository secrets; the build refuses to start when
-they are absent, and no key material is in the tree.
 
-The workflow no longer commits back to the branch. A commit from CI mixes the
-record with the work that produced it, races anyone else pushing, and needs a write
-token held by the job. The run uploads what it produced as `proof-pack-sample-run`,
-and a separate step says in the job's own output whether the committed build,
-record and pack are still what a run produces; a difference is a red job naming the
-keys that differ. `--check` names them.
+### A control's fixture belongs to the sandbox it was copied into
+`PENDING` - `engine/controls.py`, `tests/test_benchmark_denominators.py`.
 
-Nothing in the pipeline modifies or re-signs a build, and the pack now says so in
-its artefact section. The customer's original signer is evidence of who built the
-file; re-signing it would destroy the fact the pack exists to establish.
+`fixture_for()` cached the copied control fixture by tool id alone. A fixture copied into one work directory is outside the next one, and the runner refuses a path outside the sandbox - so a check that ran after another test had touched the controls failed with `Path arguments must stay inside the tool sandbox directory`, depending only on the order the suite happened to run in. The cache is now keyed by the tool and the sandbox, so each work directory gets its own copy, and a test holds it.
 
-### The verdict that names its scope, and the two trees kept apart
-`9d7526d` - `engine/verdict.py`, `engine/proof_pack.py`, `engine/settlement.py`, `engine/tally.py`, `engine/audit.py` call sites in `app.py`, `static/js/arsenal-client.js`, `config/bugcrowd_vrt_map.json`, `docs/VERDICTS.md`, `docs/MONEY.md`, `docs/NUMBERS.md`, `docs/PROOF-PACK.md`, `cases/proof-pack-sample/out/`, `tests/test_verdict.py`, `tests/test_settlement.py`, `tests/test_apk_run_path.py`, `tests/test_proof_pack.py`.
 
-The middle tool verdict was `clean-checked`, and the word was the defect the layer exists to stop, one level up: a reader takes "clean" as a property of the target, while the run only ever read one surface, in one class of check, at one time. It is now `no_finding_in_checked_scope`, and the block every run leaves carries the limits the name promises: `limits.surface` (the target it was authorised against, or the file it read), `limits.check_class` (`network traffic` or `file reads`) and `limits.at`. The sentence a surface prints states all three, `verdict.quote()` refuses to print the word without them, and a run record written from the whole block is refused with `UnscopedVerdict` if it names the verdict and not its scope. A run that examined something and cannot say where comes out `not-checked` with the reason `scope_not_recorded`, which is the honest answer. The reason code `checked_and_clean` went with the word, and so did every sentence that called an empty finding list a "clean result".
+### The detection rate counts the samples it could not answer
+`PENDING` - `scripts/benchmark.py`, `tests/test_benchmark_denominators.py`.
 
-The pack now keeps two trees apart by construction. A tool verdict says what happened in a run; a pack verdict says whether the evidence supports a claim. A run's `found` reaches a claim only through a link tagged `recomputed_from_supplied_apk` or `observed_in_local_run`, and a claim whose chain carries a run verdict on a link tagged anything else is refused as `cannot_determine`, with the refusal naming the missing link. `render()` refuses to print such a finding as supported, `validate()` refuses it with `run_verdict_without_a_link`, and `expected_verdict()` applies the same rule, so a hand-written verdict is caught rather than trusted. The other direction is closed too: a run that reported no finding in its scope cannot carry a claim about one.
+`write_report()` computed `positives, negatives = tp + fn, fp + tn`, which is a denominator made of the samples the tool happened to classify. Every `cannot_determine` and every crash fell out of it, so the detection rate the product quotes was computed over the subset that answered - at `1b29c30`, 5 of 35 samples, and the report still read 16 of 16 positives. That is the same shape as the false zero the proof pack exists to prevent, one level up: a number that looks better because the cases it could not settle were never counted.
 
-The pack also carries the coverage of the class library against the taxonomy a report is filed under: 12 library classes, 10 mapped (7 of those needing a variant chosen before a priority exists), and 2 refused - `android_insecure_build` and `android_dangerous_permission` - each with the refusal code `vrt_class_unmapped`, the taxonomy version 1.19.1 with its file hash and release date, and the date the mapping was read against it. Every mapped id is resolved against the vendored taxonomy, so an id that has drifted out of it counts as a refusal rather than as a mapping, and `validate()` refuses a pack whose coverage does not add up. The section sits inside the pack, between the verdicts and the artefact, so the limit of the mapping is legible without leaving the document. The sample's opening and the order of its three findings are unchanged.
+The denominators are now the fixtures that actually ran, by side. The report prints six rows with their own denominators - true positive and false negative over the positives run, true negative and false positive over the negatives run, `cannot_determine` and run failure over both - and the sample total on its own line so the arithmetic closes on the face of the report. Precision, recall and the false positive rate stay, labelled as being over classified samples with the excluded count beside them, and the rate over every positive run is stated separately. A guard in `write_report()` sums the six states and refuses to write the report at all when they do not equal the fixtures that ran, which is the check that would have caught this.
 
-### The proof pack: three verdicts about the evidence, and a tag on every item
-`8f966c5` - `engine/proof_pack.py`, `engine/redact.py`, `scripts/build_proof_pack_sample.py`, `scripts/proof_pack_sample_run.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_proof_pack.py`.
+At `1b29c30` the honest numbers are: 16 true positives of 18 positives run (88.9%), 0 false negatives, 14 true negatives of 17 negatives run, 0 false positives, 4 `cannot_determine`, 1 run failure, 35 samples.
 
-A customer sends an APK they are authorised to test, the policy that authorises it, and the evidence they collected. Arsenal produces one pack and never touches the customer's target. The pack is the product, and the way it fails is one level up from the way a scanner fails: a pack that treats a customer's log as a fact certifies it, and a reader reads the certification as verification.
 
-So every item carries one of seven tags - `recomputed_from_supplied_apk`, `observed_in_local_run`, `quoted_from_policy_snapshot`, `client_supplied_unverified`, `derived`, `missing`, `contradicted` - and a claim is only as strong as the weakest tag in its critical chain. `derived` is not a tag of its own: it resolves to the weakest tag among its inputs, so a value computed from the customer's log and the APK is worth what the log is worth. The mapping is fixed in the module: a contradiction anywhere is `unsupported` whatever else is present; a missing link or the customer's unverified evidence is `cannot_determine` and never `supported`; `supported` needs every critical link to be Arsenal's own reading, its own run, or a quote from the policy.
+### The door fits a phone, and the sample stops contradicting itself
+`PENDING` - `templates/index.html`, `templates/sample.html`, `engine/sample_pack.py`, `static/css/style.css`, `tests/test_sample.py`, `tests/test_door.py`.
 
-The verdict is computed, never declared: `claim()` refuses a claim that arrives with a verdict, and `render()` refuses to print `supported` while any critical link is `client_supplied_unverified` or `missing`. That refusal is in the renderer rather than in a reviewer's habit, so a pack assembled by hand cannot reach a reader as supported when its own links say otherwise. `validate()` recomputes each verdict from the tags and refuses one written stronger than its evidence, and it refuses pack text that calls the app secure, confirms a vulnerability or promises a bounty.
+The home page carried no viewport meta, so a phone laid it out at the browser's default 980 px and shrank the result: the door read as a desktop page squeezed into a handset, with most of the screen empty. It now declares `width=device-width, initial-scale=1`, as the sample and pilot pages already did.
 
-Every supplied file is hashed at intake and checked against that record on every build, so a file whose bytes changed after it arrived is tagged `contradicted` with both hashes named instead of being quoted as if it were the file that was sent. That is what makes the acceptance tests automatic: the three at the end of `tests/test_proof_pack.py` swap the screenshot, edit a timestamp in the customer's log, and delete the build hash from the run record, and the verdict falls on its own each time.
+Every table in the sample pack sat directly in its column, so a table whose content was wider than that column made the whole page scroll sideways - at 390 px the widest row reached 823 px inside a 326 px box. Each table is now inside a box that scrolls horizontally, so the page itself never does and no column is cut off without a scrollbar saying it is there. The verdict cards a phone shows wrap a long identifier instead of widening the card past the screen.
 
-The sample is one synthetic app with three claims about one exported activity, landing on the three verdicts: `supported` where the export state is Arsenal's own reading and the answer was observed in Arsenal's own run; `unsupported` where the same activity answered a caller with no account and the value it returned is a string literal compiled into the build, so reachability is real and the account takeover the customer claims is not; `cannot_determine` where a screenshot shows a token and nothing ties it to the build. The app is compiled with the Android SDK in `.github/workflows/proof-pack-sample.yml`, installed on an emulator beside a harness that declares no permissions, and asked one ordinary question; the record of that run is committed with the run URL, the commit and the hash of the build it ran against, and the pack refuses an observation whose hash is not the hash of the file it is about.
+The hand-written "Read this first" box said the sample build was "signed with a key generated in the job that built it". That was true before the sample was signed off the runner, and false afterwards: the pack below it says the build is signed by the case's one fixed test-only key, pinned, and that this is not the vendor's. The box now says what the pack says. A test holds the two sentences together, and another holds every pack table inside its scroll box.
 
-The redaction log names what was removed and why, per line, and records the decisions that kept a value as well: the token the claims are about stays, with the reason, because a pack that redacts the subject of the claim cannot be read. The pack also carries a measured time record per phase - intake, the local run, the pipeline, assembly, formatting - and records human review and communication as not measured with the reason rather than as zero, so a price can be set from cost without the pack setting one.
+### The home page stops selling tools, the request form gets a claim, and a request is stored once and announced once
+`PENDING` - `templates/index.html`, `templates/pilot.html`, `templates/sample.html`, `templates/admin.html`, `static/css/style.css`, `static/js/admin.js`, `engine/pilot.py`, `app.py`, `README.md`, `docs/PILOT.md`, `cases/proof-pack-sample/out/proof-pack.md`, `tests/test_door.py`, `tests/test_pilot.py`.
+
+The home page carried a scanning panel, a reload control and a link to the tool API. A visitor read it as a console to run tools against a target, which is not what is sold here and not what is promised. Those come off the page and off its scripts; in their place is one line: the tools and their governance are documented in the repository, and the pack runs no scan against a customer's target. The routes behind the panels stay where they are and now have a test that calls the scan route and the tool API with no key, no session and no referer and asserts 401 or 403 - hiding a door is not closing it.
+
+The request form gains a required sentence near the top: the claim, in the customer's own words. The price reads "499 EUR for one build, up to three claims. A fourth claim or a second build is a quote. Requesting a review costs nothing." The no-touch promise is cut to what is true: the build is read, the policy is quoted or its silence recorded, and nothing is run against anybody. The `cannot_determine` verdict is defined as a critical link that is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which; `contradicted` is the only route to `unsupported`.
+
+The console that lived on the home page also carried the only page-level findings panels, the session box, the history button and the validation bar. They leave with it. Their routes and the shared client stay, and the tests that pinned those panels now pin what is true: the client keeps the wiring, the tool page is where the console is called, and the door carries none of it. The tool page versions its static files, which the door's page used to do for it.
+
+A request is now one field in a hash keyed by its case id, with a separate time-ordered index, an atomic single-field delete and a tombstone holding the id and the deletion time and nothing else. The old single-document key is migrated on demand with before and after counts, and left readable. Every storage failure - no store, timeout, refused credential, quota, a document that is not JSON - answers 503 and says nothing was stored, with no internal reason in the page and no case id. The form carries an idempotency key made at render time, so a resend resolves to the request that already exists. The cap refuses a new request with a clear message rather than dropping the oldest. A delete button sits in `/admin` behind the admin secret, a CSRF header and a confirmation.
+
+A key can be re-issued from `/admin`: one action mints a new key for an existing caller, shows it once in the same copy-and-warn box approval uses, and stops the old one resolving on that caller's next request. The old digest joins a revoked set the access layer consults **before** the committed key file, so a caller whose key came from `config/api_keys.json` is covered too - replacing the hash alone would have left the file's copy of the old key working. The key stays on screen until it is dismissed, and leaving the page with one showing asks first, because a key shown once and lost to a reload is a caller nobody can use.
+
+`/admin` says what its statuses mean: a refused secret, a route that is not in this deployment, a deployment that is gone, too many attempts, a server failure - one sentence each, never a bare number. The caller button reads **Revoke** rather than Suspend, because a person who reads Suspend believes it is temporary while it refuses the key on its next request, and a revoked caller reads as revoked in the table. The old single-document pilot key is copied into the new shape on the first read of the admin list, so one deploy turns the door on with no separate migration step.
+
+The announcement is Telegram, and only Telegram: on a durable write the server posts to the Bot API, and the message carries the request id, the arrival time and the `/admin` link and nothing else. `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set in Vercel by the owner; there is no fallback transport and no default chat. With either absent, or with the send failing, the request is still stored and the announcement is marked `failed` with its reason, which `/admin` shows and offers to retry; the visitor's answer never depends on it. `GET /api/admin/pilot/telegram-chat-id` reads the bot's latest chat id with `getUpdates` and shows it to the owner alone, so `TELEGRAM_CHAT_ID` is read rather than guessed; it sends nothing and never calls `setWebhook`.
+
+### The narrow cards sit in the verdicts section, and the scroll notice sits with a table
+`0ba50e9` - `engine/sample_pack.py`, `templates/sample.html`, `static/css/style.css`, `tests/test_sample.py`.
+
+The cards were rendered at the top of the page, so a phone opened on three verdicts before the document had said what it was about - the same content as the wide page and a different document. They are now inserted into the rendered pack where the table is: immediately after the verdict block and under the pack's own "The verdicts" heading, in document order, so a phone reader meets them after the title and the method, as a laptop reader does. The heading is the pack's, not a second one, so the two renderings share it.
+
+The scroll notice was orphaned above the title, and its first placement was worse than that: it landed inside the verdict block, which a narrow screen hides, so it had no box and no reader. It now follows the first table that actually scrolls on a narrow screen, and a test holds that it is not inside a block that is hidden.
+
+`tests/test_sample.py` gains three checks: the cards come after the title and the verdicts heading and are the table's immediate next sibling; the notice follows a table and is not inside the hidden block; and the earlier pair-by-pair comparison between the table and the cards still holds.
+
+### A phone gets the three answers as cards, built from the table's own rows
+`b452901` - `engine/sample_pack.py`, `templates/sample.html`, `static/css/style.css`, `tests/test_sample.py`.
+
+The verdict table is the page's most important element and on a 390px screen its verdict column was cut off behind a sideways scroll, so the first impression on the device a prospect is most likely to open the link on was a table that looked broken. Below 700px the page now shows the three claims as cards - the claim, the verdict as the largest thing in the card, the weakest link under it - and the table is hidden; above it the table is the only rendering and the cards are hidden.
+
+The cards are built from the table's own rows at render time, not from a second copy of the claims, so the two renderings cannot disagree: if the pack changes a claim or a verdict, both change. `tests/test_sample.py` reads both out of one page and compares them pair by pair in order, and fails if a card block drops a column or a row or reorders them. The narrow layout also draws a real scrollbar on the pack's other tables and says in one line that they scroll, because a sideways-scrollable table with no affordance reads as a broken layout rather than a scrollable one.
+
+### A tag never breaks inside a word, and "nothing yet" is an answer of its own
+`ee57bb2` - `static/css/style.css`, `templates/pilot.html`, `tests/test_pilot.py`.
+
+The weakest-link column of the sample's verdict table is the product's central idea, and it was rendering as `observed_in_loc al_run`: inline code in the pack tables carried `word-break: break-word`, so a tag broke inside itself wherever the column was narrow. A tag is one word, so it is now `nowrap` and the table scrolls sideways instead of breaking it; at 1280 the column reads as one token, and at 390 the tag stays whole while the reader scrolls for the rest of the row. The narrow layout also tightens the pack's type and cell padding so the definition tables fit.
+
+On the pilot form, "nothing yet" sat in the same list as the evidence types, which read as one more option rather than as the exclusive answer it is. It now sits under its own label, below a rule, and a small script keeps the two answers exclusive: choosing it clears any kind, and choosing a kind clears it. `engine.pilot` already refused the combination, so the page and the record now agree.
+
+### The sample page renders the pack it is showing, and the door's details are fixed
+`d30918d` - `engine/sample_pack.py`, `templates/sample.html`, `templates/index.html`, `templates/pilot.html`, `app.py`, `static/css/style.css`, `requirements.txt`, `scripts/audit_imports.py`, `docs/DEPENDENCIES.md`, `docs/INVENTORY.md`, `cases/proof-pack-sample/out/proof-pack.md`, `tests/test_sample.py`.
+
+`/sample` was a committed HTML snapshot of the sample pack. That is the same class of defect as a tool that reports a clean target without checking: the page would keep the old words after the pack changed, and nothing would fail. The page now renders `cases/proof-pack-sample/out/proof-pack.md` on every request, with `markdown` as a declared dependency, and states which case it is showing and when that pack was produced so a reader can tell a stale file from a current one. The pack's verdict table is moved above its definitions, because a prospect wants the three answers first. A pack file that is missing, unreadable, or that does not state its case and its production time renders a visible "the sample is unavailable" state with the reason rather than an empty page or a 500, and `tests/test_sample.py` holds both refusals plus a test that a rewritten pack file appears on the next request.
+
+Three details on the door: the title now sits on the same left edge as the door block under it rather than centred over it; the evidence checkboxes carry the accent colour at a readable size; and the date field states the format it takes, since a browser shows its own locale and the price is in EUR.
+
+### The door sells the proof pack, and the pilot takes a request rather than a file
+`15b9271` - `README.md`, `templates/index.html`, `templates/sample.html`, `templates/pilot.html`, `templates/pilot_received.html`, `templates/admin.html`, `static/js/admin.js`, `static/css/style.css`, `app.py`, `engine/pilot.py`, `engine/receipt.py`, `engine/security.py`, `scripts/pack_receipt.py`, `docs/INVENTORY.md`, `docs/PILOT.md`, `docs/RECEIPT.md`, `docs/API.md`, `tests/test_pilot.py`, `tests/test_receipt.py`.
+
+The public face of this repository sold the wrong product. The README opened on a showroom for AI-generated security tools and on running them against targets, while the thing being sold is a proof pack for one Android build, sold to mobile-testing companies and freelancers, with the scanning tools as inventory rather than the offer. The door is now the pack, in the order a buyer meets it: the sample first (one synthetic build, three claims, three answers), then the claim the evidence does not support and why that answer is the product, then what a pack is made from and what the attestation does not establish, then the way in. The tool catalogue, its counts and its coverage moved to `docs/INVENTORY.md`, linked from the bottom, and the home page keeps the tools below a heading that calls them an internal capability rather than the offer. `/sample` renders the sample pack as a page, because it is the one thing a prospect reads before asking for anything.
+
+The way in takes no file. `/pilot` records a request: name, company or practice, a professional email, the app's package name, the kind of claim, which evidence the customer already has, what their right to test rests on, and the date they need an answer. It says on the page that an APK, a key, customer data or anybody's personal data must not be sent at this stage. A public form that accepted a build from an unauthenticated visitor would be the most dangerous surface in this product - an untrusted APK, logs that may carry live tokens, containers built to hurt a parser - and doing that safely is a project (allowlist, quarantine, private storage under generated names), not a page. The transfer is agreed person to person after the case is accepted and the right to hand the files over is confirmed in writing.
+
+The authorisation basis is recorded as `client_attested` with `checked: false`, and the request record says so: the customer's statement is not an established right, and a record that said otherwise would be the first untrue thing in the case.
+
+`engine/receipt.py` and `scripts/pack_receipt.py` are the receipt for that transfer, generated from the bytes rather than typed. A receipt is issued in `received` and says only what arrived: each file's name as the customer sent it, its size, its SHA-256, the time, and a manifest hash over the whole package. `accepted_for_review` is a decision a person makes afterwards, with their name and the time on it. The later judgement about specific items is not a receipt's word at all, and the rendered receipt never uses it. A hash the customer quoted that differs from the hash that arrived - or a file they named that never arrived - makes the case `cannot_determine` before any pack work starts, and acceptance is refused rather than burying the difference under a later state.
+
+Tests: the pilot page carries no file input and says not to send one; every field is refused by name; the record tags the authorisation `client_attested`; the form is rate limited per address and issues nothing. The receipt's manifest hash is order-independent and changes with the bytes; a quoted hash that differs is `cannot_determine` and blocks acceptance; acceptance without a person is refused; the word for the later judgement appears nowhere on a receipt; and the script writes a receipt from a directory of files and refuses to accept a case whose quoted hash is wrong.
+### The proof stage refuses four things, and a finding carries the policy it rests on
+`31a0141` - `engine/mobile_proof.py`, `engine/mobile_intent_survey.py`, `engine/verdict.py`, `config/mobile_stages.json`, `tests/test_mobile_proof.py`, `docs/MOBILE-PROOF.md`, `docs/PROOF.md`.
+
+The program this stage is built against excludes reports generated solely by automated scanners or tools without manual validation, clear reproduction steps and demonstrated impact. The word that decides the design is *solely*: a harness that executed is not a report, and a separate harness does not become manual validation by being separate. It becomes manual validation when the record shows a human chose the path, reviewed the hypothesis, ran the proof, reproduced it and explained the impact. That record is now a field of the finding rather than a paragraph in a document nobody reads at the moment of the run.
+
+Four refusals, each with its own code, its own sentence and the program's own words where the policy is the source: `environment_modified` when the proof needed root, a repackaged build, Frida-class instrumentation inside the app or any runtime modification of the target, and the sentence names which one; `requires_victim_install` when the impact exists only because the victim installed something; `access_without_boundary` when the component answers but crosses no trust boundary, because the mobile exclusions name exactly the classes reachability alone produces; and `human_decision_missing` when the chain is not recorded. Every closed bound is returned, not only the first, because a hunter who fixes one should not meet the next one later.
+
+Two rules keep the refusals honest. A step that is our reading rather than the program's sentence says so: the zero-permission harness is recorded as an interpretation marked `not_a_policy_quote`, so it can never be quoted back as the program's permission. And silence is not permission and not a refusal either: an emulator is recorded as an unmodified runtime environment for the app, never as something the page allowed, and a program with no stage record is `cannot_determine` rather than admitted.
+
+The verdict is the verdict layer's, not a second one. A finding whose bounds are open and which carries its pair and its impact is `found`; a refused or undeclared finding is `not-checked` with the refusal code, `proof_bounds_undeclared`, `proof_incomplete` or `policy_unrecorded` as its reason; a run that broke before it could look is `not-checked` as `check_broken`. None of them is billable and none reads as clean. Capital.com's record joins `config/mobile_stages.json` with the quotes the bounds rest on, and the survey carries the program's policy into its report and judges a probe's finding when it is given one. `tests/test_mobile_proof.py` drives each refusal with the run that has to be refused, and keeps a clean finding as the control, so a module that refused everything would fail.
+### A 403 is restricted access, and a program URL is never composed
+`b9f81f9` - `app.py`, `engine/intigriti_api.py`, `tests/test_intigriti_api.py`, `tests/test_intigriti_native.py`.
+
+On app.intigriti.com the first path segment of a program URL is the company handle, not the program's: `aswatson/theperfumeshop` opens while `theperfumeshop/theperfumeshop` answers "Forbidden - You actually don't have access to this page". A URL composed from the program handle is therefore wrong in a way the platform reports as an access error, and reading that error as "the program is not available" is a confident wrong answer about the account's access.
+
+`program_url` returns the link the API itself returned and never composes one from the program handle; a record with no link gets no URL and a sentence saying why. `company_handle` reads the company segment out of that link, so anything that needs it has it without guessing.
+
+A 403 from the API is now its own answer. `IntigritiForbidden` carries `reason: restricted` and the four reasons the platform gives for one - the token lacks the permission, the program's terms have not been re-accepted, the account is not identity-checked, or the rate limit was hit - and the route answers 403 `unauthorized` with `restricted: true` instead of 502 `upstream_unavailable`. A caller cannot read a 403 as a verdict about whether the program exists.
+
+Tests: a program whose company handle differs from its program handle keeps the API's URL and yields the company handle; a record with no link yields no URL and says why; a 403 carries the reasons and is never worded as absence; and the route answers 403 `unauthorized` with `restricted: true`, not an outage.
 
 ### A tier label carries its id and its severity bands, or says it has none
 `1ba2615` - `engine/intigriti_api.py`, `engine/intigriti_report.py`, `static/js/arsenal-client.js`, `tests/test_intigriti_native.py`.
@@ -942,6 +1500,88 @@ The tool declares no output class: no class in `engine/class_library.py` stands
 for an injection flow, and inventing one to get past the class filter is the
 thing that filter exists to stop. The filter refuses the run and the panel shows
 the decision as outstanding.
+
+### The generated record reaches the repository by a pull request, from a job that may write nothing else
+`PENDING` - `.github/workflows/proof-pack-sample.yml`, `scripts/proof_pack_generated_changes.py`, `tests/test_signed_sample.py`.
+
+The device run produces a record and a pack that have to reach the repository, and the run itself may not push them: a job that writes its own result is a job whose result nobody reviewed. The workflow now opens a pull request with the generated files and stops. The write is on that one job, not the workflow, and `scripts/proof_pack_generated_changes.py` is what limits it: the generated set is named exactly, a run that changed nothing proposes nothing, and a run that changed anything outside that set fails and names the file rather than committing it.
+
+The proposal commit is built on the proposal branch's own tip with only the generated paths taken from the run's worktree, so an open proposal is updated by a fast-forward and no force is needed. The step is guarded on the branch name it creates, so the run that a pull request triggers cannot open another, and the guard does not depend on a commit marker.
+
+### The check now reads the document, not only the data behind it
+`PENDING` - `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack.py`, `.github/workflows/proof-pack-sample.yml`.
+
+`--check` compared `out/proof-pack.json` with what the pipeline builds and said nothing about `out/proof-pack.md`, the file a customer actually reads. The markdown could drift from the pipeline while CI stayed green, which is a false assurance of the kind this product exists to argue against, sitting in the product's own repository.
+
+`--check` now renders the pack the way the writer does, including the phase that measures the render, and compares the result with the committed markdown after neutralising the two things a rebuild cannot reproduce: the clock and the measured seconds. A difference names the file and the first line that differs, so the reader is sent to the line rather than to the document. Two tests hold it: one writes a pack, edits one line of the markdown, and requires the check to fail and name the file; the other requires the untouched copy to pass, so the first is testing the edit and not the check.
+
+The sample workflow's path filter also named the app source but not the signed sample, its manifest or the pin, so committing a rebuilt sample started no run at all. The gate that exists to check the signed build would never have run on the commit that changes it.
+
+### A failing suite keeps its report, and a test stops assuming where the repository lives
+`cca0cd3` - `.github/workflows/ci.yml`, `tests/test_case_files.py`.
+
+A red suite that reports a count and not a test name is a red nobody can act on. On 2026-12-22 a single failure on Python 3.10 could not be named by anyone: the job log needs an authenticated session, and the annotation carries only totals. The suite already writes a junit report, so CI now uploads it as `junit-python-<version>` when the suite fails, on failure only and without touching any existing step.
+
+`tests/test_case_files.py` asserted that the default case file's path does not contain `/tmp/`, which fails for anyone whose checkout lives under the system temp directory. The property it was reaching for is containment in the repository, and that is what it now checks, with the scratch-directory check kept for the case it was meant for: a default that lands in scratch while the repository is somewhere else.
+
+### CI builds the sample unsigned, and the signed build has to prove it is the same content
+`e90080b` - `scripts/verify_signed_sample.py`, `scripts/sign_proof_pack_sample.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_signed_sample.py`.
+
+The device run used to build the app and sign it in the same job, which meant the runner held the key. It no longer does, in either direction: CI cannot sign, so it cannot be talked into signing something else, and a signed file arriving from outside is not trusted until it proves what it is.
+
+The shape is three steps. CI builds the app unsigned from the commit under test and writes `unsigned.json`: the source commit, the file's hash, the digest of every entry outside `META-INF/`, and the pinned build-tools version. The signing happens off the runner with the case's one test-only key and leaves `signed.json`: the same source commit, the unsigned hash it was made from, the signed file's hash and the certificate fingerprint. CI then refuses, before an emulator boots, a signed build that is missing, whose manifest names another commit (stale), whose certificate is not the pin, whose manifest hash is not the file's hash, or whose content differs from the build it just made. Each refusal has its own exit code and its own sentence, because each one tells an operator something different to do.
+
+The content comparison is per entry, not whole-file, and that is not a detail. A signature changes the bytes on purpose, and the zip writer stamps a time into each entry, so two builds of one source have different whole-file hashes: comparing those would fail every run. What is stable is the content of every entry outside `META-INF/`, so that is what is compared, and the signature scheme can change without the check breaking.
+
+The build-tools version is now pinned and recorded in `unsigned.json`. Left to float, a runner image update changes aapt2 and d8 under a commit that did not change, the entry digests move, and the signed build reads as stale when nothing about the source did. A toolchain change that reads as a source change is the kind of false signal that teaches people to override the check.
+
+### One fixed test key for the sample, and a pipeline that cannot re-sign anything
+`5ed6c96` - `cases/proof-pack-sample/signer.json`, `scripts/build_proof_pack_sample_apk.sh`, `scripts/build_proof_pack_sample.py`, `engine/proof_pack.py`, `.github/workflows/proof-pack-sample.yml`, `docs/PROOF-PACK.md`, `tests/test_proof_pack.py`.
+
+The sample's build was signed with a key made in the job that built it, which meant
+the signer and the hash changed every run: the next build could not be installed
+over the last one, and the fingerprint a reader would compare was a fact about the
+job rather than about the build. It is now one fixed test key. Its fingerprint is
+pinned in `cases/proof-pack-sample/signer.json`, the build refuses a keystore that
+does not match the pin, and a test checks the committed build against the pin, so a
+changed key fails loudly instead of quietly producing a different build. The
+keystore and its passwords are repository secrets; the build refuses to start when
+they are absent, and no key material is in the tree.
+
+The workflow no longer commits back to the branch. A commit from CI mixes the
+record with the work that produced it, races anyone else pushing, and needs a write
+token held by the job. The run uploads what it produced as `proof-pack-sample-run`,
+and a separate step says in the job's own output whether the committed build,
+record and pack are still what a run produces; a difference is a red job naming the
+keys that differ. `--check` names them.
+
+Nothing in the pipeline modifies or re-signs a build, and the pack now says so in
+its artefact section. The customer's original signer is evidence of who built the
+file; re-signing it would destroy the fact the pack exists to establish.
+
+### The verdict that names its scope, and the two trees kept apart
+`9d7526d` - `engine/verdict.py`, `engine/proof_pack.py`, `engine/settlement.py`, `engine/tally.py`, `engine/audit.py` call sites in `app.py`, `static/js/arsenal-client.js`, `config/bugcrowd_vrt_map.json`, `docs/VERDICTS.md`, `docs/MONEY.md`, `docs/NUMBERS.md`, `docs/PROOF-PACK.md`, `cases/proof-pack-sample/out/`, `tests/test_verdict.py`, `tests/test_settlement.py`, `tests/test_apk_run_path.py`, `tests/test_proof_pack.py`.
+
+The middle tool verdict was `clean-checked`, and the word was the defect the layer exists to stop, one level up: a reader takes "clean" as a property of the target, while the run only ever read one surface, in one class of check, at one time. It is now `no_finding_in_checked_scope`, and the block every run leaves carries the limits the name promises: `limits.surface` (the target it was authorised against, or the file it read), `limits.check_class` (`network traffic` or `file reads`) and `limits.at`. The sentence a surface prints states all three, `verdict.quote()` refuses to print the word without them, and a run record written from the whole block is refused with `UnscopedVerdict` if it names the verdict and not its scope. A run that examined something and cannot say where comes out `not-checked` with the reason `scope_not_recorded`, which is the honest answer. The reason code `checked_and_clean` went with the word, and so did every sentence that called an empty finding list a "clean result".
+
+The pack now keeps two trees apart by construction. A tool verdict says what happened in a run; a pack verdict says whether the evidence supports a claim. A run's `found` reaches a claim only through a link tagged `recomputed_from_supplied_apk` or `observed_in_local_run`, and a claim whose chain carries a run verdict on a link tagged anything else is refused as `cannot_determine`, with the refusal naming the missing link. `render()` refuses to print such a finding as supported, `validate()` refuses it with `run_verdict_without_a_link`, and `expected_verdict()` applies the same rule, so a hand-written verdict is caught rather than trusted. The other direction is closed too: a run that reported no finding in its scope cannot carry a claim about one.
+
+The pack also carries the coverage of the class library against the taxonomy a report is filed under: 12 library classes, 10 mapped (7 of those needing a variant chosen before a priority exists), and 2 refused - `android_insecure_build` and `android_dangerous_permission` - each with the refusal code `vrt_class_unmapped`, the taxonomy version 1.19.1 with its file hash and release date, and the date the mapping was read against it. Every mapped id is resolved against the vendored taxonomy, so an id that has drifted out of it counts as a refusal rather than as a mapping, and `validate()` refuses a pack whose coverage does not add up. The section sits inside the pack, between the verdicts and the artefact, so the limit of the mapping is legible without leaving the document. The sample's opening and the order of its three findings are unchanged.
+
+### The proof pack: three verdicts about the evidence, and a tag on every item
+`8f966c5` - `engine/proof_pack.py`, `engine/redact.py`, `scripts/build_proof_pack_sample.py`, `scripts/proof_pack_sample_run.sh`, `scripts/build_proof_pack_sample_apk.sh`, `.github/workflows/proof-pack-sample.yml`, `cases/proof-pack-sample/`, `docs/PROOF-PACK.md`, `tests/test_proof_pack.py`.
+
+A customer sends an APK they are authorised to test, the policy that authorises it, and the evidence they collected. Arsenal produces one pack and never touches the customer's target. The pack is the product, and the way it fails is one level up from the way a scanner fails: a pack that treats a customer's log as a fact certifies it, and a reader reads the certification as verification.
+
+So every item carries one of seven tags - `recomputed_from_supplied_apk`, `observed_in_local_run`, `quoted_from_policy_snapshot`, `client_supplied_unverified`, `derived`, `missing`, `contradicted` - and a claim is only as strong as the weakest tag in its critical chain. `derived` is not a tag of its own: it resolves to the weakest tag among its inputs, so a value computed from the customer's log and the APK is worth what the log is worth. The mapping is fixed in the module: a contradiction anywhere is `unsupported` whatever else is present; a missing link or the customer's unverified evidence is `cannot_determine` and never `supported`; `supported` needs every critical link to be Arsenal's own reading, its own run, or a quote from the policy.
+
+The verdict is computed, never declared: `claim()` refuses a claim that arrives with a verdict, and `render()` refuses to print `supported` while any critical link is `client_supplied_unverified` or `missing`. That refusal is in the renderer rather than in a reviewer's habit, so a pack assembled by hand cannot reach a reader as supported when its own links say otherwise. `validate()` recomputes each verdict from the tags and refuses one written stronger than its evidence, and it refuses pack text that calls the app secure, confirms a vulnerability or promises a bounty.
+
+Every supplied file is hashed at intake and checked against that record on every build, so a file whose bytes changed after it arrived is tagged `contradicted` with both hashes named instead of being quoted as if it were the file that was sent. That is what makes the acceptance tests automatic: the three at the end of `tests/test_proof_pack.py` swap the screenshot, edit a timestamp in the customer's log, and delete the build hash from the run record, and the verdict falls on its own each time.
+
+The sample is one synthetic app with three claims about one exported activity, landing on the three verdicts: `supported` where the export state is Arsenal's own reading and the answer was observed in Arsenal's own run; `unsupported` where the same activity answered a caller with no account and the value it returned is a string literal compiled into the build, so reachability is real and the account takeover the customer claims is not; `cannot_determine` where a screenshot shows a token and nothing ties it to the build. The app is compiled with the Android SDK in `.github/workflows/proof-pack-sample.yml`, installed on an emulator beside a harness that declares no permissions, and asked one ordinary question; the record of that run is committed with the run URL, the commit and the hash of the build it ran against, and the pack refuses an observation whose hash is not the hash of the file it is about.
+
+The redaction log names what was removed and why, per line, and records the decisions that kept a value as well: the token the claims are about stays, with the reason, because a pack that redacts the subject of the claim cannot be read. The pack also carries a measured time record per phase - intake, the local run, the pipeline, assembly, formatting - and records human review and communication as not measured with the reason rather than as zero, so a price can be set from cost without the pack setting one.
 
 ## 2026-12-21
 

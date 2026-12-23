@@ -774,6 +774,49 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
+      "code_sha256": "95bad052ae24d86f401bfe779020f9baaafcd752de81068ff4afadcbbd97485f",
+      "confidence_score": 82,
+      "created_at": "2026-12-22T14:00:00.000000",
+      "deprecated": false,
+      "description": "Reads an APK's code, not just its strings: the method tables, every method's instruction stream decoded far enough to resolve the literals it loads, the methods it calls, the fields it touches and the types it builds, a sha256 per method over its own instruction bytes, and the credential pass over the literals the code actually loads with each hit attributed to the method that loads it. Also the API families a hunt starts from: process execution, reflection, dynamic code loading, crypto, WebView bridges, SMS. Limits, declared: zero network requests and one local file; a DEX whose header, tables, class data or instruction stream cannot be walked refuses the package with dex_malformed rather than reporting the methods that happened to parse; the decoder resolves references and does not decompile, so there is no expression, no control flow and no type inference; a method with no code is counted and not invented; debug information, annotations and tries are not read; credential values are redacted in the payload and kept only in the local full document.",
+      "file_path": "data/scripts/dex_code.py",
+      "function_group": "apk_analysis",
+      "id": "dex_code",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 8,
+        "Ease of Use": 7,
+        "Speed": 8,
+        "Stealth": 10
+      },
+      "name": "Dex Code",
+      "replaced_by": null,
+      "review_path": "data/reviews/dex_code.md",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "android",
+        "dex",
+        "dalvik",
+        "zero-network"
+      ],
+      "usage": "python dex_code.py --apk sample.apk [--json]",
+      "verification": {
+        "checked": "2026-12-22",
+        "evidence": "ran against the constructed code-carrying APK in tests/re_fixtures.py - planted, clean, one unit shorter, an undefined opcode and an instruction too wide for its method - through tests/test_dex_code.py",
+        "method": "the constructed sample named in the review, not scripts/verify_tools.py: every instruction and every literal was written by the builder to be checked",
+        "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Malware",
       "code_sha256": "28701fb75709832a53de176922546e8c645c0d63501d30d59792a25dd2af92cb",
       "confidence_score": 80,
       "created_at": "2026-12-21T16:40:00.000000",
@@ -851,6 +894,49 @@
         "evidence": "ran against the constructed sample in tests/re_fixtures.py, positive and negative, through tests/test_macho_surface.py",
         "method": "the constructed sample named in the review, not scripts/verify_tools.py: these tools read a file whose contents were written to be checked",
         "status": "works"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Malware",
+      "code_sha256": "55476b1fd8492599877b2e50059fd2c011e07f1f4bead28c2a9f3ceab749ee58",
+      "confidence_score": 80,
+      "created_at": "2026-12-22T14:40:00.000000",
+      "deprecated": false,
+      "description": "One gated path from this repository to REA: the pinned version 7.2.0, Ghidra only, an allow-list of two capabilities (disassemble, reassemble), stdio only, nothing installed or provisioned at run time, and every call carrying the program and the target it belongs to. The server's own tool list is read at the handshake and a capability it does not advertise is refused by name. The answer comes back attributed - package, version, protocol, provider, capability, program, binary sha256 - and recorded as a claim, not a finding: the wrapper parses the protocol envelope and does not validate the analysis. Limits, declared: zero network requests; one local binary inside the run's sandbox; the pinned distribution only; refuses with rea_absent rather than installing anything; the comparison against elf_surface that would make the answer evidence is not made here.",
+      "file_path": "data/scripts/rea_adapter.py",
+      "function_group": "binary_analysis",
+      "id": "rea_adapter",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 6,
+        "Coverage": 6,
+        "Ease of Use": 6,
+        "Speed": 6,
+        "Stealth": 10
+      },
+      "name": "Rea Adapter",
+      "replaced_by": null,
+      "review_path": "data/reviews/rea_adapter.md",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "rea",
+        "mcp",
+        "ghidra",
+        "zero-network"
+      ],
+      "usage": "python rea_adapter.py --binary sample.so --program PROGRAM [--json]",
+      "verification": {
+        "checked": "2026-12-22",
+        "evidence": "the gate and the transport are proved against a stand-in MCP server laid out as an installed distribution, in tests/test_rea_adapter.py; rea-agents is not installed here and the wrapper refuses with rea_absent rather than installing it",
+        "method": "a constructed distribution on PYTHONPATH, the same console-script entry point, the same JSON-RPC frames: the protocol, every admission condition and the clock, one test each",
+        "status": "needs_credential"
       },
       "version": "1.0.0"
     },

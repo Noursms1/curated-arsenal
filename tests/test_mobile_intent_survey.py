@@ -365,3 +365,224 @@ def test_the_harness_echoing_its_own_intent_is_not_a_flow():
     hits = survey.find_marker(marker, {"outcome": "started"}, echo + "\n" + carried + "\n", "", [])
     assert len(hits) == 1, "only the line that is not the harness's own echo counts"
     assert "GrabCore" in hits[0]["evidence"]
+
+
+# --- the declared surface ---------------------------------------------------
+#
+# The run used to send one intent a person typed. These tests hold the reader
+# that replaces the typing: what the manifest declares, read from the delivered
+# build, is the list of intents the probe sends, and a link the device will not
+# let an unprivileged app send is a recorded result rather than a missing row.
+
+SAMPLE_APK = os.path.join(ROOT, "cases", "proof-pack-sample", "sample.apk")
+SAMPLE_COMPONENT = "com.northwind.tickets.share.ShareReceiverActivity"
+
+
+def test_the_declared_link_is_read_from_the_build_rather_than_typed():
+    declared = survey.declared_intents(SAMPLE_APK, "com.northwind.tickets", SAMPLE_COMPONENT)
+    assert declared["total"] == 1
+    link = declared["links"][0]
+    assert link["action"] == "android.intent.action.SEND"
+    assert link["data"] == "northwind://share"
+    assert link["component"] == SAMPLE_COMPONENT
+    assert declared["apk"]["sha256"], "the record names the build the declaration was read from"
+
+
+def test_a_component_that_declares_no_filter_declares_nothing():
+    """The sample's service is exported=false and carries no filter: no links, not one blank."""
+    declared = survey.declared_intents(
+        SAMPLE_APK, None, "com.northwind.tickets.internal.SyncService")
+    assert declared["total"] == 0
+    assert declared["links"] == []
+
+
+def test_the_cap_is_named_and_what_it_dropped_is_kept():
+    declared = survey.declared_intents(SAMPLE_APK, None, "ShareReceiverActivity", max_links=0)
+    assert declared["links"] == []
+    assert declared["total"] == 1
+    assert declared["beyond_cap"][0]["data"] == "northwind://share", \
+        "a link past the cap is listed, not dropped"
+
+
+def test_a_link_the_run_did_not_send_is_a_result_and_never_a_pass():
+    link = {"component": SAMPLE_COMPONENT, "kind": "activity", "filter": 0,
+            "action": "android.intent.action.SEND", "data": "northwind://share",
+            "categories": []}
+    record = survey.not_attempted(link, "the component is not exported")
+    assert record["outcome"] == survey.NOT_ATTEMPTED
+    assert record["detail"] == "the component is not exported"
+    assert record["marker_hits"] == []
+    assert survey.NOT_ATTEMPTED not in survey.REACHABLE, \
+        "an unsent link must not be countable as reachable"
+
+
+def test_the_filesystem_record_says_what_changed_and_what_could_not_be_read():
+    change = survey.filesystem_change(2, 5, ["/sdcard/Android/data/p/files/a"], "p", "/data/local/tmp/r")
+    assert change["delta"] == 3
+    assert change["touched"] == ["/sdcard/Android/data/p/files/a"]
+    assert change["private_dir"] is None or "run-as" in change["private_dir"]
+    unreadable = survey.filesystem_change(None, None, [], "p", None)
+    assert unreadable["delta"] is None, "an unreadable directory is not a zero"
+
+
+def test_the_target_log_keeps_the_targets_own_lines():
+    log = ("12-22 13:16:12.501  1333  1333 I System: something\n"
+           "12-22 13:16:12.502  9001  9001 I App: what the app did\n")
+    assert survey.target_lines(log, ["9001"]) == [log.splitlines()[1]]
+    assert survey.target_lines(log, []) == [], "no process, no attribution"
+
+
+def test_outbound_attempts_are_not_attributed_when_the_target_was_not_running():
+    log = "12-22 13:16:12.600  1333  1333 E Foo: Unable to resolve host grab.com"
+    assert survey.target_attempts(log, []) == [], \
+        "the device's own noise is not the app's attempt"
+    assert survey.target_attempts(log, ["1333"]), "but it is an attempt once the pid is the target's"
+
+
+# --- the screen a declared link reached -------------------------------------
+#
+# A declared link can answer with a value and put a screen in front of the user.
+# The two are only worth something together, so the screen is captured inside the
+# same record that carries the answer, and a capture that did not happen is an
+# entry saying so rather than a record with nothing in it.
+
+
+class FakeDevice(object):
+    """Just enough device for the capture path: no adb, no emulator, no waiting."""
+
+    def __init__(self, writes=True, raises=False):
+        self.writes = writes
+        self.raises = raises
+        self.observed = 0
+
+    def clear_logs(self):
+        pass
+
+    def observe(self, package):
+        self.observed += 1
+        return {"alive": True, "crash_lines": [], "foreground": "com.example.target/.Main"}
+
+    def logcat(self):
+        return "12-22 13:16:12.502  9001  9001 I App: started\n"
+
+    def pidof(self, package):
+        return "9001"
+
+    def shell(self, command, timeout=None):
+        return 0, ""
+
+    def shell_text(self, command, timeout=None):
+        return ""
+
+    def screenshot(self, path):
+        if self.raises:
+            raise OSError("adb went away")
+        if not self.writes:
+            return False
+        with open(path, "wb") as handle:
+            handle.write(b"\x89PNG\r\n\x1a\nfake")
+        return True
+
+
+def test_a_capture_that_wrote_bytes_points_at_the_artifact_and_records_its_size(tmp_path):
+    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-00", "01-after-send",
+                                 artifact="proof-pack-sample-run")
+    assert shot["captured"] is True
+    assert shot["artifact"] == "proof-pack-sample-run"
+    assert shot["artifact_path"] == os.path.join("evidence", "screens",
+                                                 "declared-00-01-after-send.png")
+    assert shot["bytes"] > 0
+    assert "path" not in shot, "a runner path reads as something a reader could open"
+    assert os.path.isfile(os.path.join(str(tmp_path), shot["artifact_path"]))
+
+
+def test_a_capture_that_wrote_nothing_is_recorded_as_not_captured(tmp_path):
+    shot = survey.capture_screen(FakeDevice(writes=False), str(tmp_path), "declared-00", "02-after-2s")
+    assert shot["captured"] is False
+    assert "path" not in shot, "a path only goes in when the file was written"
+    assert shot["reason"] == "screencap wrote no bytes"
+
+
+def test_a_capture_that_raised_is_recorded_as_not_captured(tmp_path):
+    shot = survey.capture_screen(FakeDevice(raises=True), str(tmp_path), "declared-01", "01-after-send")
+    assert shot["captured"] is False
+    assert "OSError" in shot["reason"]
+
+
+def _probe(tmp_path, screenshots, monkeypatch):
+    import types
+    monkeypatch.setattr(survey, "send_intent", lambda device, harness, intent, target: {
+        "op": "send", "outcome": "started_with_result",
+        "data_back": {"code": -1, "extras": {"token": "NW-DEMO-TOKEN-0001", "account": "none"}}})
+    monkeypatch.setattr(survey.time, "sleep", lambda seconds: None)
+    args = types.SimpleNamespace(target="com.example.target", harness_package="com.pct.intentharness")
+    component = {"name": "com.example.target.Share", "kind": "activity", "exported": True}
+    intent = {"kind": "activity", "component": component["name"],
+              "action": "android.intent.action.SEND", "data": "example://share",
+              "extras": {}, "marker": None}
+    network = {"mode": "offline", "verified": True, "evidence": [], "probes": []}
+    return survey.probe_once(FakeDevice(), args, component, intent, None, network,
+                             out_dir=str(tmp_path), label="declared-00",
+                             screenshots=screenshots,
+                             screen_artifact="proof-pack-sample-run")
+
+
+def test_the_screen_lives_in_the_same_record_as_the_answer(tmp_path, monkeypatch):
+    record = _probe(tmp_path, True, monkeypatch)
+    token = record["response"]["data_back"]["extras"]["token"]
+    assert token == "NW-DEMO-TOKEN-0001"
+    assert [shot["at"] for shot in record["screenshots"]] == ["01-after-send", "02-after-2s"]
+    assert all(shot["captured"] for shot in record["screenshots"]), \
+        "the screen and the value it produced are one record, and both captures are in it"
+    assert all(shot["artifact"] == "proof-pack-sample-run" for shot in record["screenshots"])
+
+
+def test_the_callers_own_probe_keeps_its_shape(tmp_path, monkeypatch):
+    record = _probe(tmp_path, False, monkeypatch)
+    assert "screenshots" not in record, \
+        "the hand-named intent's record is the one the pack reads and it does not change"
+
+
+def test_a_capture_past_the_run_budget_is_recorded_as_not_taken(tmp_path):
+    """A screen the run will not keep must not be named in the record."""
+    budget = [survey.SCREEN_BUDGET_BYTES]
+    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-09", "01-after-send",
+                                 budget=budget)
+    assert shot["captured"] is False
+    assert "path" not in shot
+    assert "budget" in shot["reason"]
+    assert budget[0] == survey.SCREEN_BUDGET_BYTES, "a refused capture charges nothing"
+    assert not os.path.isdir(os.path.join(str(tmp_path), "evidence", "screens", "x"))
+
+
+def test_a_capture_charges_its_own_bytes_against_the_budget(tmp_path):
+    budget = [0]
+    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-00", "01-after-send",
+                                 budget=budget)
+    assert shot["captured"] is True
+    assert budget[0] == shot["bytes"] > 0
+
+
+def test_the_record_says_where_the_pictures_are_and_what_happens_when_they_are_gone():
+    """A pointer a reader cannot follow is a missing file; the record says where it goes."""
+    block = survey.screens_block("proof-pack-sample-run")
+    assert block["artifact"] == "proof-pack-sample-run"
+    assert block["in_repository"] is False
+    assert "source.run" in block["where"]
+    assert "deletes" in block["expiry"] and "nothing" in block["expiry"]
+    assert "no verdict" in block["stands_without_it"]
+
+
+def test_a_capture_carries_the_hash_of_the_file_it_wrote(tmp_path):
+    """A size cannot prove a copy is the same image; a hash can."""
+    import hashlib
+    shot = survey.capture_screen(FakeDevice(), str(tmp_path), "declared-00", "01-after-send",
+                                 artifact="proof-pack-sample-run")
+    body = open(os.path.join(str(tmp_path), shot["artifact_path"]), "rb").read()
+    assert shot["sha256"] == hashlib.sha256(body).hexdigest()
+
+
+def test_the_screens_block_records_the_expiry_or_says_it_was_not_read():
+    assert survey.screens_block("a", "2027-03-23")["expires_on"] == "2027-03-23"
+    unknown = survey.screens_block("a")["expires_on"]
+    assert "unknown" in unknown and "not read" in unknown

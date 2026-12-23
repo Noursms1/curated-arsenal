@@ -115,9 +115,16 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
     """The catalogue declares no output classes, so the file must not pretend.
 
     Case 3 is load-bearing precisely because of this: every tool starts there
-    until someone writes a declaration and answers for it. Seven rows have been
-    answered for, and this asserts the set exactly, so an eighth cannot arrive
+    until someone writes a declaration and answers for it. Eight rows have been
+    answered for, and this asserts the set exactly, so a ninth cannot arrive
     without someone saying here what answered for it.
+
+    What answered for `dex_code` (2026-12-22): it walks one APK's instruction
+    stream on disk and sends nothing, so its row is `local_file_read` and its one
+    class is `hardcoded_secret`, a credential compiled into the app. Its `why`
+    says what it does not claim: a process started, a class loaded at run time or
+    a reflection call is a family a review starts from, not a finding, until a
+    proof shows it is reachable with data an attacker controls.
 
     What answered for `surface_map`: it sends read-only requests to an in-scope host
     and records what came back with nobody signed in, so its row can only be the
@@ -140,6 +147,7 @@ def test_the_declarations_file_declares_only_the_tool_whose_row_was_answered_for
         "apk_version_diff",
         "bugcrowd_scope_manifest",
         "bugcrowd_submission",
+        "dex_code",
         "http_security_header_scanner",
         "intigriti_scope_manifest",
         "intigriti_submission",

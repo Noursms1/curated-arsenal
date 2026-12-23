@@ -383,6 +383,59 @@ def _authenticate(key_store: Optional[KeyStore], access: Optional[AccessControl]
     return "key:" + label
 
 
+def _request_target() -> Optional[str]:
+    """The target this request named, for the usage record.
+
+    Read from the body the request already carries. A route that keeps its
+    target elsewhere records none rather than a guess, because a usage line
+    naming the wrong target is worse than one naming none.
+    """
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return None
+    direct = body.get("target")
+    if isinstance(direct, str) and direct.strip():
+        return direct.strip()
+    targets = body.get("targets")
+    if isinstance(targets, list) and targets:
+        first = targets[0]
+        if isinstance(first, str) and first.strip():
+            return first.strip()
+    argv = body.get("args")
+    if isinstance(argv, list):
+        for item in argv:
+            if isinstance(item, str) and item.strip() and not item.startswith("-"):
+                return item.strip()
+    return None
+
+
+def _record_refusal(call: "ApiCall", denied: "ApiDenied") -> None:
+    """One usage entry for an authenticated call that was refused.
+
+    A refused call is the one an owner most needs to be able to answer for: it
+    is a key that tried something. Written once per request, and never when the
+    call already left a run entry, so one call is one line.
+    """
+    label = str(getattr(call, "key_label", "") or "").strip()
+    if not label or (call.fields or {}).get("usage_recorded"):
+        return
+    try:
+        from engine import usage
+
+        usage.Usage().record(
+            kind="refused", label=label, caller_id=call.caller_id,
+            route=request.endpoint,
+            tool=getattr(call, "tool_id", None)
+            or (request.view_args or {}).get("tool_id"),
+            target=_request_target(),
+            outcome=(denied.detail or {}).get("reason") or denied.code,
+            http_status=denied.http_status, scan_id=call.scan_id,
+        )
+        call.fields["usage_recorded"] = True
+    except Exception:  # noqa: BLE001 - recording never fails a request
+        pass
+
+
 def tool_route(
     store_factory: Callable[[], EngagementStore],
     key_store_factory: Callable[[], KeyStore],
@@ -425,6 +478,7 @@ def tool_route(
             try:
                 return view(*args, **kwargs)
             except ApiDenied as denied:
+                _record_refusal(call, denied)
                 return call.deny(denied)
 
         return wrapper
@@ -467,13 +521,13 @@ def current_call() -> ApiCall:
     return g.api_call
 
 
-def form_route():
-    """Decorator for the public access-request form.
+def form_route(bucket: str = "access-request"):
+    """Decorator for a public form that writes a record and nothing else.
 
-    No key is involved: the form is for people who do not have one yet. Two
-    limits apply, both per address: the shared per-minute one, and a slower
-    window on this route because it writes a record. The route never runs a
-    tool, so a request cannot become a scan.
+    No key is involved: these forms are for people who do not have one yet. Two limits
+    apply, both per address: the shared per-minute one, and a slower window on this route
+    because it writes a record. `bucket` keeps two forms from spending each other's window.
+    The route never runs a tool, so a request cannot become a scan.
     """
 
     def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
@@ -485,7 +539,7 @@ def form_route():
                 (FORM_LIMITER, FORM_LIMIT_PER_WINDOW),
             ):
                 allowed, _remaining, retry_after = limiter.hit(
-                    "%s|access-request" % call.caller_id, limit
+                    "%s|%s" % (call.caller_id, bucket), limit
                 )
                 if not allowed:
                     return call.deny(

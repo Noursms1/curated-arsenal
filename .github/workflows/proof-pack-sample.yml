@@ -187,6 +187,13 @@ jobs:
         # Copied out of the runner's temp directory before anything else looks at
         # it: the observation is the evidence the verdicts rest on, and evidence
         # that only exists on a runner nobody can read is not evidence.
+        #
+        # The screens are not copied with it. They stay in the run's uploaded
+        # artifact and the record points at them: the artifact name and each
+        # capture's path inside it, with the run URL the record already carries.
+        # A picture in the tree costs about a megabyte per run for a sample that
+        # does not change, and the pointer says where it is and what happens when
+        # GitHub deletes it.
         if: always()
         run: |
           set -euo pipefail
@@ -222,36 +229,46 @@ jobs:
             cases/proof-pack-sample/local-run
           if-no-files-found: warn
 
-      - name: Say whether the committed record is what this run produced
-        # No push. The record is uploaded above; this step's job is to say, in the
-        # job's own output, whether the committed build, record and pack are still
-        # what a run produces. A difference is red with the keys that differ
-        # named, because a record that quietly stops matching its build is the
-        # defect this product exists to prevent, one level up again.
+      - name: Say whether the committed pack is what the generator makes of the committed record
+        # The question this asks is the one worth asking: does the committed pack
+        # still match what the generator produces from the committed record? Drift in
+        # the generator, or a record edited without regenerating, fails it.
+        #
+        # It rebuilds from the record in HEAD, not from this run's record, because the
+        # record carries the run's own produced_at, probe seconds and run URL: a pack
+        # built from a new record differs from the committed one every time, so a
+        # comparison against this run's output could never pass, and a comparison that
+        # normalises those values would be a list of fields the check promises never
+        # to notice. Whether the committed record is the newest one is a different
+        # question, and the proposal branch is where it is answered.
         if: always()
         run: |
           set -euo pipefail
-          if [ ! -f cases/proof-pack-sample/local-run/observation.json ]; then
+          record=cases/proof-pack-sample/local-run/observation.json
+          if [ ! -f "$record" ]; then
             echo "::error title=no observation::this run wrote no observation, so there is no record to compare"
             exit 1
           fi
-          # Compared against the committed copies, not against the ones this job
-          # just wrote: a check that reads the files the same job regenerated
-          # compares them with themselves and always passes. That is a false
-          # assurance, and it is the exact shape this product exists to catch.
           mkdir -p "$RUNNER_TEMP/committed-out"
           git show HEAD:cases/proof-pack-sample/out/proof-pack.json \
             > "$RUNNER_TEMP/committed-out/proof-pack.json"
           git show HEAD:cases/proof-pack-sample/out/proof-pack.md \
             > "$RUNNER_TEMP/committed-out/proof-pack.md"
-          if python3 scripts/build_proof_pack_sample.py --check \
-               --against "$RUNNER_TEMP/committed-out"; then
-            echo "the committed build, record and pack are what this run produced" \
+          # The run's own record is put aside for the proposal step, and the committed
+          # one is put in its place for the rebuild.
+          cp "$record" "$RUNNER_TEMP/run-observation.json"
+          git show HEAD:"$record" > "$RUNNER_TEMP/committed-observation.json"
+          cp "$RUNNER_TEMP/committed-observation.json" "$record"
+          status=0
+          python3 scripts/build_proof_pack_sample.py --check \
+            --against "$RUNNER_TEMP/committed-out" || status=$?
+          cp "$RUNNER_TEMP/run-observation.json" "$record"
+          if [ "$status" -eq 0 ]; then
+            echo "the committed pack is what the generator makes of the committed record" \
               | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "::error title=the committed pack is not what this run produced::the generated files are in the run artefact proof-pack-sample-run; commit them from a reviewed change, not from this job"
-          git --no-pager diff --stat cases/proof-pack-sample || true
+          echo "::error title=the committed pack does not match the generator's output for the committed record::the first differing key or line is in the step output above; regenerate the pack from the committed record in a reviewed change"
           exit 1
 
       - name: Propose the generated files in a pull request
@@ -277,12 +294,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # A step that fails without saying where is a step nobody can fix: the job
+          # log needs an authenticated session, so the failure has to arrive as an
+          # annotation carrying the line and the command's own message.
+          trap 'code=$?; echo "::error title=proposal step failed at line $LINENO (exit $code)::$BASH_COMMAND"' ERR
           set +e
-          python3 scripts/proof_pack_generated_changes.py | tee -a "$GITHUB_STEP_SUMMARY"
+          manifest="$RUNNER_TEMP/generated.json"
+          python3 scripts/proof_pack_generated_changes.py --manifest "$manifest" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" -eq 10 ]; then
             exit 0
+          fi
+          if [ "$rc" -eq 12 ]; then
+            echo "::error title=the generated set is incomplete::this run did not produce the record and the pack, so there is nothing to propose and a proposal built from it would be a wiped tree; the missing paths are above"
+            exit 1
           fi
           if [ "$rc" -ne 0 ]; then
             echo "::error title=generated file outside the allowed paths::this run changed files the job is not allowed to propose; the list is above"
@@ -298,22 +325,66 @@ jobs:
           else
             parent=$(git rev-parse HEAD)
           fi
+          # The record and the screens are one proposal, and only when the run
+          # observed something different. Without this a run that reproduces the
+          # same observations still changes the record's produced_at and run URL,
+          # so every run would commit a record and a megabyte of screens for a
+          # sample that did not change. The comparison is on the record's meaning
+          # (engine/proof_pack.py's `same_observations`), not its bytes, and an
+          # unreadable record counts as different so it is reviewed rather than
+          # skipped in silence. When they are the same, the committed record and
+          # the committed screens are put back and nothing is staged.
+          committed_record="$RUNNER_TEMP/committed-observation.json"
+          run_record=cases/proof-pack-sample/local-run/observation.json
+          if [ -f "$committed_record" ] && \
+             python3 scripts/proof_pack_record_same.py \
+               --committed "$committed_record" --fresh "$run_record"; then
+            echo "nothing to propose: the run observed what the committed record says" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            cp "$committed_record" "$run_record"
+            rm -rf cases/proof-pack-sample/local-run/evidence/screens
+            git checkout -- cases/proof-pack-sample/local-run/evidence/screens 2>/dev/null || true
+          fi
           # The commit is the proposal branch's tree with the generated paths taken
           # from this run's worktree. Building it on that tip is what makes the push
           # a fast-forward, so an open proposal is updated rather than force-pushed.
-          export GIT_INDEX_FILE="$RUNNER_TEMP/proposal.index"
-          git read-tree "$parent"
-          git add -- cases/proof-pack-sample/sample.apk cases/proof-pack-sample/signed.json \
-                     cases/proof-pack-sample/local-run/observation.json cases/proof-pack-sample/out
-          tree=$(git write-tree)
-          if [ "$tree" = "$(git rev-parse "$parent^{tree}")" ]; then
-            echo "nothing to propose: the proposal branch already carries these files" \
-              | tee -a "$GITHUB_STEP_SUMMARY"
+          # The tree is the base tree, pinned by SHA, with only this run's generated
+          # files over it - not the parent's tree plus additions. That is what makes
+          # the three consequences of the rule true rather than hoped for: a file
+          # that used to be generated and is not generated now is absent from the
+          # overlay and the diff against the parent names its deletion; a file that
+          # exists in the base and stops being overlaid reverts to its base content
+          # instead of disappearing; and a manual edit made on the proposal branch
+          # does not survive the next run, because the branch's own tree is not its
+          # parent here. scripts/proof_pack_proposal_tree.py holds the rule and its
+          # tests; this step only hands it the three inputs.
+          base_tree=$(git rev-parse HEAD^{tree})
+          # The message says what this branch is, because the next run replaces its
+          # tree: an edit made here by hand is not carried forward, and a reader who
+          # does not know that will think the edit was lost by accident.
+          message=$(printf '%s\n\n%s\n%s\n%s\n' \
+            "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID" \
+            "This branch belongs to the device run. Its tree is the base tree at" \
+            "$base_tree with only that run's generated files over it, so a hand edit made" \
+            "on this branch does not survive the next run.")
+          set +e
+          commit=$(python3 scripts/proof_pack_proposal_tree.py \
+                     --base-tree "$base_tree" --parent "$parent" \
+                     --manifest "$manifest" --message "$message" \
+                     | tee -a "$GITHUB_STEP_SUMMARY")
+          tree_rc=$?
+          set -e
+          if [ "$tree_rc" -eq 10 ]; then
             exit 0
           fi
-          commit=$(git commit-tree "$tree" -p "$parent" \
-            -m "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID")
-          git push origin "$commit:refs/heads/$branch"
+          if [ "$tree_rc" -ne 0 ] || [ -z "$commit" ]; then
+            echo "::error title=the proposal tree could not be built::see the step output above"
+            exit 1
+          fi
+          if ! push_error=$(git push origin "$commit:refs/heads/$branch" 2>&1); then
+            echo "::error title=the proposal push was refused::$push_error"
+            exit 1
+          fi
           source=$(python3 -c "import json;print(json.load(open('cases/proof-pack-sample/signed.json'))['source_commit'])")
           signed=$(python3 -c "import json;print(json.load(open('cases/proof-pack-sample/signed.json'))['signed']['sha256'])")
           cert=$(python3 -c "import json;print(json.load(open('cases/proof-pack-sample/signed.json'))['certificate_sha256'])")
@@ -328,10 +399,30 @@ jobs:
             echo
             echo "Nothing here was merged by the workflow; it proposes and stops."
           } > "$body"
-          if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
-            echo "updated the open proposal on $branch" | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            gh pr create --base "$base" --head "$branch" \
-              --title "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID" \
-              --body-file "$body" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The pull request is a convenience; the branch is the mechanism. A
+          # repository can refuse to let a workflow open pull requests, and that is
+          # a reasonable setting to keep: a pipeline that goes red because a
+          # convenience is unavailable teaches people to ignore red, which is the
+          # habit this whole afternoon has been about removing.
+          if ! open_pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number' 2>&1); then
+            echo "::warning title=the open pull request could not be checked::$open_pr"
+            open_pr=""
           fi
+          if [ -n "$open_pr" ]; then
+            echo "updated the open proposal on $branch (pull request #$open_pr)" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! pr_error=$(gh pr create --base "$base" --head "$branch" \
+               --title "proof-pack-sample: the record and pack from run $GITHUB_RUN_ID" \
+               --body-file "$body" 2>&1); then
+            echo "::warning title=no pull request was opened::$pr_error"
+            {
+              echo "The generated files are on branch \`$branch\`."
+              echo
+              echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo "- open the pull request by hand if you want one; nothing else is waiting on it"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "$pr_error" | tee -a "$GITHUB_STEP_SUMMARY"

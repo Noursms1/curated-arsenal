@@ -28,6 +28,7 @@ from __future__ import annotations
 import re
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import parse_qsl, urlsplit
 
 from engine import container, program_rules
 from engine.findings import report_block, report_fields, sort_findings
@@ -40,12 +41,14 @@ STATES = (VALIDATED, NOT_VALIDATED, COULD_NOT_VALIDATE)
 NO_REQUEST = "no_reproducible_request"
 TARGET_REFUSED = "target_refused"
 PROGRAM_PROHIBITS = "program_prohibits"
+POSTURE_UNKNOWN = "posture_unknown"
 CLASS_NOT_CONFIRMABLE = "class_not_confirmable"
+NO_COMPARABLE_EVIDENCE = "no_comparable_evidence"
 CAP_REACHED = "cap_reached"
 MANUAL_REPLAY = "manual_replay"
 
-REASONS = (NO_REQUEST, TARGET_REFUSED, PROGRAM_PROHIBITS, CLASS_NOT_CONFIRMABLE,
-           CAP_REACHED, MANUAL_REPLAY)
+REASONS = (NO_REQUEST, TARGET_REFUSED, PROGRAM_PROHIBITS, POSTURE_UNKNOWN,
+           CLASS_NOT_CONFIRMABLE, NO_COMPARABLE_EVIDENCE, CAP_REACHED, MANUAL_REPLAY)
 
 # A re-issue is a second send of the same request, so it obeys the same method rule as
 # a replay: a read-only method goes on its own, anything else waits for a person.
@@ -82,6 +85,19 @@ BLIND_KINDS = frozenset({
 _ABSENT_WORDS = ("missing", "absent", "not set", "not present", "no ",
                  "lacks", "without", "unset", "omitted")
 
+# A redirect finding is a statement about one header: the destination the answer
+# named. What confirms it is the host in that header, never the payload appearing
+# somewhere in the response - a locale redirect that carries the parameter along
+# (`/?return_to=//example.org/` answering `Location: /en/?return_to=//example.org/`)
+# contains the payload twice and sends the browser nowhere, and that is a finding
+# that was raised on a live host and withdrawn.
+REDIRECT_KINDS = frozenset({
+    "open_redirect", "open_redirect_bypass", "open-redirect", "openredirect",
+    "redirect", "unvalidated_redirect",
+})
+
+_LOCATION_HEADER = re.compile(r"^location:\s*(?P<value>\S.*)$", re.IGNORECASE | re.MULTILINE)
+
 _REQUEST_LINE = re.compile(r"^(?P<method>[A-Z]{3,8})\s+(?P<path>\S+)\s+HTTP/\d(?:\.\d)?$")
 # The catalogue's tools record the request they sent as a label - "GET <url>" -
 # with the payload or parameter in the excerpt, not as an HTTP dump. That label
@@ -103,6 +119,19 @@ def kind_of(finding: Dict[str, Any]) -> str:
         return kind
     parts = str(finding.get("fingerprint") or "").split(":")
     return _lower(parts[0]) if parts and parts[0] else ""
+
+
+def is_description(text: Any) -> bool:
+    """Whether a finding's own words are prose rather than the value it sent.
+
+    `not_validated` means the gate re-issued the request and compared the same
+    condition and it was gone. A sentence such as "open redirect through the
+    return_to parameter (//evil.com)" is not a string any answer carries, so its
+    absence is not evidence that the condition is gone - it is evidence that
+    nothing was compared. Whitespace is the test: a payload, a header name and a
+    version string are one token, and a description is not.
+    """
+    return any(character.isspace() for character in str(text or "").strip())
 
 
 def mode_of(finding: Dict[str, Any]) -> str:
@@ -283,6 +312,78 @@ def absent_marker_of(finding: Dict[str, Any]) -> str:
     return marker_of(finding)
 
 
+def _host_of(value: Any) -> str:
+    """The host a URL or a bare host names, lowercased, or "" when it names none."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        return (urlsplit(text).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def location_of(response: Dict[str, Any]) -> Optional[str]:
+    """The Location the answer carried, read from the headers it recorded."""
+    text = str((response or {}).get("excerpt") or (response or {}).get("text") or "")
+    match = _LOCATION_HEADER.search(text)
+    return match.group("value").strip() if match else None
+
+
+def redirect_payload(finding: Dict[str, Any]) -> Optional[str]:
+    """The destination the tool put in the request, read from the URL it sent.
+
+    A redirect finding's evidence is the request line, so the payload is not
+    beside it the way a reflected-XSS tool writes one: it is in the query. Reading
+    the human sentence instead compares a description against a page, which no
+    answer can satisfy.
+    """
+    request = extract_request(finding)
+    if request is None:
+        return None
+    try:
+        query = urlsplit(str(request.get("url") or "")).query
+    except ValueError:
+        return None
+    for _, value in parse_qsl(query, keep_blank_values=True):
+        if value and ("//" in value or "://" in value):
+            return value
+    return None
+
+
+def confirm_redirect(finding: Dict[str, Any],
+                     response: Dict[str, Any]) -> Tuple[bool, str]:
+    """Whether the answer still redirects to the host the payload asked for.
+
+    The comparison is on the parsed host of the Location, at both ends: the
+    destination has to be a different host from the one the request went to, and
+    it has to be the payload's host. A payload that appears in the Location's
+    query while the Location stays on the target's own host is the false positive
+    this class is famous for, and a lookalike host (`example.org.evil.test`) is
+    not the payload's host.
+    """
+    location = location_of(response)
+    if not location:
+        return False, "The answer carries no Location header, so nothing was redirected."
+    target = str(finding.get("target") or "").strip()
+    request = extract_request(finding) or {}
+    target_host = _host_of(target) or _host_of(request.get("url"))
+    location_host = _host_of(location)
+    if not location_host:
+        return False, ("The Location is %r, a path on this site, so the browser was not "
+                       "sent off it." % location)
+    if target_host and location_host == target_host:
+        return False, ("The Location names %s, the same host the request went to: the "
+                       "payload was carried in the query and the browser went nowhere."
+                       % location_host)
+    payload_host = _host_of(redirect_payload(finding))
+    if payload_host and (location_host == payload_host
+                         or location_host.endswith("." + payload_host)):
+        return True, "The Location names %s, the host the payload asked for." % location_host
+    return False, ("The Location names %s, which is neither the host the request went to "
+                   "nor the host the payload asked for." % location_host)
+
+
 _STATUS_IN_EVIDENCE = re.compile(r"HTTP/\d(?:\.\d)?\s+(?P<code>\d{3})")
 
 
@@ -437,6 +538,7 @@ def validate_findings(
     sleep: Callable[[float], None] = time.sleep,
     rules: Optional[Dict[str, Any]] = None,
     headers: Optional[Dict[str, str]] = None,
+    allow_unstated: bool = False,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Give every finding a validation state, and summarise the run.
 
@@ -445,13 +547,27 @@ def validate_findings(
     requires on every request: a re-issue without them is a request the program
     asked not to receive, and its refusal would be read as the finding being
     gone.
+
+    A program whose posture on automated testing was never read gets no request,
+    for the same reason the badge never reads a rate field as a permission: not
+    read is not permitted. `allow_unstated` is the operator saying so explicitly,
+    and the summary records that the override was taken rather than a policy.
     """
     send = send or _default_send
     program_headers = {str(name): str(value)
                        for name, value in (headers or {}).items() if str(name or "").strip()}
+    # The operator's consent covers the re-issue the same way it covered the run:
+    # a permission that was read once and may have moved, or none that could be
+    # read at all, runs only when it was given, and the summary says so.
     verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED,
-                                  rules=rules, profile=profile, handle=handle)
+                                  rules=rules, profile=profile, handle=handle,
+                                  allow_attested=allow_unstated)
     prohibited = verdict.get("status") == "blocked"
+    # Not read is not permitted. A program nobody profiled, and whose policy text
+    # could not be read, is a program whose permission nobody has; re-issuing a
+    # finding there is a request made on the operator's authority alone.
+    unstated = verdict.get("status") in (None, "unknown") and not allow_unstated
+    override_taken = bool(allow_unstated and verdict.get("status") in (None, "unknown"))
 
     used = 0
     validated = not_validated = could_not = 0
@@ -462,6 +578,13 @@ def validate_findings(
             results.append(_apply(finding, COULD_NOT_VALIDATE, reason=PROGRAM_PROHIBITS,
                                   detail=verdict.get("message") or
                                   "The program's rules forbid automated requests."))
+            could_not += 1
+            continue
+        if unstated:
+            results.append(_apply(finding, COULD_NOT_VALIDATE, reason=POSTURE_UNKNOWN,
+                                  detail=verdict.get("message") or
+                                  ("The program's posture on automated testing was never read, "
+                                   "so nothing was re-issued.")))
             could_not += 1
             continue
         if kind in FACT_KINDS:
@@ -496,6 +619,20 @@ def validate_findings(
                                   request=request, replay_mode="manual"))
             could_not += 1
             continue
+        mode = mode_of(finding)
+        payload = payload_of(finding)
+        if (kind not in REDIRECT_KINDS and mode == "present" and not payload
+                and is_description(marker_of(finding))):
+            # The record gives the condition as a sentence and names no value that
+            # was sent. Matching that sentence against an answer is not a
+            # comparison, so no request is spent on it and the state says so.
+            results.append(_apply(
+                finding, COULD_NOT_VALIDATE, reason=NO_COMPARABLE_EVIDENCE,
+                detail=("Its record states the condition as a description and names no value "
+                        "that was sent, so there is nothing in an answer to compare it with."),
+                request=request))
+            could_not += 1
+            continue
         if used >= max_requests:
             results.append(_apply(finding, COULD_NOT_VALIDATE, reason=CAP_REACHED,
                                   detail="This run's %d validation requests were already used."
@@ -515,27 +652,31 @@ def validate_findings(
                                   request=request))
             could_not += 1
             continue
-        text = _lower(response.get("text"))
-        marker = _lower(marker_of(finding))
-        # The payload is what the tool sent; the description of the parameter is
-        # not a string any response is expected to carry.
-        payload = _lower(payload_of(finding))
-        mode = mode_of(finding)
-        if payload and mode == "present":
-            token = payload
-        elif mode == "absent":
-            token = _lower(absent_marker_of(finding))
+        if kind in REDIRECT_KINDS:
+            # The class's own proof: the destination host in the Location header,
+            # not a string anywhere in the answer.
+            confirmed, detail = confirm_redirect(finding, response)
         else:
-            token = marker
-        still_there = bool(token) and token in text
-        if mode == "absent":
-            confirmed = not still_there
-            detail = ("The condition is still absent from the response." if confirmed else
-                      "The response now carries %r, which it did not before." % token)
-        else:
-            confirmed = still_there
-            detail = ("The response still carries %r." % token if confirmed else
-                      "The response no longer carries %r." % token)
+            text = _lower(response.get("text"))
+            marker = _lower(marker_of(finding))
+            # The payload is what the tool sent; the description of the parameter is
+            # not a string any response is expected to carry.
+            recorded = _lower(payload)
+            if recorded and mode == "present":
+                token = recorded
+            elif mode == "absent":
+                token = _lower(absent_marker_of(finding))
+            else:
+                token = marker
+            still_there = bool(token) and token in text
+            if mode == "absent":
+                confirmed = not still_there
+                detail = ("The condition is still absent from the response." if confirmed else
+                          "The response now carries %r, which it did not before." % token)
+            else:
+                confirmed = still_there
+                detail = ("The response still carries %r." % token if confirmed else
+                          "The response no longer carries %r." % token)
         state = VALIDATED if confirmed else NOT_VALIDATED
         before = original_status(finding)
         if state == VALIDATED and before and _status_class(before) != _status_class(
@@ -562,6 +703,8 @@ def validate_findings(
         "rate_seconds": rate_seconds,
         "headers_sent": sorted(program_headers),
         "program_prohibits": prohibited,
+        "posture_unstated": unstated,
+        "posture_override": override_taken,
         "policy_status": verdict.get("status"),
         "policy_message": verdict.get("message"),
     }
@@ -581,4 +724,7 @@ def summary_line(summary: Dict[str, Any]) -> str:
     line = ", ".join(parts) + "."
     if summary.get("program_prohibits"):
         line += " The program forbids automated requests, so nothing was re-issued."
+    if summary.get("posture_unstated"):
+        line += (" The program's posture on automated testing was never read, so nothing "
+                 "was re-issued.")
     return line

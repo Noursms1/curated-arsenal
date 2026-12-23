@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "What each program's live policy says about the four Android stages. Read on 2026-12-22 from the program's HackerOne policy page; the quote is the sentence the state rests on, and a stage with no sentence is 'silent' rather than 'permitted', because silence is not permission. The states are: not_governed (the stage touches no program asset, so the policy has nothing to say about it), permitted (a sentence allows it), bounded (a sentence sets an explicit ceiling on what a proof may do while presupposing a legitimate proof exists, so the stage is neither granted outright nor refused: it runs, and the constraints travel with the result), forbidden (a sentence forbids it), silent (the policy does not address it). Every program also carries basis_strength (explicit, implied or none - how directly the policy states the basis for its produce decision) and accepting_submissions (false when the program's page carried a closed-submissions notice when it was read; that gate is asked before any stage judgement, because a program that is not accepting reports cannot be hunted whatever its stages say). A tool asked for a stage the record does not permit refuses and quotes the record, so the decision is in the file rather than in the operator's intent.",
+  "_comment": "What each program's live policy says about the four Android stages. Read on 2026-12-22 from the program's HackerOne policy page, or from its Intigriti page where that is where the program runs; the quote is the sentence the state rests on, and a stage with no sentence is 'silent' rather than 'permitted', because silence is not permission. The states are: not_governed (the stage touches no program asset, so the policy has nothing to say about it), permitted (a sentence allows it), bounded (a sentence sets an explicit ceiling on what a proof may do while presupposing a legitimate proof exists, so the stage is neither granted outright nor refused: it runs, and the constraints travel with the result), forbidden (a sentence forbids it), silent (the policy does not address it). Every program also carries basis_strength (explicit, implied or none - how directly the policy states the basis for its produce decision) and accepting_submissions (false when the program's page carried a closed-submissions notice when it was read; that gate is asked before any stage judgement, because a program that is not accepting reports cannot be hunted whatever its stages say). A tool asked for a stage the record does not permit refuses and quotes the record, so the decision is in the file rather than in the operator's intent. A produce record's constraints may also carry the quotes the proof bounds read, by kind: result (the class that decides whether a tool's output is a report at all), environment (root, modified builds, runtime manipulation), interaction (what the victim has to do), mobile_class (the mobile exclusions), rate and accounts. engine/mobile_proof.py reads those kinds and refuses in four named classes; a kind the record does not carry leaves that refusal without a quote rather than with an invented one.",
   "stages": {
     "discover": "Enumerate the program's Android assets from its live scope and obtain each package with its provenance proved.",
     "unpack": "Decode the package: manifest, resources, DEX, native libraries.",
@@ -266,6 +266,117 @@
         "note": "The list closes hardening gaps, runtime work and repacks, and names the exported-component leak in scope in the intents bullet. The two clauses that decide how a proof is built are the Frida/Appmon line and the modified-APK/IPA line: the harness is a separate app and the package under test is the store build."
       },
       "note": "The program page says 'Gojek is not accepting submissions at this time.' when read on 2026-12-22. accepting_submissions is false, and that gate precedes every stage judgement here: a program that is not accepting reports cannot be hunted whatever its produce state says. The record is kept because the tool reads the policy text, and the closed status is written here so a permitted stage is not mistaken for an open door. The policy is dated 2022 (Overview 2022-05-31, scope 2022-05-19), so the tier correction below has no operational effect while the program is closed."
+    },
+    "capitalcom": {
+    "checked": "2026-12-23",
+    "basis_strength": "explicit",
+    "accepting_submissions": true,
+    "source": "https://app.intigriti.com/programs/capitalcom/capitalcom/detail",
+    "policy_copy": "data/policies/capitalcom.md",
+    "package_ids": [
+      {
+        "id": "com.capital.trading",
+        "asset_type": "GOOGLE_PLAY_APP_ID",
+        "evidence": "live scope read 2026-12-23 through the Intigriti researcher API: 'other:com.capital.trading', type Android, tier 'Tier 2', description https://play.google.com/store/apps/details?id=com.capital.trading&hl=en. The program page lists the same identifier twice at Tier 2, once as iOS and once as Android, which is the app, not a duplicate"
+      }
+    ],
+    "identification_header": "@intigriti.me",
+    "note": "Intigriti program, not HackerOne. The rules-of-engagement endpoint answers 403 for this account (the program's terms have changed since they were last accepted), so the policy copy was read from the program page itself and the tooling ceiling from the API's program payload, where requirements.automated_tooling is 10 requests/second - the same number the page prints as 'Automated tooling max. 10 requests /sec'. Nothing in the page names a proof stage, an exported component, an intent or a deep link; unlike Grab and Gojek there is no named permission for the harness, so a report has to stand on demonstrated impact under the in-scope sentence and the Code of Conduct.",
+    "stages": {
+      "discover": {
+        "state": "not_governed",
+        "quote": null,
+        "section": null
+      },
+      "unpack": {
+        "state": "offline",
+        "quote": null,
+        "section": null
+      },
+      "analyse": {
+        "state": "offline",
+        "quote": null,
+        "section": null
+      },
+      "produce": {
+        "state": "bounded",
+        "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact",
+        "section": "Issues Without Demonstrable Security Impact",
+        "note": "The stage runs because the app is a listed Tier 2 asset and the in-scope sentence admits a report that demonstrates impact to it. What bounds it is this sentence: the run has to carry a human-chosen path, a reproduced step and an impact statement, so a scanner's output is not a report however clean it looks.",
+        "constraints": {
+          "purpose": "a demonstrated security impact reached through the app to a listed Capital.com asset. The app is itself a listed asset, so the stage is not refused; what the report stands on is the impact, never the fact that a component is exported or that a link opens something.",
+          "policy_quotes": [
+            {
+              "kind": "result",
+              "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact",
+              "section": "Issues Without Demonstrable Security Impact",
+              "covers": "an automated sweep's output: a candidate needs a human-chosen path, a reproduced step and an impact statement before it is a finding"
+            },
+            {
+              "kind": "scope",
+              "quote": "Any report that can demonstrate security impact to Capital.com assets and domains listed in the program",
+              "section": "In scope",
+              "covers": "the permission the stage rests on: impact to a listed asset, which the app is"
+            },
+            {
+              "kind": "environment",
+              "quote": "Attacks that only work on jailbroken or rooted devices",
+              "section": "Issues Requiring Unrealistic or Compromised Environments",
+              "covers": "root-dependent behaviour, and a repackaged or modified build that needs it"
+            },
+            {
+              "kind": "environment",
+              "quote": "Runtime manipulation in modified environments",
+              "section": "Issues Requiring Unrealistic or Compromised Environments",
+              "covers": "Frida-class hooks and any modified environment: the means of proof is closed, so the harness is an ordinary app on an ordinary device"
+            },
+            {
+              "kind": "interaction",
+              "quote": "Installing malicious applications or extensions",
+              "section": "Issues Requiring Unrealistic or Compromised Environments",
+              "covers": "an impact that needs the victim to install something: the harness is the tester's app on the tester's device, never a package the victim is asked to take"
+            }
+          ],
+          "absent_clauses": [
+            "The program never says dynamic testing of the android app is permitted: no clause names a proof stage, an exported component, an intent or a custom scheme as an attack surface, unlike Grab and Gojek. That absence is why the basis is 'bounded' rather than 'permitted' - the ceiling is explicit, the permission is the in-scope sentence about demonstrated impact.",
+            "The program never says a report may rest on an automated scanner's output; the opposite sentence is the one quoted, and it is the produce stage's own bound."
+          ],
+          "record_constraints": [
+            {
+              "constraint": "a separate harness app rather than a patched copy of the target",
+              "source": "record",
+              "not_a_policy_quote": true
+            },
+            {
+              "constraint": "the store build of the package under test",
+              "source": "record",
+              "not_a_policy_quote": true
+            },
+            {
+              "constraint": "no repack",
+              "source": "record",
+              "not_a_policy_quote": true
+            },
+            {
+              "constraint": "no runtime hooking of the target",
+              "source": "record",
+              "not_a_policy_quote": true
+            },
+            {
+              "constraint": "at most 10 requests per second, the program's tooling ceiling",
+              "source": "policy",
+              "not_a_policy_quote": false
+            }
+          ]
+        }
+      }
+    },
+    "mobile_classes": {
+      "state": "restricted",
+      "quote": "Clipboard or pasteboard leakage; Shared links copied to clipboard; URIs viewable by other applications; Snapshot/background leakage; Sensitive data transmitted over TLS; Crashes due to malformed URL schemes; Path disclosure within the application binary.",
+      "section": "Mobile-Specific Exclusions",
+      "note": "Seven mobile classes are closed by name, and the closing is the same shape as Grab's: what a mobile lead usually rests on is excluded, so the lead has to be a demonstrated impact that crosses a trust boundary - sensitive data, a privileged action, an authentication bypass or a meaningful state change - reached through the app. A finding inside one of the seven is zero however cleanly the stage runs."
     }
+  }
   }
 }

@@ -411,10 +411,17 @@ When researching security issues, especially those which may compromise the priv
 
 
 def test_automated_tools_are_not_reported_as_unmentioned_when_they_are_required_to_be_validated():
-    """The policy says what unvalidated automated output is worth, not that it is silent."""
+    """The policy refuses the report, not the scan, and the card says which.
+
+    This sentence was read as `needs_validation` (permitted, with a caveat) until
+    2026-12-23. The owner's decision: a disqualifier aimed at what automated output
+    produces says nothing about whether a scan may run, so the answer for scanning
+    is `not stated` - and it is not silent, because the refusing sentence is quoted
+    and the headline says what it refuses.
+    """
     item = _item(program_brief.build(SPACEXSI_POLICY), "automated_scanning")
-    assert item["state"] == "needs_validation", item
-    assert "unvalidated automated findings are ineligible" in item["headline"]
+    assert item["state"] == "not_stated", item
+    assert "refuses something automated output produces" in item["headline"]
     assert "without verifying" in item["quote"]
 
 

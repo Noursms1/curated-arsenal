@@ -1,0 +1,36 @@
+{
+  "what_this_is": "The record of every script written to solve a problem during hunt work. The rule it holds (2026-12-23): a script that solved a problem is recorded with the problem it solved, the input, the output, the date and the evidence it produced, and it is not deleted after it works. A script that turns out to be reusable is a candidate for a tool in data/scripts, because a real problem produced it and an example did not.",
+  "how_it_is_checked": "hunt-scripts/interface_claims_ratchet.py reads this file and every script in this directory: a script with no entry fails, an entry with no script fails, a script missing one of the five fields in its own docstring fails, and an entry whose field disagrees with the script fails. tests/test_interface_claims.py runs it, so the rule is a build gate and not a habit.",
+  "scripts": [
+    {
+      "id": "interface_claims_register",
+      "file": "interface_claims_register.py",
+      "problem": "the tool pages draw an Accuracy / Coverage / Ease of Use / Speed / Stealth radar and order the listing by a confidence score, and neither number is measured. 143 of the 175 records carry the same vector, and the score is the review file's existence (90 if there is one, 50 if not) - so the page states a judgement nobody made and nothing computes. A gate that scanned the templates for digits would flag a version and a date too and be ignored; the register names the numbers that are claims, and the inventory records what is behind each one today.",
+      "input": "data/tools.json, data/reviews/ (what the repository's own confidence formula reads), data/interface_claims.json (the register and the inventory), and the header of every script in this directory.",
+      "output": "exit 1 and one line per violation on stderr when a number has no provenance or a record carries one the register does not cover; exit 0 with the counts when the register holds. `--doc` rewrites docs/INTERFACE-CLAIMS.md from the register, and `--write` regenerates the inventory's groups from the registry. Exit 2 means an input could not be read, which is not a pass.",
+      "date": "2026-12-23",
+      "evidence": "data/interface_claims.json and the document it generates, docs/INTERFACE-CLAIMS.md - 175 records, 170 carrying a metrics vector in 20 distinct values, 143 of them identical, and 175 confidence scores of which 69 are the review-file formula and 106 state a value it does not produce - with tests/test_interface_claims.py firing on an unregistered number, a provenance that names nothing in the tree, and a record that gains a number the register does not cover.",
+      "status": "runs in CI: tests/test_interface_claims.py"
+    },
+    {
+      "id": "replay_withdrawn_findings",
+      "file": "replay_withdrawn_findings.py",
+      "problem": "three findings were raised on live hosts and later withdrawn, and none of their case records carries a validation state - the gate existed and had never touched a real finding. Re-running them is the first test of it: if the gate passes any of the three, the gate is the problem and not the place it is called from. The open-redirect one was withdrawn because its payload matched as a substring of a same-host `Location`; the two SQLi ones on developer.playcanvas.com and kit.snapchat.com were withdrawn because the page ignored the parameter.",
+      "input": "the three case records under `cases/`, read for the one attempt each marks `kind: finding` with a `superseded` note; `config/program_profiles.json` through the engine, for each case's program. The request is REBUILT from the case record - the recorded target with the payload the record names - because the tool's own request log is not in the tree. Every line says that it was rebuilt, and nothing is presented as the wire.",
+      "output": "one line per finding - program, class, state, reason, the request that went out and the status that answered - then the gate's own summary counts. `--dry-run` prints what would be sent and sends nothing. Exit 0 when all three came out with a state, 2 when a case could not be read or a payload could not be established, which is not a pass.",
+      "date": "2026-12-23",
+      "evidence": "run 2026-12-23 00:34, 00:35 and 01:10 UTC against help.sketchfab.com, developer.playcanvas.com and kit.snapchat.com, no host outside those three touched. Before the posture rule: 3 findings entered, 0 validated, 3 not_validated, 3 requests. After it, by default: 3 entered, 0 judged, 3 could_not_validate (posture_unknown), 0 requests, because neither snapchat nor epicgames has a posture that was read. With the operator's explicit override recorded: 3 judged, 0 validated, 1 not_validated (the redirect: 'the Location names help.sketchfab.com, the same host the request went to: the payload was carried in the query and the browser went nowhere'), 2 could_not_validate (no_comparable_evidence: a boolean-differential names no value to compare), 1 request used.",
+      "status": "run by hand; not in CI"
+    },
+    {
+      "id": "benchmark_report",
+      "file": "benchmark_report.py",
+      "problem": "docs/BENCHMARK.md carried numbers a person produced once, the run at 7a79049 on 2026-12-22. Nothing re-measured them, so a change to a control, to a fixture or to a tool moved recall and coverage in the code and left the document saying what it said before. A number that only exists because someone typed it is a claim about a measurement, not a measurement.",
+      "input": "engine/controls.py (the controls and their negative twins), docs/TOOL-MATRIX.md (the per-tool rows the run schedules from), and the tool scripts in data/scripts that the controls are pointed at. Nothing is typed into the document by hand.",
+      "output": "a verdict, and the difference when there is one. --check measures every fixture, renders the document this tree would publish into a temporary file, reads the numbers out of that render and out of the committed docs/BENCHMARK.md, and exits non-zero naming every number or per-tool row that moved. It writes no file in the repository.",
+      "date": "2026-12-23",
+      "evidence": "the comparison itself. A run on a tree whose controls have not moved prints ok and exits 0; the same command on the tree at a9b1241 measures 19 true positives, 14 true negatives, 1 test run failure and 4 cannot_determine, which is what the live part of docs/BENCHMARK.md states, and then refuses the document on 9 rows because its header and two tables still carry the oldest run embedded inside it.",
+      "status": "run by hand: python3 hunt-scripts/benchmark_report.py --check --timeout 45"
+    }
+  ]
+}

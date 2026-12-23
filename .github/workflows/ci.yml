@@ -9,12 +9,26 @@ permissions:
   contents: read
 
 concurrency:
-  # A push to main has to reach a verdict on its own commit, so runs on main
-  # queue behind each other instead of cancelling. With cancel-in-progress true
-  # everywhere, a burst of pushes left every commit on main cancelled and none
-  # of them tested, which is the same as having no CI. On a branch the newer
-  # commit really does supersede the older one, so cancelling stays on there.
-  group: ci-${{ github.ref }}
+  # A push to main has to reach a verdict on its own commit. Two separate
+  # mechanisms decide whether it does, and the first one alone is not enough.
+  #
+  # 1. cancel-in-progress. True on a branch, where the newer commit really does
+  #    supersede the older one. False on the default branch, so a push there
+  #    never cancels the run already in flight. Written as a condition rather
+  #    than a constant so a reader can see which ref gets which behaviour; a
+  #    constant is refused by tests/test_ci_concurrency.py.
+  #
+  # 2. The group key. GitHub keeps at most ONE pending run per group: when a
+  #    third run arrives while one is running and one is already waiting, it
+  #    cancels the waiting one and takes its place. That is what lost the
+  #    verdict on `fb25357` on 2026-12-23 - its run was cancelled sixteen
+  #    seconds after it was queued, with no jobs and no failure, because the
+  #    next push to main arrived while an older run was still going. Queueing
+  #    cannot fix that, so on the default branch the group carries the commit:
+  #    every commit on main is its own group, nothing is pending behind
+  #    anything, and no push can take another commit's verdict away. A branch
+  #    keeps one group per ref, because there the newer commit supersedes.
+  group: ci-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -46,6 +60,18 @@ jobs:
       - name: Every third-party import is declared
         run: python scripts/audit_imports.py --check
 
+      - name: Record the environment the suite ran in
+        # requirements.txt pins ranges, not versions, so 3.10 and 3.12 resolve to
+        # different builds of the same libraries: a security product whose test
+        # environment drifts by interpreter is testing two different products. This
+        # prints what was actually installed, on every run, so the divergence is
+        # visible instead of argued about. Nothing is pinned yet; that decision needs
+        # this output first.
+        run: |
+          python -V
+          python -m pip freeze | tee "$RUNNER_TEMP/pip-freeze.txt"
+          echo "### python $(python -V 2>&1)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Run the suite
         run: |
           set -o pipefail
@@ -55,6 +81,12 @@ jobs:
           # with the reason, never a silent skip.
           python -m pytest -q --ignore=tests/test_security_lab_container.py \
             --junitxml="$RUNNER_TEMP/junit.xml"
+
+      - name: The interface-claims registry refuses a new number
+        # A registry, not a gate: green while the 276 recorded numbers sit at `none`,
+        # exit 1 the moment a number arrives without provenance. tests/test_interface_claims.py
+        # runs this same command against a tools.json that gained one, and reads its exit.
+        run: python hunt-scripts/interface_claims_register.py
 
       - name: Test totals
         # pytest's totals line does not reliably reach the captured step output, and
@@ -95,6 +127,36 @@ jobs:
 
       - name: Catalogue is consistent
         run: python -m pytest -q tests/test_catalogue.py
+
+      - name: Name the failing tests
+        # A red that reports a count and no name is a red nobody can act on, and the
+        # junit artefact needs an authenticated session to download. This turns every
+        # failing case into an annotation, which is readable on the run page without
+        # one. Written after 2026-12-22, when a single 3.10-only failure could not be
+        # named from outside the runner.
+        if: failure()
+        run: |
+          python3 - "$RUNNER_TEMP/junit.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          try:
+              root = ET.parse(sys.argv[1]).getroot()
+          except (OSError, ET.ParseError):
+              print("::warning title=no junit report::the suite did not start, so there is no failing case to name")
+              raise SystemExit(0)
+          named = 0
+          for case in root.iter("testcase"):
+              failures = [child for child in case if child.tag in ("failure", "error")]
+              if not failures:
+                  continue
+              named += 1
+              where = "%s :: %s" % (case.get("classname") or "?", case.get("name") or "?")
+              detail = (failures[0].get("message") or failures[0].text or "").strip()
+              first = detail.splitlines()[0] if detail else "(no message)"
+              print("::error title=%s::%s" % (where[:180], first[:800]))
+          print("named %d failing case(s)" % named)
+          PY
 
       - name: Keep the test report when the suite fails
         # On failure only, and additive: nothing above changes. A red that reports a

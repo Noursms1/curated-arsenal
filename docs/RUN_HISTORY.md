@@ -994,3 +994,34 @@ that merge request. Whether that discloses anything depends on what
 `MergeRequestInteraction` exposes and whether the field is reachable for a member of a
 different project - which is a question for a live test with two accounts, not for a
 static scan.
+
+## Who a run belongs to
+
+A run belongs to the caller that made it: `owner` is the key label and the
+caller id the access layer resolves it to, written on every run. Every read of
+the history is filtered by it - `GET /api/history`, `/api/history/target`,
+`/api/history/run/<id>`, its export, and `POST /api/validate/run/<id>`, which
+can rewrite a run's findings.
+
+That is a change to a live API, and this is what it breaks:
+
+- **A key used to read every caller's runs.** One key could list another
+  caller's targets and export another caller's report, which made the report
+  paywall unenforceable: the thing being sold was readable with any key. Now a
+  key reads its own runs and nothing else, and another caller's run answers
+  `404`, not `403`, because whether that run exists is itself that caller's
+  information.
+- **Runs kept before this change belong to nobody.** They have no owner, so no
+  caller reads them; the admin view reads everything. `POST
+  /api/admin/history/claim` with `{"label": "..."}` hands every unowned run to
+  one caller, once, and says how many it moved. Without that call, the owner's
+  own history from before this change is in the admin view only.
+- **The owner's own keys keep working unchanged.** `nour-laptop`, `nour-phone`
+  and `arsenal-own-hunt` authenticate exactly as before and read the runs they
+  make from now on. Their older runs are the unowned ones above, and the claim
+  is what brings them back into the panel.
+
+The admin view is the only reader that sees across callers:
+`GET /api/admin/history` lists every run with the label it belongs to, and
+`GET /api/admin/history/run/<id>` reads one. Both need `ARSENAL_ADMIN_SECRET`,
+the same secret the rest of the admin surface uses.

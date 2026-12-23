@@ -11,6 +11,13 @@
 # came back from. That record is what the pack reads, and the pack refuses it if
 # the hash it names is not the hash of the file the pack is about.
 #
+# The intent named on the command line below is kept, and it is not the only one
+# sent: `--declared` reads the manifest of the build and sends every intent and
+# deep link the probed component declares, so the record carries the app's own
+# surface rather than one intent a person typed. The hand-named intent stays as
+# the primary record so a reader can compare the two, and the declared pass lands
+# beside it in `probe.declared`.
+#
 # A refusal is a red job, because the run did not happen. "The component refused
 # the caller" is a result and leaves the job green: the record says which it was.
 set -uo pipefail
@@ -20,6 +27,9 @@ set -uo pipefail
 : "${SAMPLE_PACKAGE:=com.northwind.tickets}"
 : "${SAMPLE_COMPONENT:=.share.ShareReceiverActivity}"
 OUT=${SAMPLE_RUN_OUT:-${RUNNER_TEMP:-/tmp}/proof-pack-sample-run}
+# The name the workflow uploads this directory as. A capture in the record points
+# at it rather than carrying the picture, so the two must be the same string.
+SCREENS_ARTIFACT=${SCREENS_ARTIFACT:-proof-pack-sample-run}
 mkdir -p "$OUT"
 
 # Installed here rather than by the survey: `--probe` mode sends one intent to an
@@ -33,6 +43,16 @@ for apk in "$SAMPLE_APK" "$HARNESS_APK"; do
   fi
 done
 
+# When the artifact is deleted, from the repository's retention setting and this
+# run's own creation time. A refused call prints nothing and the record says unknown;
+# a guessed default would put a date in the record that nothing stands behind.
+screens_expiry=$(python3 scripts/proof_pack_screens_expiry.py 2>>"$OUT/expiry.log" || true)
+if [ -n "$screens_expiry" ]; then
+  echo "the run artifact expires on $screens_expiry"
+else
+  echo "the run artifact's expiry is unknown: see expiry.log"
+fi
+
 probe_started=$(date +%s.%N)
 python3 engine/mobile_intent_survey.py \
   --target "$SAMPLE_PACKAGE" \
@@ -41,6 +61,9 @@ python3 engine/mobile_intent_survey.py \
   --probe "$SAMPLE_COMPONENT" \
   --probe-action android.intent.action.SEND \
   --probe-data "northwind://share" \
+  --declared \
+  --screens-artifact "$SCREENS_ARTIFACT" \
+  ${screens_expiry:+--screens-expiry "$screens_expiry"} \
   --out "$OUT" \
   --mode offline
 rc=$?

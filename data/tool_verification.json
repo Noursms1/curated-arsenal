@@ -482,6 +482,20 @@
   },
   {
    "argv": [
+    "--apk",
+    "{re_code_apk}"
+   ],
+   "duration_ms": 0,
+   "evidence": "ran against the constructed code-carrying APK in tests/re_fixtures.py - planted, clean, one unit shorter, an undefined opcode and an instruction too wide for its method - through tests/test_dex_code.py",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "dex_code"
+  },
+  {
+   "argv": [
     "127.0.0.1",
     "example.com"
    ],
@@ -1478,6 +1492,23 @@
    "stdin": "",
    "stdout_tail": "{\"error\": \"\\u0627\\u0633\\u062a\\u062e\\u062f\\u0627\\u0645: python reentrancy_scanner.py <contract_address> <etherscan_api_key>\"}\n",
    "tool_id": "reentrancy_scanner"
+  },
+  {
+   "argv": [
+    "--binary",
+    "{re_elf}",
+    "--program",
+    "control-program",
+    "--json"
+   ],
+   "duration_ms": 0,
+   "evidence": "refuses with rea_absent: rea-agents 7.2.0 is not installed in this environment and the wrapper does not install it. The gate, the protocol and every admission condition are proved against a stand-in distribution in tests/test_rea_adapter.py",
+   "exit_code": 2,
+   "status": "needs_credential",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "",
+   "tool_id": "rea_adapter"
   },
   {
    "argv": [

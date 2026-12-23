@@ -432,3 +432,124 @@ def apk_abi_check(path: str, abilist: str) -> Dict[str, Any]:
     record = abi_run_path(apk_abis(entries), abilist)
     record["package"] = path
     return record
+
+
+# --------------------------------------------------------------------------
+# 6. The last local run covered the suite this tree has now
+# --------------------------------------------------------------------------
+# The failure this answers: a local green that covered the files a change touched,
+# read as a green for the tree. The number is the thing that can be compared, so the
+# runner writes down how many tests it reported and what it selected, and this check
+# compares that number with the number the tree collects now. An absent record is a
+# refusal, not an absent answer: a green nobody wrote down cannot be checked, and
+# treating silence as fine is the failure this row exists for.
+SUITE = "tests"
+RECORD_NAME = ".presubmit.json"
+
+
+def junit_test_count(path: str) -> Optional[int]:
+    """How many cases a junit report holds, or None when it cannot be read."""
+    import xml.etree.ElementTree as ET
+
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return None
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    if not suites:
+        return None
+    return sum(len(suite.findall("testcase")) for suite in suites)
+
+
+# `pytest --collect-only -q` prints one line per file with the number it holds
+# ("tests/test_xss_pair.py: 3"), so the tree's count is the sum of those numbers.
+COLLECT_LINE = re.compile(r"^\s*\S+\.py:\s*(\d+)\s*$", re.M)
+
+
+def collected_from_output(text: Optional[str]) -> Optional[int]:
+    """The number of tests a `--collect-only -q` output says the tree holds."""
+    counts = [int(match.group(1)) for match in COLLECT_LINE.finditer(text or "")]
+    if not counts:
+        return None
+    total = sum(counts)
+    return total or None
+
+
+def suite_coverage(record: Optional[Dict[str, Any]], collected: Optional[int],
+                   suite: str = SUITE) -> Dict[str, Any]:
+    """Did the last recorded run cover every test this tree collects?
+
+    `collected` is today's count, from `pytest --collect-only`. It is a separate
+    measurement on purpose: a record can only ever say what it ran, and the question
+    is whether that is still the suite.
+    """
+    check = "suite_coverage"
+    if collected is None:
+        return {
+            "check": check,
+            "state": UNKNOWN,
+            "detail": "this tree's own test count could not be collected, so a recorded "
+                      "run cannot be compared with it",
+            "collected": None,
+        }
+    if not isinstance(record, dict) or not record:
+        return {
+            "check": check,
+            "state": REFUSED,
+            "detail": "no local suite run is recorded (%s), so the green this push would "
+                      "rest on was never written down and cannot be checked. Run "
+                      "`python3 scripts/presubmit.py` and push after it." % RECORD_NAME,
+            "collected": collected,
+        }
+    selection = record.get("selection")
+    if isinstance(selection, str):
+        selection = [selection]
+    selection = [str(item).rstrip("/") for item in (selection or [])]
+    if selection != [suite.rstrip("/")]:
+        return {
+            "check": check,
+            "state": REFUSED,
+            "detail": "the recorded run selected %s rather than %s, so it was a "
+                      "selection and not the suite"
+                      % (", ".join(selection) or "<nothing>", suite),
+            "collected": collected,
+            "selection": selection,
+        }
+    reported = record.get("reported")
+    if not isinstance(reported, int) or reported <= 0:
+        return {
+            "check": check,
+            "state": REFUSED,
+            "detail": "the record carries no test count, so it cannot show that anything "
+                      "ran. A record without a number is the silence this check refuses.",
+            "collected": collected,
+            "reported": reported,
+        }
+    if reported < collected:
+        return {
+            "check": check,
+            "state": REFUSED,
+            "detail": "the recorded run reported %d tests and this tree collects %d: %d "
+                      "of them never ran in that green. Run the suite, not a selection "
+                      "of it." % (reported, collected, collected - reported),
+            "collected": collected,
+            "reported": reported,
+        }
+    if reported > collected:
+        return {
+            "check": check,
+            "state": REFUSED,
+            "detail": "the recorded run reported %d tests and this tree collects %d, so "
+                      "the record is from a different tree than the one being pushed."
+                      % (reported, collected),
+            "collected": collected,
+            "reported": reported,
+        }
+    return {
+        "check": check,
+        "state": OK,
+        "detail": "the recorded run reported %d tests, the same number this tree collects, "
+                  "and it selected %s" % (reported, suite),
+        "collected": collected,
+        "reported": reported,
+    }

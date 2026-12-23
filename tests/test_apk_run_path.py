@@ -101,9 +101,12 @@ def test_a_file_that_was_read_and_held_nothing_reports_the_scope_it_read():
     assert block["evidence"]["field"] == "bytes_examined"
     assert block["evidence"]["value"] == payload["bytes_examined"] > 0
     assert block["evidence"]["files"] == 1
+    # The rule names the run's finish time, not its start: a run that straddles a second
+    # boundary made this assertion fail on one interpreter and pass on the other, which is a
+    # test about the clock rather than about the scope. Assert the field the rule uses.
     assert block["limits"] == {"surface": "reads_real_input.bin",
                                "check_class": verdict.CHECK_CLASS_READS,
-                               "at": payload["started_at"]}
+                               "at": payload["finished_at"]}
     assert "read 1 file" in block["sentence"]
     assert "reads_real_input.bin" in block["sentence"]
 

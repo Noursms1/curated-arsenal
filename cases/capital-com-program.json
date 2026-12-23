@@ -1,0 +1,458 @@
+{
+ "note": "rules-of-engagement endpoint answers 403 for this account (terms not accepted since last change); the rules block below came from the program payload, requirements.automated_tooling is the tooling ceiling",
+ "program": {
+  "confidentiality": "Public",
+  "domains": [
+   {
+    "description": "",
+    "domain_id": "8a75d487-1c9e-4202-a8c1-fc82b87ec174",
+    "identifier": "payment.backend-capital.com",
+    "tier_id": 4,
+    "tier_name": "Tier 1",
+    "type_id": 1,
+    "type_name": "Url"
+   },
+   {
+    "description": "",
+    "domain_id": "f0d7bf0b-4c16-4d2b-9b19-f9e0bab2908f",
+    "identifier": "*.backend-capital.com",
+    "tier_id": 3,
+    "tier_name": "Tier 2",
+    "type_id": 7,
+    "type_name": "Wildcard"
+   },
+   {
+    "description": "",
+    "domain_id": "437a4a9b-831e-458d-ab80-6e526062a6e1",
+    "identifier": "capital.com/*",
+    "tier_id": 3,
+    "tier_name": "Tier 2",
+    "type_id": 7,
+    "type_name": "Wildcard"
+   },
+   {
+    "description": "https://apps.apple.com/ie/app/capital-com-trading-finance/id1230088754",
+    "domain_id": "fa11e66f-1524-4ae5-a5b3-629dc6a24975",
+    "identifier": "com.capital.trading",
+    "tier_id": 3,
+    "tier_name": "Tier 2",
+    "type_id": 3,
+    "type_name": "iOS"
+   },
+   {
+    "description": "https://play.google.com/store/apps/details?id=com.capital.trading&hl=en",
+    "domain_id": "e03bf99f-f1a2-449f-87d5-7f31ba7538b4",
+    "identifier": "com.capital.trading",
+    "tier_id": 3,
+    "tier_name": "Tier 2",
+    "type_id": 2,
+    "type_name": "Android"
+   },
+   {
+    "description": "The Capital.com API allows direct access to the latest version of our trading engine.",
+    "domain_id": "02fea9f1-075b-4901-bb98-fa71cdffa2ed",
+    "identifier": "open-api.capital.com",
+    "tier_id": 3,
+    "tier_name": "Tier 2",
+    "type_id": 1,
+    "type_name": "Url"
+   },
+   {
+    "description": "",
+    "domain_id": "0c0381c4-3ce1-4b2b-874e-2ccb599bdad4",
+    "identifier": "*.capital.com",
+    "tier_id": 2,
+    "tier_name": "Tier 3",
+    "type_id": 7,
+    "type_name": "Wildcard"
+   },
+   {
+    "description": "",
+    "domain_id": "00c91321-eb5b-4e1f-a08a-591344eaf5bf",
+    "identifier": "*.itcapital.io",
+    "tier_id": 2,
+    "tier_name": "Tier 3",
+    "type_id": 7,
+    "type_name": "Wildcard"
+   },
+   {
+    "description": "",
+    "domain_id": "c55653e0-1f09-4aca-ad91-484f11cab3e8",
+    "identifier": "aff.capital.com",
+    "tier_id": 1,
+    "tier_name": "No Bounty",
+    "type_id": 1,
+    "type_name": "Url"
+   },
+   {
+    "description": "",
+    "domain_id": "19efce22-3feb-494e-9421-65e99bc1ddde",
+    "identifier": "go.capital.com",
+    "tier_id": 1,
+    "tier_name": "No Bounty",
+    "type_id": 1,
+    "type_name": "Url"
+   },
+   {
+    "description": "",
+    "domain_id": "71453b54-06df-4a6c-8788-5b2976ee6d34",
+    "identifier": "register.capital.com",
+    "tier_id": 1,
+    "tier_name": "No Bounty",
+    "type_id": 1,
+    "type_name": "Url"
+   },
+   {
+    "description": "",
+    "domain_id": "f988280c-3a89-43bf-8f43-1c9c6c0f18ee",
+    "identifier": "careers.capital.com",
+    "tier_id": 1,
+    "tier_name": "No Bounty",
+    "type_id": 1,
+    "type_name": "Url"
+   },
+   {
+    "description": "",
+    "domain_id": "e111de43-5501-446f-99ca-fe117e92db72",
+    "identifier": "*affiliates.backend-capital.com",
+    "tier_id": 5,
+    "tier_name": "Out Of Scope",
+    "type_id": 7,
+    "type_name": "Wildcard"
+   },
+   {
+    "description": "",
+    "domain_id": "7619cef4-d659-46e0-9c64-df70358720b8",
+    "identifier": "*eduapp.backend-capital.com",
+    "tier_id": 5,
+    "tier_name": "Out Of Scope",
+    "type_id": 7,
+    "type_name": "Wildcard"
+   },
+   {
+    "description": "",
+    "domain_id": "1357c6ee-599f-40ff-8110-7563da381396",
+    "identifier": "*education.backend-capital.com",
+    "tier_id": 5,
+    "tier_name": "Out Of Scope",
+    "type_id": 7,
+    "type_name": "Wildcard"
+   },
+   {
+    "description": "CNAME to Zendesk",
+    "domain_id": "2ab3667e-156a-4909-b8ac-19bb175aa49c",
+    "identifier": "help.capital.com",
+    "tier_id": 5,
+    "tier_name": "Out Of Scope",
+    "type_id": 1,
+    "type_name": "Url"
+   },
+   {
+    "description": "CNAME to Webflow",
+    "domain_id": "ad5c8b30-7ac8-4035-84f0-cf6d6a51b8da",
+    "identifier": "relocate-with-us.capital.com",
+    "tier_id": 5,
+    "tier_name": "Out Of Scope",
+    "type_id": 1,
+    "type_name": "Url"
+   },
+   {
+    "description": "",
+    "domain_id": "469b8cad-2791-4588-8e5b-77a3661cc93b",
+    "identifier": "3cxby.itcapital.io",
+    "tier_id": 5,
+    "tier_name": "Out Of Scope",
+    "type_id": 1,
+    "type_name": "Url"
+   },
+   {
+    "description": "",
+    "domain_id": "a3044ee5-26a2-4dc8-8413-effe936f160f",
+    "identifier": "texis.itcapital.io",
+    "tier_id": 5,
+    "tier_name": "Out Of Scope",
+    "type_id": 1,
+    "type_name": "Url"
+   }
+  ],
+  "domains_created_at": 1786637344,
+  "domains_version_id": "c95ec213-e617-48a5-bc36-e630905749d7",
+  "fetched_at": "2026-12-22T22:13:02Z",
+  "following": false,
+  "handle": "capitalcom",
+  "max_bounty": null,
+  "min_bounty": null,
+  "name": "Capital.com",
+  "program_id": "48853273-690a-4555-8ac5-821a1c464312",
+  "rules": {
+   "attachments": [],
+   "created_at": 1772468265,
+   "description": "#### By participating in this program, you agree to:\n\n* Respect the [Community Code of Conduct](https://go.intigriti.com/coc);\n* Respect the [Researcher Terms & Conditions](https://go.intigriti.com/tac);\n* Respect the scope of the program;\n* Not discuss or disclose vulnerability information without prior written consent (including PoC's on YouTube and Vimeo);\n\n**The following are not eligible to participate:**\n* Current Capital.com employees;\n* Employees of partner companies;\n* Former Capital.com employees who left the company less than one year ago;\n\n**Check our fix**\nWe offer up to **\u20ac50 bonus** to verify a resolved issue for us (when requested). \nThis remains at the discretion of Capital.com to award.",
+   "requirements": {
+    "automated_tooling": 10,
+    "intigriti_me": false,
+    "request_header": null,
+    "user_agent": null
+   },
+   "safe_harbour": true,
+   "version_id": "32874958-633f-471a-86aa-e2b6d7af0fcf"
+  },
+  "status": "Open",
+  "type": "Bug Bounty",
+  "web_link": "https://app.intigriti.com/auth/dashboard?redirect=/programs/capitalcom/capitalcom/detail"
+ },
+ "read_at": "2026-12-23T00:13+02:00",
+ "read_by": "curated-arsenal engine.intigriti_api.fetch_program + fetch_program_scope, researcher PAT",
+ "scope": {
+  "assets": [
+   {
+    "kind": "exact",
+    "value": "payment.backend-capital.com"
+   },
+   {
+    "kind": "wildcard",
+    "value": "backend-capital.com"
+   },
+   {
+    "kind": "wildcard",
+    "value": "capital.com/*"
+   },
+   {
+    "kind": "exact",
+    "value": "open-api.capital.com"
+   },
+   {
+    "kind": "wildcard",
+    "value": "capital.com"
+   },
+   {
+    "kind": "wildcard",
+    "value": "itcapital.io"
+   },
+   {
+    "kind": "exact",
+    "value": "aff.capital.com"
+   },
+   {
+    "kind": "exact",
+    "value": "go.capital.com"
+   },
+   {
+    "kind": "exact",
+    "value": "register.capital.com"
+   },
+   {
+    "kind": "exact",
+    "value": "careers.capital.com"
+   },
+   {
+    "kind": "wildcard",
+    "value": "affiliates.backend-capital.com"
+   },
+   {
+    "kind": "wildcard",
+    "value": "eduapp.backend-capital.com"
+   },
+   {
+    "kind": "wildcard",
+    "value": "education.backend-capital.com"
+   },
+   {
+    "kind": "exact",
+    "value": "help.capital.com"
+   },
+   {
+    "kind": "exact",
+    "value": "relocate-with-us.capital.com"
+   },
+   {
+    "kind": "exact",
+    "value": "3cxby.itcapital.io"
+   },
+   {
+    "kind": "exact",
+    "value": "texis.itcapital.io"
+   }
+  ],
+  "counts": {
+   "excluded": 0,
+   "matchable": 17,
+   "matchable_types": {
+    "url": 10,
+    "wildcard": 7
+   },
+   "total": 19,
+   "unmatchable": {
+    "android": 1,
+    "ios": 1
+   }
+  },
+  "details": {
+   "*.affiliates.backend-capital.com": {
+    "description": null,
+    "identifier": "*affiliates.backend-capital.com",
+    "matchable": true,
+    "tier": "Out Of Scope",
+    "type": "Wildcard"
+   },
+   "*.backend-capital.com": {
+    "description": null,
+    "identifier": "*.backend-capital.com",
+    "matchable": true,
+    "tier": "Tier 2",
+    "type": "Wildcard"
+   },
+   "*.capital.com": {
+    "description": null,
+    "identifier": "*.capital.com",
+    "matchable": true,
+    "tier": "Tier 3",
+    "type": "Wildcard"
+   },
+   "*.capital.com/*": {
+    "description": null,
+    "identifier": "capital.com/*",
+    "matchable": true,
+    "tier": "Tier 2",
+    "type": "Wildcard"
+   },
+   "*.eduapp.backend-capital.com": {
+    "description": null,
+    "identifier": "*eduapp.backend-capital.com",
+    "matchable": true,
+    "tier": "Out Of Scope",
+    "type": "Wildcard"
+   },
+   "*.education.backend-capital.com": {
+    "description": null,
+    "identifier": "*education.backend-capital.com",
+    "matchable": true,
+    "tier": "Out Of Scope",
+    "type": "Wildcard"
+   },
+   "*.itcapital.io": {
+    "description": null,
+    "identifier": "*.itcapital.io",
+    "matchable": true,
+    "tier": "Tier 3",
+    "type": "Wildcard"
+   },
+   "3cxby.itcapital.io": {
+    "description": null,
+    "identifier": "3cxby.itcapital.io",
+    "matchable": true,
+    "tier": "Out Of Scope",
+    "type": "Url"
+   },
+   "aff.capital.com": {
+    "description": null,
+    "identifier": "aff.capital.com",
+    "matchable": true,
+    "tier": "No Bounty",
+    "type": "Url"
+   },
+   "careers.capital.com": {
+    "description": null,
+    "identifier": "careers.capital.com",
+    "matchable": true,
+    "tier": "No Bounty",
+    "type": "Url"
+   },
+   "go.capital.com": {
+    "description": null,
+    "identifier": "go.capital.com",
+    "matchable": true,
+    "tier": "No Bounty",
+    "type": "Url"
+   },
+   "help.capital.com": {
+    "description": "CNAME to Zendesk",
+    "identifier": "help.capital.com",
+    "matchable": true,
+    "tier": "Out Of Scope",
+    "type": "Url"
+   },
+   "open-api.capital.com": {
+    "description": "The Capital.com API allows direct access to the latest version of our trading engine.",
+    "identifier": "open-api.capital.com",
+    "matchable": true,
+    "tier": "Tier 2",
+    "type": "Url"
+   },
+   "other:com.capital.trading": {
+    "description": "https://play.google.com/store/apps/details?id=com.capital.trading&hl=en",
+    "identifier": "com.capital.trading",
+    "matchable": false,
+    "tier": "Tier 2",
+    "type": "Android"
+   },
+   "payment.backend-capital.com": {
+    "description": null,
+    "identifier": "payment.backend-capital.com",
+    "matchable": true,
+    "tier": "Tier 1",
+    "type": "Url"
+   },
+   "register.capital.com": {
+    "description": null,
+    "identifier": "register.capital.com",
+    "matchable": true,
+    "tier": "No Bounty",
+    "type": "Url"
+   },
+   "relocate-with-us.capital.com": {
+    "description": "CNAME to Webflow",
+    "identifier": "relocate-with-us.capital.com",
+    "matchable": true,
+    "tier": "Out Of Scope",
+    "type": "Url"
+   },
+   "texis.itcapital.io": {
+    "description": null,
+    "identifier": "texis.itcapital.io",
+    "matchable": true,
+    "tier": "Out Of Scope",
+    "type": "Url"
+   }
+  },
+  "domains_version_id": "c95ec213-e617-48a5-bc36-e630905749d7",
+  "fetched_at": "2026-12-22T22:13:02Z",
+  "instructions": [
+   "https://apps.apple.com/ie/app/capital-com-trading-finance/id1230088754",
+   "https://play.google.com/store/apps/details?id=com.capital.trading&hl=en",
+   "The Capital.com API allows direct access to the latest version of our trading engine.",
+   "CNAME to Zendesk",
+   "CNAME to Webflow"
+  ],
+  "intigriti_me": false,
+  "other_assets": {
+   "android": 1,
+   "ios": 1
+  },
+  "out_of_scope": [],
+  "policy": "#### By participating in this program, you agree to:\n\n* Respect the [Community Code of Conduct](https://go.intigriti.com/coc);\n* Respect the [Researcher Terms & Conditions](https://go.intigriti.com/tac);\n* Respect the scope of the program;\n* Not discuss or disclose vulnerability information without prior written consent (including PoC's on YouTube and Vimeo);\n\n**The following are not eligible to participate:**\n* Current Capital.com employees;\n* Employees of partner companies;\n* Former Capital.com employees who left the company less than one year ago;\n\n**Check our fix**\nWe offer up to **\u20ac50 bonus** to verify a resolved issue for us (when requested). \nThis remains at the discretion of Capital.com to award.",
+  "program": "capitalcom",
+  "program_id": "48853273-690a-4555-8ac5-821a1c464312",
+  "program_name": "Capital.com",
+  "rate_per_second": 10,
+  "request_header": null,
+  "rules": {
+   "attachments": [],
+   "created_at": 1772468265,
+   "description": "#### By participating in this program, you agree to:\n\n* Respect the [Community Code of Conduct](https://go.intigriti.com/coc);\n* Respect the [Researcher Terms & Conditions](https://go.intigriti.com/tac);\n* Respect the scope of the program;\n* Not discuss or disclose vulnerability information without prior written consent (including PoC's on YouTube and Vimeo);\n\n**The following are not eligible to participate:**\n* Current Capital.com employees;\n* Employees of partner companies;\n* Former Capital.com employees who left the company less than one year ago;\n\n**Check our fix**\nWe offer up to **\u20ac50 bonus** to verify a resolved issue for us (when requested). \nThis remains at the discretion of Capital.com to award.",
+   "requirements": {
+    "automated_tooling": 10,
+    "intigriti_me": false,
+    "request_header": null,
+    "user_agent": null
+   },
+   "safe_harbour": true,
+   "version_id": "32874958-633f-471a-86aa-e2b6d7af0fcf"
+  },
+  "rules_version_id": "32874958-633f-471a-86aa-e2b6d7af0fcf",
+  "safe_harbour": true,
+  "source": "intigriti",
+  "user_agent": null,
+  "web_link": "https://app.intigriti.com/auth/dashboard?redirect=/programs/capitalcom/capitalcom/detail"
+ }
+}

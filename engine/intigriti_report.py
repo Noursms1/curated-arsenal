@@ -457,8 +457,18 @@ def _limits(api: Dict[str, Any], config: Dict[str, Any]) -> List[Dict[str, str]]
     ]
     limits.append({
         "id": "detail_403",
-        "detail": "A program in the overview is not necessarily readable in detail: five of the "
-                  "twenty programs sampled answered 403 on the single-program call.",
+        # This entry exists to tell a reader what a 403 can mean, not to report a
+        # property of the platform: the count depends on whose account is asking,
+        # and the first count taken here was a sample of twenty measured through a
+        # path that could not tell restriction from outage.
+        "detail": "A 403 on the single-program call is restricted access, and it has four causes: "
+                  "the token lacks the permission the endpoint needs; the program's terms have not "
+                  "been accepted again since it changed them; the account is not identity-checked, "
+                  "which some programs require before their detail is readable; or the request went "
+                  "over 600 reads per 5 minutes. How many programs that affects depends on the "
+                  "account, not on the platform: for this user's account another agent counted 237 "
+                  "programs on 2026-12-22, of which 173 are readable and 64 restricted, with no "
+                  "Forbidden at all once the program URL used the company handle.",
     })
     limits.append({
         "id": "value_spellings",

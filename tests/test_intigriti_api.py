@@ -74,6 +74,44 @@ def test_a_program_without_rules_has_no_rules():
     assert program("program_no_rules.json").rules is None
 
 
+def test_the_program_url_comes_from_the_api_and_the_company_handle_is_read_from_it():
+    """The first path segment of a program URL is the company handle, not the program's.
+
+    On app.intigriti.com /researcher/programs/<company>/<program>/detail, the two
+    differ on real programs: aswatson/theperfumeshop opens, theperfumeshop/theperfumeshop
+    answers Forbidden. A URL composed from the program handle is therefore wrong in a
+    way the platform answers with an access error, so the URL is the one the API
+    returned and the company handle is read out of it.
+    """
+    record = {
+        "handle": "theperfumeshop",
+        "webLinks": {"detail": "https://app.intigriti.com/researcher/programs/aswatson/theperfumeshop/detail"},
+    }
+    url, why = intigriti_api.program_url(record)
+    assert why is None
+    assert url == "https://app.intigriti.com/researcher/programs/aswatson/theperfumeshop/detail"
+    assert intigriti_api.company_handle(record) == "aswatson"
+    assert intigriti_api.company_handle(record) != record["handle"]
+
+    # No link on the record: no URL, and the reason says why rather than guessing one.
+    url, why = intigriti_api.program_url({"handle": "theperfumeshop"})
+    assert url is None
+    assert "composed from the program handle" in why
+
+
+def test_a_403_is_restricted_access_and_never_a_verdict_about_the_program():
+    """A Forbidden is about access. The same status is what a wrong URL gets."""
+    error = intigriti_api.IntigritiForbidden(intigriti_api.FORBIDDEN_MESSAGE)
+    assert error.reason == "restricted"
+    message = str(error).lower()
+    assert "does not exist" not in message.replace("not a statement that the program does not exist", "")
+    assert "restricted access" in message
+    for reason in intigriti_api.FORBIDDEN_REASONS:
+        assert reason in intigriti_api.FORBIDDEN_MESSAGE
+    # The wrong-URL case is named, so nobody reads a 403 as "unavailable".
+    assert "identity-checked" in intigriti_api.FORBIDDEN_MESSAGE
+
+
 def test_domains_split_into_matchable_and_counted():
     scope = scope_from(program())
     labels = [asset.label for asset in scope.assets]

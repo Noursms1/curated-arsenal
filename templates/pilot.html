@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | Request a proof review</title>
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
+</head>
+<body>
+    <header>
+        <h1>⚔️ Request a proof review</h1>
+        <p>A proof pack is made from your build, the policy that authorises your testing, and
+           the evidence you collected. This page is the request, not the handover.</p>
+        <p style="font-size:13px;"><a href="/sample" style="color:var(--accent);">Read the sample pack</a> · <a href="/" style="color:var(--accent);">What a pack is</a></p>
+    </header>
+
+    <main>
+        <div class="access-box">
+            <h3>Do not send files yet</h3>
+            <p class="access-hint">
+                <strong>Do not send an APK, an API key or token, customer data or anybody's
+                personal data on this page, or by email.</strong> This page takes no file and
+                there is nothing here to attach one to.
+            </p>
+            <p class="access-hint">
+                The build, the policy document and the evidence are handed over only after the
+                case is accepted, the terms are agreed, and your right to hand them over is
+                confirmed in writing. Then the transfer is agreed person to person, and you get
+                a receipt naming every file with its size and its SHA-256.
+            </p>
+        </div>
+
+        <div class="access-box">
+            <h3>Tell us the case</h3>
+            {% if error %}
+            <p class="access-message bad" role="alert">{{ error }}</p>
+            {% endif %}
+
+            {% set bad = error_field or '' %}
+            <form method="post" action="/pilot">
+                <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+                <label for="name">Your name</label>
+                <input type="text" id="name" name="name"{% if bad == "name" %} class="field-error"{% endif %} maxlength="120" required autocomplete="name"
+                       value="{{ values.get('name', '') }}">
+                {% if bad == 'name' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label for="company">Company or practice</label>
+                <input type="text" id="company" name="company"{% if bad == "company" %} class="field-error"{% endif %} maxlength="160" required
+                       autocomplete="organization" value="{{ values.get('company', '') }}">
+                {% if bad == 'company' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label for="email">Professional email</label>
+                <input type="email" id="email" name="email"{% if bad == "email" %} class="field-error"{% endif %} maxlength="254" required
+                       autocomplete="email" value="{{ values.get('email', '') }}">
+                {% if bad == 'email' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label for="package_name">The app's package name</label>
+                <input type="text" id="package_name" name="package_name"{% if bad == "package_name" %} class="field-error"{% endif %} maxlength="255" required
+                       placeholder="com.example.app" value="{{ values.get('package_name', '') }}">
+                {% if bad == 'package_name' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">The identifier the build declares, not the app's store name.</p>
+
+                <label for="claim_sentence">The claim, in one sentence</label>
+                <textarea id="claim_sentence" name="claim_sentence" rows="2" maxlength="400" required
+                          placeholder="Any app on the device can start com.example.app/.ShareActivity and it answers with a token.">{{ values.get('claim_sentence', '') }}</textarea>
+                {% if bad == 'claim_sentence' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">What you would put in a report. The pack judges the evidence against this sentence, so it has to be the claim itself.</p>
+
+                <label for="claim_type">What the claim is about</label>
+                <select id="claim_type" name="claim_type" required{% if bad == "claim_type" %} class="field-error"{% endif %}>
+                    <option value="">Choose one</option>
+                    {% for value, label in claim_types %}
+                    <option value="{{ value }}"{% if values.get('claim_type') == value %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                {% if bad == 'claim_type' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label>Which evidence do you already have?</label>
+                {% for value, label in evidence_kinds if value != 'none_yet' %}
+                <label class="pilot-check">
+                    <input type="checkbox" name="evidence_kinds" value="{{ value }}"
+                           data-kind="evidence"
+                           {% if value in values.get('evidence_kinds', []) %}checked{% endif %}>
+                    {{ label }}
+                </label>
+                {% endfor %}
+                {% for value, label in evidence_kinds if value == 'none_yet' %}
+                <p class="pilot-aside">Or, if you have nothing yet, say so here. It is an answer of its own, not one more kind of evidence:</p>
+                <label class="pilot-check">
+                    <input type="checkbox" name="evidence_kinds" value="{{ value }}"
+                           data-kind="nothing"
+                           {% if value in values.get('evidence_kinds', []) %}checked{% endif %}>
+                    {{ label }}
+                </label>
+                {% endfor %}
+                {% if bad == 'evidence_kinds' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label for="authorisation_basis">What does your right to test this build rest on?</label>
+                <select id="authorisation_basis" name="authorisation_basis" required{% if bad == "authorisation_basis" %} class="field-error"{% endif %}>
+                    <option value="">Choose one</option>
+                    {% for value, label in bases %}
+                    <option value="{{ value }}"{% if values.get('authorisation_basis') == value %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                {% if bad == 'authorisation_basis' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">
+                    This is recorded as your statement, tagged <code>client_attested</code>. Nothing
+                    on this page checks it, and the pack will not say it was checked.
+                </p>
+
+                <label for="authorisation_detail">If it rests on something else, say what</label>
+                <input type="text" id="authorisation_detail" name="authorisation_detail"{% if bad == "authorisation_detail" %} class="field-error"{% endif %} maxlength="500"
+                       value="{{ values.get('authorisation_detail', '') }}">
+
+                <label for="needed_by">When do you need the answer?</label>
+                <input type="date" id="needed_by" name="needed_by"{% if bad == "needed_by" %} class="field-error"{% endif %} required value="{{ values.get('needed_by', '') }}">
+                {% if bad == 'needed_by' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">Written as YYYY-MM-DD. The field shows your browser's own date format.</p>
+
+                <label for="note">Anything else (optional)</label>
+                <textarea id="note" name="note" rows="4" maxlength="2000"
+                          placeholder="What you were looking for, and which claim matters most.">{{ values.get('note', '') }}</textarea>
+
+                <p class="access-hint">
+                    499 EUR for one build, up to three claims. A fourth claim or a second build
+                    is a quote. Requesting a review costs nothing and commits you to nothing.
+                </p>
+
+                <button type="submit">Request a proof review</button>
+            </form>
+            <script>
+            // "Nothing yet" is an answer of its own, so it cannot be held with a real kind.
+            (function () {
+                var boxes = document.querySelectorAll('.pilot-check input[data-kind]');
+                boxes.forEach(function (box) {
+                    box.addEventListener('change', function () {
+                        if (!box.checked) { return; }
+                        boxes.forEach(function (other) {
+                            if (other !== box && other.dataset.kind !== box.dataset.kind) {
+                                other.checked = false;
+                            }
+                        });
+                    });
+                });
+            }());
+            </script>
+        </div>
+    </main>
+</body>
+</html>

@@ -655,3 +655,556 @@ def build_apk(planted=True, corrupt_dex=False):
         "corrupt": corrupt_dex,
     }
     return blob, truth
+
+
+# ---------------------------------------------------------------------------
+# An APK whose DEX carries code: methods, instructions, and the truth about them
+# ---------------------------------------------------------------------------
+#
+# `build_apk` above writes the tables a string scan needs: a string pool, a type
+# table and a class list. It has no method table and no code, which is why
+# `apk_surface` can attribute a string to the DEX that carries it and not to the
+# method that loads it. This builder writes the rest of the format - proto_ids,
+# method_ids, class_data and code_item - field by field, so a reader that walks
+# the instruction stream can be checked against the instructions that were
+# written rather than against another reader's opinion of them.
+#
+# The instruction encodings below are the format's own: each helper packs one
+# instruction format, and the assembler keeps a unit count so a payload lands on
+# a four-byte boundary the way a real compiler puts it.
+
+CODE_CLASSES = [
+    "Lcom/example/fixture/MainActivity;",
+    "Lcom/example/fixture/SyncService;",
+    "Lcom/example/fixture/Crypto;",
+]
+
+# Types the code refers to. Every one is registered here, so the type table the
+# reader prints is a set the builder knows.
+CODE_TYPES = [
+    "Ljava/lang/String;",
+    "Ljava/lang/Object;",
+    "V",
+    "I",
+    "[B",
+    "Landroid/os/Bundle;",
+    "Landroid/webkit/WebView;",
+    "Ljava/lang/Runtime;",
+    "Ljava/lang/Process;",
+    "Ljava/security/MessageDigest;",
+    "Ldalvik/system/DexClassLoader;",
+    "Lokhttp3/OkHttpClient;",
+    "Lokhttp3/Call;",
+    "Ljava/lang/System;",
+    "Ljava/io/PrintStream;",
+]
+
+# The credential-shaped literals this fixture loads, each in a named method. The
+# value is what a reader has to name; the literal is what sits in the pool.
+CODE_CREDENTIALS = {
+    "aws_access_key_id": (AWS_KEY_ID, AWS_KEY_ID),
+    "jwt": (JWT, JWT),
+    "aws_secret_access_key": ('aws_secret_access_key = "' + AWS_SECRET + '"', AWS_SECRET),
+    "slack_token": (SLACK_TOKEN, SLACK_TOKEN),
+    "hardcoded_password": ('dbPassword = "Sup3rS3cretFixture!"', "Sup3rS3cretFixture!"),
+}
+
+# Literals that are shaped like a credential and are not one. A reader that fires
+# on shape alone cannot leave these alone.
+CODE_NOT_SECRETS = [
+    "https://user@example.test/path",
+    'PLACEHOLDER_API_KEY = "<your-key-here>"',
+    "the password is read from the keystore",
+]
+
+CODE_BENIGN = [
+    "https://fixture.example.test/api/v1",
+    "https://fixture.example.test/static/app.js",
+    "SHA-256",
+    "POST",
+    "UTF-8",
+]
+
+
+def _insn_10x(op):
+    return struct.pack("<H", op)
+
+
+def _insn_11x(op, a):
+    return struct.pack("<H", op | (a << 8))
+
+
+def _insn_12x(op, a, b):
+    return struct.pack("<H", op | (a << 8) | (b << 12))
+
+
+def _insn_11n(op, a, literal):
+    return struct.pack("<H", op | (a << 8) | ((literal & 0xF) << 12))
+
+
+def _insn_21c(op, a, index):
+    return struct.pack("<HH", op | (a << 8), index & 0xFFFF)
+
+
+def _insn_22c(op, a, b, index):
+    return struct.pack("<HH", op | (a << 8) | (b << 12), index & 0xFFFF)
+
+
+def _insn_31c(op, a, index):
+    return struct.pack("<HHH", op | (a << 8), index & 0xFFFF, (index >> 16) & 0xFFFF)
+
+
+def _insn_31t(op, a, offset):
+    return struct.pack("<Hhh", op | (a << 8), offset & 0xFFFF, (offset >> 16) & 0xFFFF)
+
+
+def _insn_35c(op, registers, index):
+    count = len(registers)
+    padded = list(registers) + [0] * (4 - count)
+    word = padded[0] | (padded[1] << 4) | (padded[2] << 8) | (padded[3] << 12)
+    return struct.pack("<HHH", op | (count << 8) | (count << 12), index & 0xFFFF, word)
+
+
+def _payload_packed(targets, first_key=0):
+    """A packed-switch payload: ident, size, first key, then one target per case."""
+    body = struct.pack("<HHi", 0x0100, len(targets), first_key)
+    for target in targets:
+        body += struct.pack("<i", target)
+    return body
+
+
+class _CodeDex:
+    """A DEX assembled from named strings, types, protos, methods and code.
+
+    Nothing is sorted into the order the format requires of a real compiler -
+    type_ids by string index, method_ids by class, name and proto. The reader
+    resolves every index through the table the header names, so a sorted and an
+    unsorted file have to read the same, and the sample stays small enough that
+    every index in it can be counted by hand.
+    """
+
+    def __init__(self):
+        self.strings = []
+        self._string_at = {}
+        self.types = []
+        self._type_at = {}
+        self.protos = []
+        self._proto_at = {}
+        self.methods = []
+        self._method_at = {}
+        self.fields = []
+        self._field_at = {}
+        self.classes = []
+
+    def string(self, text):
+        if text not in self._string_at:
+            self._string_at[text] = len(self.strings)
+            self.strings.append(text)
+        return self._string_at[text]
+
+    def type(self, descriptor):
+        if descriptor not in self._type_at:
+            self._type_at[descriptor] = len(self.types)
+            self.types.append(descriptor)
+            self.string(descriptor)
+        return self._type_at[descriptor]
+
+    def proto(self, returns, params=()):
+        key = (returns, tuple(params))
+        if key not in self._proto_at:
+            self.type(returns)
+            for param in params:
+                self.type(param)
+            self._proto_at[key] = len(self.protos)
+            self.protos.append(key)
+        return self._proto_at[key]
+
+    def method(self, owner, name, returns="V", params=()):
+        key = (owner, name, returns, tuple(params))
+        if key not in self._method_at:
+            self.type(owner)
+            self.string(name)
+            self.proto(returns, params)
+            self._method_at[key] = len(self.methods)
+            self.methods.append(key)
+        return self._method_at[key]
+
+    def field(self, owner, type_, name):
+        key = (owner, type_, name)
+        if key not in self._field_at:
+            self.type(owner)
+            self.type(type_)
+            self.string(name)
+            self._field_at[key] = len(self.fields)
+            self.fields.append(key)
+        return self._field_at[key]
+
+    def class_(self, descriptor, methods):
+        self.type(descriptor)
+        # Every method is registered here, before the file is laid out: a table
+        # entry added while the file is being written would move the offsets the
+        # header already declared, and a fixture that lies about its own size is
+        # a fixture that proves nothing.
+        for method in methods:
+            self.method(descriptor, method["key"][1], method["key"][2], method["key"][3])
+        self.classes.append({"descriptor": descriptor, "methods": methods})
+
+    @staticmethod
+    def _assemble(parts):
+        """Instructions and payloads in order, with the payload on a 4-byte boundary."""
+        blob = bytearray()
+        for part in parts:
+            if isinstance(part, tuple) and part[0] == "payload":
+                if (len(blob) // 2) % 2:
+                    blob += _insn_10x(0x00)  # nop, so the payload starts on an even unit
+                blob += part[1]
+            else:
+                blob += part
+        return bytes(blob)
+
+    def build(self):
+        # Shorty strings first: proto_ids point at them, so they have to exist
+        # before the pool is laid out.
+        for returns, params in self.protos:
+            self.string(_shorty(returns, params))
+
+        header_size = 0x70
+        string_ids_off = header_size
+        type_ids_off = string_ids_off + 4 * len(self.strings)
+        proto_ids_off = type_ids_off + 4 * len(self.types)
+        field_ids_off = proto_ids_off + 12 * len(self.protos)
+        method_ids_off = field_ids_off + 8 * len(self.fields)
+        class_defs_off = method_ids_off + 8 * len(self.methods)
+        data_off = class_defs_off + 32 * len(self.classes)
+
+        string_blob = bytearray()
+        string_offsets = []
+        for text in self.strings:
+            string_offsets.append(data_off + len(string_blob))
+            string_blob += _uleb128(len(text)) + text.encode("utf-8") + b"\x00"
+
+        # Code items, each aligned to four bytes, placed before the class data
+        # that points at them.
+        code_blob = bytearray()
+        code_offsets = {}
+        self.code_item_offsets = []
+        for klass in self.classes:
+            for method in klass["methods"]:
+                if method.get("code_off_only"):
+                    continue
+                while (len(string_blob) + len(code_blob)) % 4:
+                    code_blob += b"\x00"
+                insns = method["insns"]
+                units = len(insns) // 2
+                item = struct.pack("<HHHHII", method.get("registers", 4), method.get("ins", 0),
+                                   method.get("outs", 2), 0, 0, units)
+                code_offsets[id(method)] = data_off + len(string_blob) + len(code_blob)
+                self.code_item_offsets.append(code_offsets[id(method)])
+                code_blob += item + insns
+
+        class_data_blob = bytearray()
+        class_data_offsets = []
+        for klass in self.classes:
+            direct = sorted((m for m in klass["methods"] if m.get("direct")),
+                            key=lambda m: self.method(*m["key"]))
+            virtual = sorted((m for m in klass["methods"] if not m.get("direct")),
+                             key=lambda m: self.method(*m["key"]))
+            class_data_offsets.append(data_off + len(string_blob) + len(code_blob)
+                                      + len(class_data_blob))
+            class_data_blob += _uleb128(0) + _uleb128(0)
+            class_data_blob += _uleb128(len(direct)) + _uleb128(len(virtual))
+            for group in (direct, virtual):
+                previous = 0
+                for method in group:
+                    index = self.method(*method["key"])
+                    class_data_blob += _uleb128(index - previous)
+                    class_data_blob += _uleb128(method.get("access", 0x0001))
+                    class_data_blob += _uleb128(code_offsets.get(id(method), 0))
+                    previous = index
+
+        # The map list, which the format requires and a reader that trusts the
+        # header alone never needs: without it a real DEX parser refuses the file,
+        # so a fixture without one could not be checked by anything but this
+        # repository's own reader.
+        map_off = data_off + len(string_blob) + len(code_blob) + len(class_data_blob)
+        entries = [(0x0000, 1, 0)]
+        for type_code, count, offset in (
+                (0x0001, len(self.strings), string_ids_off),
+                (0x0002, len(self.types), type_ids_off),
+                (0x0003, len(self.protos), proto_ids_off),
+                (0x0004, len(self.fields), field_ids_off),
+                (0x0005, len(self.methods), method_ids_off),
+                (0x0006, len(self.classes), class_defs_off),
+                (0x2002, len(self.strings), data_off)):
+            if count:
+                entries.append((type_code, count, offset))
+        if self.code_item_offsets:
+            entries.append((0x2001, len(self.code_item_offsets), min(self.code_item_offsets)))
+        if len(class_data_offsets) != sum(1 for offset in class_data_offsets if offset):
+            raise AssertionError("a class without class data has no map entry")
+        if class_data_offsets:
+            entries.append((0x2000, len(class_data_offsets), min(class_data_offsets)))
+        entries.append((0x1000, 1, map_off))
+        entries.sort(key=lambda entry: entry[2])
+        map_blob = struct.pack("<I", len(entries))
+        for type_code, count, offset in entries:
+            map_blob += struct.pack("<HHII", type_code, 0, count, offset)
+
+        data = bytes(string_blob) + bytes(code_blob) + bytes(class_data_blob) + map_blob
+        file_size = data_off + len(data)
+
+        blob = bytearray(b"dex\n035\x00")
+        blob += b"\x00" * 4
+        blob += b"\x00" * 20
+        blob += struct.pack("<I", file_size)
+        blob += struct.pack("<I", header_size)
+        blob += struct.pack("<I", 0x12345678)
+        blob += struct.pack("<II", 0, 0)
+        blob += struct.pack("<I", map_off)
+        blob += struct.pack("<II", len(self.strings), string_ids_off)
+        blob += struct.pack("<II", len(self.types), type_ids_off)
+        blob += struct.pack("<II", len(self.protos), proto_ids_off)
+        blob += struct.pack("<II", len(self.fields), field_ids_off)
+        blob += struct.pack("<II", len(self.methods), method_ids_off)
+        blob += struct.pack("<II", len(self.classes), class_defs_off)
+        blob += struct.pack("<II", len(data), data_off)
+        assert len(blob) == header_size, len(blob)
+        for offset in string_offsets:
+            blob += struct.pack("<I", offset)
+        for descriptor in self.types:
+            blob += struct.pack("<I", self.string(descriptor))
+        for returns, params in self.protos:
+            blob += struct.pack("<III", self.string(_shorty(returns, params)),
+                                self.type(returns), 0)
+        for owner, type_, name in self.fields:
+            blob += struct.pack("<HHI", self.type(owner), self.type(type_), self.string(name))
+        for owner, name, returns, params in self.methods:
+            blob += struct.pack("<HHI", self.type(owner), self.proto(returns, params),
+                                self.string(name))
+        for position, klass in enumerate(self.classes):
+            blob += struct.pack("<IIIIIIII", self.type(klass["descriptor"]), 0x0001,
+                                0xFFFFFFFF, 0, 0xFFFFFFFF, 0,
+                                class_data_offsets[position], 0)
+        blob += data
+
+        blob[12:32] = hashlib.sha1(bytes(blob[32:])).digest()
+        blob[8:12] = struct.pack("<I", zlib.adler32(bytes(blob[12:])) & 0xFFFFFFFF)
+        assert len(blob) == file_size, (len(blob), file_size)
+        return bytes(blob)
+
+
+def _shorty(returns, params):
+    def one(descriptor):
+        return "L" if descriptor.startswith("L") else descriptor[0]
+
+    return one(returns) + "".join(one(param) for param in params)
+
+
+def build_code_dex(planted=True, corrupt=None):
+    """A DEX with method tables and instruction streams, and the truth about them.
+
+    Every method's instructions are written here, so the reader's answer - which
+    string each method loads, which method it calls, which field it touches,
+    which type it instantiates, how many units its code is and what those bytes
+    hash to - is compared with the builder's own input rather than with another
+    reader's output.
+
+    `corrupt` writes one deliberate defect into the finished file, after its
+    checksum and signature were computed for the clean bytes:
+
+      * `"runover"` puts a five-unit instruction in the method's last unit, so
+        the walk cannot fit it inside the units the header declares;
+      * `"opcode"` puts an opcode the format does not define where an instruction
+        was, so the walk meets something it cannot size;
+      * `"short"` declares one unit fewer, which cuts the method's last
+        instruction. That one is not a refusal - the stream still ends where the
+        header says - so it is the differential: the same method in the same
+        layout, one unit shorter, has to hash differently.
+
+    A reader that walks without checking where it lands reports a method nobody
+    wrote; the tool has to refuse the first two and notice the third.
+    """
+    dex = _CodeDex()
+    for descriptor in CODE_CLASSES:
+        dex.type(descriptor)
+    for descriptor in CODE_TYPES:
+        dex.type(descriptor)
+    for literal in CODE_BENIGN + CODE_NOT_SECRETS:
+        dex.string(literal)
+    # What each credential slot loads. With `planted=False` the same methods load
+    # benign literals instead, so the container is the same shape with nothing in
+    # it to find: a detector that fires on shape alone cannot pass both.
+    pool = dict(CODE_CREDENTIALS) if planted else {
+        family: (CODE_BENIGN[position % len(CODE_BENIGN)], "")
+        for position, family in enumerate(CODE_CREDENTIALS)}
+    for literal, _ in pool.values():
+        dex.string(literal)
+
+    def const(text, register=0, jumbo=False):
+        index = dex.string(text)
+        return _insn_31c(0x1b, register, index) if jumbo else _insn_21c(0x1a, register, index)
+
+    webview = dex.method("Landroid/webkit/WebView;", "addJavascriptInterface",
+                         "V", ("Ljava/lang/Object;", "Ljava/lang/String;"))
+    exec_ = dex.method("Ljava/lang/Runtime;", "exec", "Ljava/lang/Process;",
+                       ("Ljava/lang/String;",))
+    digest = dex.method("Ljava/security/MessageDigest;", "getInstance",
+                        "Ljava/security/MessageDigest;", ("Ljava/lang/String;",))
+    okhttp = dex.method("Lokhttp3/OkHttpClient;", "newCall", "Lokhttp3/Call;",
+                        ("Lokhttp3/HttpUrl;",))
+    dex_loader = dex.type("Ldalvik/system/DexClassLoader;")
+    system_out = dex.field("Ljava/lang/System;", "Ljava/io/PrintStream;", "out")
+
+    main_methods = [
+        {
+            "key": ("Lcom/example/fixture/MainActivity;", "onCreate", "V", ()),
+            "access": 0x0001,
+            "insns": _CodeDex._assemble([
+                const("https://fixture.example.test/api/v1", 0),
+                _insn_35c(0x6e, [0, 0], webview),
+                const(pool["jwt"][0], 1),
+                const(CODE_NOT_SECRETS[0], 1),
+                const(CODE_NOT_SECRETS[1], 1),
+                _insn_10x(0x0e),
+            ]),
+        },
+        {
+            "key": ("Lcom/example/fixture/MainActivity;", "route", "V", ("I",)),
+            "access": 0x0001,
+            "insns": _CodeDex._assemble([
+                _insn_31t(0x2b, 0, 4),          # packed-switch v0, +4 (past the return)
+                _insn_10x(0x0e),                # return-void
+                ("payload", _payload_packed([0, 2])),
+            ]),
+        },
+        {
+            "key": ("Lcom/example/fixture/MainActivity;", "loadKey", "Ljava/lang/String;", ()),
+            "access": 0x0002,
+            "insns": _CodeDex._assemble([
+                const(pool["aws_access_key_id"][0], 0, jumbo=True),
+                _insn_11x(0x11, 0),             # return-object v0
+            ]),
+        },
+    ]
+    sync_methods = [
+        {
+            "key": ("Lcom/example/fixture/SyncService;", "run", "V", ()),
+            "access": 0x0001,
+            "insns": _CodeDex._assemble([
+                const(pool["aws_secret_access_key"][0], 1),
+                _insn_35c(0x6e, [1], exec_),
+                const("SHA-256", 2),
+                _insn_35c(0x71, [2], digest),
+                _insn_21c(0x22, 0, dex_loader),          # new-instance v0, DexClassLoader
+                _insn_21c(0x62, 0, system_out),          # sget-object v0, System.out
+                _insn_10x(0x0e),
+            ]),
+        },
+        {
+            "key": ("Lcom/example/fixture/SyncService;", "upload", "V", ()),
+            "access": 0x0001,
+            "insns": _CodeDex._assemble([
+                const(pool["slack_token"][0], 0),
+                const("https://fixture.example.test/static/app.js", 1),
+                _insn_35c(0x6e, [0], okhttp),
+                _insn_10x(0x0e),
+            ]),
+        },
+    ]
+    crypto_methods = [
+        {
+            "key": ("Lcom/example/fixture/Crypto;", "digest", "[B", ()),
+            "access": 0x0002,
+            "insns": _CodeDex._assemble([
+                const("SHA-256", 0),
+                _insn_35c(0x71, [0], digest),
+                const(pool["hardcoded_password"][0], 1),
+                _insn_11x(0x11, 0),
+            ]),
+        },
+        {
+            # A declaration with no code: the reader has to report it as a method
+            # with no instructions rather than refuse the file or invent a body.
+            "key": ("Lcom/example/fixture/Crypto;", "seal", "V", ()),
+            "access": 0x0401,
+            "code_off_only": True,
+        },
+    ]
+
+    dex.class_("Lcom/example/fixture/MainActivity;", main_methods)
+    dex.class_("Lcom/example/fixture/SyncService;", sync_methods)
+    dex.class_("Lcom/example/fixture/Crypto;", crypto_methods)
+
+    blob = bytearray(dex.build())
+    if corrupt:
+        # `insns_size` sits twelve bytes into a code_item, after four u16 fields
+        # and `debug_info_off`; the instructions start sixteen bytes in.
+        code_off = dex.code_item_offsets[0]
+        units = struct.unpack_from("<I", blob, code_off + 12)[0]
+        if corrupt == "runover":
+            # `const-wide` (0x18) is five units wide; the method has one left.
+            struct.pack_into("<H", blob, code_off + 16 + 2 * (units - 1), 0x0018)
+        elif corrupt == "short":
+            struct.pack_into("<I", blob, code_off + 12, units - 1)
+        elif corrupt == "opcode":
+            struct.pack_into("<H", blob, code_off + 16, 0x003e)
+        else:
+            raise ValueError("unknown corruption %r" % (corrupt,))
+        # The checksum and signature are recomputed, so the file is internally
+        # consistent: what the reader has to notice is the defect itself and not
+        # a hash that no longer matches.
+        blob[12:32] = hashlib.sha1(bytes(blob[32:])).digest()
+        blob[8:12] = struct.pack("<I", zlib.adler32(bytes(blob[12:])) & 0xFFFFFFFF)
+
+    truth = {
+        "classes": {klass["descriptor"]: [
+            {"name": method["key"][1], "returns": method["key"][2],
+             "params": list(method["key"][3]),
+             "insns": None if method.get("code_off_only") else method["insns"],
+             "units": None if method.get("code_off_only") else len(method["insns"]) // 2}
+            for method in klass["methods"]] for klass in dex.classes},
+        "strings": list(dex.strings),
+        "types": list(dex.types),
+        "methods": [{"owner": owner, "name": name, "returns": returns, "params": list(params)}
+                    for owner, name, returns, params in dex.methods],
+        "fields": [{"owner": owner, "type": type_, "name": name}
+                   for owner, type_, name in dex.fields],
+        "planted": {family: value for family, (_, value) in CODE_CREDENTIALS.items()}
+                   if planted else {},
+        "not_secrets": list(CODE_NOT_SECRETS),
+        "benign": list(CODE_BENIGN),
+    }
+    return bytes(blob), truth
+
+
+def build_code_apk(planted=True, corrupt=None, with_code=True):
+    """An APK whose DEX carries code, and the truth about the code it carries.
+
+    `with_code=False` writes the same classes through `build_dex` instead: a valid
+    package whose DEX has no class_data at all, which is what a reader that walks
+    the instruction stream has to report as nothing walked rather than as a clean
+    app.
+    """
+    if with_code:
+        dex, truth = build_code_dex(planted=planted, corrupt=corrupt)
+    else:
+        strings = list(CODE_BENIGN) + (list(CODE_NOT_SECRETS) if planted else [])
+        dex = build_dex(strings, CODE_CLASSES)
+        truth = {"classes": {name: [] for name in CODE_CLASSES}, "strings": strings,
+                 "types": [], "methods": [], "fields": [], "planted": {}, "not_secrets": [],
+                 "benign": list(CODE_BENIGN)}
+
+    members = [
+        ("AndroidManifest.xml", APK_MANIFEST.encode("utf-8"), zipfile.ZIP_DEFLATED),
+        ("classes.dex", dex, zipfile.ZIP_DEFLATED),
+        ("resources.arsc", b"ARSC" + bytes(range(0, 240)) * 4, zipfile.ZIP_STORED),
+    ]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, payload, method in members:
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = method
+            archive.writestr(info, payload)
+    truth["members"] = [name for name, _, _ in members]
+    truth["dex"] = {"classes.dex": dex}
+    return buffer.getvalue(), truth

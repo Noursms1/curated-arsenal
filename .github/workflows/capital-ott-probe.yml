@@ -1,0 +1,172 @@
+name: Capital.com one-time-token link probe
+
+# One question, one job, its own file.
+#
+# The question: when a composed dynamic link is delivered to com.capital.trading by
+# an ordinary unprivileged app, does the app take the token out of that link and
+# start a login with it, with no user action in between?
+#
+# Why it is not in android-emulator.yml: that file runs the Grab jobs on every push
+# that touches it, and there is a standing instruction not to send anything to a
+# Grab host. A probe that needs its own run gets its own file, so running it cannot
+# start anything else.
+#
+# What it refuses to do: it does not repack the app, does not instrument it, does not
+# root it, and does not let anything leave the device - the survey runs with
+# --mode offline and proves the cut before the intent is sent. The token in the link
+# is synthetic and belongs to no account, so this stage can show the routing and
+# cannot show a login.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/capital-ott-probe.yml"
+      - "scripts/capital_ott_probe.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capital-ott-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ott-probe:
+    name: send the composed link to com.capital.trading from an unprivileged app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EMULATOR_API_LEVEL: 30
+      EMULATOR_ABI: x86_64
+      TARGET_PACKAGE: com.capital.trading
+      # The same build capital-launch proves, pinned by the same hash.
+      TARGET_APK_URL: https://pool.apk.aptoide.com/appupdater/com-capital-trading-5636249-65807989-f923a5e980c400e34ef93fc64075466f.apk
+      TARGET_APK_SHA256: 635fc03b8f1018bf3c2b17df865c5500accef08c2b04426cd60e72a6eecb8c51
+      # Synthetic, and shaped like the product's own tokens so the app's parser sees
+      # something it will carry rather than something it rejects as malformed. It
+      # belongs to no account and is recorded in the evidence as what it is.
+      OTT_TOKEN: probe-0000-0000-0000-000000000000
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Disk baseline
+        run: |
+          set -euo pipefail
+          {
+            echo "### Disk before (capital-ott-probe)"
+            echo '```'
+            df -h /
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk \
+            /opt/ghc /usr/local/share/boost /usr/share/swift /usr/local/graalvm
+          mapfile -t platforms < <(ls -1d "$sdk"/platforms/android-* 2>/dev/null | sort -V)
+          if [ "${#platforms[@]}" -gt 0 ]; then
+            keep_platform=""
+            for candidate in "${platforms[@]}"; do
+              case "$candidate" in
+                *beta*|*preview*|*canary*|-rc*) ;;
+                *) keep_platform="$candidate" ;;
+              esac
+            done
+            [ -n "$keep_platform" ] || keep_platform="${platforms[-1]}"
+            for p in "${platforms[@]}"; do
+              [ "$p" = "$keep_platform" ] || rm -rf "$p"
+            done
+            echo "kept platform: $keep_platform"
+          fi
+          mapfile -t build_tools < <(ls -1d "$sdk"/build-tools/* 2>/dev/null | sort -V)
+          if [ "${#build_tools[@]}" -gt 0 ]; then
+            keep_bt="${build_tools[-1]}"
+            for b in "${build_tools[@]}"; do
+              [ "$b" = "$keep_bt" ] || rm -rf "$b"
+            done
+            echo "kept build-tools: $keep_bt"
+          fi
+          df -h / | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build the intent harness APK
+        # Built from harness/intent in this job, signed with a throwaway key made
+        # here, never committed. Its manifest declares no INTERNET permission and
+        # the builder refuses the build if one appears.
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/intent-harness.apk"
+          bash scripts/build_intent_harness_apk.sh "$apk"
+          echo "HARNESS_APK=$apk" >> "$GITHUB_ENV"
+          ls -l "$apk"
+
+      - name: Fetch the package and prove it is Capital.com's build
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/capital.apk"
+          curl -fsSL --retry 3 --max-time 900 -A 'curated-arsenal-ci' -o "$apk" "$TARGET_APK_URL"
+          ls -l "$apk"
+          echo "$TARGET_APK_SHA256  $apk" | sha256sum -c -
+          echo "TARGET_APK=$apk" >> "$GITHUB_ENV"
+          echo "CAPITAL_OTT_OUT=$RUNNER_TEMP/capital-ott" >> "$GITHUB_ENV"
+          python3 data/scripts/apk_provenance.py --apk "$apk" \
+            --program capitalcom --stage analyse --package "$TARGET_PACKAGE" \
+            --expected-sha256 "$TARGET_APK_SHA256" \
+            --expected-cn "Siarhei Hupalovich" \
+            --expected-signer-sha256 7b:da:cf:08:52:15:03:3d:ba:5b:82:cb:13:1b:89:af:00:15:08:e2:13:54:80:7d:9f:d6:13:89:19:4e:60:f0 \
+            --source-url "$TARGET_APK_URL" --json > "$RUNNER_TEMP/capital-provenance.json"
+          python3 - "$RUNNER_TEMP/capital-provenance.json" <<'PYEOF'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          p = d["results"]["provenance"]
+          print("verdict:", p["verdict"], "signer:", p["signers"][0]["subject"]["CN"])
+          if p["verdict"] != "proven":
+              raise SystemExit("package did not prove: " + json.dumps(p["checks"]))
+          PYEOF
+
+      - name: Mark emulator step start
+        run: echo "EMULATOR_STEP_T0=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Boot headless emulator and send the link
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.EMULATOR_API_LEVEL }}
+          target: google_apis
+          arch: ${{ env.EMULATOR_ABI }}
+          profile: pixel_2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: >-
+            -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-save
+            -gpu swiftshader_indirect -camera-back none -camera-front none
+          script: bash scripts/capital_ott_probe.sh
+
+      - name: Upload the probe evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capital-ott-probe
+          path: ${{ runner.temp }}/capital-ott
+          if-no-files-found: warn
+
+      - name: Disk after
+        if: always()
+        run: |
+          set -euo pipefail
+          df -h / | tee -a "$GITHUB_STEP_SUMMARY"

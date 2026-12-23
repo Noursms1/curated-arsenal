@@ -1,0 +1,325 @@
+{
+ "program": "capitalcom",
+ "lead": {
+  "stage": "analyse",
+  "evidence_class": "sensitive_data_leak",
+  "method": "harness",
+  "repack": false,
+  "reporter_signal": null,
+  "package": "com.capital.trading"
+ },
+ "gates": [
+  {
+   "id": "accepting_submissions",
+   "question": "is the program taking reports at all",
+   "state": "open",
+   "source": "config/mobile_stages.json programs.capitalcom.accepting_submissions",
+   "source_kind": "record",
+   "evidence": {
+    "accepting_submissions": true,
+    "checked": "2026-12-23"
+   },
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null,
+   "gate": 1,
+   "reached": true
+  },
+  {
+   "id": "stage",
+   "question": "does the program's policy let the stage this lead needs run",
+   "state": "open",
+   "source": "config/mobile_stages.json programs.capitalcom.stages.analyse",
+   "source_kind": "record",
+   "evidence": {
+    "stage": "analyse",
+    "state": "offline"
+   },
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null,
+   "gate": 2,
+   "reached": true
+  },
+  {
+   "id": "basis",
+   "question": "how directly does the policy state the basis for its produce decision",
+   "state": "open",
+   "source": "config/mobile_stages.json programs.capitalcom.basis_strength",
+   "source_kind": "record",
+   "evidence": {
+    "stage": "analyse"
+   },
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": "the lead stops at analyse, so the basis of the produce decision is not asked",
+   "refusal": null,
+   "outcome": null,
+   "gate": 3,
+   "reached": true
+  },
+  {
+   "id": "environment",
+   "question": "does the app stay alive in the environment we have",
+   "state": "open",
+   "source": "config/mobile_environments.json environments.capitalcom",
+   "source_kind": "record",
+   "evidence": {
+    "state": "stays_alive",
+    "package": "com.capital.trading",
+    "version": "1.66.0",
+    "device": "API 30 x86_64 emulator (google_apis)",
+    "observed": "installed with adb install exit 0 and listed by pm; launcher activity com.capital.trading/.MainActivity started COLD (TotalTime 3120ms); the process (pid 5220) was alive at t+4s, t+31s and t+61s and still held window focus at t+60s. Logcat 5,769 lines, crash buffer 0, and no Play Integrity, SafetyNet, tamper or root check fired; DroidGuard started around t+50s (com.google.android.gms.droidguard) and the app kept running. No request beyond what the app itself made on launch.",
+    "checked": "2026-12-23",
+    "source": {
+     "run": "https://github.com/Noursms1/curated-arsenal/actions/runs/51184044922",
+     "commit": "e4cfb25",
+     "probe": "scripts/launch_probe.sh",
+     "workflow": ".github/workflows/android-emulator.yml",
+     "artifact": "capital-launch-evidence"
+    }
+   },
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null,
+   "gate": 4,
+   "reached": true
+  },
+  {
+   "id": "evidence_class",
+   "question": "does the class of evidence this lead produces pay here",
+   "state": "bounded",
+   "source": "config/mobile_stages.json programs.capitalcom.stages.produce",
+   "source_kind": "policy",
+   "evidence": {
+    "evidence_class": "sensitive_data_leak"
+   },
+   "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact",
+   "opens": null,
+   "settles": null,
+   "constraints": {
+    "purpose": "a demonstrated security impact reached through the app to a listed Capital.com asset. The app is itself a listed asset, so the stage is not refused; what the report stands on is the impact, never the fact that a component is exported or that a link opens something.",
+    "policy_quotes": [
+     {
+      "kind": "result",
+      "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact",
+      "section": "Issues Without Demonstrable Security Impact",
+      "covers": "an automated sweep's output: a candidate needs a human-chosen path, a reproduced step and an impact statement before it is a finding"
+     },
+     {
+      "kind": "scope",
+      "quote": "Any report that can demonstrate security impact to Capital.com assets and domains listed in the program",
+      "section": "In scope",
+      "covers": "the permission the stage rests on: impact to a listed asset, which the app is"
+     },
+     {
+      "kind": "environment",
+      "quote": "Attacks that only work on jailbroken or rooted devices",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "root-dependent behaviour, and a repackaged or modified build that needs it"
+     },
+     {
+      "kind": "environment",
+      "quote": "Runtime manipulation in modified environments",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "Frida-class hooks and any modified environment: the means of proof is closed, so the harness is an ordinary app on an ordinary device"
+     },
+     {
+      "kind": "interaction",
+      "quote": "Installing malicious applications or extensions",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "an impact that needs the victim to install something: the harness is the tester's app on the tester's device, never a package the victim is asked to take"
+     }
+    ],
+    "absent_clauses": [
+     "The program never says dynamic testing of the android app is permitted: no clause names a proof stage, an exported component, an intent or a custom scheme as an attack surface, unlike Grab and Gojek. That absence is why the basis is 'bounded' rather than 'permitted' - the ceiling is explicit, the permission is the in-scope sentence about demonstrated impact.",
+     "The program never says a report may rest on an automated scanner's output; the opposite sentence is the one quoted, and it is the produce stage's own bound."
+    ],
+    "record_constraints": [
+     {
+      "constraint": "a separate harness app rather than a patched copy of the target",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "the store build of the package under test",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "no repack",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "no runtime hooking of the target",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "at most 10 requests per second, the program's tooling ceiling",
+      "source": "policy",
+      "not_a_policy_quote": false
+     }
+    ]
+   },
+   "note": "the policy names no admitted class; the ceiling on a proof applies to this one",
+   "refusal": null,
+   "outcome": null,
+   "gate": 5,
+   "reached": true
+  },
+  {
+   "id": "instrumentation",
+   "question": "does the proof need runtime instrumentation, and is that permitted",
+   "state": "open",
+   "source": "config/mobile_stages.json programs.capitalcom.stages.produce.constraints.policy_quotes[runtime]",
+   "source_kind": "policy",
+   "evidence": {
+    "method": "harness"
+   },
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": null,
+   "refusal": null,
+   "outcome": null,
+   "gate": 6,
+   "reached": true
+  },
+  {
+   "id": "repackaging",
+   "question": "does the proof need a modified build, and is that permitted",
+   "state": "open",
+   "source": "config/mobile_stages.json programs.capitalcom.stages.produce.constraints",
+   "source_kind": "record",
+   "evidence": {
+    "repack": false
+   },
+   "quote": null,
+   "opens": null,
+   "settles": null,
+   "constraints": null,
+   "note": "a separate harness app against the store build",
+   "refusal": null,
+   "outcome": null,
+   "gate": 7,
+   "reached": true
+  },
+  {
+   "id": "signal",
+   "question": "does the account meet the program's Signal requirement",
+   "state": "unknown",
+   "source": "engine/program_intel.py: subject_to_signal_requirement, signal_requirement",
+   "source_kind": "api",
+   "evidence": null,
+   "quote": null,
+   "opens": "a recorded requirement, and the account's Signal beside it",
+   "settles": "read the program's submission requirements from the HackerOne API and the account's Signal from its HackerOne profile",
+   "constraints": null,
+   "note": "no program intelligence record was supplied",
+   "refusal": null,
+   "outcome": null,
+   "gate": 8,
+   "reached": true
+  }
+ ],
+ "verdict": "blocked",
+ "stop": {
+  "gate": 8,
+  "id": "signal",
+  "refusal": null,
+  "why": "no program intelligence record was supplied",
+  "settles": "read the program's submission requirements from the HackerOne API and the account's Signal from its HackerOne profile",
+  "opens": "a recorded requirement, and the account's Signal beside it"
+ },
+ "constraints": [
+  {
+   "gate": 5,
+   "id": "evidence_class",
+   "constraints": {
+    "purpose": "a demonstrated security impact reached through the app to a listed Capital.com asset. The app is itself a listed asset, so the stage is not refused; what the report stands on is the impact, never the fact that a component is exported or that a link opens something.",
+    "policy_quotes": [
+     {
+      "kind": "result",
+      "quote": "Reports generated solely by automated vulnerability scanners or tools without manual validation, clear reproduction steps, and demonstrated security impact",
+      "section": "Issues Without Demonstrable Security Impact",
+      "covers": "an automated sweep's output: a candidate needs a human-chosen path, a reproduced step and an impact statement before it is a finding"
+     },
+     {
+      "kind": "scope",
+      "quote": "Any report that can demonstrate security impact to Capital.com assets and domains listed in the program",
+      "section": "In scope",
+      "covers": "the permission the stage rests on: impact to a listed asset, which the app is"
+     },
+     {
+      "kind": "environment",
+      "quote": "Attacks that only work on jailbroken or rooted devices",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "root-dependent behaviour, and a repackaged or modified build that needs it"
+     },
+     {
+      "kind": "environment",
+      "quote": "Runtime manipulation in modified environments",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "Frida-class hooks and any modified environment: the means of proof is closed, so the harness is an ordinary app on an ordinary device"
+     },
+     {
+      "kind": "interaction",
+      "quote": "Installing malicious applications or extensions",
+      "section": "Issues Requiring Unrealistic or Compromised Environments",
+      "covers": "an impact that needs the victim to install something: the harness is the tester's app on the tester's device, never a package the victim is asked to take"
+     }
+    ],
+    "absent_clauses": [
+     "The program never says dynamic testing of the android app is permitted: no clause names a proof stage, an exported component, an intent or a custom scheme as an attack surface, unlike Grab and Gojek. That absence is why the basis is 'bounded' rather than 'permitted' - the ceiling is explicit, the permission is the in-scope sentence about demonstrated impact.",
+     "The program never says a report may rest on an automated scanner's output; the opposite sentence is the one quoted, and it is the produce stage's own bound."
+    ],
+    "record_constraints": [
+     {
+      "constraint": "a separate harness app rather than a patched copy of the target",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "the store build of the package under test",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "no repack",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "no runtime hooking of the target",
+      "source": "record",
+      "not_a_policy_quote": true
+     },
+     {
+      "constraint": "at most 10 requests per second, the program's tooling ceiling",
+      "source": "policy",
+      "not_a_policy_quote": false
+     }
+    ]
+   }
+  }
+ ],
+ "outcome": null,
+ "why": "capitalcom: the path is blocked at gate 8 (signal) pending a test - read the program's submission requirements from the HackerOne API and the account's Signal from its HackerOne profile"
+}

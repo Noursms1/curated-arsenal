@@ -2,7 +2,7 @@
 name: macho-surface
 capability: Read an iOS binary's classes, selectors, dylibs, symbols and strings without a device
 tool: macho_surface
-order: 6
+order: 7
 proves: ground-truth equality against a Mach-O written byte by byte, and a refusal on fat and truncated files
 why: Last because it is the one capability with no live target: nothing in the estate today is an iOS asset. It is built now so an iOS program does not start from nothing, and its refusals are the part that matters most - a fat binary read as thin describes one architecture as if it were the app.
 ---

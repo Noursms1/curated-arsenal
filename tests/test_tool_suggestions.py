@@ -260,10 +260,14 @@ def test_a_refused_row_is_a_run_the_gate_refuses(client, auth):
 
 # -- one panel, mounted twice -------------------------------------------------
 def test_both_pages_mount_the_same_panel(client):
-    for path in ("/", "/tool/crtsh"):
-        body = client.get(path).get_data(as_text=True)
-        assert "suggest-mount" in body, path
-        assert "/static/js/suggestions.js" in body, path
+    # The panel mounts on the tool page. The home page is the door now and carries no tool
+    # interface at all, so it is asserted to carry none rather than to carry this one.
+    body = client.get("/tool/crtsh").get_data(as_text=True)
+    assert "suggest-mount" in body
+    assert "/static/js/suggestions.js" in body
+    home = client.get("/").get_data(as_text=True)
+    assert "suggest-mount" not in home
+    assert "/static/js/suggestions.js" not in home
 
 
 def test_the_panel_is_not_implemented_twice():
@@ -455,11 +459,10 @@ def test_two_programs_in_sequence_agree_across_card_panel_and_run(client, auth, 
 
     from pathlib import Path
 
+    # The workflow box is off the home page, so its wiring is gone with it; the program
+    # event it carried still has to reach the tool page's panel.
     home = Path("templates/index.html").read_text(encoding="utf-8")
-    assert "'wfProgram'" not in home, "the workflow box has no program field to read"
-    assert "arsenal.programHandle()" in home
-    assert 'document.addEventListener(\'arsenal:program\'' in home
-    assert "clearWorkflowOutputs" in home
+    assert "workflow-box" not in home, "the operations panels are off the door"
     tool_page = Path("templates/tool_detail.html").read_text(encoding="utf-8")
     assert 'document.addEventListener("arsenal:program"' in tool_page
     assert 'out.innerText = "Ready..."' in tool_page

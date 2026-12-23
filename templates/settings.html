@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | Operator settings</title>
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
+</head>
+<body class="door-page">
+    <header class="site-head">
+        <p class="eyebrow"><a href="/" style="color:inherit;text-decoration:none;">Curated Arsenal</a></p>
+        <h1 class="site-title">Operator settings</h1>
+        <p class="lede">
+            Where the keys go. This page holds credentials and nothing else: no tools, no
+            targets, and nothing here runs a scan.
+        </p>
+    </header>
+
+    <main class="site-main">
+        <div class="settings-surface">
+            <p class="settings-note">
+                These are this operator's own credentials. They live in this browser tab and are
+                sent with each request; nothing on this page is written to the server, and closing
+                the tab forgets them.
+            </p>
+            <div id="settings-panel"></div>
+        </div>
+    </main>
+
+    <script src="/static/js/arsenal-client.js?v={{ static_version }}"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        arsenal.renderSettings('settings-panel');
+        // The field treatment: a label above each field, a short placeholder, and the
+        // parenthetical that used to sit inside the placeholder moved into helper text.
+        var fields = [
+            ['arsenal-key-input', 'Arsenal API key', 'This app\'s own key. Paste it here to check it.'],
+            ['h1-user', 'HackerOne username', 'The username a researcher token belongs to, or the identifier an organization token carries.'],
+            ['h1-token', 'HackerOne API token', 'Shown once, when it is created.'],
+            ['h1-program-search', 'HackerOne program', 'Search the programs this account can work on.'],
+            ['int-token', 'Intigriti personal access token', 'Created in your Intigriti profile.'],
+            ['int-user', 'Intigriti username', 'Fills the header a program requires.'],
+            ['int-program-search', 'Intigriti program', 'Search the programs this token can see.']
+        ];
+        var HINTS = {
+            'h1-user': 'username or identifier',
+            'h1-token': 'Paste the token',
+            'h1-program-search': 'Search programs',
+            'int-token': 'Paste the token',
+            'int-user': 'username',
+            'int-program-search': 'Search programs'
+        };
+        fields.forEach(function (entry) {
+            var input = document.getElementById(entry[0]);
+            if (!input) { return; }
+            var label = document.createElement('label');
+            label.className = 'settings-label';
+            label.setAttribute('for', entry[0]);
+            label.textContent = entry[1];
+            input.parentNode.insertBefore(label, input);
+            input.placeholder = HINTS[entry[0]] || 'Paste the key';
+            if (entry[2]) {
+                var helper = document.createElement('p');
+                helper.className = 'settings-help';
+                helper.textContent = entry[2];
+                input.parentNode.insertBefore(helper, input.nextSibling);
+            }
+        });
+        // Nothing on this surface runs a scan, so the attested-scan switch is not offered here.
+        var attest = document.getElementById('h1-allow-attested');
+        if (attest && attest.parentNode) { attest.parentNode.remove(); }
+    });
+    </script>
+    <footer class="site-foot">
+        <p>
+            The tools and their governance are documented in the
+            <a href="https://github.com/Noursms1/curated-arsenal">repository</a>. This page runs
+            no scan and offers no tool.
+        </p>
+        <p class="foot-operator">
+            <a href="/workbench">Operator workbench</a>: the tools, the two scanners and the
+            program list, on their own page.
+        </p>
+    </footer>
+</body>
+</html>

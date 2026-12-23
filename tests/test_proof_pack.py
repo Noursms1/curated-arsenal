@@ -464,13 +464,19 @@ def test_the_workflow_does_not_write_to_the_branch():
     matches; it never pushes. A write token in this job would also let a
     compromised step land a record nobody read.
     """
-    text = open(os.path.join(ROOT, ".github", "workflows",
+    body = open(os.path.join(ROOT, ".github", "workflows",
                              "proof-pack-sample.yml"), encoding="utf-8").read()
-    body = "\n".join(line for line in text.splitlines()
-                     if not line.strip().startswith("#"))
-    assert "contents: write" not in body
-    assert "git push" not in body
+    # The workflow's own default is read. The single write is on the job that runs
+    # the device, and it may only propose the files it generated in a pull request:
+    # no direct push to the branch under test, no merge, no force. Read as text so
+    # the suite does not need a YAML dependency for two assertions.
+    head, _, job = body.partition("jobs:")
+    assert "permissions:\n  contents: read" in head
+    assert "    permissions:\n      contents: write\n      pull-requests: write" in job
     assert "proof-pack-sample-run" in body
+    assert "git push origin main" not in body
+    assert "gh pr merge" not in body
+    assert "--force" not in body
     # And the key is not here either: the job builds unsigned, and a signed build
     # arriving from outside is checked before a device sees it.
     assert "verify_signed_sample.py check" in body
@@ -551,6 +557,42 @@ def test_the_pack_written_today_is_what_the_check_accepts(tmp_path):
         capture_output=True, text=True, timeout=300, cwd=ROOT)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "markdown" in result.stdout
+
+
+def test_a_pack_rebuilt_from_the_committed_record_is_the_committed_pack():
+    """The check's question: does the generator still produce the committed pack?
+
+    Not "did another run produce a different one". The record carries the run's own
+    timestamps, so rebuilding from a new record would differ every time and the
+    comparison would be red whenever the pipeline worked.
+    """
+    builder = _load_builder()
+    fresh = builder.build_pack()
+    out = os.path.join(ROOT, "cases", "proof-pack-sample", "out")
+    committed = json.load(open(os.path.join(out, "proof-pack.json"), encoding="utf-8"))
+    assert builder._normalised(fresh) == builder._normalised(committed)
+    assert (builder._normalised_markdown(builder._render_for_check(fresh))
+            == builder._normalised_markdown(
+                open(os.path.join(out, "proof-pack.md"), encoding="utf-8").read()))
+
+
+def test_a_record_edited_without_regenerating_fails_the_check(tmp_path):
+    """A record edited without regenerating the pack is the drift this catches."""
+    builder = _load_builder()
+    case = tmp_path / "case"
+    shutil.copytree(os.path.join(ROOT, "cases", "proof-pack-sample"), case)
+    record = case / "local-run" / "observation.json"
+    document = json.loads(record.read_text(encoding="utf-8"))
+    # produced_at reaches the pack's run section, so an edit to it is a content
+    # difference the check has to see. The measured seconds would not be: the check
+    # normalises the timings, because a rebuild cannot reproduce them.
+    document["produced_at"] = "2026-12-22T00:00:01Z"
+    record.write_text(json.dumps(document, indent=1), encoding="utf-8")
+
+    fresh = builder.build_pack(case_dir=str(case))
+    committed = json.load(open(case / "out" / "proof-pack.json", encoding="utf-8"))
+    assert builder._normalised(fresh) != builder._normalised(committed), (
+        "an edited record produced the same pack, so the check cannot see it")
 
 
 def test_every_line_of_prose_in_the_pack_starts_with_a_capital():
@@ -647,3 +689,147 @@ def test_the_rendered_pack_says_nothing_about_the_app_being_safe():
             window = lowered[max(0, match.start() - 24):match.start()]
             assert any(negation in window for negation in proof_pack._NEGATIONS), \
                 "%r appears without a denial near it" % word
+
+
+# --------------------------------------------------------------------------
+# The same observation twice
+#
+# The proposal step asks this before it commits a record and a megabyte of
+# screens: an unchanged build and harness produce the same outcomes, captures and
+# logs, and only the clock and the run URL differ. A record that differs only in
+# those is the record already committed, and the screens must not be re-committed
+# because a status-bar clock changed the PNG.
+
+def _record(**overrides):
+    record = {
+        "format": "local-run/1",
+        "case": "pp-northwind-tickets-4-2-1",
+        "produced_at": "2026-12-23T13:16:21Z",
+        "source": {"workflow": ".github/workflows/proof-pack-sample.yml",
+                   "script": "scripts/proof_pack_sample_run.sh",
+                   "run": "https://github.com/Noursms1/curated-arsenal/actions/runs/1",
+                   "commit": "a" * 40},
+        "device": {"api": "30", "serial": "EMULATOR1"},
+        "apk": {"sha256": "b" * 64, "package": "com.northwind.tickets"},
+        "probe": {"outcome": "started_with_result",
+                  "response": {"data_back": {"extras": {"token": "NW-DEMO-TOKEN-0001"}}},
+                  "screenshots": [{"at": "01-after-send", "captured": True,
+                                   "path": "evidence/screens/declared-00-01-after-send.png",
+                                   "bytes": 540386}],
+                  "logcat_target": ["12-22 13:16:12.502  9001  9001 I App: started"]},
+        "probe_seconds": 11.64,
+        "exit_code": 0,
+        "refusal": None,
+    }
+    record.update(overrides)
+    return record
+
+
+def test_the_same_observations_with_a_new_clock_and_run_url_are_the_same():
+    first = _record()
+    second = _record(produced_at="2026-12-23T18:00:00Z", probe_seconds=12.9)
+    second["source"] = dict(second["source"], run="https://github.com/x/y/actions/runs/2")
+    assert proof_pack.same_observations(first, second), \
+        "a different clock and run URL are not a different observation"
+
+
+def test_one_changed_observation_is_a_different_record():
+    first = _record()
+    second = _record()
+    second["probe"]["outcome"] = "refused"
+    assert not proof_pack.same_observations(first, second)
+
+
+def test_a_capture_whose_image_bytes_differ_is_the_same_observation():
+    """The emulator's clock changes the PNG and its size; it does not change what ran.
+
+    Keeping the size in the comparison would let a status-bar clock defeat the skip
+    and put a megabyte of screens in the history for a sample that did not change.
+    """
+    first = _record()
+    second = _record()
+    second["probe"]["screenshots"] = [{"at": "01-after-send", "captured": True,
+                                       "path": "evidence/screens/declared-00-01-after-send.png",
+                                       "bytes": 539049}]
+    assert proof_pack.same_observations(first, second)
+
+
+def test_a_capture_that_moved_to_another_point_is_a_different_record():
+    first = _record()
+    second = _record()
+    second["probe"]["screenshots"] = [{"at": "02-after-2s", "captured": True,
+                                       "path": "evidence/screens/declared-00-02-after-2s.png",
+                                       "bytes": 540386}]
+    assert not proof_pack.same_observations(first, second)
+
+
+def test_a_capture_that_did_not_happen_is_a_different_record():
+    first = _record()
+    second = _record()
+    second["probe"]["screenshots"] = [{"at": "01-after-send", "captured": False,
+                                       "reason": "screencap wrote no bytes"}]
+    assert not proof_pack.same_observations(first, second)
+
+
+def test_the_comparison_does_not_change_the_records_it_compares():
+    first = _record()
+    second = _record()
+    proof_pack.same_observations(first, second)
+    assert first["produced_at"] == "2026-12-23T13:16:21Z"
+    assert "run" in first["source"]
+
+
+def test_a_record_that_is_not_an_object_is_refused_rather_than_compared():
+    with pytest.raises(ValueError):
+        proof_pack.observation_of(["not", "a", "record"])
+
+
+def test_the_cli_answers_the_proposal_step(tmp_path):
+    """0 for the same observation, 1 for a different one, 2 for a record it cannot read."""
+    script = os.path.join(ROOT, "scripts", "proof_pack_record_same.py")
+    committed = tmp_path / "committed.json"
+    fresh = tmp_path / "fresh.json"
+    committed.write_text(json.dumps(_record()), encoding="utf-8")
+    fresh.write_text(json.dumps(_record(produced_at="2026-12-23T19:00:00Z")), encoding="utf-8")
+
+    same = subprocess.run([sys.executable, script, "--committed", str(committed),
+                           "--fresh", str(fresh)], capture_output=True, text=True)
+    assert same.returncode == 0, same.stdout + same.stderr
+
+    fresh.write_text(json.dumps(_record(probe={"outcome": "crash"})), encoding="utf-8")
+    different = subprocess.run([sys.executable, script, "--committed", str(committed),
+                                "--fresh", str(fresh)], capture_output=True, text=True)
+    assert different.returncode == 1
+
+    broken = subprocess.run([sys.executable, script, "--committed", str(committed),
+                             "--fresh", str(tmp_path / "missing.json")],
+                            capture_output=True, text=True)
+    assert broken.returncode == 2, "an unreadable record is not an answer"
+
+
+def test_the_pack_says_where_the_screens_are_when_the_record_points_at_them():
+    """A pack that stays silent would read as a run that captured nothing."""
+    a_pack = proof_pack.pack(
+        case={"id": "c", "title": "t"},
+        artefact={"name": "sample.apk", "sha256": "a" * 64, "bytes": 1, "package": "p",
+                  "screens_note": ("The screens are in the run artifact `proof-pack-sample-run`, "
+                                   "and GitHub deletes it one day.")},
+        policy={}, claims=[], links=[],
+        runs=[{"tool": "mobile_intent_survey", "verdict": "found", "requests_sent": 0,
+               "files_examined": 1}],
+        coverage=proof_pack.vrt_coverage(ROOT), ai={"used": False},
+        time={"phases": [], "total_seconds": 0.0},
+        generated_at="2026-12-23T12:00:00Z",
+    )
+    page = proof_pack.render(a_pack)
+    assert "proof-pack-sample-run" in page
+    assert "GitHub deletes it one day" in page
+
+
+def test_the_screens_are_no_longer_a_path_the_run_may_write():
+    """They stay in the run's artifact, so a run that writes them into the tree is refused."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import proof_pack_generated_changes as generated
+    assert not generated.is_generated(
+        "cases/proof-pack-sample/local-run/evidence/screens/declared-00-01-after-send.png")
+    assert generated.is_generated("cases/proof-pack-sample/local-run/observation.json")
