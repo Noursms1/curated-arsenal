@@ -11,6 +11,16 @@
       "date": "2026-12-23",
       "evidence": "data/interface_claims.json and the document it generates, docs/INTERFACE-CLAIMS.md - 175 records, 170 carrying a metrics vector in 20 distinct values, 143 of them identical, and 175 confidence scores of which 69 are the review-file formula and 106 state a value it does not produce - with tests/test_interface_claims.py firing on an unregistered number, a provenance that names nothing in the tree, and a record that gains a number the register does not cover.",
       "status": "runs in CI: tests/test_interface_claims.py"
+    },
+    {
+      "id": "replay_withdrawn_findings",
+      "file": "replay_withdrawn_findings.py",
+      "problem": "three findings were raised on live hosts and later withdrawn, and none of their case records carries a validation state - the gate existed and had never touched a real finding. Re-running them is the first test of it: if the gate passes any of the three, the gate is the problem and not the place it is called from. The open-redirect one was withdrawn because its payload matched as a substring of a same-host `Location`; the two SQLi ones on developer.playcanvas.com and kit.snapchat.com were withdrawn because the page ignored the parameter.",
+      "input": "the three case records under `cases/`, read for the one attempt each marks `kind: finding` with a `superseded` note; `config/program_profiles.json` through the engine, for each case's program. The request is REBUILT from the case record - the recorded target with the payload the record names - because the tool's own request log is not in the tree. Every line says that it was rebuilt, and nothing is presented as the wire.",
+      "output": "one line per finding - program, class, state, reason, the request that went out and the status that answered - then the gate's own summary counts. `--dry-run` prints what would be sent and sends nothing. Exit 0 when all three came out with a state, 2 when a case could not be read or a payload could not be established, which is not a pass.",
+      "date": "2026-12-23",
+      "evidence": "run 2026-12-23 00:34 UTC against help.sketchfab.com, developer.playcanvas.com and kit.snapchat.com: 3 findings entered the gate, 0 came out validated, 3 not_validated, 3 requests used, and no host outside the three the case records name was touched. The open-redirect finding is not passed, but the sentence it comes out with is 'the response no longer carries \"open redirect through the return_to parameter (//evil.com)\"', a description no answer can satisfy: the gate never read the Location at all. The two SQLi findings fail the same way. That is the predicate defect the next change fixes for the redirect class.",
+      "status": "run by hand; not in CI"
     }
   ]
 }
