@@ -63,6 +63,14 @@ python3 engine/mobile_intent_survey.py \
   --no-marker
 rc=$?
 
+# A picture of what the app did with it. The survey only screenshots when a marker is
+# sent, and this probe sends none (an extra the app does not expect is a variable the
+# probe should not introduce), so the screenshot is taken here. It is the only channel
+# that survives a release build: the app's JavaScript does not write to logcat, so a
+# routing decision cannot be read from the log the way it can in a debug build.
+"$ADB" exec-out screencap -p > "$OUT/after-link.png" 2>/dev/null || true
+ls -l "$OUT/after-link.png" 2>/dev/null || echo "no screenshot taken"
+
 # What the app said about the link it was given, in its own words. The three
 # markers are the app's own log strings, read out of assets/www/main.*.js:
 #   FirebaseDynamicLinks  - the provider that hands the plugin's deepLink to the router
