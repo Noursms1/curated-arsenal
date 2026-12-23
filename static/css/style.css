@@ -652,6 +652,9 @@ header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    /* Without this the UA's light button face shows through, and a quiet button
+       reads as a disabled one: pale text on pale fill at 390 on the workbench. */
+    background: transparent;
     min-height: 48px;
     padding: 0 var(--s-3);
     border-radius: 6px;

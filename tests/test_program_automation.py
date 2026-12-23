@@ -177,3 +177,26 @@ def test_a_validation_requirement_without_a_refusal_stays_permitted():
     assert badge_of("Automated scanning is allowed. Human review and verification of "
                     "automated-tool results are required before submission.") == \
         automation.PERMITTED
+
+
+# --------------------------------------------------------------------------
+# One assembly, so two readers of a program hash the same bytes
+# --------------------------------------------------------------------------
+def test_the_policy_assembly_has_one_order():
+    text = automation.policy_text(policy="P", in_scope=["a.com"], out_of_scope=["b.com"],
+                                  rules="R", faq=[("Q", "A")])
+    assert text == "P\n\na.com\n\nb.com\n\nR\n\nQ\n\nA"
+
+
+def test_a_part_the_platform_does_not_publish_is_omitted_not_blank():
+    """HackerOne has no rules-of-engagement field and no FAQ: no empty lines appear."""
+    text = automation.policy_text(policy="P", in_scope=["a.com"], out_of_scope=[], rules=None, faq=[])
+    assert text == "P\n\na.com"
+    assert "\n\n\n" not in text
+
+
+def test_a_program_that_gains_a_faq_changes_its_hash():
+    before = automation.policy_hash(automation.policy_text(policy="P", in_scope=["a.com"]))
+    after = automation.policy_hash(automation.policy_text(policy="P", in_scope=["a.com"],
+                                                          faq=[("Q", "A")]))
+    assert before and after and before != after

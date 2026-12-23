@@ -75,11 +75,12 @@
           "source": "the Intigriti program record for handle pdqcomprivate (programId 64f80113-969e-4c55-9649-8a044487941c), as read by the intigriti collection run",
           "read_at": "2026-12-23",
           "policy_sha256": null,
-          "policy_sha256_note": "the collection run hashes its own assembly: every in-scope text, every out-of-scope text, the rules-of-engagement description, and each FAQ question plus answer, joined with a blank line, UTF-8 with replacement. This product does not assemble that text, so that hash does not describe these bytes and is not carried here: a hash over different text binds nothing.",
+          "policy_sha256_note": "one assembly now, shared: engine/program_automation.policy_text joins the prose policy, every in-scope text, every out-of-scope text, the rules-of-engagement description and each FAQ question with its answer, blank line between, UTF-8 with replacement, and policy_hash() hashes that. The value is filled from the collection run's row when it arrives; until then the field stays null and says so.",
           "policy_fields_this_product_hashes": [
             "the program's policy text field as the program API returns it (app.py passes scope.policy to program_brief.build), and nothing else: not the in-scope or out-of-scope asset lists, not the rules of engagement, not the FAQ"
           ],
-          "scope": "forbids automated scanning, and nothing else: it is not a statement about rate and not a judgement on manual testing, and neither is inferred from it"
+          "scope": "forbids automated scanning, and nothing else: it is not a statement about rate and not a judgement on manual testing, and neither is inferred from it",
+          "platform_gap": "the badge cache is fed by HackerOne's program record. That record publishes the prose policy and the structured scope, and has no separate rules-of-engagement field and no FAQ, so a HackerOne hash covers three of the four parts while an Intigriti hash covers four. One assembly, but not yet one field set on both platforms: the two missing fields would have to be fetched, or dropped on both sides."
         }
       ]
     },

@@ -56,6 +56,35 @@ def badge(brief: Optional[Dict[str, Any]]) -> str:
     return NOT_STATED
 
 
+def policy_text(*, policy=None, in_scope=(), out_of_scope=(), rules=None, faq=()):
+    """The one assembly a policy hash is taken over, in a fixed order.
+
+    Two readers of the same program must hash the same bytes, or the hash binds
+    nothing and every comparison between them is an explanation instead of a
+    check. The order is: the program's prose policy, every in-scope text, every
+    out-of-scope text, the rules-of-engagement description, then each FAQ question
+    followed by its answer - each part joined with a blank line, UTF-8 with
+    replacement, which is what the collection run assembles.
+
+    A part a platform does not publish is omitted rather than replaced with an
+    empty line, so the same program assembled twice is the same bytes, and a
+    program that gains a FAQ changes its hash.
+    """
+    parts = []
+    if policy:
+        parts.append(str(policy))
+    parts.extend(str(item) for item in in_scope if item)
+    parts.extend(str(item) for item in out_of_scope if item)
+    if rules:
+        parts.append(str(rules))
+    for question, answer in faq:
+        if question:
+            parts.append(str(question))
+        if answer:
+            parts.append(str(answer))
+    return "\n\n".join(parts)
+
+
 def policy_hash(text: Optional[str]) -> Optional[str]:
     """The hash a cached badge is valid for, so a changed policy re-reads."""
     if not text:

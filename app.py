@@ -3735,11 +3735,25 @@ def _remember_program_badge(handle: str, result: Dict[str, Any]) -> None:
     store = _automation_store()
     brief = result.get("brief") if isinstance(result, dict) else None
     badge = program_automation.badge(brief)
+    # The hash is taken over the same assembly the collection run hashes - the
+    # prose policy, every in-scope text, every out-of-scope text, the rules of
+    # engagement, each FAQ question and answer - so two readers of one program
+    # agree by construction rather than by explanation. HackerOne publishes the
+    # first three and has no separate rules-of-engagement field and no FAQ; those
+    # parts are omitted, not faked as empty ones.
     program_automation.remember(
         store,
         handle,
         badge,
-        program_automation.policy_hash((result or {}).get("policy")),
+        program_automation.policy_hash(
+            program_automation.policy_text(
+                policy=(result or {}).get("policy"),
+                in_scope=[asset.get("asset_identifier") for asset in (result or {}).get("assets") or []
+                          if isinstance(asset, dict)],
+                out_of_scope=[asset.get("asset_identifier") for asset in (result or {}).get("exclusions") or []
+                              if isinstance(asset, dict)],
+            )
+        ),
         "live",
     )
     if isinstance(result, dict):
