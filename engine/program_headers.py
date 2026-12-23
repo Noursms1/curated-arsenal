@@ -304,13 +304,14 @@ def install_for_program(program: str, handle: Optional[str] = None) -> bool:
     from . import program_profiles
 
     profile = program_profiles.get_profile(program)
-    if not profile:
-        # A named program with no profile is a stop, not a silent no-op: the caller
-        # asked for the program's identification and would otherwise send none.
+    if not profile and program_profiles.identification_record(program) is None:
+        # A named program with no profile and no identification record is a stop,
+        # not a silent no-op: the caller asked for the program's identification
+        # and would otherwise send none.
         raise ValueError(
             "no profile for program %r: the run would carry no identification header, so it is refused "
             "rather than sent unidentified" % program)
-    block = program_profiles.required_headers(profile, handle=handle)
+    block = program_profiles.required_headers(profile, handle=handle, program=program)
     if block["problems"]:
         raise ValueError("; ".join(block["problems"]))
     return install(block["headers"])
