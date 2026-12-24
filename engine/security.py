@@ -52,6 +52,7 @@ from .access import AccessControl, AccessError
 from .engagements import EngagementStore
 from .keys import KeyStore
 from .scope import Authorization, ScopeDenied, ScopeError
+from engine.refusal import APP_GUARD, PARTY_REQUIRED_CODES, PROGRAM_SCOPE
 
 API_KEY_HEADER = "X-Arsenal-Key"
 ADMIN_HEADER = "X-Arsenal-Admin"
@@ -87,13 +88,20 @@ class ApiDenied(Exception):
         http_status: int,
         detail: Optional[Dict[str, Any]] = None,
         headers: Optional[Dict[str, str]] = None,
+        party: Optional[str] = None,
     ):
+        from engine.refusal import PARTY_LABELS, require_party
+
         super().__init__(message)
         self.code = code
         self.message = message
         self.http_status = http_status
         self.detail = detail or {}
         self.headers = headers or {}
+        # A denial whose code names a party's decision cannot be built without
+        # one. A malformed request has no party and passes None.
+        self.party = require_party(code, party)
+        self.party_label = PARTY_LABELS[self.party] if self.party else None
 
 
 def _hash_caller(value: str) -> str:
@@ -311,7 +319,7 @@ class ApiCall:
                 "invalid_request" if bad_request else "scope_denied",
                 denied.message,
                 400 if bad_request else 403,
-                {"reason": denied.reason},
+                {"reason": denied.reason}, party=PROGRAM_SCOPE,
             )
         except ScopeError as exc:
             raise ApiDenied("invalid_target", str(exc), 400, {"reason": "invalid_target"})
@@ -340,7 +348,7 @@ class ApiCall:
                     "retry_after_seconds": retry_after,
                     "limit_per_minute": authorization.rate_limit_per_minute,
                 },
-                {"Retry-After": str(retry_after)},
+                {"Retry-After": str(retry_after)}, party=APP_GUARD,
             )
         self.authorized_programs.add(authorization.program)
         self.authorization = authorization
@@ -423,7 +431,7 @@ def _authenticate(key_store: Optional[KeyStore], access: Optional[AccessControl]
         if header.lower().startswith("bearer "):
             supplied = header[7:].strip()
     if not supplied:
-        raise ApiDenied("unauthorized", "Missing API key.", 401)
+        raise ApiDenied("unauthorized", "Missing API key.", 401, party=APP_GUARD)
     if access is not None:
         try:
             caller = access.authenticate(supplied, key_store)
@@ -432,13 +440,13 @@ def _authenticate(key_store: Optional[KeyStore], access: Optional[AccessControl]
                 exc.code,
                 exc.message,
                 exc.http_status,
-                {"reason": exc.reason} if exc.reason else None,
+                {"reason": exc.reason} if exc.reason else None, party=APP_GUARD if exc.code in PARTY_REQUIRED_CODES else None,
             )
         g.arsenal_caller = caller
         return "key:" + caller.label
     label = key_store.lookup(supplied)
     if label is None:
-        raise ApiDenied("unauthorized", "Unknown or revoked API key.", 401)
+        raise ApiDenied("unauthorized", "Unknown or revoked API key.", 401, party=APP_GUARD)
     return "key:" + label
 
 
@@ -591,7 +599,7 @@ def _limited(
            latest["until"]),
         429,
         detail,
-        {"Retry-After": str(retry_after)},
+        {"Retry-After": str(retry_after)}, party=APP_GUARD if blocking_code(blocking) in PARTY_REQUIRED_CODES else None,
     )
 
 
@@ -718,7 +726,7 @@ def open_route(limit: Optional[int] = None):
                         "Rate limit reached. Wait before sending more requests.",
                         429,
                         {"retry_after_seconds": retry_after},
-                        {"Retry-After": str(retry_after)},
+                        {"Retry-After": str(retry_after)}, party=APP_GUARD,
                     )
                 )
             g.api_call = call
@@ -763,7 +771,7 @@ def form_route(bucket: str = "access-request"):
                             "Too many requests from this address. Wait and try again.",
                             429,
                             {"retry_after_seconds": retry_after, "limit": limit},
-                            {"Retry-After": str(retry_after)},
+                            {"Retry-After": str(retry_after)}, party=APP_GUARD,
                         )
                     )
             g.api_call = call
@@ -811,7 +819,7 @@ def admin_route():
                         "Too many admin attempts. Wait before trying again.",
                         429,
                         {"retry_after_seconds": retry_after},
-                        {"Retry-After": str(retry_after)},
+                        {"Retry-After": str(retry_after)}, party=APP_GUARD,
                     )
                 )
             supplied = request.headers.get(ADMIN_HEADER, "")
@@ -823,7 +831,7 @@ def admin_route():
                         "unauthorized",
                         "The admin secret is missing or wrong.",
                         401,
-                        {"reason": "admin_secret_wrong"},
+                        {"reason": "admin_secret_wrong"}, party=APP_GUARD,
                     )
                 )
             g.api_call = call

@@ -54,6 +54,8 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+from engine.refusal import APP_GUARD
+
 # How long a timed-out read keeps trying to stop a container the client walked
 # away from. A container the daemon is still creating cannot be killed by name,
 # so one attempt is a race; this is long enough for creation to finish and short
@@ -110,12 +112,19 @@ REFUSAL_CLASSES = (
 class LabRefused(Exception):
     """A run that must not start, with the class that says why."""
 
-    def __init__(self, refusal: str, detail: str):
+    def __init__(self, refusal: str, detail: str, party: Optional[str] = None):
+        from engine.refusal import PARTY_LABELS, require_party
+
         if refusal not in REFUSAL_CLASSES:
             raise ValueError("not a refusal class: %s" % refusal)
         super().__init__(detail)
         self.refusal = refusal
         self.detail = detail
+        # `unknown_reader` is this deployment's allow-list refusing a reader it does
+        # not carry, which is a decision by the guard. The other classes name a state
+        # or an input, and a state or an input has no party to name.
+        self.party = require_party("unauthorized" if refusal == "unknown_reader" else "invalid_request", party)
+        self.party_label = PARTY_LABELS[self.party] if self.party else None
 
 
 class Reader:
@@ -259,6 +268,7 @@ def docker_argv(
             "unknown_reader",
             "Not an allow-listed reader: %s. The readers are %s."
             % (reader, ", ".join(readers())),
+            party=APP_GUARD,
         )
     flags = containment_flags(target_path)
     name = container or "arsenal-lab-%s" % uuid.uuid4().hex[:12]

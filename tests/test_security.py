@@ -151,7 +151,8 @@ def test_deny_payload_carries_no_secret():
 
     call = _call(store=None)
     with app.app_context():
-        response = call.deny(security.ApiDenied("unauthorized", "Missing API key.", 401))
+        response = call.deny(security.ApiDenied("unauthorized", "Missing API key.", 401,
+                                       party=security.APP_GUARD))
         body = response.get_data(as_text=True)
     assert TEST_KEY not in body
     payload = json.loads(body)

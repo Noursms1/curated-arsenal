@@ -37,6 +37,7 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
 
+from engine.refusal import APP_GUARD, PROGRAM_SCOPE
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
                     findings as findings_model, history, identity, pilot as pilot_module,
                     sample_pack as sample_module,
@@ -869,7 +870,7 @@ def _intigriti_failure(exc):
              "reasons": getattr(exc, "reasons", []),
              "causes": intigriti_api.FORBIDDEN_CAUSES,
              "not_a_verdict": "a 403 is an answer about access, not about whether the program exists"},
-        )
+            party=APP_GUARD)
     return ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "intigriti_unavailable"})
 
 
@@ -952,7 +953,7 @@ def _intigriti_conduct_or_deny(body: Dict[str, Any],
                     {"id": item.get("id"), "question": item.get("question")}
                     for item in intigriti_conduct.questions()
                 ],
-            },
+            }, party=PROGRAM_SCOPE,
         )
     return intigriti_conduct.record_for_run(result)
 
@@ -1017,7 +1018,7 @@ def _bugcrowd_failure(exc):
         return ApiDenied("upstream_unavailable", str(exc), 502,
                          {"reason": "bugcrowd_forbidden"})
     if isinstance(exc, bugcrowd_api.BugcrowdNotFound):
-        return ApiDenied("scope_denied", str(exc), 404, {"reason": "bugcrowd_not_found"})
+        return ApiDenied("scope_denied", str(exc), 404, {"reason": "bugcrowd_not_found"}, party=PROGRAM_SCOPE)
     if isinstance(exc, bugcrowd_api.BugcrowdRateLimited):
         return ApiDenied("upstream_unavailable", str(exc), 429,
                          {"reason": "bugcrowd_rate_limited", "retry_after": exc.retry_after})
@@ -1050,7 +1051,7 @@ def _bugcrowd_engagement(credentials, reference: str):
         "engagements the account can take part in, so an engagement it cannot see is not one this "
         "run may plan against." % wanted,
         404,
-        {"reason": "bugcrowd_engagement_not_found"},
+        {"reason": "bugcrowd_engagement_not_found"}, party=PROGRAM_SCOPE,
     )
 
 
@@ -1156,7 +1157,7 @@ def _bugcrowd_conduct_or_deny(body: Dict[str, Any],
                     {"id": item.get("id"), "question": item.get("question")}
                     for item in bugcrowd_conduct.questions()
                 ],
-            },
+            }, party=PROGRAM_SCOPE,
         )
     return bugcrowd_conduct.record_for_run(result)
 
@@ -1354,7 +1355,7 @@ def _identification_denied(block: Dict[str, Any]) -> "ApiDenied":
         detail["snapshot"] = block["snapshot"]
     if block.get("quotes"):
         detail["quotes"] = block["quotes"]
-    return ApiDenied("scope_denied", message, 403, detail)
+    return ApiDenied("scope_denied", message, 403, detail, party=PROGRAM_SCOPE)
 
 
 def _policy_snapshot(result: Dict[str, Any]) -> Dict[str, Any]:
@@ -2499,7 +2500,7 @@ def api_get_engagement(program: str):
             "scope_denied",
             "No stored scope for that program.",
             404,
-            {"reason": "program_not_registered"},
+            {"reason": "program_not_registered"}, party=PROGRAM_SCOPE,
         )
     return call.respond(result={"engagement": engagement.as_record()})
 
@@ -3053,7 +3054,7 @@ def _class_filter_or_deny(program: Optional[str], tool_id: str,
                 "tool_id": tool_id,
                 "quote": decision.get("quote"),
                 "coverage": decision.get("coverage"),
-            },
+            }, party=PROGRAM_SCOPE,
         )
     return decision
 
@@ -3102,7 +3103,7 @@ def _policy_gate_or_deny(
                 "reason": "policy_%s" % (status or "unknown"),
                 "decided_by": (policy_gate or {}).get("decided_by"),
                 "profile": (policy_gate or {}).get("profile"),
-            },
+            }, party=PROGRAM_SCOPE,
         )
     return policy_gate or {}
 
@@ -5371,6 +5372,7 @@ def _access_denied(exc: AccessError) -> ApiDenied:
         exc.message,
         exc.http_status,
         {"reason": exc.reason} if exc.reason else None,
+        party=exc.party,
     )
 
 
