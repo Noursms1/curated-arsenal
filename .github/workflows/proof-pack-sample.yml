@@ -95,16 +95,31 @@ jobs:
         # record that no one asked for. An unrequested run is not the counted run.
         run: |
           set -euo pipefail
+          refusal="${RUNNER_TEMP}/unrequested_by_trigger.log"
           if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]; then
-            echo "unrequested_by_trigger: this run was started by ${GITHUB_EVENT_NAME}, not by a dispatch" >&2
-            echo "unrequested_by_trigger" | tee -a "$GITHUB_STEP_SUMMARY" >/dev/null
+            printf 'unrequested_by_trigger: this run was started by %s, not by a dispatch\n' \
+              "${GITHUB_EVENT_NAME}" | tee "$refusal" >&2
+            cat "$refusal" >> "$GITHUB_STEP_SUMMARY"
             exit 4
           fi
           if [ -z "${PROOF_PACK_MODE:-}" ]; then
-            echo "the run does not say whether it is a dry run or the counted one" >&2
+            printf 'unrequested_by_trigger: the run does not say whether it is a dry run or the counted one\n' \
+              | tee "$refusal" >&2
+            cat "$refusal" >> "$GITHUB_STEP_SUMMARY"
             exit 4
           fi
           echo "mode: ${PROOF_PACK_MODE}"
+
+      - name: Keep the refusal
+        # A defence that does not record itself is weak: the refusal above exits 4, and
+        # without this step the only trace is a log nobody kept. The artifact is written
+        # whether the guard refused the event or the mode was missing.
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unrequested-run-refusal
+          path: ${{ runner.temp }}/unrequested_by_trigger.log
+          if-no-files-found: ignore
 
       - name: Disk baseline
         run: |
