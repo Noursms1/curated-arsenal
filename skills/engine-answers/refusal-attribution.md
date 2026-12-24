@@ -424,6 +424,51 @@ removal from the picture. Whether they are required to merge cannot be read:
 `GET /branches/main/protection` answers 403 for this token, so "required" is
 unknown and the merge condition is stated as unknown rather than assumed.
 
+## The table, corrected once more: the reader counts sentences, not sites
+
+Every row figure in this record is a **sentence**. One sentence raised at four
+sites is one row, and a table built by counting sites and compared against
+columns that count sentences will not reconcile - which is what happened to the
+version above, and it is stated here rather than quietly replaced.
+
+Measured on the final head `f6a2f35`, same command, comparing the reader's rows
+before and after by file and sentence:
+
+- **7 sentences gained** a party supplied by the raiser: "Unknown or revoked API
+  key." (four raise sites, one sentence), "This key is %s.", "This key expired on
+  %s.", "Too many pending requests from this address.", "This caller is revoked in
+  the committed key file.", "That caller is %s. A key is issued to an active
+  caller" (the reissue conflict, the row that was a state before), and
+  `engine/security_lab.py`'s "Not an allow-listed reader".
+- **2 sentences lost** one, both in `engine/security.py`: "Tool execution is
+  disabled on this deployment: no API key store is configured." and the same
+  sentence about `config/api_keys.json` holding no active key. Both are
+  `not_configured`, which now owes no party.
+
+Net: 7 -> 15 sentences of the 703 carry a party supplied by the raiser, not the
+16 stated above, and the totals on this head are **1,361 sentences / 823 counted /
+120 naming in words / 703 naming none / 28 with a party supplied**, of which 15
+are inside the 703, 13 are in both sets and the union is 135.
+
+**The words the 120 matched, counted** - so the false-positive note is a closed
+number rather than a floor: 146 word matches across 120 rows (26 rows match two
+words): `program` 74, `scope` 42, `policy` 10, `permission` 9, `authoris` 6,
+`authoriz` 5. `program` and `scope` carry 116 of the 146, and they are the two
+that are most often nouns - "Scope storage is unavailable" is the worked case.
+
+**The diff from the previous hash, named.** `c8070f7` -> `f6a2f35` is one file,
+`skills/engine-answers/refusal-attribution.md`, 47 insertions, no code. The
+numbers and line numbers above were re-measured on `f6a2f35` rather than carried
+over.
+
+**Netlify, now established rather than accepted.** The same three checks fail on
+two pull requests unrelated to this work - #23 at `a29bfd4` and #22 at `58fdac2`,
+both `failure` on `Redirect rules - scanptc`, `Header rules - scanptc` and
+`Pages changed - scanptc`. That is the evidence the earlier note lacked, so the
+disposition is no longer "accepted as a risk": the red is external to this
+branch, it does not run on the default branch, and the merge goes past it
+deliberately.
+
 ## How Blackbox #7 was merged, and what the evidence was
 
 Merged into Blackbox's default branch at `fea4f17`. The evidence, stated with
