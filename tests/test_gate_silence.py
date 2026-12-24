@@ -257,7 +257,7 @@ def test_a_run_on_a_silent_policy_is_refused_and_the_refusal_names_the_reading(
     )
     assert run.status_code == 403, run.get_data(as_text=True)
     detail = run.get_json()["error"]["detail"]
-    assert detail["reason"] == "program_rules_unavailable", detail
+    assert detail["reason"] == "program_policy_silent", detail
     assert "Silence is not permission" in run.get_json()["error"]["message"]
 
 
