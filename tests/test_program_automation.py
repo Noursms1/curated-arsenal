@@ -80,15 +80,20 @@ class Store:
 def test_a_badge_is_cached_against_the_policy_it_was_read_from():
     store = Store()
     digest = automation.policy_hash("Automated scanning is not permitted.")
-    assert automation.remember(store, "capital-com", automation.FORBIDDEN, digest, "live")
+    assert automation.remember(store, "capital-com", automation.FORBIDDEN,
+                               source=automation.SOURCE_PROGRAM_SCOPE,
+                               policy_text_sha256=digest, scope_text_sha256="scope-digest")
     entry = automation.recall(store, "capital-com")
     assert entry["badge"] == automation.FORBIDDEN
-    assert entry["policy_sha256"] == digest
+    assert entry["policy_text_sha256"] == digest
+    assert entry["scope_text_sha256"] == "scope-digest"
+    assert entry["source"] == automation.SOURCE_PROGRAM_SCOPE
 
 
 def test_the_cache_key_ignores_case_and_whitespace():
     store = Store()
-    automation.remember(store, "  Capital-Com ", automation.FORBIDDEN, "x")
+    automation.remember(store, "  Capital-Com ", automation.FORBIDDEN,
+                        source=automation.SOURCE_PROGRAM_LIST, policy_text_sha256="x")
     assert automation.recall(store, "capital-com")["badge"] == automation.FORBIDDEN
 
 
@@ -101,7 +106,8 @@ def test_a_cache_that_cannot_be_written_is_a_miss_not_an_error():
             raise RuntimeError("no store")
 
     assert automation.recall(Broken(), "capital-com") is None
-    assert automation.remember(Broken(), "capital-com", automation.FORBIDDEN, "x") is False
+    assert automation.remember(Broken(), "capital-com", automation.FORBIDDEN,
+                               source=automation.SOURCE_PROGRAM_LIST) is False
 
 
 def test_an_unknown_badge_value_is_never_returned_from_the_cache():

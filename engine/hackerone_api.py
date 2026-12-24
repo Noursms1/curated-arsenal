@@ -328,17 +328,54 @@ CACHE = ScopeCache()
 _LIST_ATTRIBUTES: Dict[str, Dict[str, Any]] = {}
 _LIST_LOCK = threading.Lock()
 
+# How many programs' raw attributes this process keeps. It has to hold a whole list:
+# the list is written first and read immediately after, to badge every row from the
+# policy it already carried. It used to clear the whole dict once it passed 512
+# entries, which on a 592-program account dropped the first 513 and left a list load
+# with 79 badgeable rows - the cap evicted the answer before the reader arrived.
+LIST_ATTRIBUTES_LIMIT = 2048
+
 
 def _remember_program_attributes(username: str, handle: str, attributes: Dict[str, Any]) -> None:
     with _LIST_LOCK:
-        if len(_LIST_ATTRIBUTES) > 512:
-            _LIST_ATTRIBUTES.clear()
-        _LIST_ATTRIBUTES["%s|%s" % (username.strip().lower(), handle.lower())] = dict(attributes)
+        key = "%s|%s" % (username.strip().lower(), handle.lower())
+        if key not in _LIST_ATTRIBUTES and len(_LIST_ATTRIBUTES) >= LIST_ATTRIBUTES_LIMIT:
+            # Oldest first: dicts keep insertion order, so this drops what was read
+            # longest ago rather than everything at once.
+            for stale in list(_LIST_ATTRIBUTES.keys())[:len(_LIST_ATTRIBUTES) - LIST_ATTRIBUTES_LIMIT + 1]:
+                _LIST_ATTRIBUTES.pop(stale, None)
+        _LIST_ATTRIBUTES[key] = dict(attributes)
 
 
 def program_attributes_from_list(username: str, handle: str) -> Dict[str, Any]:
     with _LIST_LOCK:
         return dict(_LIST_ATTRIBUTES.get("%s|%s" % (username.strip().lower(), handle.lower())) or {})
+
+
+def list_policy_read(username: str, handle: str) -> Optional[Dict[str, Any]]:
+    """What the list response already returned for one program, as a policy read.
+
+    The list carries every program's policy, so the automation badge can be earned
+    without a second request to HackerOne. This returns the text that arrived, whether
+    it had to be cut at the same limit the detail path cuts it at, and the same brief
+    the detail path builds - so a verdict cannot differ by route.
+
+    None when the list carried no policy for this program. That is not a policy that
+    is silent; it is a program whose policy has not been read, and the badge for it
+    stays `not read yet`.
+    """
+    attributes = program_attributes_from_list(username, handle)
+    policy = attributes.get("policy")
+    if not isinstance(policy, str) or not policy.strip():
+        return None
+    truncated = len(policy) > POLICY_LIMIT
+    text = policy[:POLICY_LIMIT]
+    return {
+        "handle": handle,
+        "policy": text,
+        "policy_truncated": truncated,
+        "brief": _brief(text, [], read_ok=True, truncated=truncated, handle=handle),
+    }
 
 
 def credentials_present(username: Optional[str], token: Optional[str]) -> bool:
