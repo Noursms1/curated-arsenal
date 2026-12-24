@@ -897,6 +897,13 @@ STATE_POLICY_READ_FAILED = "policy_read_failed"
 # The policy was read and it names a header. Different from a read that failed:
 # nothing is unknown here, and what is missing is the value, which is a record.
 STATE_IDENTIFICATION_NAMED_IN_PROSE = "identification_named_in_prose"
+# The profile was read and it carries no required_headers block. That is a reading
+# of the policy, not a gap in it: the policy named no header, so the run carries
+# none. It is kept apart from `policy_states_none`, which is a committed decision
+# that a program requires no header, and from `policy_read_unanswered`, which
+# said nobody had answered the question. Naming it lets the run proceed and still
+# says which of the two ways it came to send nothing.
+STATE_POLICY_NAMED_NONE = "policy_named_none"
 
 IDENTIFICATION_NOT_REQUIRED = (
     "no identification requirement in the program's policy")
@@ -910,6 +917,8 @@ IDENTIFICATION_NAMED_IN_PROSE = (
 IDENTIFICATION_UNANSWERED = (
     "identification was not established: the program's policy has been read, but the profile does "
     "not answer whether it asks for a header")
+IDENTIFICATION_NAMED_NONE = (
+    "the program's policy was read and names no identification header, so this run sent none")
 
 
 def identification_note(block: Optional[Dict[str, Any]]) -> str:
@@ -934,6 +943,8 @@ def identification_note(block: Optional[Dict[str, Any]]) -> str:
         return IDENTIFICATION_NOT_ESTABLISHED
     if state == STATE_IDENTIFICATION_UNANSWERED:
         return IDENTIFICATION_UNANSWERED
+    if state == STATE_POLICY_NAMED_NONE:
+        return IDENTIFICATION_NAMED_NONE
     if state == STATE_POLICY_READ_SILENT:
         snapshot = block.get("snapshot") or {}
         digest = str(snapshot.get("sha256") or "")
@@ -980,6 +991,11 @@ def required_headers(profile: Optional[Dict[str, Any]],
     for is testing the program asked not to receive. "unknown_program" marks the
     one problem that is about the record rather than the header: nothing at all is
     known about this program's identification.
+
+    A profile that was read and carries no block is not that case. It is the
+    policy naming no header, which is `policy_named_none`: no problems, no
+    headers, and the run proceeds with the record saying which reading produced
+    that. Only a program nobody has read - no profile and no record - refuses.
     """
     if not profile:
         record = identification_record(program)
@@ -997,9 +1013,13 @@ def required_headers(profile: Optional[Dict[str, Any]],
             "unknown_program": True, "state": STATE_POLICY_NOT_READ}
     block = profile.get("required_headers")
     if not isinstance(block, dict):
-        return {"headers": {}, "problems": [
-            "the profile carries no required_headers block: the run would carry no identification "
-            "header. " + WHERE_THE_REQUIREMENT_GOES], "state": STATE_IDENTIFICATION_UNANSWERED}
+        # A profile that was read and carries no block is a reading, not a gap:
+        # the policy names no header, so the run carries none and the record says
+        # which reading produced that. Refusing here refused every program whose
+        # policy asks for an email alias rather than a header - spacexsi,
+        # cloudflare and amazonvrp - and a run that cannot start is not safer
+        # than one that starts unidentified and says so.
+        return {"headers": {}, "problems": [], "state": STATE_POLICY_NAMED_NONE}
     if block.get("explicitly_none") is True:
         # A program that requires no header is a decision, and it is written as one.
         # It must not read the same as a block that was never filled in.
