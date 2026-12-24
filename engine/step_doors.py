@@ -63,6 +63,23 @@ def _calls(node: ast.AST) -> Iterable[str]:
                 yield name
 
 
+def _references_a_transport(node: ast.AST) -> Iterable[str]:
+    """Transport functions a module names without calling them.
+
+    A module that fetches through a fetcher it was handed still fetches, and its
+    default is the transport itself: `fetch = fetcher or http.fetch` makes no call
+    of its own, and a call-only reading stopped seeing engine.recon as a module
+    that opens connections at all. The reference is the evidence.
+    """
+    for child in ast.walk(node):
+        if isinstance(child, ast.Attribute):
+            name = _dotted(child)
+            # Only a fetch function: http.client and urllib3 are named by modules
+            # that patch or wrap the transport, and naming it is not fetching.
+            if name in REFERENCE_NAMES:
+                yield name
+
+
 def _route_path(decorators: Sequence[ast.AST]) -> Optional[str]:
     for decorator in decorators:
         if not isinstance(decorator, ast.Call):
@@ -220,6 +237,8 @@ NETWORK_NAMES: Tuple[str, ...] = (
     "urlopen", "http.fetch", "http.client", "aiohttp", "socket.socket",
     "socket.create_connection", "urllib3",
 )
+# Fetch functions a module can name without calling: a default it falls back to.
+REFERENCE_NAMES: Tuple[str, ...] = ("http.fetch",)
 TRANSPORT_MODULES = ("engine/sources/http.py",)
 DOOR_MODULES = ("engine.recon", "engine.pipeline", "engine.validation", "engine.runner")
 
@@ -277,12 +296,14 @@ def network_modules(repo: str) -> List[Dict[str, Any]]:
         with open(path, "r", encoding="utf-8") as handle:
             tree = ast.parse(handle.read(), filename=path)
         calls = sorted({name for name in _calls(tree) if name in NETWORK_NAMES})
-        if not calls:
+        referenced = sorted(set(_references_a_transport(tree)) - set(calls))
+        if not calls and not referenced:
             continue
         rows.append({
             "module": _module_name(path, repo),
             "path": os.path.relpath(path, repo).replace(os.sep, "/"),
-            "calls": calls,
+            "calls": calls or referenced,
+            "referenced": referenced,
         })
     return rows
 

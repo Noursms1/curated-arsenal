@@ -60,15 +60,53 @@ if _headers:
 
 # The scope guard is installed from the same bootstrap, so a child cannot have
 # the headers without the limit that says where they may go.
+#
+# A guard that cannot install is not permission: it is a child with no control.
+# So the fallback is a deny-all, written here rather than imported, because the
+# reason the guard did not install may be that the engine directory is not
+# importable at all. A tool that never opens a socket keeps running, a tool that
+# needs one fails loudly with the reason named, and only if even the deny-all
+# cannot be installed does the child refuse to start.
 _scope = os.environ.get("%(scope_env)s", "").strip()
 if _scope:
+    _installed = False
+    _reason = "unknown"
     try:
         import net_guard
 
-        net_guard.install()
-    except Exception:  # a guard that cannot install must not read as permission
-        import sys as _sys
-        _sys.stderr.write("arsenal: the scope guard did not install")
+        _installed = bool(net_guard.install(
+            scope_list=os.environ.get("%(list_env)s", "").strip()))
+    except Exception as _exc:  # noqa: BLE001 - any failure is "no control"
+        _reason = type(_exc).__name__
+    if not _installed:
+        try:
+            import socket as _socket
+
+            _message = (
+                "this run's network guard could not be installed (%%s), so this run has "
+                "no network: every connection is refused and no request was made"
+                %% _reason)
+
+            class _Denied(OSError):
+                pass
+
+            def _refuse(*_args, **_kwargs):
+                raise _Denied(_message)
+
+            _socket.socket.connect = _refuse
+            _socket.socket.connect_ex = _refuse
+            _socket.create_connection = _refuse
+            _socket.getaddrinfo = _refuse
+            sys.stderr.write(
+                "arsenal: the scope guard could not install (%%s); every connection is "
+                "refused and the run continues without network" %% _reason)
+            sys.stderr.write(chr(10))
+        except Exception as _exc:  # noqa: BLE001 - nothing trustworthy left
+            sys.stderr.write(
+                "arsenal: neither the scope guard nor a deny-all could be installed "
+                "(%%s); this child cannot run" %% type(_exc).__name__)
+            sys.stderr.write(chr(10))
+            raise SystemExit(3)
 
 _log = os.environ.get("%(log_env)s", "").strip()
 if _log:
@@ -90,7 +128,8 @@ if _handle:
     except Exception:  # never break a tool because a header could not be added
         pass
 ''' % {"headers_env": HEADERS_ENV, "handle_env": "ARSENAL_HACKERONE_HANDLE",
-       "scope_env": "ARSENAL_SCOPE_HOSTS", "log_env": "ARSENAL_GUARD_LOG"}
+       "scope_env": "ARSENAL_SCOPE_HOSTS", "log_env": "ARSENAL_GUARD_LOG",
+       "list_env": "ARSENAL_SCOPE_LIST"}
 
 # Headers a caller may not set through this path. A Host or Content-Length that
 # does not match the request body breaks the request rather than identifying it,

@@ -24,11 +24,13 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import datetime
 import time
 from typing import Any, Dict, List, Optional, Sequence
@@ -310,6 +312,7 @@ def prepare_header_bootstrap(
     program_headers: Optional[Dict[str, str]] = None,
     scope_hosts: Optional[Sequence[str]] = None,
     expected_hosts: Optional[Sequence[str]] = None,
+    scope_list: Optional[str] = None,
 ) -> Dict[str, str]:
     """Make the child add the headers this run must send, before it runs.
 
@@ -344,6 +347,9 @@ def prepare_header_bootstrap(
             # an absent list must never read as "no limit".
             env[net_guard.SCOPE_ENV] = json.dumps(
                 [str(item) for item in (scope_hosts or [])], sort_keys=True)
+            # Which list this is, in the words a refusal needs: the child's guard
+            # cannot know whether it holds the program's scope or the run's target.
+            env[net_guard.LIST_ENV] = net_guard.list_name(scope_list)
             if expected_hosts is not None:
                 # The hosts the plan declares its fixtures reach. The child uses them to
                 # name a refusal, never to allow one.
@@ -417,16 +423,16 @@ def _truncate(text: str) -> tuple:
             % (limit, len(encoded))), True
 
 
-def _redact(text: str, script_path: str) -> str:
+def _redact(text: str, script_path: Optional[str]) -> str:
     """Keep server paths out of what a caller sees."""
-    for secret in {os.path.dirname(script_path), os.getcwd()}:
+    for secret in {os.path.dirname(script_path or ""), os.getcwd()}:
         if secret and secret != "/":
             text = text.replace(secret, "<server>")
     return text
 
 
-def _tool_name(script_path: str) -> str:
-    return os.path.basename(script_path).rsplit(".py", 1)[0] or "tool"
+def _tool_name(script_path: Optional[str]) -> str:
+    return os.path.basename(script_path or "").rsplit(".py", 1)[0] or "tool"
 
 
 def missing_dependency(stderr: str) -> Optional[str]:
@@ -534,10 +540,115 @@ def prove_callback(
     return proven
 
 
+def _run_declaring(command: List[str], env: Dict[str, str], sandbox: str,
+                   stdin_data: Optional[str], limit: int,
+                   declarations: Any) -> "subprocess.CompletedProcess":
+    """Run a child that may ask questions: one JSON line each way, pipes kept open.
+
+    The child's job is the first line on stdin. After it, every line the child
+    writes on stdout is either a declaration - which this function answers on the
+    child's stdin - or output, which is kept and returned exactly as a captured
+    stdout would be. The last line the child writes is its report.
+
+    The deadline covers the whole run, answers included, so a child that asks
+    forever is stopped like any other run over its time: the child is killed and
+    TimeoutExpired is raised, which the caller already knows how to report.
+    """
+    if stdin_data is None:
+        raise ValueError("a declaring run needs the job on stdin")
+
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=sandbox,
+        env=env,
+        encoding="utf-8",
+        errors="replace",
+    )
+    lines: "queue.Queue" = queue.Queue()
+    errors: List[str] = []
+
+    def read_stdout() -> None:
+        try:
+            for line in process.stdout:  # type: ignore[union-attr]
+                lines.put(line)
+        finally:
+            lines.put(None)
+
+    def read_stderr() -> None:
+        try:
+            for line in process.stderr:  # type: ignore[union-attr]
+                errors.append(line)
+        except (OSError, ValueError):  # pragma: no cover - the pipe closing is not a failure
+            pass
+
+    readers = [threading.Thread(target=read_stdout, daemon=True),
+               threading.Thread(target=read_stderr, daemon=True)]
+    for reader in readers:
+        reader.start()
+
+    deadline = time.monotonic() + limit
+    kept: List[str] = []
+    timed_out = False
+    try:
+        job = str(stdin_data).strip("\n")
+        process.stdin.write(job + "\n")  # type: ignore[union-attr]
+        process.stdin.flush()  # type: ignore[union-attr]
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                timed_out = True
+                break
+            try:
+                line = lines.get(timeout=remaining)
+            except queue.Empty:
+                timed_out = True
+                break
+            if line is None:
+                break
+            answer = declarations.handle(line)
+            if answer is None:
+                kept.append(line)
+                continue
+            try:
+                process.stdin.write(answer)  # type: ignore[union-attr]
+                process.stdin.flush()  # type: ignore[union-attr]
+            except (BrokenPipeError, OSError, ValueError):
+                # The child closed its end: the answer reached nobody, and the
+                # declaration is recorded as answered because it was decided.
+                break
+    finally:
+        if timed_out:
+            process.kill()
+        try:
+            process.stdin.close()  # type: ignore[union-attr]
+        except (BrokenPipeError, OSError, ValueError):
+            pass
+        try:
+            process.wait(timeout=max(1, int(deadline - time.monotonic()) + 1))
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        for reader in readers:
+            reader.join(timeout=5)
+        if timed_out:
+            raise subprocess.TimeoutExpired(command, limit)
+    return subprocess.CompletedProcess(
+        args=command,
+        returncode=process.returncode,
+        stdout="".join(kept),
+        stderr="".join(errors),
+    )
+
+
 def run_tool(
-    script_path: str,
+    script_path: Optional[str] = None,
     args: Optional[Sequence[str]] = None,
     *,
+    module: Optional[str] = None,
     timeout: Optional[int] = None,
     extra_env: Optional[Dict[str, str]] = None,
     stdin_data: Optional[str] = None,
@@ -545,6 +656,8 @@ def run_tool(
     program_headers: Optional[Dict[str, str]] = None,
     scope_hosts: Optional[Sequence[str]] = None,
     expected_hosts: Optional[Sequence[str]] = None,
+    scope_list_name: Optional[str] = None,
+    declarations: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run one tool and return a structured result. Never raises for tool failure.
 
@@ -555,6 +668,18 @@ def run_tool(
 
     `expected_hosts` is the set the plan declares its fixtures reach, sent so a refusal can
     say which of the two refusals it was. It never widens the scope.
+
+    `module` runs `python -m <module>` instead of a registry script: the recon chain's
+    child (engine.recon_child) is engine code, not a tool, and it is the route that used
+    to run in the app's own process where no child guard could reach it.
+
+    `declarations` opens the one exchange a child may hold with this run
+    (engine.duplex.DeclarationChannel): the pipes stay open, the child writes one JSON
+    line per host before it fetches, and this function writes one answer line back. It is
+    a keyword with no default on purpose - a caller has to construct a channel, and a
+    channel cannot be constructed without saying what the exchange is for. A run without
+    it keeps the old behaviour exactly: the job on stdin, closed, and the output
+    collected when the child exits.
     """
     sandbox = work_dir()
     started = time.monotonic()
@@ -576,7 +701,20 @@ def run_tool(
         "stdout_truncated": False,
         "stderr_truncated": False,
     }
-    if not os.path.isfile(script_path):
+    if scope_hosts is not None and not str(scope_list_name or "").strip():
+        # A guard is installed with a list, and a refusal from it has to say whose
+        # list refused. A caller that installs a scope without naming it is the
+        # caller that knows what the list is, so the name is asked for here rather
+        # than guessed in the child.
+        raise ArgError(
+            "a run that installs a scope names the list it installed (scope_list_name): "
+            "a refusal that cannot say which list refused sends its reader to the wrong "
+            "party")
+    if not script_path and not module:
+        raise ArgError("a run names either a tool script or a module")
+    if script_path and module:
+        raise ArgError("a run names one of a tool script and a module, not both")
+    if script_path and not os.path.isfile(script_path):
         result.update(status="error", error_code="tool_file_missing",
                       message="Tool script is missing on the server.")
         return result
@@ -587,8 +725,18 @@ def run_tool(
     # sibling module. -E is deliberately not used: PYTHONPATH is needed for the
     # HackerOne header bootstrap, and build_env starts from an empty
     # environment so nothing from the server can leak in that way.
-    command = [sys.executable, "-s", "-B", script_path] + argv
+    if module:
+        # -m needs the package's root on the path; the module's own directory is not
+        # enough, and the child's cwd is the sandbox.
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        env_extra_path = {"PYTHONPATH": root}
+        command = [sys.executable, "-s", "-B", "-m", module] + argv
+    else:
+        env_extra_path = {}
+        command = [sys.executable, "-s", "-B", script_path] + argv
     env_extra = dict(extra_env or {})
+    if module:
+        env_extra.update(env_extra_path)
     # The header bootstrap gets a directory of its own for this run, inside the
     # sandbox. Python imports sitecustomize by name from PYTHONPATH, so a single
     # shared file was rewritten by every run in the process: a run whose child
@@ -609,27 +757,40 @@ def run_tool(
         env_extra.update(
             prepare_header_bootstrap(
                 bootstrap, hackerone_handle, program_headers=program_headers,
-                scope_hosts=scope_hosts, expected_hosts=expected_hosts
+                scope_hosts=scope_hosts, expected_hosts=expected_hosts,
+                scope_list=scope_list_name
             )
         )
         env_extra.update(oast.tool_env())
         limit = timeout or timeout_seconds()
         try:
-            completed = subprocess.run(
-                command,
-                input=stdin_data if stdin_data is not None else "",
-                capture_output=True,
-                text=True,
-                timeout=limit,
-                cwd=sandbox,
-                env=build_env(sandbox, env_extra),
-                encoding="utf-8",
-                errors="replace",
-            )
+            child_env = build_env(sandbox, env_extra)
+            if declarations is None:
+                completed = subprocess.run(
+                    command,
+                    input=stdin_data if stdin_data is not None else "",
+                    capture_output=True,
+                    text=True,
+                    timeout=limit,
+                    cwd=sandbox,
+                    env=child_env,
+                    encoding="utf-8",
+                    errors="replace",
+                )
+            else:
+                completed = _run_declaring(
+                    command, child_env, sandbox, stdin_data, limit, declarations
+                )
             result["connections"] = _guard_connections(
                 os.path.join(bootstrap, GUARD_LOG_NAME))
             result["guard"] = _guard_entries(
                 os.path.join(bootstrap, GUARD_LOG_NAME))
+            if declarations is not None:
+                # What the parent's end of the exchange was: how many questions it
+                # answered and how long deciding each one took. The round trip the
+                # child waited is measured there and reported in the child's own
+                # output, because that is the party that waited.
+                result["declarations"] = declarations.summary()
         except subprocess.TimeoutExpired:
             result.update(
                 status="timeout",

@@ -320,7 +320,8 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
             "written": receipt}
 
 
-def run_one(tool_id, target, timeout, scope_hosts=None, expected_hosts=None):
+def run_one(tool_id, target, timeout, scope_hosts=None, expected_hosts=None,
+            scope_list_name=None):
     """One tool, one fixture: the classification, or the reason there is none.
 
     Every result carries the connections this sample's own guard judged and the ones it
@@ -334,6 +335,7 @@ def run_one(tool_id, target, timeout, scope_hosts=None, expected_hosts=None):
     argv = argv(target) if callable(argv) else [target]
     try:
         run = runner.run_tool(script, argv, timeout=timeout, scope_hosts=scope_hosts,
+                              scope_list_name=scope_list_name or net_guard.PLAN_LIST,
                               expected_hosts=expected_hosts)
     except Exception as exc:  # noqa: BLE001 - a tool that cannot be started is a failure, not a verdict
         return {"state": FAILED, "reason": "the run raised %s: %s" % (type(exc).__name__, exc),
@@ -373,7 +375,8 @@ class BudgetExceeded(Exception):
         self.results = results or {}
 
 
-def measure(timeout=45, scope_hosts=None, expected_hosts=None, budget=None):
+def measure(timeout=45, scope_hosts=None, expected_hosts=None, budget=None,
+            scope_list_name=None):
     """Every scheduled control, both sides, under the scope the plan authorises.
 
     `scope_hosts` is passed to the runner, which installs the scope guard in the child.
@@ -413,6 +416,7 @@ def measure(timeout=45, scope_hosts=None, expected_hosts=None, budget=None):
                 "stopped before the next one" % budget, results)
         invocations += 1
         pos = run_one(tool_id, positive, timeout, scope_hosts=scope_hosts,
+                      scope_list_name=scope_list_name,
                       expected_hosts=expected_hosts)
         judged.append(pos.get("connections"))
         entry["positive_connections"] = pos.get("connections")
@@ -433,6 +437,7 @@ def measure(timeout=45, scope_hosts=None, expected_hosts=None, budget=None):
                     "stopped before the next one" % budget, results)
             invocations += 1
             neg = run_one(tool_id, negative, timeout, scope_hosts=scope_hosts,
+                          scope_list_name=scope_list_name,
                           expected_hosts=expected_hosts)
             judged.append(neg.get("connections"))
             entry.setdefault("negative_connections", []).append(neg.get("connections"))

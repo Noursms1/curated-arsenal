@@ -195,9 +195,18 @@ def test_the_page_shows_the_run_summary_the_server_built(client, auth, monkeypat
     from app import runner
     from conftest import PROGRAM, SCOPE_HOST
 
-    def fake_run(script_path, args=None, **kwargs):
+    from conftest import recon_report
+
+    built = recon_report(target=SCOPE_HOST, hosts=[], resolved=[], live=[],
+                         sentence="No source answered.")
+
+    def fake_run(script_path=None, args=None, **kwargs):
+        if kwargs.get("module"):
+            # The chain is a child now: its report is the last line of stdout.
+            return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                    "stdout": json.dumps(built) + "\n"}
         return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
-                "stdout": json.dumps({"subdomains": []})}
+                "stdout": json.dumps({"findings": []})}
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/workflow/recon",

@@ -29,7 +29,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from engine import program_headers, runner  # noqa: E402
+from engine import net_guard, program_headers, runner  # noqa: E402
 
 HANDLE = "proof-handle"
 INVENTORY = os.path.join(ROOT, "scripts", "inventory_scan.py")
@@ -95,7 +95,7 @@ def test_the_python_face_carries_the_header_and_an_out_of_scope_host_is_never_re
         _Recorder.seen.clear()
         result = runner.run_tool(
             _write("proof_python.py", _requests_script(inside_addr)), [],
-            timeout=60, program_headers=built, scope_hosts=[inside_addr])
+            timeout=60, program_headers=built, scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr])
         assert result["exit_code"] == 0, result["stderr"][:500]
         arrived = [row for row in _Recorder.seen if row["host"] == inside_addr]
         assert arrived, "the in-scope request never arrived: %r" % (_Recorder.seen,)
@@ -104,7 +104,7 @@ def test_the_python_face_carries_the_header_and_an_out_of_scope_host_is_never_re
         before = len(_Recorder.seen)
         result = runner.run_tool(
             _write("proof_python_outside.py", _requests_script(outside_addr)), [],
-            timeout=60, program_headers=built, scope_hosts=[inside_addr])
+            timeout=60, program_headers=built, scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr])
         assert result["exit_code"] != 0, "a request to a host outside the scope was allowed"
         assert len(_Recorder.seen) == before, (
             "a request reached the out-of-scope host: %r" % (_Recorder.seen[before:],))
@@ -126,7 +126,7 @@ def test_the_inventory_script_carries_the_header_and_records_what_it_built():
         result = runner.run_tool(
             INVENTORY, ["--hosts", hosts_file, "--program", "grab", "--handle", HANDLE,
                         "--per-minute", "600", "--scheme", "http", "--out", out],
-            timeout=90, scope_hosts=[inside_addr])
+            timeout=90, scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr])
         assert result["exit_code"] == 0, result["stderr"][:600]
         arrived = [row for row in _Recorder.seen if row["host"] == inside_addr]
         assert arrived, "the inventory script's request never arrived: %r" % (_Recorder.seen,)
@@ -153,7 +153,7 @@ def test_the_inventory_script_refuses_to_run_with_no_program_named():
         hosts_file = _write("proof-hosts-noprogram.txt", inside_addr + "\n")
         result = runner.run_tool(
             INVENTORY, ["--hosts", hosts_file, "--per-minute", "600", "--scheme", "http", "--out", out],
-            timeout=60, scope_hosts=[inside_addr])
+            timeout=60, scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr])
         assert result["exit_code"] != 0, "the inventory ran with no program named"
         assert "--program" in result["stderr"], result["stderr"][:300]
         assert not _Recorder.seen, "it sent a request before refusing: %r" % (_Recorder.seen,)

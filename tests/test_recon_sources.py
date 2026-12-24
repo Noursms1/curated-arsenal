@@ -687,24 +687,39 @@ def test_hosts_are_ranked_so_the_target_comes_first():
 
 
 # ------------------------------------------------------------------ the route
+def _capture_child(monkeypatch, called):
+    """Intercept the chain's child and record the job the route handed it.
+
+    The route runs the chain in a child now, so the report it returns is the
+    child's last line of stdout and the run's parameters travel in the job. A
+    test about what the route passed reads the job, not the in-process call.
+    """
+    import json as _json
+
+    from engine import runner as runner_module
+
+    def fake_run_tool(script_path=None, args=None, **kwargs):
+        if kwargs.get("module") == "engine.recon_child":
+            job = _json.loads(kwargs.get("stdin_data") or "{}")
+            called.update(job)
+            return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                    "stdout": _json.dumps({
+                        "recon_version": "1",
+                        "target": job.get("target"),
+                        "steps": {},
+                        "sources": [],
+                        "summary": {},
+                        "findings": [],
+                    }) + "\n"}
+        raise AssertionError("an unexpected run_tool call: %r" % (script_path,))
+
+    monkeypatch.setattr(runner_module, "run_tool", fake_run_tool)
+    return called
+
+
 def test_the_route_answers_with_the_report(client, auth, monkeypatch):
-    from engine import recon as recon_module
-
     called = {}
-
-    def fake_run(target, **kwargs):
-        called["target"] = target
-        called["program"] = kwargs.get("program")
-        return {
-            "recon_version": "1",
-            "target": target,
-            "steps": {},
-            "sources": [],
-            "summary": {},
-            "findings": [],
-        }
-
-    monkeypatch.setattr(recon_module, "run", fake_run)
+    _capture_child(monkeypatch, called)
     response = client.post(
         "/api/recon",
         json={"target": "in-scope.test", "program": "test-program"},
@@ -714,7 +729,8 @@ def test_the_route_answers_with_the_report(client, auth, monkeypatch):
     body = response.get_json()
     assert body["status"] == "ok"
     assert body["result"]["recon_version"] == "1"
-    assert called == {"target": "in-scope.test", "program": "test-program"}
+    assert called["target"] == "in-scope.test"
+    assert called["program"] == "test-program"
 
 
 def test_the_route_needs_a_target(client, auth):
@@ -1535,22 +1551,8 @@ def test_a_path_the_plan_wants_is_asked_about_before_one_it_has_no_use_for():
 
 
 def test_the_route_passes_the_route_cap_and_the_policy_to_the_chain(client, auth, monkeypatch):
-    from engine import recon as recon_module
-
     seen = {}
-
-    def fake_run(target, **kwargs):
-        seen.update(kwargs)
-        return {
-            "recon_version": "1",
-            "target": target,
-            "steps": {},
-            "sources": [],
-            "summary": {},
-            "findings": [],
-        }
-
-    monkeypatch.setattr(recon_module, "run", fake_run)
+    _capture_child(monkeypatch, seen)
     response = client.post(
         "/api/recon",
         json={"target": "in-scope.test", "program": "test-program", "max_route_checks": 999},

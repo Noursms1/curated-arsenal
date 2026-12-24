@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from engine import program_headers, runner
+from engine import net_guard, program_headers, runner
 
 
 class _Recorder(http.server.BaseHTTPRequestHandler):
@@ -137,7 +137,7 @@ def test_the_same_header_still_reaches_a_host_that_is_in_scope(tmp_path, local_s
         [],
         timeout=30,
         program_headers={"X-Bug-Bounty": "Intigriti-nour"},
-        scope_hosts=["127.0.0.1"],
+        scope_list_name=net_guard.TARGET_LIST, scope_hosts=["127.0.0.1"],
     )
     assert result["exit_code"] == 0, result["stderr"][:400]
     assert _Recorder.seen[-1].get("X-Bug-Bounty") == "Intigriti-nour"

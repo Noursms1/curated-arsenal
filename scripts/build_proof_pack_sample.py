@@ -50,7 +50,7 @@ from engine import program_rules  # noqa: E402
 from engine import proof_pack  # noqa: E402
 from engine import redact  # noqa: E402
 from engine import registry as registry_model  # noqa: E402
-from engine import runner  # noqa: E402
+from engine import net_guard, runner  # noqa: E402
 from engine import verdict as run_verdict  # noqa: E402
 
 CASE_DIR = os.path.join(ROOT, "cases", "proof-pack-sample")
@@ -90,7 +90,7 @@ def run_tool(tool_id: str, argv, target: str) -> dict:
     """Run one tool the way the app does, and keep what the run was worth."""
     script = os.path.join(SCRIPTS, tool_id + ".py")
     started = time.monotonic()
-    result = runner.run_tool(script, argv, scope_hosts=[])
+    result = runner.run_tool(script, argv, scope_hosts=[], scope_list_name=net_guard.TARGET_LIST)
     elapsed = time.monotonic() - started
     try:
         parsed = json.loads(result.get("stdout") or "")

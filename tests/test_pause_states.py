@@ -164,7 +164,7 @@ def test_a_plan_whose_own_target_is_outside_its_own_scope_pauses(tmp_path):
                 "refusals": [{"host": "127.0.0.1", "port": 8000, "claimed_host": None,
                               "cause": net_guard.UNDECLARED_TARGET,
                               "reason": "the plan's declared target is not in the plan's scope"}],
-                "detail": "'127.0.0.1' is not in this run scope, so the request was not sent"}]
+                "detail": "this application's guard refused '127.0.0.1': this run's target list does not include it, so the request was not sent"}]
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=1,
                                  network_undeclared=1, directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
