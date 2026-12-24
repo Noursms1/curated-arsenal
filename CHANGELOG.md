@@ -9,6 +9,48 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-24
 
+### The caller's identity comes from Android, and the capture is bounded, named and counted
+`32ba51d` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
+`scripts/build_proof_pack_sample.py`, `scripts/proof_pack_sample_run.sh`,
+`.github/workflows/proof-pack-sample.yml`,
+`cases/proof-pack-sample/local-run/observation.json`,
+`tests/test_proof_pack_caller_identity.py`.
+
+The record let the caller say who it was, threw away the place where the system says it,
+and could not say what it had read or whether it was evidence.
+
+The harness UID was the harness's own `Process.myUid()` copied from its result, with
+PackageManager only as a fallback, so "the caller is not the target" compared a
+self-reported number against a platform one. PackageManager is asked every time now and
+the harness's claim is kept beside it; a disagreement is a gap the pack names.
+
+`dumpsys activity activities` is taken immediately after the send, with `mCallingUid` and
+`mCallingPackage` stored as the system printed them, raw lines beside the values, and
+`capture_delta_seconds` recording how far the capture sat from the send. Item 3 of the
+nine requires the system's values.
+
+The log buffer is captured whole after being cleared, so ActivityTaskManager's
+"START u0 {...} from uid N" - written by system_server - is in it, and the record kept
+`splitlines()[:400]`, the oldest lines, the part before the send. The window is now
+bounded by the device's clock around the send and names the buffers it read (`main`,
+`system`): bounds, first and last line index, count and a sha256 of exactly the lines
+selected, with `probe.activity_start` carrying the window it searched when it finds
+nothing.
+
+A capture is stamped `kind` - `dry_run` proves the capture, `evidence` is the counted run
+- and `proof_pack.record_kind_problem()` refuses a dry run as evidence. Every attempt is
+written to `attempts.jsonl` as it finishes, so a failed evidence run keeps its reason and
+cannot be quietly replaced; the pack requires the counted run that passed and a reason on
+every attempt that did not. The workflow takes a `dry_run` input, prints the capture's
+facts to the run summary so they can be read without an artifact, and a dry run builds no
+pack and proposes nothing.
+
+The committed record, written before the field existed, now carries
+`kind: legacy_unclassified` and the check accepts that value as known. A record with no
+`kind` at all is refused: saying nothing is not the same as being classified, and the
+field exists to remove that ambiguity.
+
+
 ### The recorded certificate digest is the digest, not the digest plus its label
 `a93ba2a` - `engine/mobile_intent_survey.py`, `tests/test_proof_pack_caller_identity.py`.
 

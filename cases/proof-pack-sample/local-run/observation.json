@@ -1,6 +1,7 @@
 {
  "format": "local-run/1",
  "case": "pp-northwind-tickets-4-2-1",
+ "kind": "legacy_unclassified",
  "produced_at": "2026-12-22T13:16:21Z",
  "source": {
   "workflow": ".github/workflows/proof-pack-sample.yml",

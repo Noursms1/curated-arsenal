@@ -27,9 +27,27 @@ def full_record():
             "enabled": True,
             "permission": None,
             "response": {"result_code": 1, "data_back": {"extras": {"token": "abc"}}},
+            # ActivityManager's own record of who started the activity, which is what
+            # the caller's identity has to rest on; the harness's self-report sits
+            # beside it and is compared, never substituted.
+            "calling": {
+                "source": "dumpsys activity activities",
+                "taken_at": 1700000000.25,
+                "raw": ["* ActivityRecord{abc u0 com.example/.share.ShareReceiverActivity t1}",
+                        "mCallingUid=10123 mCallingPackage=com.pct.intentharness"],
+                "mCallingUid": "mCallingUid=10123",
+                "mCallingPackage": "mCallingPackage=com.pct.intentharness",
+                "uid": "10123",
+                "package": "com.pct.intentharness",
+                "unobserved": None,
+            },
             "caller": {
                 "harness_package": "com.pct.intentharness",
                 "harness_uid": "10123",
+                "harness_self_reported_uid": "10123",
+                "harness_self_reported_package": "com.pct.intentharness",
+                "harness_uid_agrees": True,
+                "harness_package_agrees": True,
                 "target_package": "com.example",
                 "target_uid": "10124",
                 "harness_certificate_sha256": "b" * 64,
@@ -195,3 +213,150 @@ def test_a_run_with_a_named_apksigner_records_all_nine(tmp_path):
     record = full_record()
     record["probe"]["caller"] = block
     assert proof_pack.caller_gaps(record) == []
+
+
+def test_the_start_line_is_searched_in_a_window_the_send_bounds():
+    """The system's line, found inside a window that says where it looked.
+
+    A counted slice cannot tell "not in the log" from "not in the part I kept". The
+    window is bounded by the device's clock around the send, carries a hash of what it
+    held and its place in the buffer, and an empty result still carries all of that.
+    """
+    from engine import mobile_intent_survey as survey
+
+    log = (
+        "1700000000.100  434  500 I ActivityManager: Start proc 10168:com.pct.intentharness\n"
+        "1700000000.900  434  500 I ActivityTaskManager: START u0 "
+        "{act=android.intent.action.SEND cmp=com.example/.share.ShareReceiverActivity "
+        "(has extras)} from uid 10123\n"
+        "1700000001.100  434  500 I ActivityTaskManager: Displayed com.example/.share.ShareReceiverActivity\n"
+        "1700000600.000  434  500 I Unrelated: an hour later, outside the window\n"
+    )
+    lines, window = survey.log_window(log, 1700000000.0, 1700000001.5)
+    assert window["lines"] == 3, window
+    assert window["first_line_index"] == 0 and window["last_line_index"] == 2
+    assert window["started_at"] == 1700000000.0 and window["ended_at"] == 1700000001.5
+    assert window["sha256"] and len(window["sha256"]) == 64
+    assert all("Unrelated" not in line for line in lines)
+
+    found = survey.activity_start(lines, "com.example.share.ShareReceiverActivity", window)
+    assert found["found"] is True
+    assert len(found["lines"]) == 1
+    assert "from uid 10123" in found["lines"][0]
+    assert found["lines"][0].startswith("1700000000.900")
+    assert found["window"]["sha256"] == window["sha256"]
+
+    absent = survey.activity_start(lines, "com.example.OtherActivity", window)
+    assert absent["found"] is False and absent["lines"] == []
+    assert absent["window"]["buffer_lines"] == 4
+    assert absent["searched_for"].endswith("com.example.OtherActivity")
+
+
+class _DumpsysDevice:
+    def __init__(self, out):
+        self.out = out
+
+    def shell(self, command, timeout=None):
+        assert "dumpsys activity activities" in command
+        return 0, self.out
+
+
+def test_the_system_record_of_the_caller_is_parsed_or_named_absent():
+    """mCallingUid and mCallingPackage come from ActivityManager, raw lines beside them."""
+    from engine import mobile_intent_survey as survey
+
+    dumpsys = (
+        "  * Task{1a2b3c #123 type=standard A=10124:com.example}\n"
+        "    * ActivityRecord{d4e5f6 u0 com.example/.share.ShareReceiverActivity t123}\n"
+        "      mCallingUid=10123 mCallingPackage=com.pct.intentharness\n"
+        "      mLaunchedFromBubble=false\n"
+    )
+    block = survey.calling_from_dumpsys(_DumpsysDevice(dumpsys),
+                                        "com.example.share.ShareReceiverActivity",
+                                        taken_at=1700000000.25)
+    assert block["uid"] == "10123"
+    assert block["package"] == "com.pct.intentharness"
+    # The assignment as the system printed it, beside the parsed value.
+    assert block["mCallingUid"] == "mCallingUid=10123"
+    assert block["mCallingPackage"] == "mCallingPackage=com.pct.intentharness"
+    assert block["taken_at"] == 1700000000.25
+    assert any("mCallingUid" in line for line in block["raw"])
+    assert block["unobserved"] is None
+
+    missing = survey.calling_from_dumpsys(_DumpsysDevice("  * nothing\n"),
+                                          "com.example.share.ShareReceiverActivity")
+    assert missing["uid"] is None and missing["package"] is None
+    assert "no activity record" in missing["unobserved"]
+
+
+def test_a_self_reported_uid_that_disagrees_with_the_system_is_a_gap():
+    """The harness's own number never wins, and a disagreement is the finding.
+
+    PackageManager is asked every time; the harness's claim is recorded beside it. A
+    run where the two differ cannot carry a claim about who called, because the run
+    is contradicting itself about the one fact the claim turns on.
+    """
+    record = full_record()
+    record["probe"]["caller"]["harness_self_reported_uid"] = "99999"
+    record["probe"]["caller"]["harness_uid_agrees"] = False
+    gaps = proof_pack.caller_gaps(record)
+    assert len(gaps) == 1, gaps
+    assert "99999" in gaps[0] and "10123" in gaps[0]
+
+    # And the system's record is required in its own right.
+    record = full_record()
+    del record["probe"]["calling"]
+    gaps = proof_pack.caller_gaps(record)
+    assert any("probe.calling.uid" in gap for gap in gaps), gaps
+    assert any("probe.calling.package" in gap for gap in gaps), gaps
+
+
+def test_a_dry_run_is_never_evidence_and_a_failed_attempt_keeps_its_reason():
+    """The pack takes the counted run and only one, and shows what ran before it.
+
+    A dry run proves the capture can see; counting it would be choosing the run that
+    looks nice. A failed attempt before the counted one stays in the record with its
+    reason, and an attempt that failed without one is refused rather than glossed.
+    """
+    record = {"kind": "dry_run", "attempts": [{"kind": "dry_run", "outcome": "pass"}]}
+    problem = proof_pack.record_kind_problem(record)
+    assert problem and "dry run" in problem
+
+    counted = {
+        "kind": "evidence",
+        "attempts": [
+            {"kind": "dry_run", "outcome": "pass", "reason": None},
+            {"kind": "evidence", "outcome": "fail", "reason": "network_not_cut"},
+            {"kind": "evidence", "outcome": "pass", "reason": None},
+        ],
+    }
+    assert proof_pack.record_kind_problem(counted) is None
+
+    silent = {"kind": "evidence",
+              "attempts": [{"kind": "evidence", "outcome": "fail", "reason": None}]}
+    problem = proof_pack.record_kind_problem(silent)
+    assert problem and "does not say why" in problem
+
+    no_attempts = {"kind": "evidence", "attempts": []}
+    assert proof_pack.record_kind_problem(no_attempts)
+
+    # A record written before the field existed says so, and that is accepted; one
+    # that says nothing at all is refused, because an unclassified record and a
+    # classified one must not look alike.
+    legacy = proof_pack.record_kind_problem({"kind": "legacy_unclassified", "attempts": []})
+    assert legacy is None
+    silent_kind = proof_pack.record_kind_problem({"attempts": []})
+    assert silent_kind and "does not say what it is" in silent_kind
+
+
+def test_the_window_names_the_buffers_it_read_and_the_capture_delta():
+    """A window that cannot say which buffers it read cannot be checked."""
+    from engine import mobile_intent_survey as survey
+
+    log = "1700000000.500  1 1 I ActivityTaskManager: START u0 {cmp=com.example/.A} from uid 10123\n"
+    _, window = survey.log_window(log, 1700000000.0, 1700000001.0)
+    assert window["buffers"] == ["main", "system"]
+    assert window["source"].endswith("-v epoch")
+
+    assert survey.capture_delta(1700000000.0, 1700000000.75) == 0.75
+    assert survey.capture_delta(None, 1700000000.75) is None

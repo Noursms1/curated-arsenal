@@ -50,12 +50,25 @@ if [ -z "$apksigner" ] || [ ! -x "$apksigner" ]; then
 fi
 echo "apksigner: $apksigner"
 
+# A dry run proves the capture can see; it is recorded with its kind and never
+# counted. The counted run is the first one that passes, and every attempt before it
+# stays in the record with its name and its reason.
+if [ "${PROOF_PACK_DRY_RUN:-0}" = "1" ]; then
+  dry_run_flag=--dry-run
+  run_kind=dry_run
+else
+  dry_run_flag=
+  run_kind=evidence
+fi
+export PROOF_PACK_RUN_KIND=$run_kind
+
 probe_started=$(date +%s.%N)
 python3 engine/mobile_intent_survey.py \
   --target "$SAMPLE_PACKAGE" \
   --apk "$SAMPLE_APK" \
   --harness-apk "$HARNESS_APK" \
   --apksigner "$apksigner" \
+  $dry_run_flag \
   --probe "$SAMPLE_COMPONENT" \
   --probe-action android.intent.action.SEND \
   --probe-data "northwind://share" \
@@ -64,6 +77,33 @@ python3 engine/mobile_intent_survey.py \
 rc=$?
 probe_seconds=$(python3 -c "import sys; print('%.3f' % (float(sys.argv[2]) - float(sys.argv[1])))" \
   "$probe_started" "$(date +%s.%N)")
+
+# Every attempt is written down as it finishes, before anything judges it: a failed
+# evidence run keeps its reason here, and a later run cannot quietly replace it.
+python3 - "$OUT" "$run_kind" "$rc" <<'PYATTEMPT'
+import json, os, sys, datetime
+out, kind, rc = sys.argv[1], sys.argv[2], int(sys.argv[3])
+probe = {}
+path = os.path.join(out, "probe.json")
+if os.path.isfile(path):
+    with open(path, "r", encoding="utf-8") as handle:
+        probe = json.load(handle)
+passed = probe.get("outcome") in ("started", "started_with_result")
+attempt = {
+    "kind": kind,
+    "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "run": "%s/%s/actions/runs/%s" % (os.environ.get("GITHUB_SERVER_URL", "https://github.com"),
+                                      os.environ.get("GITHUB_REPOSITORY", ""),
+                                      os.environ.get("GITHUB_RUN_ID", "")),
+    "exit_code": rc,
+    "outcome": "pass" if passed else "fail",
+    "reason": None if passed else (probe.get("outcome")
+                                   or (probe.get("refusal") or {}).get("class")
+                                   or "no outcome recorded"),
+}
+with open(os.path.join(out, "attempts.jsonl"), "a", encoding="utf-8") as handle:
+    handle.write(json.dumps(attempt) + "\n")
+PYATTEMPT
 
 # The record is written whether the probe ran or refused, so a red job leaves a
 # reason behind instead of only a log nobody kept.
@@ -84,6 +124,11 @@ survey_path = os.path.join(out, "survey.json")
 if os.path.isfile(survey_path):
     with open(survey_path, "r", encoding="utf-8") as handle:
         survey = json.load(handle)
+attempts = []
+attempts_path = os.path.join(out, "attempts.jsonl")
+if os.path.isfile(attempts_path):
+    with open(attempts_path, "r", encoding="utf-8") as handle:
+        attempts = [json.loads(line) for line in handle if line.strip()]
 summary = ""
 md_path = os.path.join(out, "survey.md")
 if os.path.isfile(md_path):
@@ -128,6 +173,9 @@ record = {
         "package": package,
         "bytes": os.path.getsize(apk),
     },
+    "kind": os.environ.get("PROOF_PACK_RUN_KIND", "evidence"),
+    "counted": os.environ.get("PROOF_PACK_RUN_KIND", "evidence") == "evidence",
+    "attempts": attempts,
     "probe": probe,
     "refusal": survey.get("refusal"),
     "survey_summary": summary,

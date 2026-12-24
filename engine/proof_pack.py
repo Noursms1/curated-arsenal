@@ -233,9 +233,16 @@ CALLER_REQUIREMENTS = (
       ("probe.caller.target_certificate_sha256", False),
       ("probe.caller.certificates_differ", False),
       ("probe.caller.uids_differ", False))),
-    ("3 not a shell, not root, not instrumentation, not the target's UID",
+    # Item 3 carries the caller's identity as Android states it, not as the caller
+    # states it. `probe.calling` is ActivityManager's record of who started the
+    # activity, taken from `dumpsys activity activities` at the moment of receipt;
+    # a UID the harness wrote about itself cannot stand in for it, which is why
+    # `probe.caller.harness_self_reported_uid` is kept beside it rather than inside.
+    ("3 not a shell, not root, not instrumentation, not the target's UID, "
+     "as the system reports the caller",
      (("probe.caller.harness_uid", False), ("probe.caller.target_uid", False),
-      ("probe.caller.harness_uid_is_application", False))),
+      ("probe.caller.harness_uid_is_application", False),
+      ("probe.calling.uid", False), ("probe.calling.package", False))),
     ("4 the raw intent that was sent", (("probe.intent", False),)),
     ("5 the component it addressed", (("probe.component", False),)),
     ("6 the component's exported state, its enabled state, and whether "
@@ -265,9 +272,52 @@ def _recorded(record: Any, path: str, nullable: bool = False) -> bool:
     return nullable or node is not None
 
 
+def record_kind_problem(record: Dict[str, Any]) -> Optional[str]:
+    """Why this record cannot be the pack's evidence, or None when it can.
+
+    A dry run proves the capture can see; it is not evidence and never enters the pack.
+    A counted run keeps every attempt before it, with its reason, so the run that is
+    judged is the first that passed rather than the one that looks best afterwards. A
+    record written before this rule carries no `kind`; the pack says so rather than
+    pretending the rule was met.
+    """
+    kind = (record or {}).get("kind")
+    if kind is None:
+        return ("the record does not say what it is: a capture is a dry run, the counted "
+                "run, or legacy_unclassified for one written before this field existed")
+    if kind == "legacy_unclassified":
+        # Known and accepted: the record predates the field and says so, which is not
+        # the same as a record that says nothing.
+        return None
+    if kind != "evidence":
+        return ("this record is a %s, not evidence: a dry run proves the capture can "
+                "see and is never counted" % kind)
+    attempts = (record or {}).get("attempts") or []
+    if not attempts:
+        return ("the record carries no attempts, so nothing shows what ran before the "
+                "counted one")
+    for index, attempt in enumerate(attempts, 1):
+        if not attempt.get("kind"):
+            return ("attempt %d does not say whether it was a dry run or the counted run"
+                    % index)
+        if attempt.get("outcome") != "pass" and not attempt.get("reason"):
+            return ("attempt %d (%s) did not pass and does not say why"
+                    % (index, attempt.get("kind")))
+    if not any(attempt.get("kind") == "evidence" and attempt.get("outcome") == "pass"
+               for attempt in attempts):
+        return "no attempt in the record is a counted run that passed"
+    return None
+
+
 def caller_gaps(record: Dict[str, Any]) -> List[str]:
     """Which of the nine this run does not record, named the way a reader needs them."""
     gaps = []
+    caller = ((record or {}).get("probe") or {}).get("caller") or {}
+    if caller.get("harness_uid_agrees") is False:
+        gaps.append("the UID the harness reported about itself (%s) is not the UID "
+                    "PackageManager gives it (%s), so the run contradicts itself about "
+                    "who called" % (caller.get("harness_self_reported_uid"),
+                                    caller.get("harness_uid")))
     for label, fields in CALLER_REQUIREMENTS:
         missing = [path for path, nullable in fields
                    if not _recorded(record, path, nullable)]
