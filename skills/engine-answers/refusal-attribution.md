@@ -544,6 +544,76 @@ failed`). The evidence that they are external: the same three fail on PR #23
 (`a29bfd4`) and PR #22 (`58fdac2`), and no Netlify check runs on the default
 branch at all. The merge commit records the decision.
 
+## The two defects of the 23:56 order: where each was closed, and the residue
+
+**An absence in a search is not an absence in the tree.** The work above was
+once recorded as "not started", on the evidence of a search for a word the
+searcher had chosen and the tree did not use. It is the same error as reading
+"never used" as "no exposure": the query was run, the result was empty, and the
+conclusion was drawn about the tree rather than about the query. Whoever audits
+this next will run a search of their own and can reach the same wrong conclusion,
+so the closure is named by commit below rather than by description.
+
+**One sha for the closure, because a range cannot be checked against a tree.**
+The suppression defect was closed by **`e5c623b`** - "class filter: the decision
+marks the findings, on the run path" - which is where `suppressed` became
+`program_excluded_classes` and the read landed on the run path at
+`app.py:2706`. The tests that pin it are **`d94b224`** ("tests: assert the
+filtered decision on its new key") and **`d1ec841`** ("tests: the four-part
+sentence, the legacy read, and the gate"). The party defect was closed across
+`de3f25f`, `1653fd8`, `dca9fa2` and `59ae5ec`.
+
+**The residue, listed rather than counted.** Thirteen sentences are counted,
+emitted from more than one module, and name no party. Two of the thirteen involve
+test modules. The eleven production ones, and which answer each gets:
+
+| sentence | modules | why no party |
+| --- | --- | --- |
+| "The upload carried no bytes." | `app`, `engine.artefacts` | malformed input at the route, a state at the artefact store: **none to give** |
+| "No artefact with that id." | `app`, `engine.artefacts` | missing state, both: **none to give** |
+| "could not read %s: %s" | `hunt-scripts.interface_claims_register` | unreadable input: **none to give** |
+| "Unknown or revoked API key." | `engine.access` (4 sites), `engine.security` | **carries `app_guard` at all five sites** - the one of the eleven that moved |
+| "Tool execution is disabled on this deployment..." | `engine.access`, `engine.security` | `not_configured`, a configuration failure: **none to give** |
+| "no target was given" | `engine.bugcrowd_report`, `engine.intigriti_report` | malformed input: **none to give** |
+| "no http client available" | `engine.exposure`, `engine.redirects`, `engine.takeover` | missing setting: **none to give** |
+| "The HTTP client is not available on the server." | `engine.hackerone_api` (3), `engine.intigriti_api` | external/state: **none to give** |
+| "unknown refusal reason: %r" | `engine.observation.admissibility`, `.runs` | malformed input: **none to give** |
+| "deprecation cycle at %s" | `engine.registry`, `scripts.apply_registry` | state: **none to give** |
+| "the endpoint answered with an error line" | `engine.sources.asn`, `engine.sources.ct` | external source: **none to give** |
+
+So the multi-module case is closed where a party exists (one sentence, five
+sites, one party) and is a design answer everywhere else: ten of the eleven have
+no party to give, and none of them is a site that was left untouched.
+
+**The fixture is a fixture.** No production sentence in the tree is raised at two
+sites with two different parties, so the multi-party property is demonstrated on
+a two-module fixture - "Target is not in scope." with `program_scope` at one site
+and `authorised_targets` at the other, read as two rows with two parties, and the
+same sentence with `app_guard` at both read as one party at both. The property is
+**demonstrated on a fixture because the tree does not exercise it**; it is not
+verified on the tree.
+
+## The three questions, answered before and after
+
+Pre-fix tree `bc8b490` (the commit before `028d296`, the engine answers), then
+the default branch at `0c59269`, then this branch at `5a5e4fa`. Same commands,
+same reader.
+
+| question | pre-fix `bc8b490` | main `0c59269` | branch `5a5e4fa` |
+| --- | --- | --- | --- |
+| refusals: counted / naming in words / naming none / party supplied | 819 / 120 / 699 / **0** | 823 / 120 / 703 / **28** | 823 / 120 / 703 / 28 |
+| `suppressed` consumed | **recorded and not consumed** (1 producer, 0 traced readers, 0 test readers) | key renamed; `program_excluded_classes` **consumed** (13 producers, 1 reader outside tests, 19 in tests) | consumed, **14 producers** (the unconditional assignment), 1 outside, 19 in tests |
+| routes: start sites / covered / unscoped / unknown | 266 / 19 / 205 / 42 | 266 / 19 / 205 / 42 | 266 / 19 / 205 / 42 |
+
+Two of the three answers changed, which is the standard the order set. The third
+is unchanged and that is the correct answer for it: this fix does not touch a
+route that starts a tool, so a changed route count would have been the finding.
+
+**The movement, stated so it is not read as a correction.** The numbers measured
+on `0c59269` - 823 / 120 / 703 / 28 - are bound to that commit. The pre-fix tree
+answers 819 / 120 / 699 / 0. Nothing measured on `0c59269` is retro-edited: the
+world changed, the old number was not wrong.
+
 ## How Blackbox #7 was merged, and what the evidence was
 
 Merged into Blackbox's default branch at `fea4f17`. The evidence, stated with
