@@ -544,6 +544,69 @@ failed`). The evidence that they are external: the same three fail on PR #23
 (`a29bfd4`) and PR #22 (`58fdac2`), and no Netlify check runs on the default
 branch at all. The merge commit records the decision.
 
+## The rule for a refusal that owes no party: four classes
+
+Written so a second person can apply it and get the same answer.
+
+- **malformed input** - the sentence tells the caller what they must send, or
+  names the field, value or shape their request lacked or carried wrongly. "Send
+  the package as the multipart field 'file'", "program is required", "scope entry
+  must be a string".
+- **missing setting** - the sentence names a configuration value the deployment
+  must provide and that is absent. "no API key store is configured", "This
+  deployment sets one of X and Y but not both".
+- **missing state** - the sentence names a stored record or document that could
+  not be read, written or found. "No such caller.", "Access state cannot be read",
+  "the document carries no version".
+- **external source** - the sentence reports what an actor outside this tree did
+  or failed to do: answered, refused, timed out, was unreachable. "HackerOne
+  answered %d for the identity check."
+
+**Precedence.** A decision about a specific caller or key outranks the name of a
+document - "This caller is revoked in the committed key file" is the guard's,
+because it decides about that caller. The class of a sentence that decides nothing
+follows what it names.
+
+## The split of the 494 is open, and this is its reason
+
+The rule it was measured against had two classes and **no class for malformed
+input**. Roughly 300 of the 546 rows that carry neither a supplied party nor a
+computed type tell the caller what to send, so the old column of 351 was malformed
+input and missing setting counted together, and the split of 494 into setting and
+state cannot be produced from it. It closes when someone reads the 546 against the
+four classes above.
+
+No number is produced now, because producing one would mean either a reading
+nobody is waiting on or a keyword count that moves with its patterns. **A number
+that moves with the patterns is not a measurement.**
+
+## The 120, with the floor replaced by a count
+
+Of the 120 rows that contain a word from the party dictionary, **91 match on
+nothing but `program` or `scope`**, and **29** match on one of those plus another
+word. The 91, read in context:
+
+- **16 name a party that refused** - the six `net_guard` run-scope refusals ("%r is
+  not in this run scope, so the request was not sent", "the connection went to %r
+  and the request claimed %r", and the rest), the eight program-scope refusals
+  ("Target is explicitly out of scope for this program", "Target does not match any
+  in-scope asset stored for this program", "The declared scope entry does not match
+  the scope stored for this program", "No stored scope for that program", and the
+  rest), and two program decisions ("This program does not allow automated
+  testing", "Refused: this program does not enable collaboration").
+- **75 match a noun** - field and file names ("program is required", "scope_mode
+  must be 'program' or 'standard'", "program_profiles.json must hold an object
+  under 'programs'"), external answers that mention a program as their object
+  ("HackerOne has no such program for this account"), GitHub token scopes, and
+  state sentences ("This program published no rule text").
+- **1 stays ambiguous and is named rather than assigned**: "A program is selected
+  and one argument looks like a URL that could not be checked against its scope."
+
+The **29** rows that match on another word are not read in this pass and are the
+stated residual. So the column is no longer "at least one is a false positive": it
+is 120 dictionary matches, of which 91 match only on program or scope and 75 of
+those are nouns, 1 ambiguous, 29 unread.
+
 ## A fast-forward to the default branch leaves the gate unrun
 
 The engine answer gate runs on **pull requests**. A branch push is not one, so a
