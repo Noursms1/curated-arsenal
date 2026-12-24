@@ -219,45 +219,58 @@ def link(
 # genuinely unrelated application reached the component; a run whose caller was
 # never recorded carries the rule and none of the proof. Nine facts, and a run
 # that is missing any one of them is a missing loop rather than a supported claim.
+# Each field says whether null is a value it can legitimately carry. Only
+# `permission` can: a component with no android:permission is recorded as null, and
+# that is a fact. Everywhere else - a certificate digest, a UID, a version, a hash -
+# null means nobody read it, and a field nobody read is a gap, not an absence. A
+# record that lets the two look alike is lying by omission, and the pack would name
+# a derived comparison while hiding the two digests a reader needs.
 CALLER_REQUIREMENTS = (
     ("1 the harness package and the UID it ran as",
-     ("probe.caller.harness_package", "probe.caller.harness_uid")),
+     (("probe.caller.harness_package", False), ("probe.caller.harness_uid", False))),
     ("2 a separate application, signed with a different certificate",
-     ("probe.caller.harness_certificate_sha256", "probe.caller.target_certificate_sha256",
-      "probe.caller.certificates_differ", "probe.caller.uids_differ")),
+     (("probe.caller.harness_certificate_sha256", False),
+      ("probe.caller.target_certificate_sha256", False),
+      ("probe.caller.certificates_differ", False),
+      ("probe.caller.uids_differ", False))),
     ("3 not a shell, not root, not instrumentation, not the target's UID",
-     ("probe.caller.harness_uid", "probe.caller.target_uid",
-      "probe.caller.harness_uid_is_application")),
-    ("4 the raw intent that was sent", ("probe.intent",)),
-    ("5 the component it addressed", ("probe.component",)),
+     (("probe.caller.harness_uid", False), ("probe.caller.target_uid", False),
+      ("probe.caller.harness_uid_is_application", False))),
+    ("4 the raw intent that was sent", (("probe.intent", False),)),
+    ("5 the component it addressed", (("probe.component", False),)),
     ("6 the component's exported state, its enabled state, and whether "
-     "android:permission guards it", ("probe.exported", "probe.enabled", "probe.permission")),
-    ("7 the Android version and the API level", ("probe.device.api", "probe.device.release")),
-    ("8 the hash of the build that ran", ("apk.sha256",)),
-    ("9 the raw result", ("probe.response",)),
+     "android:permission guards it",
+     (("probe.exported", False), ("probe.enabled", False), ("probe.permission", True))),
+    ("7 the Android version and the API level",
+     (("probe.device.api", False), ("probe.device.release", False))),
+    ("8 the hash of the build that ran", (("apk.sha256", False),)),
+    ("9 the raw result", (("probe.response", False),)),
 )
 
 
-def _recorded(record: Any, path: str) -> bool:
-    """Whether the record holds this field at all.
+def _recorded(record: Any, path: str, nullable: bool = False) -> bool:
+    """Whether the record holds a value for this field.
 
-    Presence, not truth: a field recorded as null is a fact ("the component has no
-    android:permission"), while an absent field is a fact nobody observed. The two
-    read differently and are not allowed to collapse into each other.
+    An absent key is not recorded. A key holding null is recorded only where null is
+    a value the field can carry: `permission` null is "no android:permission guards
+    it", while a null certificate digest is nobody having read the certificate. Where
+    null is not a value, it is a gap, because a reader who takes it for a fact would
+    be told the component has no permission when the truth is that nobody looked.
     """
     node = record
     for part in path.split("."):
         if not isinstance(node, dict) or part not in node:
             return False
         node = node[part]
-    return True
+    return nullable or node is not None
 
 
 def caller_gaps(record: Dict[str, Any]) -> List[str]:
     """Which of the nine this run does not record, named the way a reader needs them."""
     gaps = []
-    for label, paths in CALLER_REQUIREMENTS:
-        missing = [path for path in paths if not _recorded(record, path)]
+    for label, fields in CALLER_REQUIREMENTS:
+        missing = [path for path, nullable in fields
+                   if not _recorded(record, path, nullable)]
         if missing:
             gaps.append("%s (missing %s)" % (label, ", ".join(missing)))
     return gaps

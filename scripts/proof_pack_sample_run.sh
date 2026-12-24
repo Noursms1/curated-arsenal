@@ -33,11 +33,29 @@ for apk in "$SAMPLE_APK" "$HARNESS_APK"; do
   fi
 done
 
+# apksigner is named rather than left to PATH. The harness build script exports
+# build-tools inside its own process, so a probe run from here inherits nothing and
+# the certificates would come back null while the tool sat on the runner unused.
+sdk=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}
+if [ -z "$sdk" ]; then
+  for candidate in "$HOME/Android/Sdk" /usr/local/lib/android/sdk; do
+    if [ -d "$candidate/build-tools" ]; then sdk=$candidate; break; fi
+  done
+fi
+build_tools_dir=$(ls -1d "$sdk"/build-tools/* 2>/dev/null | sort -V | tail -1)
+apksigner=${build_tools_dir:+$build_tools_dir/apksigner}
+if [ -z "$apksigner" ] || [ ! -x "$apksigner" ]; then
+  echo "no apksigner under ${sdk:-an unset SDK}: the run cannot record the certificates" >&2
+  exit 3
+fi
+echo "apksigner: $apksigner"
+
 probe_started=$(date +%s.%N)
 python3 engine/mobile_intent_survey.py \
   --target "$SAMPLE_PACKAGE" \
   --apk "$SAMPLE_APK" \
   --harness-apk "$HARNESS_APK" \
+  --apksigner "$apksigner" \
   --probe "$SAMPLE_COMPONENT" \
   --probe-action android.intent.action.SEND \
   --probe-data "northwind://share" \

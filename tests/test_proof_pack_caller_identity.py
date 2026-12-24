@@ -87,3 +87,108 @@ def test_an_absent_permission_is_recorded_and_a_missing_key_is_not():
     del record["probe"]["permission"]
     gaps = proof_pack.caller_gaps(record)
     assert len(gaps) == 1 and "probe.permission" in gaps[0]
+
+
+def test_a_null_certificate_is_a_gap_and_a_null_permission_is_a_fact():
+    """Null means two different things, and the record may not let them look alike.
+
+    A component with no android:permission records null, and that is a fact about the
+    build. A certificate digest recorded as null is nobody having read the
+    certificate - the tool was missing, not the certificate - so it is a gap, and the
+    pack names the digest itself rather than only the comparison derived from it.
+    """
+    record = full_record()
+    record["probe"]["caller"]["harness_certificate_sha256"] = None
+    record["probe"]["caller"]["target_certificate_sha256"] = None
+    del record["probe"]["caller"]["certificates_differ"]
+    gaps = proof_pack.caller_gaps(record)
+    assert len(gaps) == 1, gaps
+    assert "probe.caller.harness_certificate_sha256" in gaps[0]
+    assert "probe.caller.target_certificate_sha256" in gaps[0]
+
+    # The permission stays null and is not a gap: that null is the observation.
+    assert "permission" not in " ".join(gaps)
+    assert proof_pack.caller_gaps(full_record()) == []
+
+
+def test_the_certificate_reader_says_which_binary_it_could_not_run():
+    """A missing apksigner is recorded as a reason naming the path, not as a null.
+
+    The run that exposed this had build-tools on the runner the whole time and still
+    recorded two null digests, because the path was left to PATH. The reason is what
+    makes that visible instead of looking like a build with no certificate.
+    """
+    from engine import mobile_intent_survey as survey
+
+    tool, why = survey.resolve_apksigner("/nonexistent/build-tools/apksigner")
+    assert tool is None
+    assert "/nonexistent/build-tools/apksigner" in why
+    digest, why = survey.certificate_fingerprint("/tmp/whatever.apk",
+                                                 "/nonexistent/build-tools/apksigner")
+    assert digest is None
+    assert "/nonexistent/build-tools/apksigner" in why
+
+
+class _Device:
+    """The two shell calls the caller block makes, answered the way a device answers."""
+
+    def __init__(self, uids):
+        self.uids = uids
+
+    def shell(self, command, timeout=None):
+        for package, uid in self.uids.items():
+            if package in command:
+                return 0, "package:%s uid:%s" % (package, uid)
+        return 0, ""
+
+    def shell_text(self, command, timeout=None):
+        return ""
+
+
+class _Args:
+    target = "com.example"
+    harness_package = "com.pct.intentharness"
+    harness_apk = None
+    apk = None
+    apksigner = None
+
+
+def test_a_run_with_a_named_apksigner_records_all_nine(tmp_path):
+    """The wiring end to end, with a stand-in apksigner: no gaps remain.
+
+    This is not a run and does not pretend to be one - the digests come from a script
+    that prints them. What it holds is that the record shape the driver writes, given
+    a working certificate reader and a device that answers, leaves none of the nine
+    out, so the next real run has somewhere to land.
+    """
+    from engine import mobile_intent_survey as survey
+
+    tool = tmp_path / "apksigner"
+    tool.write_text("#!/bin/sh\n"
+                    "for a in \"$@\"; do case \"$a\" in *.apk) f=\"$a\";; esac; done\n"
+                    "case \"$f\" in *harness.apk) d=" + "b" * 64 + ";; *) d=" + "c" * 64 + ";; esac\n"
+                    "echo \"Signer #1 certificate SHA-256 digest: $d\"\n")
+    tool.chmod(0o755)
+    harness = tmp_path / "harness.apk"
+    target = tmp_path / "target.apk"
+    harness.write_bytes(b"harness")
+    target.write_bytes(b"target")
+
+    args = _Args()
+    args.harness_apk = str(harness)
+    args.apk = str(target)
+    args.apksigner = str(tool)
+    device = _Device({"com.pct.intentharness": "10168", "com.example": "10167"})
+    block = survey.caller_block(device, args, {"harness": {"package": "com.pct.intentharness",
+                                                           "uid": "10168"}})
+    assert block["apksigner"] == str(tool)
+    assert block["harness_certificate_sha256"]
+    assert block["target_certificate_sha256"]
+    assert block["certificates_differ"] is True
+    assert block["uids_differ"] is True
+    assert block["harness_uid_is_application"] is True
+    assert block["unobserved"] == []
+
+    record = full_record()
+    record["probe"]["caller"] = block
+    assert proof_pack.caller_gaps(record) == []

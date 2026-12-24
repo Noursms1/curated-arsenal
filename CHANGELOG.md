@@ -9,6 +9,32 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-24
 
+### The record names apksigner, and a null digest is a gap rather than a fact
+`84263c2` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
+`scripts/proof_pack_sample_run.sh`, `tests/test_proof_pack_caller_identity.py`.
+
+The first run that carried the caller record came back with eight of the nine. The
+harness reported its own package and UID, the device answered both UIDs, and the
+enabled state, the permission field and the release version were written. Both
+certificate digests were null, with the reason recorded: apksigner could not be run.
+The tool had been on the runner the whole time -
+`scripts/build_intent_harness_apk.sh` exports build-tools inside its own process, and
+the probe run inherits none of it.
+
+The probe now takes `--apksigner` and resolves it explicitly, with a PATH lookup as
+the fallback and a named reason when it finds nothing, and writes the path it used
+into the caller block so a reader can see which binary read the certificates. The run
+script finds build-tools the way the harness script does and passes the path, and
+refuses before probing when there is no apksigner at all.
+
+The pack had the matching defect. A key holding null counted as recorded, so a null
+certificate was read as a fact of absence and the pack named only the comparison
+derived from it, hiding the two digests a reader needs. Each field now says whether
+null is a value it can carry: only `permission` can, because a component with no
+`android:permission` records null as the fact. A null certificate, UID, version or
+hash is nobody having read it, and is a gap named by its own path.
+
+
 ### A claim about another application needs a run that recorded its caller
 `12e36f2` - `engine/proof_pack.py`, `engine/mobile_intent_survey.py`,
 `harness/intent/src/com/pct/intentharness/HarnessActivity.java`,
