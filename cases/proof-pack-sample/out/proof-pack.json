@@ -11,7 +11,7 @@
    "Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests."
   ]
  },
- "generated_at": "2026-12-22T13:16:21Z",
+ "generated_at": "2026-12-24T22:11:57Z",
  "vocabulary": {
   "verdicts": [
    "supported",
@@ -186,9 +186,9 @@
    "id": "C-1",
    "statement": "Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.",
    "class": "android_exported_component",
-   "verdict": "cannot_determine",
-   "tag": "missing",
-   "reason": "the claim cannot be determined: L9 is missing (the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release))",
+   "verdict": "supported",
+   "tag": "observed_in_local_run",
+   "reason": "every critical link is Arsenal's own reading, run or quote",
    "chain": [
     {
      "id": "L1",
@@ -208,20 +208,14 @@
      "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
      "problem": null,
      "run_verdict": null,
-     "caller_gaps": [
-      "1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid)",
-      "2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ)",
-      "3 not a shell, not root, not instrumentation, not the target's UID (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application)",
-      "6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission)",
-      "7 the Android version and the API level (missing probe.device.api, probe.device.release)"
-     ]
+     "caller_gaps": []
     },
     {
      "id": "L9",
      "kind": "the caller's identity",
-     "tag": "missing",
-     "declared": "missing",
-     "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release)",
+     "tag": "observed_in_local_run",
+     "declared": "observed_in_local_run",
+     "shows": "the run names the caller: com.pct.intentharness ran as UID 10168, the target com.northwind.tickets runs as UID 10167, the two certificates are 44c84b05cf58720f7ee62a54ccbffdd3df3dc18899f2e9d727c2ba0f5de57224 and eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9 and differ, and neither UID is a shell, root or the instrumentation UID",
      "problem": null,
      "run_verdict": null,
      "caller_gaps": null
@@ -274,13 +268,7 @@
      "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
      "problem": null,
      "run_verdict": null,
-     "caller_gaps": [
-      "1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid)",
-      "2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ)",
-      "3 not a shell, not root, not instrumentation, not the target's UID (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application)",
-      "6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission)",
-      "7 the Android version and the API level (missing probe.device.api, probe.device.release)"
-     ]
+     "caller_gaps": []
     },
     {
      "id": "L4",
@@ -430,9 +418,9 @@
   }
  ],
  "counts": {
-  "supported": 0,
+  "supported": 1,
   "unsupported": 1,
-  "cannot_determine": 2
+  "cannot_determine": 1
  },
  "links": [
   {
@@ -455,19 +443,13 @@
    "kind": "the harness run",
    "tag": "observed_in_local_run",
    "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
-   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51066497253",
+   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51675621242",
    "inputs": [],
    "locator": "local-run/observation.json",
    "excerpt": "account=none; token=NW-DEMO-TOKEN-0001",
    "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
    "run": {
-    "caller_gaps": [
-     "1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid)",
-     "2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ)",
-     "3 not a shell, not root, not instrumentation, not the target's UID (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application)",
-     "6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission)",
-     "7 the Android version and the API level (missing probe.device.api, probe.device.release)"
-    ]
+    "caller_gaps": []
    }
   },
   {
@@ -488,13 +470,13 @@
   {
    "id": "L9",
    "kind": "the caller's identity",
-   "tag": "missing",
-   "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release)",
-   "source": "the local-run record, which names the device and the build but not the caller",
+   "tag": "observed_in_local_run",
+   "shows": "the run names the caller: com.pct.intentharness ran as UID 10168, the target com.northwind.tickets runs as UID 10167, the two certificates are 44c84b05cf58720f7ee62a54ccbffdd3df3dc18899f2e9d727c2ba0f5de57224 and eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9 and differ, and neither UID is a shell, root or the instrumentation UID",
+   "source": "the caller block the run recorded, read from the device and the two APKs",
    "inputs": [],
    "locator": "local-run/observation.json",
    "excerpt": null,
-   "sha256": null,
+   "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
    "run": null
   },
   {
@@ -664,10 +646,10 @@
   ]
  },
  "local_run": {
-  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51066497253",
-  "commit": "d90116229c108b1df429670fa2209bd230c27cf4",
+  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51675621242",
+  "commit": "d5eac3e2332dfcf34edadae04c78ebc93500c9bd",
   "apk_sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
-  "produced_at": "2026-12-22T13:16:21Z",
+  "produced_at": "2026-12-24T22:11:57Z",
   "device": {
    "serial": "EMULATOR37X3X10X0",
    "api": "30",
@@ -822,7 +804,7 @@
  },
  "ai": {
   "used": true,
-  "when": "2026-12-22T13:16:21Z",
+  "when": "2026-12-24T22:11:57Z",
   "how": "an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links",
   "validated_by": "the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it",
   "attestation": null
@@ -831,20 +813,20 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.0014704409999808377
+    "seconds": 0.00017557600000372986
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
-    "seconds": 11.64,
+    "seconds": 12.925,
     "why": null
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.2222955610000099
+    "seconds": 0.2920294580000018
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.23376885999999786
+    "seconds": 0.29522346399997446
    },
    {
     "phase": "human review",
@@ -857,7 +839,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 12.09753486199999
+  "total_seconds": 13.51242849799998
  },
  "gaps": [
   {
