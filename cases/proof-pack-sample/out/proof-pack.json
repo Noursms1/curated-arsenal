@@ -11,7 +11,7 @@
    "Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests."
   ]
  },
- "generated_at": "2026-12-24T19:56:27Z",
+ "generated_at": "2026-12-24T20:45:20Z",
  "vocabulary": {
   "verdicts": [
    "supported",
@@ -186,9 +186,9 @@
    "id": "C-1",
    "statement": "Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.",
    "class": "android_exported_component",
-   "verdict": "cannot_determine",
-   "tag": "missing",
-   "reason": "the claim cannot be determined: L9 is missing (the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ))",
+   "verdict": "supported",
+   "tag": "observed_in_local_run",
+   "reason": "every critical link is Arsenal's own reading, run or quote",
    "chain": [
     {
      "id": "L1",
@@ -208,16 +208,14 @@
      "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
      "problem": null,
      "run_verdict": null,
-     "caller_gaps": [
-      "2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)"
-     ]
+     "caller_gaps": []
     },
     {
      "id": "L9",
      "kind": "the caller's identity",
-     "tag": "missing",
-     "declared": "missing",
-     "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)",
+     "tag": "observed_in_local_run",
+     "declared": "observed_in_local_run",
+     "shows": "the run names the caller: com.pct.intentharness ran as UID 10168, the target com.northwind.tickets runs as UID 10167, the two certificates are certificate SHA-256 digest: e2b91ba11457d132bc88dbbbd15a21c02e312c58a63283a4a38f92000ae34b88 and certificate SHA-256 digest: eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9 and differ, and neither UID is a shell, root or the instrumentation UID",
      "problem": null,
      "run_verdict": null,
      "caller_gaps": null
@@ -270,9 +268,7 @@
      "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
      "problem": null,
      "run_verdict": null,
-     "caller_gaps": [
-      "2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)"
-     ]
+     "caller_gaps": []
     },
     {
      "id": "L4",
@@ -422,9 +418,9 @@
   }
  ],
  "counts": {
-  "supported": 0,
+  "supported": 1,
   "unsupported": 1,
-  "cannot_determine": 2
+  "cannot_determine": 1
  },
  "links": [
   {
@@ -447,15 +443,13 @@
    "kind": "the harness run",
    "tag": "observed_in_local_run",
    "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
-   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51656702017",
+   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51663667199",
    "inputs": [],
    "locator": "local-run/observation.json",
    "excerpt": "account=none; token=NW-DEMO-TOKEN-0001",
    "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
    "run": {
-    "caller_gaps": [
-     "2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)"
-    ]
+    "caller_gaps": []
    }
   },
   {
@@ -476,13 +470,13 @@
   {
    "id": "L9",
    "kind": "the caller's identity",
-   "tag": "missing",
-   "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)",
-   "source": "the local-run record, which names the device and the build but not the caller",
+   "tag": "observed_in_local_run",
+   "shows": "the run names the caller: com.pct.intentharness ran as UID 10168, the target com.northwind.tickets runs as UID 10167, the two certificates are certificate SHA-256 digest: e2b91ba11457d132bc88dbbbd15a21c02e312c58a63283a4a38f92000ae34b88 and certificate SHA-256 digest: eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9 and differ, and neither UID is a shell, root or the instrumentation UID",
+   "source": "the caller block the run recorded, read from the device and the two APKs",
    "inputs": [],
    "locator": "local-run/observation.json",
    "excerpt": null,
-   "sha256": null,
+   "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
    "run": null
   },
   {
@@ -652,10 +646,10 @@
   ]
  },
  "local_run": {
-  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51656702017",
-  "commit": "8f7f72aabcf55c346b8613e81c3996e665f31aaa",
+  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51663667199",
+  "commit": "c969c6655bad48561474853296ce544854452266",
   "apk_sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
-  "produced_at": "2026-12-24T19:56:27Z",
+  "produced_at": "2026-12-24T20:45:20Z",
   "device": {
    "serial": "EMULATOR37X3X10X0",
    "api": "30",
@@ -810,7 +804,7 @@
  },
  "ai": {
   "used": true,
-  "when": "2026-12-24T19:56:27Z",
+  "when": "2026-12-24T20:45:20Z",
   "how": "an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links",
   "validated_by": "the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it",
   "attestation": null
@@ -819,20 +813,20 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.00018535099999894555
+    "seconds": 0.00021044800001845942
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
-    "seconds": 10.604,
+    "seconds": 16.994,
     "why": null
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.25246979599998554
+    "seconds": 0.36154057199996714
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.25586832799999115
+    "seconds": 0.3658458230000008
    },
    {
     "phase": "human review",
@@ -845,7 +839,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 11.112523474999975
+  "total_seconds": 17.721596842999986
  },
  "gaps": [
   {
