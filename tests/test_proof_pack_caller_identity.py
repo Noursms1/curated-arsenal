@@ -27,9 +27,24 @@ def full_record():
             "enabled": True,
             "permission": None,
             "response": {"result_code": 1, "data_back": {"extras": {"token": "abc"}}},
+            # ActivityManager's own record of who started the activity, which is what
+            # the caller's identity has to rest on; the harness's self-report sits
+            # beside it and is compared, never substituted.
+            "calling": {
+                "source": "dumpsys activity activities",
+                "raw": ["* ActivityRecord{abc u0 com.example/.share.ShareReceiverActivity t1}",
+                        "mCallingUid=10123 mCallingPackage=com.pct.intentharness"],
+                "uid": "10123",
+                "package": "com.pct.intentharness",
+                "unobserved": None,
+            },
             "caller": {
                 "harness_package": "com.pct.intentharness",
                 "harness_uid": "10123",
+                "harness_self_reported_uid": "10123",
+                "harness_self_reported_package": "com.pct.intentharness",
+                "harness_uid_agrees": True,
+                "harness_package_agrees": True,
                 "target_package": "com.example",
                 "target_uid": "10124",
                 "harness_certificate_sha256": "b" * 64,
@@ -195,3 +210,79 @@ def test_a_run_with_a_named_apksigner_records_all_nine(tmp_path):
     record = full_record()
     record["probe"]["caller"] = block
     assert proof_pack.caller_gaps(record) == []
+
+
+def test_the_start_line_is_kept_verbatim_as_its_own_field():
+    """The system's own line about who started the activity, out of the buffer.
+
+    ActivityTaskManager writes "START u0 {...} from uid N" and system_server writes it,
+    not the caller. The record used to keep only the first 400 log lines, which threw
+    the send and the receipt away; the line is now its own field.
+    """
+    from engine import mobile_intent_survey as survey
+
+    log = (
+        "12-24 22:11:40.0 434 500 I ActivityManager: Start proc 10168:com.pct.intentharness\n"
+        "12-24 22:11:47.9 434 500 I ActivityTaskManager: START u0 "
+        "{act=android.intent.action.SEND cmp=com.example/.share.ShareReceiverActivity "
+        "(has extras)} from uid 10123\n"
+        "12-24 22:11:48.0 434 500 I ActivityTaskManager: Displayed com.example/.share.ShareReceiverActivity\n"
+    )
+    lines = survey.activity_start_lines(log, "com.example.share.ShareReceiverActivity")
+    assert len(lines) == 1, lines
+    assert "from uid 10123" in lines[0]
+    assert lines[0].startswith("12-24 22:11:47.9")
+
+
+class _DumpsysDevice:
+    def __init__(self, out):
+        self.out = out
+
+    def shell(self, command, timeout=None):
+        assert "dumpsys activity activities" in command
+        return 0, self.out
+
+
+def test_the_system_record_of_the_caller_is_parsed_or_named_absent():
+    """mCallingUid and mCallingPackage come from ActivityManager, raw lines beside them."""
+    from engine import mobile_intent_survey as survey
+
+    dumpsys = (
+        "  * Task{1a2b3c #123 type=standard A=10124:com.example}\n"
+        "    * ActivityRecord{d4e5f6 u0 com.example/.share.ShareReceiverActivity t123}\n"
+        "      mCallingUid=10123 mCallingPackage=com.pct.intentharness\n"
+        "      mLaunchedFromBubble=false\n"
+    )
+    block = survey.calling_from_dumpsys(_DumpsysDevice(dumpsys),
+                                        "com.example.share.ShareReceiverActivity")
+    assert block["uid"] == "10123"
+    assert block["package"] == "com.pct.intentharness"
+    assert any("mCallingUid" in line for line in block["raw"])
+    assert block["unobserved"] is None
+
+    missing = survey.calling_from_dumpsys(_DumpsysDevice("  * nothing\n"),
+                                          "com.example.share.ShareReceiverActivity")
+    assert missing["uid"] is None and missing["package"] is None
+    assert "no activity record" in missing["unobserved"]
+
+
+def test_a_self_reported_uid_that_disagrees_with_the_system_is_a_gap():
+    """The harness's own number never wins, and a disagreement is the finding.
+
+    PackageManager is asked every time; the harness's claim is recorded beside it. A
+    run where the two differ cannot carry a claim about who called, because the run
+    is contradicting itself about the one fact the claim turns on.
+    """
+    record = full_record()
+    record["probe"]["caller"]["harness_self_reported_uid"] = "99999"
+    record["probe"]["caller"]["harness_uid_agrees"] = False
+    gaps = proof_pack.caller_gaps(record)
+    assert len(gaps) == 1, gaps
+    assert "99999" in gaps[0] and "10123" in gaps[0]
+
+    # And the system's record is required in its own right.
+    record = full_record()
+    del record["probe"]["calling"]
+    gaps = proof_pack.caller_gaps(record)
+    assert any("probe.calling.uid" in gap for gap in gaps), gaps
+    assert any("probe.calling.package" in gap for gap in gaps), gaps

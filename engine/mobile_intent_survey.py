@@ -1253,6 +1253,69 @@ def certificate_fingerprint(apk, apksigner=None):
     return None, "apksigner printed no certificate digest (rc=%s)" % proc.returncode
 
 
+def activity_start_lines(logtext, component):
+    """Android's own record of who started the activity, in the system's words.
+
+    ActivityTaskManager logs "START u0 {act=... cmp=<component> ...} from uid N" when
+    an activity is launched, and system_server writes that line, not the caller. It is
+    the one place in the buffer that answers "who started this" without taking the
+    caller's word for it, so it is kept as its own field instead of being left inside
+    a slice of the log.
+    """
+    # The record names the component in full ("pkg.Class"), the log names it in the
+    # platform's form ("pkg/.Class"); the class is what both carry.
+    short = component.rsplit(".", 1)[-1] if component else ""
+    lines = []
+    for line in (logtext or "").splitlines():
+        if "START u0" not in line:
+            continue
+        if (component and component in line) or (short and short in line):
+            lines.append(line.strip())
+    return lines
+
+
+def calling_from_dumpsys(device, component, timeout=90):
+    """What ActivityManager records about who started this activity.
+
+    `dumpsys activity activities` carries mCallingUid and mCallingPackage on the
+    activity record: the system's own statement about the UID and package that
+    started it, which is what a claim about another application has to rest on. The
+    raw lines are kept beside the parsed values, and a record without them says so
+    rather than leaving a null that reads like a fact.
+    """
+    block = {"source": "dumpsys activity activities", "raw": [], "uid": None,
+             "package": None, "unobserved": None}
+    rc, out = device.shell("dumpsys activity activities", timeout=timeout)
+    short = component.rsplit(".", 1)[-1] if component else ""
+    lines = (out or "").splitlines()
+    start = None
+    for index, line in enumerate(lines):
+        if (component and component in line) or (short and short in line):
+            start = index
+            block["raw"].append(line.strip())
+            break
+    if start is None:
+        block["unobserved"] = ("no activity record for %s in dumpsys activity activities"
+                               % component)
+        return block
+    for line in lines[start:start + 40]:
+        for key, pattern in (("uid", r"mCallingUid=(\S+)"),
+                             ("package", r"mCallingPackage=(\S+)")):
+            match = re.search(pattern, line)
+            if match and block[key] is None:
+                block[key] = match.group(1)
+                if line.strip() not in block["raw"]:
+                    block["raw"].append(line.strip())
+    if block["uid"] is None or block["package"] is None:
+        block["unobserved"] = ("the activity record carried no %s, so the system did not "
+                               "say who started it"
+                               % " and no ".join(name for name, key in
+                                                 (("mCallingUid", "uid"),
+                                                  ("mCallingPackage", "package"))
+                                                 if block[key] is None))
+    return block
+
+
 def caller_block(device, args, response):
     """Who sent the intent: the facts, and the fields nobody could read.
 
@@ -1266,21 +1329,31 @@ def caller_block(device, args, response):
     harness = getattr(args, "harness_package", None)
     target = args.target
     reported = (response or {}).get("harness") or {}
-    harness_uid = reported.get("uid")
-    harness_package = reported.get("package") or harness
-    if not harness_uid:
-        harness_uid = package_uid(device, harness)
+    self_reported_uid = reported.get("uid")
+    self_reported_package = reported.get("package")
+    # The platform's answer, always, and never a fallback. A UID the harness wrote
+    # about itself is the harness's claim; only PackageManager's number is the
+    # system's. Keeping both lets a disagreement be seen for what it is.
+    harness_uid = package_uid(device, harness)
     target_uid = package_uid(device, target)
     block = {
-        "harness_package": harness_package,
+        "harness_package": harness,
         "harness_uid": harness_uid,
+        "harness_self_reported_uid": self_reported_uid,
+        "harness_self_reported_package": self_reported_package,
         "target_package": target,
         "target_uid": target_uid,
     }
+    if harness_uid and self_reported_uid:
+        block["harness_uid_agrees"] = harness_uid == self_reported_uid
+    if harness and self_reported_package:
+        block["harness_package_agrees"] = harness == self_reported_package
     unobserved = []
     for field in ("harness_uid", "target_uid"):
         if block.get(field) is None:
             unobserved.append("%s: the device did not report it" % field)
+    if self_reported_uid is None:
+        unobserved.append("harness_self_reported_uid: the harness's result carried none")
     apksigner = getattr(args, "apksigner", None)
     block["apksigner"] = resolve_apksigner(apksigner)[0]
     harness_cert, harness_why = (None, "no harness APK was named")
@@ -1368,6 +1441,10 @@ def probe_device(device, args, out_dir):
     files = device.shell_text(
         "grep -rl -F %s /sdcard/Android/data/%s /sdcard/Android/media/%s 2>/dev/null | head -20"
         % (shlex.quote(marker), args.target, args.target), timeout=90) if marker else ""
+    # Who started it, asked of the system rather than of the caller. Taken here,
+    # right after the send, because the activity record is what ActivityManager has
+    # at the moment of receipt.
+    calling = calling_from_dumpsys(device, chosen["name"])
     hits = find_marker(marker, response, logtext, dump,
                        [line for line in files.splitlines() if line.strip()]) if marker else []
     after = device.observe(args.target)
@@ -1401,7 +1478,11 @@ def probe_device(device, args, out_dir):
         "network_mode": mode,
         "network": {"mode": mode, "verified": cut_ok, "evidence": cut_evidence, "probes": probes},
         "session": "no_session",
-        "logcat": logtext.splitlines()[:400],
+        # The tail, not the head: the buffer is cleared before the send, so the lines
+        # that matter - the launch and what the system said about it - are the newest.
+        "logcat": logtext.splitlines()[-400:],
+        "activity_start": activity_start_lines(logtext, chosen["name"]),
+        "calling": calling,
     }
     # Who called, and on what: the two blocks a claim about another application
     # rests on. Read here rather than in the pack, because this is where the device

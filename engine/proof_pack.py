@@ -233,9 +233,16 @@ CALLER_REQUIREMENTS = (
       ("probe.caller.target_certificate_sha256", False),
       ("probe.caller.certificates_differ", False),
       ("probe.caller.uids_differ", False))),
-    ("3 not a shell, not root, not instrumentation, not the target's UID",
+    # Item 3 carries the caller's identity as Android states it, not as the caller
+    # states it. `probe.calling` is ActivityManager's record of who started the
+    # activity, taken from `dumpsys activity activities` at the moment of receipt;
+    # a UID the harness wrote about itself cannot stand in for it, which is why
+    # `probe.caller.harness_self_reported_uid` is kept beside it rather than inside.
+    ("3 not a shell, not root, not instrumentation, not the target's UID, "
+     "as the system reports the caller",
      (("probe.caller.harness_uid", False), ("probe.caller.target_uid", False),
-      ("probe.caller.harness_uid_is_application", False))),
+      ("probe.caller.harness_uid_is_application", False),
+      ("probe.calling.uid", False), ("probe.calling.package", False))),
     ("4 the raw intent that was sent", (("probe.intent", False),)),
     ("5 the component it addressed", (("probe.component", False),)),
     ("6 the component's exported state, its enabled state, and whether "
@@ -268,6 +275,12 @@ def _recorded(record: Any, path: str, nullable: bool = False) -> bool:
 def caller_gaps(record: Dict[str, Any]) -> List[str]:
     """Which of the nine this run does not record, named the way a reader needs them."""
     gaps = []
+    caller = ((record or {}).get("probe") or {}).get("caller") or {}
+    if caller.get("harness_uid_agrees") is False:
+        gaps.append("the UID the harness reported about itself (%s) is not the UID "
+                    "PackageManager gives it (%s), so the run contradicts itself about "
+                    "who called" % (caller.get("harness_self_reported_uid"),
+                                    caller.get("harness_uid")))
     for label, fields in CALLER_REQUIREMENTS:
         missing = [path for path, nullable in fields
                    if not _recorded(record, path, nullable)]
