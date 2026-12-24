@@ -1,0 +1,9 @@
+Customer files, AI processing, access, and retention
+
+No customer file is transferred before the acceptance note is agreed. The note records whether the customer consents to AI processing. Without that consent, no customer file, code excerpt, log, screenshot, or report text is sent to an external AI service. With consent, only the minimum material needed for the assessment is sent, after redaction of secrets and unrelated personal data. The pack discloses the AI service used, the categories of material sent, and the date. Consent may be withdrawn for future processing; withdrawal does not undo processing already disclosed in the pack.
+
+Access is limited to the named case handler. For the pilot, that is Nour Omar. No other person, agent, contractor, or sub-processor receives access unless they are named in the acceptance note before transfer. Files are kept in a case-specific location, transferred through the encrypted channel named in the acceptance note, and never through a public link.
+
+Raw customer files and working copies are retained for 30 days after delivery of the pack, then deleted. If a dispute about the pack is opened within that period, the material relevant to the dispute is retained until 30 days after the dispute closes. Material from a case that is not accepted is deleted within 7 days. The acceptance note, receipt, file hashes, and delivered pack are retained for 24 months as the record of what was assessed and decided. Deleted material may remain in encrypted backups for up to a further 30 days, inaccessible except for disaster recovery, after which it is overwritten in the ordinary backup cycle.
+
+The customer may request earlier deletion of raw files after delivery. Earlier deletion ends the possibility of reassessment from those files. A deletion record naming the case, the material deleted, the date, and any retained record is provided on request.

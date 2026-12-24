@@ -30,8 +30,9 @@ reviewer:
 Three distinctions the code holds on purpose, because they are where this product
 is either honest or worthless:
 
-* A hash proves the file did not change after receipt. It does not prove a
-  screenshot is genuine or that a log line happened.
+* A hash detects any difference from the bytes that arrived at receipt. It does
+  not by itself establish chain of custody, and it does not prove a screenshot is
+  genuine or that a log line happened.
 * An APK check proves a property of the delivered copy with that hash. It does
   not prove the copy is the published official build.
 * An item derived from the artefact and an item the customer supplied are never
@@ -105,8 +106,13 @@ CLIENT = "client_supplied_unverified"
 DERIVED = "derived"
 MISSING = "missing"
 CONTRADICTED = "contradicted"
+# The build's own source, as the case holds it at the commit the signed build
+# records. It is a quote from a document, not a recomputation from the delivered
+# container, so it is weaker than a quote from a policy the pack also hashes.
+QUOTED_SOURCE = "quoted_from_build_source"
 
-TAGS = (RECOMPUTED, OBSERVED, QUOTED, CLIENT, DERIVED, MISSING, CONTRADICTED)
+TAGS = (RECOMPUTED, OBSERVED, QUOTED, QUOTED_SOURCE, CLIENT, DERIVED, MISSING,
+        CONTRADICTED)
 
 # The three that carry a claim on their own.
 STRONG = (RECOMPUTED, OBSERVED, QUOTED)
@@ -124,12 +130,14 @@ VRT_UNMAPPED = "vrt_class_unmapped"
 # Weakest first. `derived` is not in this order because it never survives
 # resolution: a derived link is replaced by the weakest tag among its inputs, so a
 # derived item is exactly as good as the weakest thing it was computed from.
-_WEAKEST_FIRST = (CONTRADICTED, MISSING, CLIENT, QUOTED, OBSERVED, RECOMPUTED)
+_WEAKEST_FIRST = (CONTRADICTED, MISSING, CLIENT, QUOTED_SOURCE, QUOTED,
+                  OBSERVED, RECOMPUTED)
 
 TAG_MEANING = {
     RECOMPUTED: "computed by Arsenal from the APK it holds",
     OBSERVED: "observed by Arsenal in a run it made itself",
     QUOTED: "quoted from the policy document Arsenal was given",
+    QUOTED_SOURCE: "quoted from the build's own source at the commit the signed build records",
     CLIENT: "supplied by the customer, not verified by Arsenal",
     DERIVED: "computed from other items, and no stronger than the weakest of them",
     MISSING: "the check did not run, or nothing was supplied",
@@ -810,10 +818,12 @@ def render(a_pack: Dict[str, Any]) -> str:
         add("> %s" % note)
     if case.get("notes"):
         add("")
-    add("Three claims about one build, and three different answers. One is carried by "
-        "evidence Arsenal produced itself; one is not carried by the evidence that was "
-        "sent; one cannot be determined from it. A pack that answered all three the same "
-        "way would be worth nothing to the person who sent the build.")
+    add("Three claims about one build. One is contradicted by the evidence: what the "
+        "activity returns is a constant in the build, not a credential issued to a "
+        "session. Two cannot be determined from it, and the pack names the loop each one "
+        "is missing: the caller's identity was never recorded, and the screenshot is not "
+        "bound to this build. A pack that answered all three the same way would be worth "
+        "nothing to the person who sent the build.")
     add("")
 
     add("## What the words mean")
@@ -870,9 +880,9 @@ def render(a_pack: Dict[str, Any]) -> str:
     add(artefact.get("no_modification")
         or "Nothing in this pipeline modifies or re-signs a build.")
     add("")
-    add("A hash proves the file did not change after Arsenal received it. It does not "
-        "prove the file is the vendor's published build, and it does not make anything "
-        "else in this pack true.")
+    add("The hash detects any difference from the bytes that arrived at Arsenal. It does "
+        "not by itself establish chain of custody, it does not prove the file is the "
+        "vendor's published build, and it does not make anything else in this pack true.")
     add("")
     if artefact.get("members"):
         add("| member | bytes | sha256 |")

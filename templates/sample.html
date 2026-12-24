@@ -9,7 +9,7 @@
 <body>
     <header>
         <h1>⚔️ The sample pack</h1>
-        <p>One synthetic Android build, three claims, three different answers.</p>
+        <p>One synthetic Android build, three claims, and the loop each one turns on.</p>
         <p style="font-size:13px;"><a href="/" style="color:var(--accent);">What a pack is</a> · <a href="/pilot" style="color:var(--accent);">Request a proof review</a></p>
     </header>
 
@@ -40,9 +40,10 @@
             </p>
             <p class="access-hint">
                 It is here because a pack that answered every claim the same way would be worth
-                nothing. Of the three claims about this one build, one is carried by evidence
-                Arsenal produced itself, one is contradicted by the evidence that was sent, and
-                one cannot be determined from it. That third answer is the product.
+                nothing. Of the three claims about this one build, one is contradicted by the
+                evidence that was sent, and two cannot be determined from it, each for a reason
+                the pack names: the caller's identity was never recorded, and the screenshot is
+                not bound to this build. The named gap is the product.
             </p>
             <p class="access-hint">
                 Showing case <code>{{ pack.case_id }}</code>, produced {{ pack.produced_at }}.
@@ -61,6 +62,27 @@
 {{ pack.html | safe }}
         </div>
         {% endif %}
+
+        <div class="access-box">
+            <h3>What the fee buys</h3>
+            <p class="access-hint">The 499 EUR fee buys the assessment and the pack. It is not contingent on the verdict.</p>
+            <p class="access-hint">Once a case has been accepted and the pack delivered, the fee is due whether the verdict is supported, unsupported, or cannot_determine. An unsupported verdict is a completed assessment in which the evidence contradicts the claim. A cannot_determine verdict is a completed assessment in which the pack names the critical link that is missing, unbound, or inconclusive. Neither is non-delivery.</p>
+            <p class="access-hint">No pack fee is due for requesting a review, or while the identity of the files is unresolved before acceptance. If, after acceptance, we find that we cannot carry out the assessment we agreed to carry out for a reason within our control, we will not relabel that limitation cannot_determine; the undelivered part will not be charged, or will be refunded if already paid.</p>
+            <p class="access-hint">If a cannot_determine verdict rests on evidence that was not supplied, assessing that evidence later is a further assessment and is quoted separately, unless the acceptance note expressly includes it.</p>
+            <h3>What counts as one claim</h3>
+            <p class="access-hint">A claim is one verdictable proposition about an identified build: one actor and precondition, one entry point or mechanism, and one asserted result or impact. The critical links needed to decide that proposition do not each count as separate claims.</p>
+            <p class="access-hint">The number of sentences does not decide the number of claims. Parts of one sentence count separately when they assert a different actor or authentication state, entry point, data item, result, impact, or build, or when one part can stand as a significant result while another fails. For example, "any app can start this activity and it returns a value" is one claim; "the value is the signed-in user's session token and can take over the account" is another.</p>
+            <p class="access-hint">Before a case is accepted, we enumerate the claims in writing. The price covers the enumerated claims. If a request contains more than three, the customer chooses three or accepts a quote for the rest. A clarification that narrows an enumerated claim does not create a new one. Expanding its actor, precondition, entry point, result, impact, or build does.</p>
+        </div>
+
+        <div class="access-box">
+            <h3>Customer files, AI processing, access, and retention</h3>
+            <p class="access-hint">No customer file is transferred before the acceptance note is agreed. The note records whether the customer consents to AI processing. Without that consent, no customer file, code excerpt, log, screenshot, or report text is sent to an external AI service. With consent, only the minimum material needed for the assessment is sent, after redaction of secrets and unrelated personal data. The pack discloses the AI service used, the categories of material sent, and the date. Consent may be withdrawn for future processing; withdrawal does not undo processing already disclosed in the pack.</p>
+            <p class="access-hint">Access is limited to the named case handler. For the pilot, that is Nour Omar. No other person, agent, contractor, or sub-processor receives access unless they are named in the acceptance note before transfer. Files are kept in a case-specific location, transferred through the encrypted channel named in the acceptance note, and never through a public link.</p>
+            <p class="access-hint">Raw customer files and working copies are retained for 30 days after delivery of the pack, then deleted. If a dispute about the pack is opened within that period, the material relevant to the dispute is retained until 30 days after the dispute closes. Material from a case that is not accepted is deleted within 7 days. The acceptance note, receipt, file hashes, and delivered pack are retained for 24 months as the record of what was assessed and decided. Deleted material may remain in encrypted backups for up to a further 30 days, inaccessible except for disaster recovery, after which it is overwritten in the ordinary backup cycle.</p>
+            <p class="access-hint">The customer may request earlier deletion of raw files after delivery. Earlier deletion ends the possibility of reassessment from those files. A deletion record naming the case, the material deleted, the date, and any retained record is provided on request.</p>
+            <p class="access-hint">The note this section refers to is the <a href="https://github.com/Noursms1/curated-arsenal/blob/main/docs/ACCEPTANCE-NOTE.md">acceptance note</a>, one per case.</p>
+        </div>
     </main>
 </body>
 </html>
