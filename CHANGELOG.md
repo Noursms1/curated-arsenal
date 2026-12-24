@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-24
 
 ### A claim about another application needs a run that recorded its caller
-`9eff984` - `engine/proof_pack.py`, `engine/mobile_intent_survey.py`,
+`12e36f2` - `engine/proof_pack.py`, `engine/mobile_intent_survey.py`,
 `harness/intent/src/com/pct/intentharness/HarnessActivity.java`,
 `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack_caller_identity.py`,
 `tests/test_proof_pack.py`, `cases/proof-pack-sample/out/proof-pack.json`,
