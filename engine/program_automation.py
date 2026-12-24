@@ -17,6 +17,7 @@ which is worse than the problem the badge solves.
 from __future__ import annotations
 
 import hashlib
+import time
 from typing import Any, Dict, Optional
 
 from . import access
@@ -34,6 +35,21 @@ NOT_READ = "not_read"
 READ_FAILED = "read_failed"
 
 BADGES = (PERMITTED, FORBIDDEN, NOT_STATED, NOT_PUBLISHED, NOT_READ, READ_FAILED)
+
+# Where the text behind a badge came from. The list response carries every
+# program's policy, so a badge can be earned without opening anything; opening a
+# program reads the same text again and adds the scope it was checked against.
+# The two are recorded apart because they are two readings of one program, and an
+# entry that does not say which one it is makes them indistinguishable later.
+SOURCE_PROGRAM_LIST = "program_list"
+SOURCE_PROGRAM_SCOPE = "program_scope"
+SOURCES = (SOURCE_PROGRAM_LIST, SOURCE_PROGRAM_SCOPE)
+
+# Entries written before the source was recorded say "live", and every one of them
+# came from opening a program: they rank as a scope read, not as a list read.
+LEGACY_SCOPE_SOURCE = "live"
+
+_RANK = {SOURCE_PROGRAM_LIST: 1, SOURCE_PROGRAM_SCOPE: 2}
 
 LABELS = {
     PERMITTED: "automation: permitted",
@@ -153,23 +169,97 @@ def store_from_env():
     return access.FileStateStore(base.path + ".automation.json")
 
 
-def remember(store: Any, handle: str, badge_state: str, policy_sha256: Optional[str],
-             source: Optional[str] = None) -> bool:
-    """Record a badge that was earned by reading the policy. Returns whether it stuck.
+def entry_source(entry: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Which read earned an entry, with the older "live" entries read as scope reads."""
+    if not isinstance(entry, dict):
+        return None
+    source = str(entry.get("source") or "")
+    if source in SOURCES:
+        return source
+    if source in ("", LEGACY_SCOPE_SOURCE):
+        return SOURCE_PROGRAM_SCOPE
+    return None
 
-    A failed write is a cache miss next time, not an error for the caller: the
-    badge is an optimisation over a read that already happened.
+
+def remember(store: Any, handle: str, badge_state: str, *, source: str,
+             policy_text_sha256: Optional[str] = None,
+             scope_text_sha256: Optional[str] = None) -> bool:
+    """Record a badge that was earned by reading, and which read earned it.
+
+    ``source`` is required: a badge that does not say whether it came from the list
+    response or from opening the program cannot be told apart from the other later,
+    and the two are not the same claim.
+
+    Two hashes, because two different things were read. ``policy_text_sha256`` is the
+    policy prose itself, which both reads have; ``scope_text_sha256`` is the assembly
+    of policy, in-scope and out-of-scope text, which only opening a program has. A
+    list read leaves the second one None rather than filling it with the first: a hash
+    that claims to cover text nobody read is worse than no hash at all.
+
+    A weaker reading never replaces a stronger one. If a program was opened and its
+    badge stored against its scope, a later list load - which read the policy but not
+    the scope - keeps the stored entry and its hashes and returns False. A failed
+    write is a cache miss next time, not an error for the caller: the badge is an
+    optimisation over a read that already happened.
     """
-    if store is None or not handle or badge_state not in BADGES:
+    doc = load_entries(store)
+    if not remember_in(doc, handle, badge_state, source=source,
+                       policy_text_sha256=policy_text_sha256,
+                       scope_text_sha256=scope_text_sha256):
         return False
+    return save_entries(store, doc)
+
+
+def load_entries(store: Any) -> Dict[str, Any]:
+    """Every stored entry, read once, for a caller that badges many programs at once.
+
+    The list badges every program it carries, so reading the store per row would be
+    hundreds of reads of one document. A store that cannot be read is an empty cache,
+    not an error for the caller.
+    """
+    if store is None:
+        return {}
     try:
         doc = store.load_doc() or {}
-        doc[cache_key(handle)] = {
-            "badge": badge_state,
-            "policy_sha256": policy_sha256,
-            "source": source,
-        }
+    except Exception:  # noqa: BLE001 - a cache that cannot be read is a cache miss
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def save_entries(store: Any, doc: Dict[str, Any]) -> bool:
+    """Write the document back once, after every row has been applied to it."""
+    if store is None or not isinstance(doc, dict):
+        return False
+    try:
         store.save_doc(doc)
         return True
-    except Exception:  # noqa: BLE001 - see the docstring
+    except Exception:  # noqa: BLE001 - see remember's docstring
         return False
+
+
+def remember_in(doc: Dict[str, Any], handle: str, badge_state: str, *, source: str,
+                policy_text_sha256: Optional[str] = None,
+                scope_text_sha256: Optional[str] = None) -> bool:
+    """Apply one entry to a document already in memory, under the same precedence rule.
+
+    This is the rule itself; ``remember`` is this plus a read and a write, for the one
+    program a card reads, and the list badges many programs through this and writes
+    once.
+    """
+    if not isinstance(doc, dict) or not handle or badge_state not in BADGES \
+            or source not in SOURCES:
+        return False
+    key = cache_key(handle)
+    existing = doc.get(key)
+    if isinstance(existing, dict) and existing.get("badge") in BADGES:
+        held = entry_source(existing)
+        if held is not None and _RANK[held] > _RANK[source]:
+            return False
+    doc[key] = {
+        "badge": badge_state,
+        "source": source,
+        "policy_text_sha256": policy_text_sha256,
+        "scope_text_sha256": scope_text_sha256,
+        "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    return True
