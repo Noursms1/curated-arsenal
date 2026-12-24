@@ -1,0 +1,84 @@
+# -*- coding: utf-8 -*-
+"""A refusal carries the party that refused, and the three parties stay distinct."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from engine.refusal import (
+    APP_GUARD,
+    AUTHORISED_TARGETS,
+    PARTIES,
+    PROGRAM_SCOPE,
+    Refusal,
+)
+from engine.scope import ScopeDenied
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_a_refusal_cannot_be_constructed_without_a_party():
+    with pytest.raises(TypeError):
+        Refusal("out_of_scope", "Target is explicitly out of scope for this program.")
+
+
+def test_a_party_that_is_not_one_of_the_three_is_refused():
+    with pytest.raises(ValueError):
+        Refusal("out_of_scope", "not in scope", party="refused")
+
+
+def test_the_three_parties_are_three_and_not_one_word():
+    assert PARTIES == (PROGRAM_SCOPE, APP_GUARD, AUTHORISED_TARGETS)
+    assert len(set(PARTIES)) == 3
+
+
+def test_a_refusal_says_which_party_refused_and_what_that_party_is():
+    refusal = Refusal("out_of_scope", "Target is not in scope.", party=PROGRAM_SCOPE,
+                      http_status=403)
+
+    payload = refusal.as_dict()
+
+    assert payload["party"] == PROGRAM_SCOPE
+    assert payload["party_label"] == "the program's scope"
+    assert payload["http_status"] == 403
+    assert payload["code"] == "out_of_scope"
+
+
+def test_a_scope_denial_requires_its_party_and_carries_it():
+    with pytest.raises(TypeError):
+        ScopeDenied("out_of_scope", "Target is explicitly out of scope for this program.")
+
+    denied = ScopeDenied("out_of_scope", "Target is explicitly out of scope for this program.",
+                         party=PROGRAM_SCOPE)
+
+    assert denied.party == PROGRAM_SCOPE
+    assert denied.party_label == "the program's scope"
+    assert denied.reason == "out_of_scope"
+    assert str(denied) == "Target is explicitly out of scope for this program."
+
+
+def test_a_scope_denial_can_name_the_run_rather_than_the_program():
+    """The type does not assume every scope refusal is the program's."""
+    denied = ScopeDenied("not_in_run_scope", "The host is not in this run's targets.",
+                         party=AUTHORISED_TARGETS)
+
+    assert denied.party == AUTHORISED_TARGETS
+    assert denied.party_label == "this run's authorised targets"
+
+
+def test_every_scope_denial_raised_in_the_engine_supplies_a_party():
+    """A regression guard: a new raise site that forgets the party fails here."""
+    missing = []
+    for path in sorted((ROOT / "engine").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if "ScopeDenied(" not in text:
+            continue
+        for match in re.finditer(r"ScopeDenied\((?:[^()]|\([^()]*\))*\)", text):
+            if text[: match.start()].rstrip().endswith("class"):
+                continue  # the class definition, not a raise site
+            if "party=" not in match.group(0):
+                line = text[: match.start()].count("\n") + 1
+                missing.append(f"{path.relative_to(ROOT)}:{line}")
+    assert missing == [], "ScopeDenied raised without a party: " + ", ".join(missing)

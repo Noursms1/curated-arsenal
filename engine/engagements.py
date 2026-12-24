@@ -37,6 +37,7 @@ HackerOne API on your machine, and you commit it.
 
 """
 from __future__ import annotations
+from engine.refusal import PROGRAM_SCOPE
 
 import json
 import os
@@ -485,7 +486,7 @@ class EngagementStore:
         try:
             handle = normalise_program(program)
         except EngagementError as exc:
-            raise ScopeDenied("invalid_program", str(exc))
+            raise ScopeDenied("invalid_program", str(exc), party=PROGRAM_SCOPE)
         host = extract_host(target)
         platform = platform_of(source)
         live_only = str(source or "").strip().lower() == "intigriti"
@@ -512,7 +513,7 @@ class EngagementStore:
                     "program_scope_required",
                     "A program is selected, so its scope has to come from %s for this "
                     "request. Send %s credentials, or clear the program selection to use "
-                    "another path." % (platform["label"], platform["label"]),
+                    "another path." % (platform["label"], platform["label"]), party=PROGRAM_SCOPE,
                 )
             return self._authorize_hackerone(
                 handle,
@@ -542,7 +543,7 @@ class EngagementStore:
             raise ScopeDenied(
                 "intigriti_credentials_required",
                 "This program was named as an Intigriti program, so its scope has to come "
-                "from Intigriti for this request. Send an Intigriti personal access token.",
+                "from Intigriti for this request. Send an Intigriti personal access token.", party=PROGRAM_SCOPE,
             )
 
         engagement = self.get(handle)
@@ -553,7 +554,7 @@ class EngagementStore:
                     "No HackerOne credentials were sent and no scope file is stored for "
                     "this program, so the target cannot be checked. Send HackerOne API "
                     "credentials, commit a scope file, or pass allow_attested to accept "
-                    "the caller's declaration instead.",
+                    "the caller's declaration instead.", party=PROGRAM_SCOPE,
                 )
             return self._authorize_attested(handle, host, declared_entry, attested_by)
 
@@ -569,20 +570,20 @@ class EngagementStore:
         if first_match(engagement.out_of_scope, host) is not None:
             raise ScopeDenied(
                 "out_of_scope",
-                "Target is explicitly out of scope for this program.",
+                "Target is explicitly out of scope for this program.", party=PROGRAM_SCOPE,
             )
         asset = first_match(engagement.assets, host)
         if asset is None:
             raise ScopeDenied(
                 "not_in_scope",
-                "Target does not match any in-scope asset stored for this program.",
+                "Target does not match any in-scope asset stored for this program.", party=PROGRAM_SCOPE,
             )
         if declared_entry is not None and str(declared_entry).strip():
             declared = parse_asset(declared_entry)
             if not matches(declared, host) or declared.label != asset.label:
                 raise ScopeDenied(
                     "declaration_mismatch",
-                    "The declared scope entry does not match the scope stored for this program.",
+                    "The declared scope entry does not match the scope stored for this program.", party=PROGRAM_SCOPE,
                 )
             entry, entry_type = declared.label, declared.kind
         else:
@@ -628,7 +629,7 @@ class EngagementStore:
             scope = hackerone(program)
         except Exception as exc:  # the platform's own error, or anything the lookup raises
             message = str(exc) or "%s could not confirm the scope for this program." % label
-            raise ScopeDenied(_hackerone_reason(exc, message, source), message)
+            raise ScopeDenied(_hackerone_reason(exc, message, source), message, party=PROGRAM_SCOPE)
         excluded = first_match(scope.out_of_scope, host)
         if excluded is not None:
             detail = scope.detail_for(excluded.label) if hasattr(scope, "detail_for") else {}
@@ -641,7 +642,7 @@ class EngagementStore:
                     program,
                     detail.get("identifier") or excluded.label,
                     detail.get("type") or excluded.kind,
-                ),
+                ), party=PROGRAM_SCOPE,
             )
         asset = first_match(scope.assets, host)
         if asset is None:
@@ -652,10 +653,10 @@ class EngagementStore:
             if unmatchable:
                 raise ScopeDenied(
                     "in_scope_wrong_scan_type",
-                    _wrong_scan_type_message(host, program, unmatchable, scope, label),
+                    _wrong_scan_type_message(host, program, unmatchable, scope, label), party=PROGRAM_SCOPE,
                 )
             raise ScopeDenied(
-                "not_in_scope", _not_in_scope_message(host, program, scope, label)
+                "not_in_scope", _not_in_scope_message(host, program, scope, label), party=PROGRAM_SCOPE
             )
         detail = scope.detail_for(asset.label) if hasattr(scope, "detail_for") else {}
 
@@ -680,7 +681,7 @@ class EngagementStore:
             allow_attested=allow_attested,
         )
         if rules["status"] == "blocked":
-            raise ScopeDenied("program_rule_forbidden", rules["message"])
+            raise ScopeDenied("program_rule_forbidden", rules["message"], party=PROGRAM_SCOPE)
         if rules["status"] == "unknown":
             # The refusal carries the reading's own words when there are any: a
             # policy that was read and is silent about automation is a different
@@ -696,7 +697,7 @@ class EngagementStore:
                 "program_rules_unavailable",
                 detail
                 or ("This program published no rule text, so whether an automated tool is "
-                    "allowed could not be checked. Nothing was run."),
+                    "allowed could not be checked. Nothing was run."), party=PROGRAM_SCOPE,
             )
 
         return Authorization(
@@ -735,16 +736,16 @@ class EngagementStore:
             raise ScopeDenied(
                 "scope_entry_required",
                 "No scope file is stored for this program, so the request must name "
-                "the in-scope entry it is scanning under (scope_entry).",
+                "the in-scope entry it is scanning under (scope_entry).", party=PROGRAM_SCOPE,
             )
         try:
             declared = parse_asset(declared_entry)
         except ScopeError as exc:
-            raise ScopeDenied("invalid_scope_entry", str(exc))
+            raise ScopeDenied("invalid_scope_entry", str(exc), party=PROGRAM_SCOPE)
         if not matches(declared, host):
             raise ScopeDenied(
                 "target_not_in_declared_entry",
-                "Target does not match the scope entry declared for this program.",
+                "Target does not match the scope entry declared for this program.", party=PROGRAM_SCOPE,
             )
         return Authorization(
             program=program,
