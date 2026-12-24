@@ -41,15 +41,16 @@ from urllib.parse import urlsplit
 from engine import class_library
 from engine import redact
 from engine import scope as scope_model
-from engine.observation import (admissibility, canonical, claims, pins as pins_model,
-                                reasons, runs, snapshots)
+from engine.observation import (admissibility, canonical, claims, classes,
+                                evidence as evidence_model, pins as pins_model, reasons,
+                                runs, snapshots)
 
 SCHEMA = "arsenal-reproduction/1"
 TOOL_ID = "observation-loop"
 TOOL_VERSION = "1"
 
 READ_ONLY = ("GET", "HEAD", "OPTIONS")
-MATCHERS = ("body_contains", "header_contains", "status_is")
+MATCHERS = ("body_contains", "header_contains", "status_is", "header_absent")
 BODY_CAP = 20000
 DEFAULT_TIMEOUT = 15.0
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
@@ -107,6 +108,10 @@ def reproduction(*, submission_id: str, program: str, target: str, class_id: str
         raise ReproductionInvalid("the target is an http(s) URL")
     if class_library.by_id(class_id) is None:
         raise ReproductionInvalid("class_unknown: %r is not in the class library" % (class_id,))
+    observed = _matcher(observed_when, "observed_when")
+    evidence_rule = classes.check(class_id, observed["kind"])
+    if not evidence_rule["ok"]:
+        raise ReproductionInvalid("%s: %s" % (evidence_rule["reason"], evidence_rule["sentence"]))
     record = {
         "schema": SCHEMA,
         "submission_id": submission_id,
@@ -116,7 +121,7 @@ def reproduction(*, submission_id: str, program: str, target: str, class_id: str
         "headers": {str(k): str(v) for k, v in (headers or {}).items()},
         "class_id": class_id,
         "claim": claim,
-        "observed_when": _matcher(observed_when, "observed_when"),
+        "observed_when": observed,
         "contradicted_when": (_matcher(contradicted_when, "contradicted_when")
                               if contradicted_when else None),
     }
@@ -264,6 +269,7 @@ def execute(planned: Dict[str, Any], *, submission_id: str,
             send: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
             sleep: Callable[[float], None] = time.sleep,
             timeout: float = DEFAULT_TIMEOUT,
+            on_response: Optional[Callable[[Dict[str, Any]], None]] = None,
             at: Optional[str] = None) -> Dict[str, Any]:
     """Send the one request, or record the refusal, and never anything else."""
     at = at or _now()
@@ -302,6 +308,8 @@ def execute(planned: Dict[str, Any], *, submission_id: str,
                     "waited_seconds": waited},
             request_count=0)
     finished = time.monotonic()
+    if on_response is not None:
+        on_response(response)
     cleaned = _redact(request, response)
     return runs.build(
         submission_id=submission_id, tool=tool, checks=checks, status=runs.COMPLETED,
@@ -324,6 +332,9 @@ def _matches(matcher: Optional[Dict[str, Any]], run: Dict[str, Any]) -> bool:
         return response.get("status") == value
     if kind == "body_contains":
         return str(value) in str(response.get("body_excerpt") or "")
+    if kind == "header_absent":
+        return str(value).lower() not in {name.lower()
+                                          for name in (response.get("headers") or {})}
     if kind == "header_contains":
         haystack = " ".join("%s: %s" % (name, header)
                             for name, header in (response.get("headers") or {}).items())
@@ -331,13 +342,31 @@ def _matches(matcher: Optional[Dict[str, Any]], run: Dict[str, Any]) -> bool:
     return False
 
 
-def judge(run: Dict[str, Any], rep: Dict[str, Any]) -> Dict[str, Any]:
+def judge(run: Dict[str, Any], rep: Dict[str, Any],
+          control_run: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What this run showed, read against the reproduction's own matchers."""
     if run.get("status") != runs.COMPLETED:
         reason = (run.get("refusal") or {}).get("reason") or "run_failed"
         return {"outcome": claims.ABSENT, "claim": rep["claim"],
                 "detail": reasons.sentence(reason), "reason": reason}
     if _matches(rep.get("observed_when"), run):
+        if classes.needs_control(rep.get("class_id")):
+            if control_run is None:
+                return {"outcome": claims.ABSENT, "claim": rep["claim"],
+                        "detail": reasons.sentence("control_absent"),
+                        "reason": "control_absent"}
+            if control_run.get("status") != runs.COMPLETED:
+                return {"outcome": claims.ABSENT, "claim": rep["claim"],
+                        "detail": reasons.sentence("control_refused"),
+                        "reason": "control_refused"}
+            if _matches(rep.get("observed_when"), control_run):
+                return {"outcome": claims.ABSENT, "claim": rep["claim"],
+                        "detail": reasons.sentence("control_matched"),
+                        "reason": "control_matched"}
+            return {"outcome": claims.OBSERVED, "claim": rep["claim"],
+                    "detail": "the response carries what the reproduction said it would, "
+                              "and the control does not",
+                    "run_id": run.get("run_id"), "control_run_id": control_run.get("run_id")}
         return {"outcome": claims.OBSERVED, "claim": rep["claim"],
                 "detail": "the response carries what the reproduction said it would",
                 "run_id": run.get("run_id")}
@@ -367,7 +396,9 @@ def observe(rep: Dict[str, Any], *, previous: Dict[str, Any],
             send: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
             sleep: Callable[[float], None] = time.sleep,
             at: Optional[str] = None,
-            artefacts: Iterable[str] = ()) -> Dict[str, Any]:
+            artefacts: Iterable[str] = (),
+            store: Optional[evidence_model.Store] = None,
+            control: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The loop end to end: pins, plan, one request, one verdict revision."""
     at = at or _now()
     policy_blob = snapshots.blob(policy_text)
@@ -381,20 +412,48 @@ def observe(rep: Dict[str, Any], *, previous: Dict[str, Any],
     planned = plan(rep, profile=profile, assets=assets, out_of_scope=out_of_scope,
                    rate_limit_per_minute=rate_limit_per_minute,
                    declared_header=declared_header, alias=alias)
-    run = execute(planned, submission_id=rep["submission_id"], send=send, sleep=sleep, at=at)
+    captured: Dict[str, Any] = {}
 
-    evidence = pins_model.evidence_set([run["run_id"]], artefacts)
+    def capture(response: Dict[str, Any]) -> None:
+        if store is None:
+            return
+        body = response.get("body") or b""
+        if not body:
+            return
+        captured["record"] = store.put(
+            bytes(body), kind="response_body", submission_id=rep["submission_id"],
+            media_type=(response.get("headers") or {}).get("content-type")
+            or "application/octet-stream")
+
+    run = execute(planned, submission_id=rep["submission_id"], send=send, sleep=sleep,
+                  at=at, on_response=capture)
+    control_run = None
+    if control is not None:
+        control_planned = plan(control, profile=profile, assets=assets,
+                               out_of_scope=out_of_scope,
+                               rate_limit_per_minute=rate_limit_per_minute,
+                               declared_header=declared_header, alias=alias)
+        control_run = execute(control_planned, submission_id=rep["submission_id"],
+                              send=send, sleep=sleep, at=at)
+    held = []
+    if captured.get("record"):
+        captured["record"] = store.attach(captured["record"]["evidence_id"], run["run_id"])
+        held.append(captured["record"]["evidence_id"])
+
+    run_ids = [run["run_id"]] + ([control_run["run_id"]] if control_run else [])
+    evidence = pins_model.evidence_set(run_ids, list(artefacts) + held)
     profile_pin = (canonical.digest({"profile": profile}) if profile is not None
                    else pins_model.profile_version(rep["program"]))
     pin_set = pins_model.require(pins_model.collect(
         entry=rep["program"], profile=profile_pin, evidence=evidence,
         policy_blob=policy_blob["hash"], policy_snapshot=policy_snapshot["snapshot_id"],
         scope_snapshot=scope_snapshot["snapshot_id"]))
-    observation = judge(run, rep)
+    observation = judge(run, rep, control_run)
     verdict = claims.revise(
         previous, observation=observation, run=run, pins=pin_set, at=at,
         engine_version=pin_set["engine_version"],
         admissibility=planned["admissibility"])
     return {"run": run, "observation": observation, "verdict": verdict,
             "admissibility": planned["admissibility"], "pins": pin_set,
-            "policy_snapshot": policy_snapshot, "scope_snapshot": scope_snapshot}
+            "policy_snapshot": policy_snapshot, "scope_snapshot": scope_snapshot,
+            "evidence": captured.get("record"), "control_run": control_run}

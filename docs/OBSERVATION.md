@@ -99,6 +99,28 @@ Text is carried as segments, each either generated or a quote with its source.
 Only generated segments are checked, and a quote with no source is refused: an
 unattributed quote is the app's own sentence wearing someone else's authority.
 
+## Evidence storage
+
+A verdict pins an evidence-set hash, and a hash of a screenshot nobody kept is a
+promise rather than evidence. `engine/observation/evidence.py` keeps the bytes:
+
+* **addressed by their own hash** - the evidence id is the sha256 of the
+  plaintext, so a record that names it names exactly those bytes, and the same
+  bytes stored twice are stored once;
+* **encrypted at rest** - AES-GCM with a key from `ARSENAL_EVIDENCE_KEY`, and the
+  evidence id is the associated data, so a ciphertext moved to another id does
+  not open. With no key the store refuses to write: plaintext evidence is the
+  failure the module exists to prevent;
+* **with an end** - every record carries its retention rule and the date it stops
+  being kept; `purge()` deletes what expired, and a legal deletion writes a
+  tombstone that keeps the id and the reason, so a verdict can still say what it
+  judged and that the bytes are gone.
+
+The loop stores the response body when it is given a store, and the verdict's
+evidence set then names that id alongside the run. `store.get()` re-derives the
+bytes and checks them against the id, which is what "producible on demand" means
+here.
+
 ## The audit chain
 
 An entry carries a sequence number, the canonical hash of its payload, the hash
@@ -125,6 +147,23 @@ perfectly and shows that the signature still fails.
 5. judged against the reproduction's own matcher. No observation is
    `cannot_determine`, never a clean target. A contradiction is only a
    contradiction when the reproduction said in advance what would contradict it.
+
+### The class constrains the observation
+
+A class is not a label on an observation; it decides which observations can
+evidence it (`engine/observation/classes.py`). An open redirect is the `Location`
+header or the redirect status, never a marker in a body; a missing security header
+is a header that is absent. A matcher outside the class's list is refused when the
+reproduction is built, before anything runs.
+
+Where a class cannot tell its own positive from an unrelated page, one
+observation supports nothing: a 200 with HTML is every page, and an exposed file
+is a 200 whose body differs from the same path with a value that must not exist.
+Those classes need a control run - the same request with a benign value - recorded
+in the same evidence set. Without one the verdict stays `cannot_determine` with
+`control_absent`; with a control that matches too it stays `cannot_determine` with
+`control_matched`. A class with no rule in the table cannot support anything,
+because nobody has said what would evidence it.
 
 ### Which programs can run it
 

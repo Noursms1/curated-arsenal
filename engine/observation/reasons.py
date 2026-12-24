@@ -41,6 +41,10 @@ REASONS = {
     "run_refused": "the run was refused before it sent anything",
     "run_failed": "the run did not finish",
     "observation_absent": "the run completed and the effect was not observed",
+    "control_absent": "this class cannot be supported without a control, and none was run",
+    "control_matched": "the control matched too, so the observation does not distinguish the finding",
+    "control_refused": "the control run was refused, so there is nothing to compare against",
+    "observation_not_of_this_class": "the matcher cannot evidence the class it is claimed under",
     "policy_changed": "the policy moved between the draft pin and the submission pin",
     "evidence_missing": "the evidence set this verdict judged is not the one it was given",
 }

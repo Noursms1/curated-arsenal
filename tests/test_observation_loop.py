@@ -33,7 +33,7 @@ ASSETS = [{"type": "exact", "value": "in-scope.test"}]
 
 def reproduction(**overrides):
     fields = dict(submission_id="sub-1", program="wolt", target="https://in-scope.test/search?q=zqx",
-                  class_id="open_redirect", claim="the q parameter is reflected",
+                  class_id="hardcoded_secret", claim="the response carries a secret-shaped value",
                   observed_when={"kind": "body_contains", "value": "zqx"})
     fields.update(overrides)
     return loop.reproduction(**fields)
@@ -138,11 +138,13 @@ def test_a_target_outside_the_scope_is_ineligible_and_the_verdict_stays_undeterm
 
 
 def test_an_excluded_class_is_ineligible_with_the_policys_own_words():
-    profile = dict(PROFILE, ineligible=[{"quote": "Open redirects are out of scope",
+    profile = dict(PROFILE, ineligible=[{"quote": "Exposed version-control or environment file",
                                          "section": "Out of scope"}])
-    result = observe(profile=profile)
+    result = observe(reproduction(class_id="exposed_file",
+                                  observed_when={"kind": "body_contains", "value": "zqx"}),
+                     profile=profile)
     assert result["admissibility"]["state"] == "ineligible"
-    assert result["admissibility"]["quote"] == "Open redirects are out of scope"
+    assert result["admissibility"]["quote"] == "Exposed version-control or environment file"
     assert result["run"]["request_count"] == 0
 
 
@@ -153,7 +155,9 @@ def test_a_completed_run_that_observed_nothing_is_not_unsupported():
 
 
 def test_unsupported_needs_the_contradiction_the_reproduction_declared_in_advance():
-    rep = reproduction(contradicted_when={"kind": "status_is", "value": 404})
+    rep = reproduction(class_id="open_redirect",
+                       observed_when={"kind": "status_is", "value": 302},
+                       contradicted_when={"kind": "status_is", "value": 404})
     result = observe(rep, send=lambda request: {"status": 404, "headers": {}, "body": b"gone"})
     assert result["verdict"]["state"] == claims.UNSUPPORTED
     assert result["verdict"]["contradiction"]["status"] == 404
@@ -213,3 +217,49 @@ def test_the_default_sender_sends_one_request_to_a_real_server():
     assert seen["header"] == "nour"
     assert result["run"]["request_count"] == 1
     assert result["verdict"]["state"] == claims.SUPPORTED
+
+
+def test_a_matcher_that_cannot_evidence_the_class_is_refused_before_anything_runs():
+    """An HTML page is not an exposed file, and a body marker is not a redirect."""
+    with pytest.raises(loop.ReproductionInvalid) as refused:
+        reproduction(class_id="open_redirect",
+                     observed_when={"kind": "body_contains", "value": "zqx"})
+    assert "observation_not_of_this_class" in str(refused.value)
+
+
+def test_a_class_that_cannot_tell_its_positive_from_an_unrelated_page_needs_a_control():
+    rep = reproduction(class_id="exposed_file",
+                       observed_when={"kind": "body_contains", "value": "zqx"})
+    result = observe(rep)
+    assert result["run"]["status"] == "completed"
+    assert result["verdict"]["state"] == claims.CANNOT_DETERMINE
+    assert result["verdict"]["reason"] == "control_absent"
+
+
+def test_a_control_that_matches_too_leaves_the_verdict_undetermined():
+    rep = reproduction(class_id="exposed_file",
+                       observed_when={"kind": "body_contains", "value": "zqx"})
+    control = reproduction(target="https://in-scope.test/search?q=not-there",
+                           class_id="exposed_file",
+                           observed_when={"kind": "body_contains", "value": "zqx"})
+    result = observe(rep, control=control)
+    assert result["verdict"]["state"] == claims.CANNOT_DETERMINE
+    assert result["verdict"]["reason"] == "control_matched"
+
+
+def test_a_control_that_does_not_match_supports_the_verdict_with_two_runs():
+    rep = reproduction(class_id="exposed_file",
+                       observed_when={"kind": "body_contains", "value": "zqx"})
+    control = reproduction(target="https://in-scope.test/search?q=not-there",
+                           class_id="exposed_file",
+                           observed_when={"kind": "body_contains", "value": "zqx"})
+
+    def send(request):
+        body = b"hello zqx" if request["url"].endswith("q=zqx") else b"not found"
+        return {"status": 200, "headers": {}, "body": body}
+
+    result = observe(rep, control=control, send=send)
+    assert result["verdict"]["state"] == claims.SUPPORTED
+    assert result["control_run"]["status"] == "completed"
+    assert result["verdict"]["pins"]["evidence_set"] == pins.evidence_set(
+        [result["run"]["run_id"], result["control_run"]["run_id"]])

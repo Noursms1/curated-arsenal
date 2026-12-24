@@ -127,11 +127,17 @@ def test_a_question_written_differently_still_matches(tmp_path):
                       "--skills-dir", skills]) == 0
 
 
-def test_this_repository_has_no_engine_answered_record_yet():
-    """The state the gate is built on: none of the records answers with the engine.
+def test_the_first_engine_answered_record_is_in_this_repository():
+    """The gap this file used to record is closed, so the snapshot is inverted.
 
-    When the other agent lands the first one, this test fails and should be
-    deleted - it is a snapshot of the gap, not a rule.
+    The first record answered by the engine is `skills/observation/evidence-key`,
+    landed with the evidence store. This asserts the gate finds it in this tree
+    and that it names a question: the snapshot of the gap became a snapshot of
+    the first answer.
     """
     found = gate.records(os.path.join(ROOT, "skills"))
-    assert found == [] or all(answered_by != "engine" for _p, _q, answered_by in found)
+    answered = [(path, question) for path, question, answered_by in found
+                if answered_by == "engine"]
+    assert answered, "no record in skills/ is answered by the engine"
+    for path, question in answered:
+        assert question.strip(), path
