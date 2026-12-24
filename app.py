@@ -6305,21 +6305,53 @@ def api_admin_pilot():
     except pilot_module.PilotError as exc:
         raise ApiDenied("internal_error", exc.message, exc.http_status, {"reason": "pilot_unreadable"})
     return call.respond(result={"requests": requests, "total": len(requests),
-                                "migration": counts}, headers=NO_STORE)
+                                "migration": counts,
+                                "announcements": pilot_module.announcement_counts(requests),
+                                "notifier": pilot_module.notifier_status(book=book)},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/<case_id>/answer", methods=["GET"])
+@admin_route()
+def api_admin_pilot_answer(case_id: str):
+    """The answer a person sends, as plain text, built from the stored request."""
+    call = current_call()
+    try:
+        answer = pilot_module.answer_for(case_id, pilot_book())
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("not_found" if exc.http_status == 404 else "internal_error",
+                        exc.message, exc.http_status, {"reason": "pilot_answer"})
+    return call.respond(result=answer, headers=NO_STORE)
 
 
 @app.route("/api/admin/pilot/telegram-chat-id", methods=["GET"])
 @admin_route()
 def api_admin_pilot_telegram_chat_id():
-    """Read the bot's latest chat id and show it to the owner. It sends nothing."""
+    """Read the bot's latest chat id, store it, and show the owner where it went.
+
+    Reading is not sending: nothing is announced here. The value is written to the store the
+    requests live in, so the announcement path can use it without a redeploy. When the
+    deployment also sets TELEGRAM_CHAT_ID, that variable wins and the answer says so.
+    """
     call = current_call()
     try:
         chat_id = pilot_module.latest_chat_id()
     except pilot_module.PilotError as exc:
         raise ApiDenied("internal_error", exc.message, exc.http_status,
                         {"reason": "pilot_telegram_read"})
+    book = pilot_book()
+    stored = False
+    try:
+        book.set_setting(pilot_module.CHAT_SETTING, chat_id)
+        stored = True
+    except Exception:  # noqa: BLE001 - a store that cannot keep it still shows the id
+        stored = False
+    resolved = pilot_module.resolve_chat(book=book)
     return call.respond(result={"chat_id": chat_id,
-                                "variable": pilot_module.TELEGRAM_CHAT_ENV},
+                                "variable": pilot_module.TELEGRAM_CHAT_ENV,
+                                "stored": stored,
+                                "chat_source": resolved["source"],
+                                "conflict": resolved["conflict"]},
                         headers=NO_STORE)
 
 
@@ -6331,7 +6363,7 @@ def api_admin_pilot_notify(case_id: str):
     try:
         record = pilot_module.retry_notification(case_id, pilot_book())
     except pilot_module.PilotError as exc:
-        raise ApiDenied("receipt_not_found" if exc.http_status == 404 else "internal_error",
+        raise ApiDenied("not_found" if exc.http_status == 404 else "internal_error",
                         exc.message, exc.http_status, {"reason": "pilot_notify"})
     return call.respond(result={"request": record, "notification": record.get("notification")},
                         headers=NO_STORE)
@@ -6345,7 +6377,7 @@ def api_admin_pilot_delete(case_id: str):
     try:
         result = pilot_module.delete(case_id, pilot_book())
     except pilot_module.PilotError as exc:
-        raise ApiDenied("receipt_not_found" if exc.http_status == 404 else "internal_error",
+        raise ApiDenied("not_found" if exc.http_status == 404 else "internal_error",
                         exc.message, exc.http_status, {"reason": "pilot_delete"})
     return call.respond(result=result, headers=NO_STORE)
 

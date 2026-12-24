@@ -219,6 +219,7 @@ LEGACY_PREFIX = "arsenal:pilot:v1"
 REQUESTS_KEY = BOOK_PREFIX + ":requests"
 INDEX_KEY = BOOK_PREFIX + ":index"
 TOMBSTONES_KEY = BOOK_PREFIX + ":tombstones"
+SETTINGS_KEY = BOOK_PREFIX + ":settings"
 LEGACY_KEY = LEGACY_PREFIX + ":state"
 
 
@@ -235,7 +236,14 @@ class MemoryBook:
         self.requests: Dict[str, Dict[str, Any]] = {}
         self.index: List[str] = []
         self.tombstones: Dict[str, Dict[str, Any]] = {}
+        self.settings: Dict[str, str] = {}
         self.lock = threading.Lock()
+
+    def setting(self, name):
+        return self.settings.get(name)
+
+    def set_setting(self, name, value):
+        self.settings[name] = value
 
     def put(self, record):
         with self.lock:
@@ -286,6 +294,30 @@ class FileBook:
 
     def _file(self, case_id):
         return os.path.join(self.path, "requests", "%s.json" % case_id)
+
+    # Runtime settings live beside the requests, in the same durable store, so a value the
+    # owner set on the page survives a redeploy the same way a request does.
+    def setting(self, name):
+        try:
+            with open(os.path.join(self.path, "settings.json"), "r", encoding="utf-8") as handle:
+                return (json.load(handle) or {}).get(name)
+        except (OSError, ValueError):
+            return None
+
+    def set_setting(self, name, value):
+        target = os.path.join(self.path, "settings.json")
+        data = {}
+        try:
+            with open(target, "r", encoding="utf-8") as handle:
+                data = json.load(handle) or {}
+        except (OSError, ValueError):
+            data = {}
+        data[name] = value
+        os.makedirs(self.path, exist_ok=True)
+        temporary = target + ".part"
+        with open(temporary, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False)
+        os.replace(temporary, target)
 
     def put(self, record):
         directory = os.path.join(self.path, "requests")
@@ -369,6 +401,12 @@ class RedisBook:
             return self.base._command(*parts)
         except Exception as exc:  # unreachable, refused, quota: all the same to the visitor
             raise BookError(exc.__class__.__name__)
+
+    def setting(self, name):
+        return self._command("HGET", SETTINGS_KEY, name) or None
+
+    def set_setting(self, name, value):
+        self._command("HSET", SETTINGS_KEY, name, value)
 
     def put(self, record):
         payload = json.dumps(record, ensure_ascii=False)
@@ -514,10 +552,45 @@ def telegram_chat(env: Optional[Dict[str, str]] = None) -> Optional[str]:
     return (_env(env).get(TELEGRAM_CHAT_ENV) or "").strip() or None
 
 
-def notification_destination(env: Optional[Dict[str, str]] = None) -> Optional[str]:
+def notification_destination(env: Optional[Dict[str, str]] = None, chat: Optional[str] = None) -> Optional[str]:
     """A label for where the announcement goes: the chat id, which is not a secret."""
-    chat = telegram_chat(env)
+    chat = chat or telegram_chat(env)
     return ("telegram:" + chat) if chat else None
+
+
+CHAT_SETTING = "telegram_chat_id"
+CHAT_FROM_ENV = "environment"
+CHAT_FROM_STORE = "stored"
+
+
+def stored_chat(book) -> Optional[str]:
+    """The chat id the owner saved from the admin page, if the store keeps one."""
+    getter = getattr(book, "setting", None)
+    if getter is None:
+        return None
+    try:
+        return (getter(CHAT_SETTING) or "").strip() or None
+    except Exception:  # noqa: BLE001 - an unreadable setting is an absent one
+        return None
+
+
+def resolve_chat(env: Optional[Dict[str, str]] = None, book=None) -> Dict[str, Any]:
+    """Which chat id an announcement would use, and where it came from.
+
+    The environment wins when both are set: a value someone deliberately put in the
+    deployment's configuration is not overridden by one a page saved. The disagreement is
+    reported rather than hidden, because a config nobody can explain is worse than one that
+    says which half is in force.
+    """
+    from_env = telegram_chat(env)
+    from_store = stored_chat(book) if book is not None else None
+    if from_env:
+        return {"id": from_env, "source": CHAT_FROM_ENV, "stored": from_store,
+                "conflict": bool(from_store and from_store != from_env)}
+    if from_store:
+        return {"id": from_store, "source": CHAT_FROM_STORE, "stored": from_store,
+                "conflict": False}
+    return {"id": None, "source": None, "stored": None, "conflict": False}
 
 
 def admin_url(env: Optional[Dict[str, str]] = None) -> Optional[str]:
@@ -568,10 +641,10 @@ def _get_json(url: str) -> Dict[str, Any]:
         return json.loads(response.read().decode("utf-8"))
 
 
-def telegram_notifier(env: Optional[Dict[str, str]] = None):
-    """The Bot API, from the two variables. Absent either one, there is no notifier."""
+def telegram_notifier(env: Optional[Dict[str, str]] = None, chat: Optional[str] = None):
+    """The Bot API, from the token and a chat id the caller resolved. Neither, no notifier."""
     token = telegram_token(env)
-    chat = telegram_chat(env)
+    chat = chat or telegram_chat(env)
     if not token or not chat:
         return None
     base = _api_base(env)
@@ -631,10 +704,14 @@ def notify(book, record: Dict[str, Any], notifier=None,
     The visitor's answer never depends on this. A request that was stored and not announced
     is still a stored request, and its state says so until somebody retries it.
     """
-    send = notifier if notifier is not None else telegram_notifier(env)
+    resolved = resolve_chat(env, book)
+    send = notifier if notifier is not None else telegram_notifier(env, chat=resolved["id"])
     state = dict(record.get("notification") or {})
     state.setdefault("attempts", 0)
-    state["destination"] = notification_destination(env)
+    state["destination"] = notification_destination(env, chat=resolved["id"])
+    # Which of the two sources this announcement used, so a reader of the record can tell a
+    # value set in the deployment from one saved on the page.
+    state["chat_source"] = resolved["source"]
     if send is not None and not admin_url(env):
         # A message with a relative or empty link is a message a human has to decode. Without
         # the link configured, the announcement is a failure that says which key is missing.
@@ -654,7 +731,7 @@ def notify(book, record: Dict[str, Any], notifier=None,
             missing = "the bot token is not configured: set " + TELEGRAM_TOKEN_ENV
         else:
             missing = ("the chat id is not configured: set " + TELEGRAM_CHAT_ENV +
-                       " - read it from /admin with the bot's chat id button")
+                       ", or read it from /admin with the bot's chat id button, which stores it")
         state.update({"state": NOTIFY_FAILED, "last_error": missing})
     else:
         payload = {"event": "pilot_request", "request_id": record["case_id"],
@@ -676,6 +753,35 @@ def notify(book, record: Dict[str, Any], notifier=None,
         # exactly what /admin shows as pending, which is the truth.
         pass
     return record
+
+
+def notifier_status(env: Optional[Dict[str, str]] = None, book=None) -> Dict[str, Any]:
+    """Whether an announcement can be sent at all, and which variable is missing.
+
+    The admin view asks this before it retries anything: a retry that fails with the same
+    missing key is noise in the record, not an attempt. The sentence names the variable and
+    never its value. A chat id the owner stored from the page counts as configured; which of
+    the two is in force is reported beside the answer.
+    """
+    resolved = resolve_chat(env, book)
+    missing = []
+    if not telegram_token(env):
+        missing.append(TELEGRAM_TOKEN_ENV)
+    if not resolved["id"]:
+        missing.append(TELEGRAM_CHAT_ENV)
+    if not admin_url(env):
+        missing.append(ADMIN_URL_ENV)
+    return {"configured": not missing, "missing": missing,
+            "chat_source": resolved["source"], "chat_conflict": resolved["conflict"]}
+
+
+def announcement_counts(requests) -> Dict[str, int]:
+    """How the announcements stand: one number per state, for the needs-attention block."""
+    counts = {NOTIFY_SENT: 0, NOTIFY_FAILED: 0, NOTIFY_PENDING: 0}
+    for record in requests or []:
+        state = str(((record or {}).get("notification") or {}).get("state") or NOTIFY_PENDING)
+        counts[state if state in counts else NOTIFY_PENDING] += 1
+    return counts
 
 
 # ---------------------------------------------------------------- the write
@@ -744,6 +850,14 @@ def retry_notification(case_id: str, book, notifier=None,
     if record is None:
         raise PilotError("", "No request with that case id.", 404)
     return notify(book, record, notifier=notifier, env=env)
+
+
+def answer_for(case_id: str, book) -> Dict[str, Any]:
+    """The answer a person sends, built from the stored request and nothing else."""
+    record = book.get(str(case_id or "").strip())
+    if record is None:
+        raise PilotError("", "No request with that case id.", 404)
+    return {"case_id": record.get("case_id"), "answer": render_answer(record)}
 
 
 def delete(case_id: str, book) -> Dict[str, Any]:

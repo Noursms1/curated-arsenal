@@ -64,6 +64,11 @@ ADMIN_ACTOR = "admin"
 ADMIN_SECRET_ENV = "ARSENAL_ADMIN_SECRET"
 MIN_ADMIN_SECRET_LENGTH = 32
 ADMIN_LIMIT_PER_MINUTE = 10
+# The page asks for four things every time it loads and one more for every decision it
+# carries, so a single ceiling of ten a minute refused the owner the moment he acted on a
+# row. A request that carries the secret gets a ceiling sized for the page; a request that
+# does not gets the tight one above, which is where guessing is stopped.
+ADMIN_REQUESTS_PER_MINUTE = 120
 FORM_LIMIT_PER_WINDOW = 5
 FORM_WINDOW_SECONDS = 600
 GLOBAL_LIMIT_ENV = "ARSENAL_RATE_LIMIT_PER_MINUTE"
@@ -841,13 +846,13 @@ def admin_route():
                     )
                 )
             allowed, _remaining, retry_after = LIMITER.hit(
-                "%s|admin" % call.caller_id, ADMIN_LIMIT_PER_MINUTE
+                "%s|admin-requests" % call.caller_id, ADMIN_REQUESTS_PER_MINUTE
             )
             if not allowed:
                 return call.deny(
                     ApiDenied(
                         "rate_limited",
-                        "Too many admin attempts. Wait before trying again.",
+                        "Too many admin requests. Wait a moment and try again.",
                         429,
                         {"retry_after_seconds": retry_after},
                         {"Retry-After": str(retry_after)}, party=APP_GUARD,
@@ -857,6 +862,19 @@ def admin_route():
             if not supplied or not hmac.compare_digest(
                 supplied.strip().encode("utf-8"), secret.encode("utf-8")
             ):
+                allowed, _remaining, retry_after = LIMITER.hit(
+                    "%s|admin" % call.caller_id, ADMIN_LIMIT_PER_MINUTE
+                )
+                if not allowed:
+                    return call.deny(
+                        ApiDenied(
+                            "rate_limited",
+                            "Too many admin attempts. Wait before trying again.",
+                            429,
+                            {"retry_after_seconds": retry_after},
+                            {"Retry-After": str(retry_after)}, party=APP_GUARD,
+                        )
+                    )
                 return call.deny(
                     ApiDenied(
                         "unauthorized",
