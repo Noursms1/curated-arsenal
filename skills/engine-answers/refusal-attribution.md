@@ -125,3 +125,66 @@ failures ("HackerOne could not be reached"), state failures ("No run with that i
 is kept"), and configuration failures. They are refusals a run records, and the
 party for most of them is the application's own guard; they are not yet labelled,
 and labelling them is the next honest step rather than a claim this record makes.
+
+## Where the seven sentences came from
+
+The comparison above runs between two different trees, and that has to be said
+rather than left as a gap between two columns. Like for like, with the same
+reader on both:
+
+| | baseline tree `1653fd8` | this tree `60fade4` |
+| --- | --- | --- |
+| sentences | 1,354 | 1,361 |
+| counted as refusals | 819 | 823 |
+| name a party | 120 | 120 |
+| name none | 699 | 703 |
+
+The seven new sentences are the party work's own text: **four in the new
+`engine/refusal.py`** ("the denial %r is a party's decision...", and "a refusal's
+party must be one of %s..." three times) which are counted because they are in
+`engine/`, and **three in the new `tests/test_refusal_party.py`** ("Target is not
+in scope.", "Target is explicitly out of scope for this program.", "not in
+scope") which are not counted because they are fixtures. So four of the seven
+raised the "name none" count and three did not, and none of the seven came from
+the code the change was about.
+
+## What the 703 are, and which of them should have named a party
+
+Sorting the 703 refusals that name no party in their words, by the exception they
+are raised as and, where that is not enough, by what the sentence says:
+
+| count | class | criterion |
+| --- | --- | --- |
+| **12** | **a party's decision with no party: the real gap** | raised as `ApiDenied`/`AccessError`/`LabRefused` and the sentence is a guard decision - an API key missing, revoked, expired or unissued, too many pending requests, access state unreadable, tool execution disabled on this deployment. All 12 are in `engine/access.py`. |
+| 7 | the record already carries the party, the sentence stays silent | `party_supplied_by_raiser` is set; nothing to fix in the words |
+| 351 | names a missing setting or a malformed input: no party exists | e.g. "max_hosts must be a whole number.", "program_source must be 'hackerone', 'intigriti' or 'bugcrowd'.", "No session called %r is stored here." |
+| 139 | names a missing state: no party exists | e.g. "the document carries no version, so this build cannot tell which shape it is", "No such caller." |
+| 52 | names an external source or its answer: no party exists | e.g. "HackerOne answered %d for the identity check.", "the callback service answered HTTP %s" |
+| 142 | **unclassified** | the raise names no plain exception type the reader can see (the type is computed or reached through an attribute), so it is named here rather than forced into a bucket: `engine/run_plan` 22, `engine/secret_precision` 15, `engine/bugcrowd_report` 10, `engine/preflight` 9, `engine.tool_simulator` 8, `engine/settlement` 7, and the rest singly. |
+
+So the number that decides the next piece of work is **12**, not 703. The rest are
+refusals whose party does not exist (an upstream answer, a missing state, a
+malformed input, a missing setting), and putting a party on them would be the
+silent improvement the two columns exist to prevent, in the other direction.
+
+## What this record can and cannot say about the CI gate
+
+Two claims that are separate and must stay separate:
+
+- **Ours:** the branch adds no failure. Observed, not inferred: the suite on
+  `master` (`88b9f98`, Python 3.12.16, `pip install -e ".[dev,demo]"` then
+  `python -m pytest`) is 852 tests with 1 failure, `test_v110_changelog` naming
+  `3ddeef6, 71418ba, 64f4229, 6acc9f3, bfd64d5, 77126fd`; the same suite on the
+  branch is 855 tests with the same single failure and the same six commits.
+- **Not ours:** that pre-existing failure will keep the merge condition red, and
+  fixing it would mean writing changelog entries for six commits that are not
+  this change's to describe. It is out of scope, and the branch's greenness has
+  to be read as "no new failure", never as "the suite passes".
+
+## The exclusion rule is pinned by a test
+
+Three exclusions, one test each in `tests/test_v150_refusal_party_reader.py`: a
+tool script's own string, a test fixture's string, and an argument validation
+raised as `InvalidTarget`. A fourth test pins the other direction - a sentence in
+an unknown file or of an unknown exception type is **counted**, so a new kind of
+sentence cannot quietly join the exclusions without someone deciding it should.
