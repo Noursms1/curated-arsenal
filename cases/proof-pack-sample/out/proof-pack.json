@@ -11,7 +11,7 @@
    "Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests."
   ]
  },
- "generated_at": "2026-12-24T18:12:33Z",
+ "generated_at": "2026-12-24T19:42:05Z",
  "vocabulary": {
   "verdicts": [
    "supported",
@@ -188,7 +188,7 @@
    "class": "android_exported_component",
    "verdict": "cannot_determine",
    "tag": "missing",
-   "reason": "the claim cannot be determined: L9 is missing (the caller's identity is not recorded: the run does not name the harness's package or its UID, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it)",
+   "reason": "the claim cannot be determined: L9 is missing (the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ))",
    "chain": [
     {
      "id": "L1",
@@ -197,7 +197,8 @@
      "declared": "recomputed_from_supplied_apk",
      "shows": "the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)",
      "problem": null,
-     "run_verdict": "found"
+     "run_verdict": "found",
+     "caller_gaps": null
     },
     {
      "id": "L2",
@@ -206,22 +207,27 @@
      "declared": "observed_in_local_run",
      "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": [
+      "2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)"
+     ]
     },
     {
      "id": "L9",
      "kind": "the caller's identity",
      "tag": "missing",
      "declared": "missing",
-     "shows": "the caller's identity is not recorded: the run does not name the harness's package or its UID, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it",
+     "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     }
    ],
    "context": [
     "L3"
    ],
-   "would_change": "nothing the customer could send would change it, because it rests on Arsenal's own reading of the delivered build and on Arsenal's own run",
+   "would_change": "a run that records its own caller: the harness's package name and the UID it ran as, both signing certificates, the target's UID, the component's enabled state and whether android:permission guards it, the Android version with the API level, the build's hash and the raw result. Arsenal can make that run; until one exists, the claim rests on Android's general rule and on reachability, not on anything observed about who called",
+   "requires": "unrelated_caller",
    "steps": [
     {
      "does": "Read the component in the manifest of the delivered copy: an intent filter and no android:exported on a targetSdk 30 build.",
@@ -253,7 +259,8 @@
      "declared": "recomputed_from_supplied_apk",
      "shows": "the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)",
      "problem": null,
-     "run_verdict": "found"
+     "run_verdict": "found",
+     "caller_gaps": null
     },
     {
      "id": "L2",
@@ -262,7 +269,10 @@
      "declared": "observed_in_local_run",
      "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": [
+      "2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)"
+     ]
     },
     {
      "id": "L4",
@@ -271,7 +281,8 @@
      "declared": "client_supplied_unverified",
      "shows": "the customer's report states the claim: the returned token is the signed-in user's session token, and they read another rider's ticket history with it",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     },
     {
      "id": "L6",
@@ -280,7 +291,8 @@
      "declared": "contradicted",
      "shows": "the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     },
     {
      "id": "L10",
@@ -289,7 +301,8 @@
      "declared": "quoted_from_build_source",
      "shows": "the value the activity answers with is a class constant, declared once and not assigned anywhere: public static final String DEMO_TOKEN = \"NW-DEMO-TOKEN-0001\";",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     },
     {
      "id": "L11",
@@ -298,7 +311,8 @@
      "declared": "quoted_from_build_source",
      "shows": "the method that answers the intent puts that constant into the result and sets account to the literal none, with no branch on a signed-in account: protected void onCreate(Bundle saved) { super.onCreate(saved); Intent result = new Intent(); result.putExtra(\"token\", DEMO_TOKEN); result.putExtra(\"account\", \"none\"); setResult(RESULT_OK, result); finish();",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     },
     {
      "id": "L12",
@@ -307,7 +321,8 @@
      "declared": "quoted_from_build_source",
      "shows": "the signed file in this pack, sample.apk (8595 bytes), is recorded as the signed output of the unsigned build 1d700b27c2280dca804569fa4fa4381487ae8f0ac338e26c20ec2ca5f49fa05f, built at commit b25d78155e0c222bda649fc219f0e0563171d406, signed with the certificate sha256 eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9, and the signing is recorded as done outside CI (True)",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     },
     {
      "id": "L13",
@@ -316,7 +331,8 @@
      "declared": "recomputed_from_supplied_apk",
      "shows": "two comparisons Arsenal recomputes: the delivered file's sha256 equals signed.sha256 (3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef), and the signature certificate the readers read out of the delivered file is the certificate signed.json names (eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9). That makes this file the signed output recorded, signed by that key. It does not make the unsigned build the output of that commit: nothing here rebuilds the commit",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     }
    ],
    "context": [
@@ -324,6 +340,7 @@
     "L7"
    ],
    "would_change": "a token that differs between two accounts and is rejected once the account is signed out, captured with the raw intent and the build's hash. The value this build returns is the same constant for every caller",
+   "requires": null,
    "steps": [
     {
      "does": "Compare the value the harness received with the string literals in the build.",
@@ -358,7 +375,8 @@
      "declared": "client_supplied_unverified",
      "shows": "a screenshot of the harness screen showing token=NW-DEMO-TOKEN-0001",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     },
     {
      "id": "L5",
@@ -367,7 +385,8 @@
      "declared": "client_supplied_unverified",
      "shows": "the customer's log shows the same token coming back from the same component, and their own follow-up call made with it",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     },
     {
      "id": "L8",
@@ -376,11 +395,13 @@
      "declared": "missing",
      "shows": "no raw intent, no build hash and no version are attached to the screenshot, so nothing ties the screen to this build or to a run Arsenal can repeat",
      "problem": null,
-     "run_verdict": null
+     "run_verdict": null,
+     "caller_gaps": null
     }
    ],
    "context": [],
    "would_change": "the raw intent and the device log from the run that produced the screenshot, with the APK hash and the version, so the same intent can be replayed against the build in this pack",
+   "requires": null,
    "steps": [
     {
      "does": "Read the screenshot the customer supplied.",
@@ -426,12 +447,16 @@
    "kind": "the harness run",
    "tag": "observed_in_local_run",
    "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
-   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51641049527",
+   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51654556168",
    "inputs": [],
    "locator": "local-run/observation.json",
    "excerpt": "account=none; token=NW-DEMO-TOKEN-0001",
    "sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
-   "run": null
+   "run": {
+    "caller_gaps": [
+     "2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)"
+    ]
+   }
   },
   {
    "id": "L3",
@@ -452,7 +477,7 @@
    "id": "L9",
    "kind": "the caller's identity",
    "tag": "missing",
-   "shows": "the caller's identity is not recorded: the run does not name the harness's package or its UID, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it",
+   "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 2 a separate application, signed with a different certificate (missing probe.caller.certificates_differ)",
    "source": "the local-run record, which names the device and the build but not the caller",
    "inputs": [],
    "locator": "local-run/observation.json",
@@ -627,10 +652,10 @@
   ]
  },
  "local_run": {
-  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51641049527",
-  "commit": "e8615917f8e89156dfd8a0a4d01debfde3acfd2d",
+  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51654556168",
+  "commit": "12e36f22f5c69c68b1f002fbbebb22aded21dc9f",
   "apk_sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
-  "produced_at": "2026-12-24T18:12:33Z",
+  "produced_at": "2026-12-24T19:42:05Z",
   "device": {
    "serial": "EMULATOR37X3X10X0",
    "api": "30",
@@ -785,7 +810,7 @@
  },
  "ai": {
   "used": true,
-  "when": "2026-12-24T18:12:33Z",
+  "when": "2026-12-24T19:42:05Z",
   "how": "an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links",
   "validated_by": "the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it",
   "attestation": null
@@ -794,20 +819,20 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.00019234100000176113
+    "seconds": 0.0003777670000033595
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
-    "seconds": 11.592,
+    "seconds": 15.31,
     "why": null
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.2678529049999838
+    "seconds": 0.39131701699997734
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.2712741200000153
+    "seconds": 0.39762221099999806
    },
    {
     "phase": "human review",
@@ -820,7 +845,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 12.131319366000001
+  "total_seconds": 16.09931699499998
  },
  "gaps": [
   {
