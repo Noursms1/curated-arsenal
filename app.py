@@ -740,7 +740,6 @@ def _hackerone_credentials():
                 % (hackerone_api.USERNAME_ENV, hackerone_api.TOKEN_ENV),
                 503,
                 {"reason": "hackerone_env_incomplete"},
-                party=APP_GUARD,
             )
     if not username or not token:
         raise ApiDenied(

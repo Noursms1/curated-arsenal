@@ -284,9 +284,9 @@ not split the same way, and the uniform label was wrong for four of them:
 | access state unreadable / unavailable / not saved (3 sites) | not_configured | **none** | the same: the state could not be read or written, and the sentence names which |
 
 So `not_configured` has left `PARTY_REQUIRED_CODES`, which now holds
-`scope_denied`, `unauthorized` and `rate_limited`, and the six `not_configured`
-sites that had been labelled (four here, two in `engine/security.py`) no longer
-carry a party. A configuration failure names its missing setting; a party on it
+`scope_denied`, `unauthorized` and `rate_limited`, and the seven `not_configured`
+sites that had been labelled (four here, two in `engine/security.py`, one at the
+HackerOne route in `app.py`) no longer carry a party. A configuration failure names its missing setting; a party on it
 was a label with no referent, which is the same silent improvement this record
 exists to prevent, in the other direction.
 
