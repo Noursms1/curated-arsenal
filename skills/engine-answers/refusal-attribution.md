@@ -205,6 +205,27 @@ What is left of the 703 that a party would belong on: nothing. The other 691 are
 an upstream answer, a missing state, a missing setting or a malformed input, and
 a party on those would be a label with no referent.
 
+## Evidence is bound to a commit, not to a branch
+
+The rule, after #7 got past a comparison that should have stopped it:
+
+**Every run records the sha it ran on, and a merge is allowed only of that exact
+sha. If the branch moved after the run, the merge is refused and the run repeats,
+however small the new commits look.**
+
+It is a comparison, not a judgement, which is the point: it does not depend on
+anyone remembering to be careful.
+
+#7 is the worked example. The run that justified it was taken at 855 tests; the
+branch then gained `61d105d` and `3068219`, both changing `blackbox/` with no
+changelog entry, and the merge went ahead on the older run. The failure set on
+the merged tree named two commits more than the control's six - the one thing the
+evidence was supposed to exclude. Naming those two on the default branch at
+`cb865b6` brought the set back to the same six. Those are this change's own
+commits, so writing their entries is inside scope; the mis-attributed `daf087f`
+entry is the part that was actually wrong, and correcting a wrong attribution is
+not the same as describing someone else's change.
+
 ## How Blackbox #7 was merged, and what the evidence was
 
 Merged into Blackbox's default branch at `fea4f17`. The evidence, stated with
