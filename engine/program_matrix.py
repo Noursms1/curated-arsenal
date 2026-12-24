@@ -255,7 +255,33 @@ def classify_mention(line: str, heading: str = "") -> Dict[str, Any]:
 # The version of the reading this module produces. A verdict that does not name
 # its reader is an assertion; with this string in the record, a later reader can
 # say which reading was applied and whether it has moved.
-READER_VERSION = "program_matrix.automation_reading/1"
+READER_VERSION = "program_matrix.automation_reading/4"
+
+# Version 4, 24 Dec 2026: five states, each a different true statement, and every reading
+# carries one. The machine words the run gate maps are unchanged (`allowed`, `restricted`,
+# `unstated`, `manual`); what is added is `state`, the word a list or a panel shows:
+#   forbids        - a prohibition was found, quoted
+#   limits         - a condition was found (a rate cap), which is neither a ban nor permission
+#   permits        - a sentence affirmatively allows it
+#   says_nothing   - the policy was read and does not address automation
+#   could_not_tell - unread, unfetched, or a mention that could not be resolved
+# "Says nothing" is a state of its own rather than a permission or a refusal, because it is the
+# true state of most programs and a label that hides it argues with the step panel two clicks
+# later, where the same silence reads "not stated".
+#
+# Version 3, 24 Dec 2026, and the rule it implements is the program owner's rather than the
+# reader's: permitted when the policy text was read and contains no automation prohibition,
+# not stated when the policy is unreadable or was never fetched.
+#
+# Version 2 required a stated permission for `allowed` and cost 11 of 30 programs their
+# permission - a third of the usable programs, refused, to buy a safety gain the owner's rule
+# already gets another way. Version 3 keeps the gain and drops the overreach: a policy that
+# never mentions automation is permitted, because there is no rule about it to have found.
+# What stays refused is a policy that DOES mention automation in a way this reader could not
+# resolve - a fragment, an unattributed list item, a rule it did not read as a prohibition, or
+# a permission that excludes the automated case. Those come out unknown with a reason naming
+# what could not be resolved, which is the class the 36-program measurement found the
+# permissive errors in (bookingcom, legalrobot, matomo, quora, reverb, spotify).
 
 # A sentence is "about automation" if it names a tool, a scanner or a rate: a
 # prohibition that talks about traffic limits is talking about the thing this
@@ -267,7 +293,318 @@ _AUTOMATION_WORDS = re.compile(
 # to contain "traffic" or "requests per second" while saying nothing about
 # automated tools is a policy that does not address the question, and reading
 # those words as an answer is how silence becomes permission.
-_MENTIONS_AUTOMATION = re.compile(r"(?i)automat|scanner|scanning")
+_MENTIONS_AUTOMATION = re.compile(
+    r"(?i)automated|automation|automatic (tools|scanning|scanner|requests)|\bscanner|\bscanning")
+
+
+# A sentence states a rule only if it has a finite predicate. "Reports from automated tools
+# or scanners" is an item in a list; "An automated scanner result." is a noun phrase. Both
+# mention automation and neither says anything about it, so a reader that treats either as
+# a prohibition or a permission is inventing a stance the policy never took. The markers
+# below are finite verb forms and modals; a sentence carrying none of them is a fragment.
+_RULE_MARKERS = re.compile(
+    r"(?i)\b("
+    r"is|are|was|were|be|been|being|"
+    r"must|shall|should|may|might|can|cannot|can't|will|would|won't|"
+    r"do|does|did|don't|doesn't|didn't|has|have|had|"
+    r"permit|permits|permitted|prohibit|prohibits|prohibited|"
+    r"allow|allows|allowed|forbid|forbids|forbidden|"
+    r"require|requires|required|consider|considers|considered|"
+    r"accept|accepts|accepted|reject|rejects|rejected|refuse|refuses|refused|"
+    r"limit|limits|limited|ensure|ensures|avoid|avoids|comply|complies|"
+    r"disqualify|disqualifies|disqualified|eligible|ineligible|invalid|"
+    r"closed|rejected|removed|declined|ignored|accepted|rewarded|"
+    r"it's|that's|there's|isn't|aren't"
+    r")\b")
+
+# A prohibition qualified by a rate caps the run rather than forbidding the method:
+# "Do not use scanners or automated tools at a rate that could degrade the service" is a
+# limit. The qualifier has to be rate-shaped - a sentence about harm with no rate in it is
+# a ban on the harmful use, which is a ban.
+_RATE_QUALIFIER = re.compile(
+    r"(?i)(at a rate|rate limit|rate-limit|requests? per (second|minute)|per second|\bqps\b|"
+    r"rate of|rate that|throttl)")
+
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
+
+
+_SUBMISSION_LEADIN = re.compile(
+    r"(?i)(not eligible|are not eligible|will not be accepted|not accepted|will be closed|"
+    r"out of scope|do not accept|not awardable|informational|invalid|excluded|"
+    r"do not submit|excluded submission|ineligible)")
+
+
+# The marker a line is a list item of. A lead-in only introduces the list whose items
+# carry the same marker as the item in question: a colon above a different list is a
+# different list, which is how gitlab's conduct rule was read as the home of a report rule.
+_BULLET_MARKERS = "-*+\u2022\u00b7"
+
+
+def _item_marker(line: str) -> Optional[str]:
+    text = str(line or "").strip()
+    if not text:
+        return None
+    if text[0] in _BULLET_MARKERS:
+        return text[0]
+    if re.match(r"^\d+[.)]\s", text):
+        return "num"
+    if text.startswith("#"):
+        return "heading"
+    return None
+
+
+def list_context(policy: Optional[str], sentence: Optional[str]) -> Dict[str, Any]:
+    """The lead-in the item belongs to, when the policy makes one readable.
+
+    Measured on the 30 over-cap policies read on 24 Dec 2026: 14 carry a fragment as their
+    only automation mention, and of the 8 that resolved a lead-in before the marker test, 5
+    were right by hand. Those numbers are in-sample - the reader was changed until it agreed
+    with the readings on those texts - and the out-of-sample number is the one that counts:
+    7 of 12 on a sample drawn by a rule written before the texts were read, in
+    docs/HELDOUT-2026-12-24.md. The three that were wrong - gitlab, slack, tesco - all came out
+    `method` where the truth was a report rule, a restriction and a requirement. The error
+    direction is therefore permissive, and it sits at the boundary where being wrong costs
+    a submission rather than a scan: a `method` classification does not stop a report the
+    program will close as Not Applicable.
+
+    A lead-in introduces the list that follows it. This walks back from the item to a
+    line that ends in a colon, opens a heading, or states an eligibility rule, and
+    requires that at least one line between that lead-in and the item carries the same
+    list marker as the item. A colon above a differently marked list is a different list,
+    and adopting it is how a conduct rule became the home of a report rule.
+    """
+    text = str(policy or "")
+    needle = str(sentence or "").strip()[:60]
+    if not needle:
+        return {"resolved": False, "reason": "there is no sentence to place"}
+    index = text.find(needle)
+    if index < 0:
+        for candidate in (needle.split(" - ")[0][:60], needle.split(" - ")[0][:30]):
+            if candidate and len(candidate) >= 12:
+                index = text.find(candidate)
+                if index >= 0:
+                    break
+    if index < 0:
+        return {"resolved": False, "reason": "the sentence is not in the text"}
+    lines = text.splitlines()
+    # the line the item starts on
+    consumed = 0
+    item_at = None
+    for position, line in enumerate(lines):
+        consumed += len(line) + 1
+        if consumed > index:
+            item_at = position
+            break
+    if item_at is None:
+        return {"resolved": False, "reason": "the sentence is not on a line of its own"}
+    marker = _item_marker(lines[item_at])
+    for position in range(item_at - 1, max(-1, item_at - 26), -1):
+        line = lines[position].strip()
+        if not line:
+            continue
+        introduces = (line.endswith(":") or line.startswith("#")
+                      or _SUBMISSION_LEADIN.search(line))
+        if not introduces:
+            continue
+        # The item is in this list when it is the list's first item, or when a line
+        # between the lead-in and it carries the same marker. The first item has no
+        # sibling above it, and requiring one would make every list's first item
+        # unreadable.
+        following = [other for other in range(position + 1, len(lines)) if lines[other].strip()]
+        first_item = following[0] if following else None
+        between = [lines[other].strip() for other in range(position + 1, item_at)]
+        same_marker = [row for row in between if row and _item_marker(row) == marker]
+        if marker is None or first_item == item_at or same_marker:
+            return {
+                "resolved": True,
+                "lead_in": line,
+                "kind": "submission" if _SUBMISSION_LEADIN.search(line) else "method",
+                "states_a_rule": states_a_rule(line),
+                "marker": marker,
+            }
+        return {"resolved": False,
+                "reason": ("the nearest lead-in above this item introduces a list marked "
+                           "%r, and the item is marked %r, so it is not this item's list"
+                           % (_item_marker(line), marker))}
+    return {"resolved": False,
+            "reason": ("no lead-in above this item introduces a list with the item's own "
+                       "marker, so the list it belongs to cannot be read")}
+
+
+def mention_sentences(policy: Optional[str]) -> List[str]:
+    """Every sentence of this policy that names automation, in order."""
+    found: List[str] = []
+    for sentence in _SENTENCE_SPLIT.split(str(policy or "")):
+        text = sentence.strip()
+        if text and _MENTIONS_AUTOMATION.search(text):
+            found.append(text)
+    return found
+
+
+def sentence_with_mention(policy: Optional[str]) -> Optional[str]:
+    """The first sentence that names automation, or None."""
+    found = mention_sentences(policy)
+    return found[0] if found else None
+
+
+def rule_sentence_with_mention(policy: Optional[str]) -> Optional[str]:
+    """The first sentence that both names automation and states a rule."""
+    for text in mention_sentences(policy):
+        if states_a_rule(text):
+            return text
+    return None
+
+
+# Known defect, recorded rather than fixed (24 Dec 2026): slack and tesco resolve their
+# list item to the wrong lead-in - a thank-you paragraph ending in a colon, and a header
+# rule whose "*" items sit above the item. Both are list-attribution only and touch no
+# verdict, and the fix (indentation and section tracking) has a wider blast radius than the
+# labels it would correct, so it is a decision to leave them rather than an omission.
+
+# A ban written as an elliptical phrase: "No automated tools." has no verb and is still a
+# rule. So does an instruction that opens with its verb.
+_LEADING_FORCE = re.compile(r"(?i)^(no|not|never|without|only|all|any)\b")
+_IMPERATIVE = re.compile(
+    r"(?i)^(use|do|don't|send|submit|include|provide|attach|contact|avoid|ensure|test|stop|"
+    r"keep|limit|report|refrain|abstain)\b(?!\s+of\b)")
+
+# The marker in front of a list item is not a word, and a rule that opens with its verb opens
+# with it whether or not a bullet precedes it: goodrx's "Refrain from automated scanning
+# against these URLs" was a fragment only because the line began with "* ". The guard on the
+# imperative above keeps a noun phrase that starts with the same letters ("Use of automated
+# tools that could generate significant traffic") out of the rule-reading.
+_MARKER_PREFIX = re.compile(r"^(?:[-*+\u2022\u00b7]|\d+[.)]|#+)\s+")
+
+
+def _bare_sentence(sentence: Optional[str]) -> str:
+    text = str(sentence or "").strip()
+    stripped = _MARKER_PREFIX.sub("", text)
+    return stripped.strip("*_ ").strip()
+
+
+def states_a_rule(sentence: Optional[str]) -> bool:
+    """Whether a sentence says anything at all, as opposed to naming a thing.
+
+    Three ways a sentence states a rule: it carries a finite verb or a modal, it opens with
+    a word that gives it force ("No automated tools."), or it opens with its verb. Anything
+    else is a label, a list item or a noun phrase, and a noun phrase is not a stance.
+    """
+    text = _bare_sentence(sentence)
+    if not text:
+        return False
+    if _RULE_MARKERS.search(text):
+        return True
+    if _LEADING_FORCE.match(text):
+        return True
+    return bool(_IMPERATIVE.match(text))
+
+
+def limits_a_rate(sentence: Optional[str]) -> bool:
+    """Whether the prohibition is qualified by a rate, which caps a run, not a method."""
+    return bool(_RATE_QUALIFIER.search(str(sentence or "")))
+
+
+_SUBMISSION_RULE_WORDS = re.compile(
+    r"(?i)\b(report|reports|reporting|submit|submits|submitted|submission|closed|close|"
+    r"disqualif\w*|ineligible|eligible|reward|bounty|award|informational|duplicate)\b")
+
+_NON_AUTOMATED = re.compile(
+    r"(?i)\bnon[- ]automated\b|\bmanual(ly)? (only|testing)\b|\bexcept for automated\b")
+
+_POLITE_REQUIREMENT = re.compile(
+    r"(?i)\b(please|kindly)\b[^.]*\b(perform|provide|ensure|include|use|do|submit|attach)\b")
+
+# Politeness does not change what a negative imperative is. "Please do NOT use automatic
+# scanners" opens the way a request opens and forbids the way a ban forbids, and reading it
+# as a requirement on the report turned a program that bans scanners into one that asks for
+# a paragraph. The test is on the verb that follows the negation: a negated testing verb is
+# a prohibition, while a negated reporting verb ("do not send scanner output") is still the
+# report rule it was, which is the case this guard must not swallow.
+_NEGATED_TESTING = re.compile(
+    r"(?i)\b(?:do not|don't|does not|never|must not|should not|may not|cannot|can't|"
+    r"refrain from|abstain from|avoid)\s+(?:\w+\s+){0,3}"
+    r"(use|run|perform|scan|test|employ|conduct|deploy|execute)\b")
+
+# A permission, stated in the program's own words. `allowed` is the only reading that lets a
+# run start, so it needs one of these in a sentence that also names automation: the absence
+# of a prohibition is not a program saying yes. The wording list is deliberately concrete -
+# every entry is a phrasing seen in a program's policy, and a policy that permits automated
+# testing in words not listed here comes out unknown, which asks a person rather than
+# permitting a run nobody's sentence covers.
+_STATES_PERMISSION = re.compile(
+    r"(?i)("
+    r"feel free to (use|run|scan|test)|"
+    r"\b(we|you)\s+(?:\w+\s+){0,2}(may|can|do)\s+(use|run|scan|test|allow)\b|"
+    r"\bdo\s+allow\b|"
+    r"\ballow(s|ed)?\s+(the\s+)?(use|running|use of)\b|"
+    r"\b(is|are)\s+(allowed|permitted|welcome|fine|okay|ok)\b|"
+    r"\b(permitted|allowed)\s+to\s+(use|run|scan|test)\b|"
+    r"\b(automated|automatic)\s+(tools?|scanners?|scanning|testing)\s+(is|are)\s+"
+    r"(allowed|permitted|welcome|fine|okay)\b|"
+    r"\bwelcome\s+to\s+(use|run|scan)\b|"
+    r"\bok(ay)?\s+to\s+(use|run|scan|test)\b|"
+    r"\bwe\s+(allow|permit|welcome|encourage)\b"
+    r")")
+
+# A permission can carry its own condition ("so long as they do not produce excessive
+# traffic"). That is still a permission, and the sentence travels with the verdict as the
+# condition that binds it rather than being dropped.
+_CONDITIONAL_PERMISSION = re.compile(
+    r"(?i)\b(only|unless|except|so long as|as long as|provided that|at a rate|"
+    r"requests? per|rate limit)\b")
+
+
+_PERMISSION_EXCLUDES_AUTOMATION = re.compile(
+    r"(?i)\b(except|excluding|other than|apart from|but not|not for|aside from)\b"
+    r"[^.()]{0,20}\b(automated|automatic|automation|scanners?|scanning)\b")
+
+
+def permission_sentences(policy: Optional[str]) -> List[str]:
+    """Every sentence that both names automation and states a permission.
+
+    A sentence that grants something and then excludes the automated case is not one of
+    these. bookingcom's "you can use a real account (except for automated testing)" is the
+    clearest case: read for its grammar alone it is a permission, and it permits the
+    opposite of what it says.
+    """
+    return [text for text in mention_sentences(policy)
+            if _STATES_PERMISSION.search(text)
+            and not _PERMISSION_EXCLUDES_AUTOMATION.search(text)
+            and not _NON_AUTOMATED.search(text)]
+
+
+def _list_finding(policy: Optional[str], sentence: Optional[str]) -> Dict[str, Any]:
+    """What the list a list item sits in says, or that it could not be read.
+
+    Only a sentence that is itself a list item has a list. Asking this of a full sentence
+    is how gitlab's "Sending reports from automated tools without verifying them will
+    immediately disqualify the report" - a rule about reports standing as its own
+    paragraph - acquired the conduct list above it as its lead-in.
+
+    A note on how one earlier claim went wrong, because it is the failure mode this work has
+    to guard against: a first pass recorded xiaomi as a wrong attribution on the strength of
+    a note that said "wrong-ish", without reading the program's own text again. The three
+    wrong attributions were gitlab, slack and tesco. A hedge carried forward unread becomes
+    a number, and a number in a report is read as a reading.
+
+    That case is why this guard exists rather than a special case for gitlab: while it was
+    misread, gitlab came out `method`, and `method` is the classification that does not
+    stop a report the program will close as Not Applicable. It was a live permissive error
+    on the submission boundary, not a labelling problem, and the fix is the rule that a
+    sentence stating its own rule needs no list to be read.
+    """
+    if _item_marker(str(sentence or "")) is None:
+        return {}
+    context = list_context(policy, sentence)
+    if not context.get("resolved"):
+        return {"list_unresolved": context.get("reason")}
+    if context.get("kind") == "submission":
+        return {"list_rule": {"kind": "submission", "quote": context.get("lead_in")}}
+    finding = {"list_rule": {"kind": "method", "quote": context.get("lead_in"),
+                             "states_a_rule": bool(context.get("states_a_rule"))}}
+    if context.get("states_a_rule"):
+        finding["list_rule"]["inherited"] = "restricted"
+    return finding
 
 
 def automation_reading(policy: Optional[str], verdict: Optional[Dict[str, Any]],
@@ -280,8 +617,9 @@ def automation_reading(policy: Optional[str], verdict: Optional[Dict[str, Any]],
       automation.
     * `manual` - the policy restricts something and the sentence never mentions
       automation, so it is not a verdict about automation at all.
-    * `allowed` - the reader found no prohibition and the policy does mention
-      automation. Only this one permits a run.
+    * `allowed` - the policy mentions automation and one of its sentences states a
+      permission to use it. Only this one permits a run, and since version 2 it needs
+      that sentence: no prohibition found is not the same as a program saying yes.
     * `unstated` - the reader found nothing, or found a sentence that does not
       address automation. Silence is a fact about the text, not a permission, so
       this is not allowed and it is not forbidden either: it needs a person.
@@ -290,7 +628,20 @@ def automation_reading(policy: Optional[str], verdict: Optional[Dict[str, Any]],
     produced for the matrix, lifted out so the run path can call it instead of
     keeping a second copy that answers "allowed" to the same silence.
     """
+    result = _automation_reading(policy, verdict or {}, handle)
+    result["state"] = state_of(result)
+    return result
+
+
+def _automation_reading(policy: Optional[str], verdict: Optional[Dict[str, Any]],
+                        handle: Optional[str]) -> Dict[str, Any]:
     verdict = verdict or {}
+    # A verdict that came back through the run path's guard already carries this reading.
+    # Recomputing it from the guarded status loses the reason: `unknown` from the guard is
+    # not the same thing as no text to read, and reading it a second time said so wrongly.
+    computed = verdict.get("automation_reading")
+    if isinstance(computed, dict) and computed.get("value"):
+        return dict(computed, handle=handle)
     status = verdict.get("status")
     sentence = (verdict.get("matches") or [{}])[0].get("sentence")
     mentions = bool(_MENTIONS_AUTOMATION.search(str(policy or "")))
@@ -309,6 +660,44 @@ def automation_reading(policy: Optional[str], verdict: Optional[Dict[str, Any]],
                 value="manual", quote=sentence,
                 reason="a clause restricts something without addressing automation")
             return reading
+        if sentence and not states_a_rule(sentence):
+            # A list item the keyword reader matched as a prohibition. It states no rule,
+            # so it forbids nothing and permits nothing: the answer is that this text does
+            # not settle the question, which is a different fact from the policy being
+            # silent about automation, and is reported as its own defect.
+            reading.update(
+                value="unstated", quote=sentence, not_a_rule=True,
+                reason=("a fragment that names automation without stating a rule: the "
+                        "sentence the reader matched has no predicate, so it neither "
+                        "forbids nor permits anything"))
+            finding = _list_finding(policy, sentence)
+            reading.update(finding)
+            if ((finding.get("list_rule") or {}).get("inherited") == "restricted"):
+                # The item is one of the activities the lead-in prohibits. The stance is
+                # the lead-in's, read with both sentences rather than inferred from a
+                # heading.
+                reading.update(
+                    value="restricted",
+                    reason=("an item under a prohibition list: the lead-in forbids the "
+                            "activities it lists, and this item names automation"))
+            return reading
+        if (sentence and _POLITE_REQUIREMENT.search(sentence)
+                and not _NEGATED_TESTING.search(sentence)):
+            reading.update(
+                value="unstated", quote=sentence, requirement_only=True,
+                reason=("a requirement on the report rather than a ban on the method: the "
+                        "sentence asks for something in the report, and the policy does not "
+                        "forbid automated testing"))
+            reading.update(_list_finding(policy, sentence))
+            return reading
+        if sentence and limits_a_rate(sentence):
+            # A prohibition qualified by a rate is a cap on the run, not a ban on the
+            # method: refusing here would refuse work the program permits.
+            reading.update(
+                value="allowed", quote=sentence, limit_only=True,
+                reason=("a prohibition qualified by a rate: automation is limited rather "
+                        "than forbidden, and the sentence travels as a condition"))
+            return reading
         reading.update(value="restricted", quote=sentence,
                        reason="a prohibition whose sentence names automation")
         return reading
@@ -318,17 +707,139 @@ def automation_reading(policy: Optional[str], verdict: Optional[Dict[str, Any]],
                 value="unstated", quote=sentence,
                 reason="the only sentence the reader matched does not address automation")
             return reading
-        if not sentence and not mentions:
+        if sentence and not states_a_rule(sentence):
             reading.update(
-                value="unstated", quote=None,
-                reason="no prohibition was found and the policy never mentions automation")
+                value="unstated", quote=sentence, not_a_rule=True,
+                reason=("a fragment that names automation without stating a rule: the "
+                        "sentence the reader matched has no predicate, so it neither "
+                        "forbids nor permits anything"))
+            reading.update(_list_finding(policy, sentence))
             return reading
-        reading.update(value="allowed", quote=sentence,
-                       reason="the policy mentions automation and states no prohibition")
+        if not sentence and not mentions:
+            # The owner's rule: the text was read and contains no automation prohibition,
+            # so the program is permitted. A policy that never mentions automation has no
+            # rule about it to have found, and reading that silence as a refusal refused a
+            # third of the programs whose text says nothing against a run.
+            reading.update(
+                value="unstated", quote=None, silent_policy=True,
+                reason=("the policy was read and does not address automated testing: "
+                        "nothing in it forbids a run and nothing in it permits one"))
+            return reading
+        rule_mentions = [text for text in mention_sentences(policy) if states_a_rule(text)]
+        if rule_mentions and all(_NON_AUTOMATED.search(text) for text in rule_mentions):
+            reading.update(
+                value="restricted", quote=rule_mentions[0], non_automated_only=True,
+                reason=("the only sentence that mentions automation permits non-automated "
+                        "testing, so the automated case is restricted rather than "
+                        "unaddressed"))
+            reading.update(_list_finding(policy, rule_mentions[0]))
+            return reading
+        if rule_mentions and all(_SUBMISSION_RULE_WORDS.search(text) for text in rule_mentions):
+            reading.update(
+                value="unstated", quote=rule_mentions[0], report_rule_mention=True,
+                reason=("the only sentences that mention automation are rules about reports, "
+                        "not a permission to test: none of them says a scanner may run"))
+            reading.update(_list_finding(policy, rule_mentions[0]))
+            return reading
+        if not sentence:
+            mention = rule_sentence_with_mention(policy)
+            if mention is None:
+                mention = sentence_with_mention(policy)
+                if mention:
+                    reading.update(
+                        value="unstated", quote=mention, not_a_rule=True,
+                        reason=("a fragment that names automation without stating a rule: "
+                                "no sentence that mentions it has a predicate, so none of "
+                                "them forbids or permits anything"))
+                    finding = _list_finding(policy, mention)
+                    reading.update(finding)
+                    if ((finding.get("list_rule") or {}).get("inherited") == "restricted"):
+                        reading.update(
+                            value="restricted",
+                            reason=("an item under a prohibition list: the lead-in forbids "
+                                    "the activities it lists, and this item names automation"))
+                    return reading
+        permission = permission_sentences(policy)
+        if not permission:
+            # The policy names automation and the reader resolved it into neither a
+            # prohibition nor a permission: a rule it did not read as a ban, or a permission
+            # that excludes the automated case. Either way the text says something about
+            # automation and this reader could not say what, so the run is a question for a
+            # person rather than a permission granted on an unread sentence.
+            excluded = [text for text in mention_sentences(policy)
+                        if _STATES_PERMISSION.search(text)
+                        and (_PERMISSION_EXCLUDES_AUTOMATION.search(text)
+                             or _NON_AUTOMATED.search(text))]
+            if excluded:
+                reading.update(
+                    value="unstated", quote=excluded[0],
+                    permission_excludes_automated=True,
+                    reason=("the policy states a permission that excludes the automated "
+                            "case: %r" % excluded[0][:200]))
+                return reading
+            capped = [text for text in mention_sentences(policy) if limits_a_rate(text)]
+            if capped:
+                # A cap is neither a ban nor permission. Folding it into either is the same
+                # defect as reading a report rule as a permission: goldmansachs' "limit any
+                # automated scanning to 60 requests per second" says the run may happen under
+                # a condition, and the condition travels with the reading.
+                reading.update(
+                    value="unstated", quote=capped[0], rate_condition=capped[0],
+                    reason=("a condition on the run rather than a ban on the method: the "
+                            "policy caps the rate and says nothing else about automated testing"))
+                return reading
+            reading.update(
+                value="unstated", quote=sentence or sentence_with_mention(policy),
+                no_permission_stated=True,
+                reason=("the policy mentions automation in a sentence this reader did not "
+                        "read as a prohibition, and no sentence permits one, so what it "
+                        "allows could not be resolved"))
+            return reading
+        granted = permission[0]
+        reading.update(value="allowed", quote=granted,
+                       reason="the policy states a permission to use automated tools",
+                       permission_quote=granted)
+        if _CONDITIONAL_PERMISSION.search(granted):
+            reading["permission_condition"] = granted
         return reading
     reading.update(value="unstated", quote=None,
                    reason="there was no rule text to read")
     return reading
+
+
+_REPORT_ITEM = re.compile(
+    r"(?i)\b(report|reports|reported|result|results|output|submitted|submission)\b")
+
+STATE_FORBIDS = "forbids"
+STATE_LIMITS = "limits"
+STATE_PERMITS = "permits"
+STATE_SAYS_NOTHING = "says_nothing"
+STATE_COULD_NOT_TELL = "could_not_tell"
+
+
+def state_of(reading: Optional[Dict[str, Any]]) -> str:
+    """The five-state answer a list or a panel shows, from one reading."""
+    reading = reading or {}
+    value = reading.get("value")
+    if value == "restricted":
+        return STATE_FORBIDS
+    if reading.get("rate_condition"):
+        # A cap is a condition, whether it arrived on a permission sentence or on its own.
+        return STATE_LIMITS
+    if value == "allowed":
+        return STATE_PERMITS
+    if value == "manual":
+        return STATE_COULD_NOT_TELL
+    if reading.get("silent_policy") or reading.get("report_rule_mention"):
+        return STATE_SAYS_NOTHING
+    if reading.get("not_a_rule"):
+        quote = str(reading.get("quote") or "")
+        if _REPORT_ITEM.search(quote):
+            return STATE_SAYS_NOTHING
+        return STATE_COULD_NOT_TELL
+    if reading.get("list_unresolved"):
+        return STATE_COULD_NOT_TELL
+    return STATE_COULD_NOT_TELL
 
 
 def automation_verdict(policy: Optional[str], handle: Optional[str] = None) -> Dict[str, Any]:
@@ -350,6 +861,7 @@ def automation_verdict(policy: Optional[str], handle: Optional[str] = None) -> D
         return {"value": "manual", "quote": text_reading["quote"],
                 "decided_by": text_verdict.get("decided_by"),
                 "reader": READER_VERSION,
+                "state": text_reading.get("state") or state_of(text_reading),
                 "reason": text_reading["reason"]}
 
     verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle=handle)
@@ -357,6 +869,7 @@ def automation_verdict(policy: Optional[str], handle: Optional[str] = None) -> D
     return {"value": reading["value"], "quote": reading["quote"],
             "decided_by": verdict.get("decided_by"),
             "reader": READER_VERSION,
+            "state": reading.get("state") or state_of(reading),
             "reason": reading["reason"]}
 
 

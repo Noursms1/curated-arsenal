@@ -83,6 +83,12 @@ def compile_phrase(phrase: str) -> "re.Pattern[str]":
     return re.compile(r"\b" + re.escape(phrase).replace(r"\ ", r"\s+") + r"\b", re.I)
 
 
+# A list item ends a sentence. Extending a quote into the next bullet joined mapbox's "Do not
+# use security scanners" to the next rule's "please use test accounts", and the joined sentence
+# was then read as a polite request rather than the prohibition it is.
+_NEXT_LIST_ITEM = re.compile(r"^\s*(?:[-*+\u2022\u00b7]|\d+[.)])\s")
+
+
 def sentence_around(text: str, start: int, end: int) -> str:
     """Public name for the sentence extractor, so the brief quotes the same way."""
     return _sentence_around(text, start, end)
@@ -103,7 +109,8 @@ def _sentence_around(text: str, start: int, end: int) -> str:
     sentence = text[left + 1 : right + 1].strip()
     following = text[right + 1 :].lstrip() if right < len(text) - 2 else ""
     # Never extend across a heading: the next section is a different rule.
-    if len(sentence) < 160 and following and not following.startswith("#"):
+    if (len(sentence) < 160 and following and not following.startswith("#")
+            and not _NEXT_LIST_ITEM.match(following)):
         extra_candidates = [
             pos for pos in (following.find("\n"), following.find(". "), following.find("! ")) if pos != -1
         ]
@@ -206,7 +213,7 @@ def check(
         # so the two surfaces cannot drift into answering the same text
         # differently.
         return _with_silence_guard(generic, policy, handle,
-                                   profile.get("handle") if profile else None)
+                                   profile.get("handle") if profile else None, tool)
 
     decided: Dict[str, Any] = {
         "status": verdict["status"],
@@ -357,7 +364,8 @@ _SILENCE_MESSAGES = {
 
 def _with_silence_guard(generic: Dict[str, Any], policy: Optional[str],
                         handle: Optional[str],
-                        profile_handle: Optional[str] = None) -> Dict[str, Any]:
+                        profile_handle: Optional[str] = None,
+                        tool: Optional[str] = None) -> Dict[str, Any]:
     """A keyword verdict, put through the guard that refuses to read silence as a yes.
 
     The generic reader returns `allowed` when it finds no prohibition. That is a
@@ -368,12 +376,80 @@ def _with_silence_guard(generic: Dict[str, Any], policy: Optional[str],
     """
     from . import program_matrix
 
+    if tool == CLASS_OFFLINE:
+        # A rule about automated scanners does not reach a tool that reads a file and sends
+        # nothing. The question this guard asks - may an automated run start - is not this
+        # class's question, and the patterns that do bind it, report_only among them, have
+        # already answered in `generic`. Reading the policy's scanner ban as a reason this
+        # class is unstated would refuse work no sentence in the policy forbids.
+        generic["decided_by"] = "rules"
+        generic["exempted_by_class"] = True
+        return generic
+
     reading = program_matrix.automation_reading(policy, generic, handle=handle)
     generic["decided_by"] = "rules"
     generic["profile_silent"] = True
     generic["profile"] = profile_handle
     generic["automation_reading"] = reading
+    if reading.get("silent_policy"):
+        # Two rules meet on this one policy and they are not the same rule. The program
+        # owner's: permitted when the text was read and contains no automation prohibition,
+        # which is the answer the badge and the matrix give. And the run gate's, set earlier
+        # and encoded in the step policy and its tests: a policy that does not address the
+        # question is not permission, and the decision is the person's. The reader's answer
+        # is `allowed` and it travels as such in `automation_reading`; the gate keeps asking.
+        # If the gate should take the owner's rule too, that is a decision to make on
+        # purpose, not a side effect of the badge changing.
+        generic.update(
+            status=SILENCE_STATUS,
+            reason="policy_unstated",
+            message=_SILENCE_MESSAGES["unstated"] % "",
+            automation_reading=reading)
+        return generic
     if reading["value"] == "allowed":
+        if generic.get("status") == "blocked" and reading.get("limit_only"):
+            # The sentence the reader matched caps the rate rather than banning the
+            # method, so the block it produced was the wrong shape. The run is allowed
+            # and the sentence travels as the condition that binds it.
+            quote = reading.get("quote")
+            generic.update(
+                status="allowed",
+                reason="policy_rate_limit",
+                message=("This program's policy limits automated testing by rate rather "
+                         "than forbidding it: \"%s\"" % (quote or "")),
+                rate_condition=quote,
+                automation_reading=reading)
+            return generic
+        return generic
+    if reading["value"] == "restricted" and generic.get("status") != "blocked":
+        generic.update(
+            status="blocked",
+            reason="policy_non_automated_only",
+            message=("This program's policy permits non-automated testing, so an automated "
+                     "run is restricted rather than permitted: \"%s\""
+                     % (reading.get("quote") or "")),
+            automation_reading=reading)
+        return generic
+    if reading.get("requirement_only"):
+        generic.update(
+            status=SILENCE_STATUS,
+            reason="policy_requirement_not_ban",
+            message=("The sentence this program's policy matched asks for something in the "
+                     "report rather than forbidding automated testing: \"%s\""
+                     % (reading.get("quote") or "")),
+            automation_reading=reading)
+        return generic
+    if reading.get("not_a_rule"):
+        # The matched sentence has no predicate: a list item, not a rule. The block it
+        # produced asserted a stance the policy never took, so it becomes the question
+        # it always was rather than a refusal dressed as a reading.
+        generic.update(
+            status=SILENCE_STATUS,
+            reason="policy_fragment",
+            message=("The sentence this program's policy matched is a fragment rather "
+                     "than a rule, so it neither forbids nor permits automated testing: "
+                     "\"%s\"" % (reading.get("quote") or "")),
+            automation_reading=reading)
         return generic
     if generic.get("status") == "blocked":
         # A prohibition the reader found stands, whatever it is about. Refusing is
@@ -382,6 +458,34 @@ def _with_silence_guard(generic: Dict[str, Any], policy: Optional[str],
         return generic
     if generic.get("status") == "unknown":
         # Already refusing, with words of its own about there being no text.
+        return generic
+    if reading.get("permission_excludes_automated"):
+        # A permission that excludes the automated case permits the opposite of what it looks
+        # like it permits: bookingcom's "you can use a real account (except for automated
+        # testing)". Not a permission, and not silence either.
+        quote = reading.get("quote")
+        generic.update(
+            status=SILENCE_STATUS,
+            reason="policy_permission_excludes_automated",
+            message=("This program's policy permits something while excluding automated "
+                     "testing from the permission%s")
+            % ((': "%s"' % quote) if quote else ""),
+            automation_reading=reading)
+        return generic
+    if reading.get("no_permission_stated"):
+        # The policy names automation in a sentence the reader did not resolve into a
+        # prohibition, and nothing in it permits a run. A question for a person, with a
+        # reason of its own so the record can tell it apart from a policy that never
+        # mentions automation at all - which is permitted, not refused.
+        quote = reading.get("quote")
+        generic.update(
+            status=SILENCE_STATUS,
+            reason="policy_unrecognised_rule",
+            message=("This program's policy mentions automated testing in a sentence this "
+                     "reader did not read as a prohibition, and no sentence permits one, so "
+                     "what it allows could not be resolved%s")
+            % ((': "%s"' % quote) if quote else ""),
+            automation_reading=reading)
         return generic
     quote = reading.get("quote")
     detail = (': "%s"' % quote) if quote else ""

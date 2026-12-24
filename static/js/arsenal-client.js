@@ -3277,8 +3277,249 @@
         }
     }
 
+    /* ---------------------------------------------------------------- the step panel
+     * The per-step citation, shown before the step runs: what the step is, the
+     * sentence of this program's policy that governs it, and the verdict. A
+     * forbidden step is refused here and names the sentence; a step the policy
+     * does not settle is the person's decision, and the approval control is the
+     * only thing on the panel that can turn it into a run. Nothing here starts
+     * anything: the reading route sends nothing to the program.
+     */
+    const VERDICT_TEXT = {
+        permitted: "permitted",
+        forbidden: "forbidden",
+        not_stated: "not stated by the policy",
+        // A condition the policy states and the evidence cannot answer. Not a pass and not
+        // a refusal: the send waits for the person's answer, and no answer means no send.
+        unsettled: "unsettled: the policy states a condition this report cannot answer"
+    };
+
+    function stepHeadline(reading) {
+        const step = reading.step || {};
+        const bits = [];
+        if (step.label) { bits.push(step.label); }
+        if (step.kind) { bits.push(step.kind); }
+        if (step.tool) { bits.push("tool " + step.tool); }
+        if (step.target) { bits.push("at " + step.target); }
+        return bits.join(" · ");
+    }
+
+    /* the six inputs, each with the value, where it came from, and what state it is
+     * in. `live` was established for this step; `cached` came from an earlier read
+     * and says when; `unknown` says why; `not_applicable` says the step does not
+     * read it, rather than showing a placeholder that looks like a value. */
+    function stepInputs(inputs) {
+        const block = el("div", "step-inputs");
+        const order = ["policy", "scope", "identification", "limits", "class", "automation"];
+        order.forEach(function (name) {
+            const row = inputs && inputs[name];
+            if (!row) { return; }
+            const line = el("div", "step-input is-" + String(row.state || "unknown"));
+            line.appendChild(el("span", "step-input-name", name));
+            const value = row.value === null || row.value === undefined
+                ? (row.state === "not_applicable" ? "not read by this step" : "unknown")
+                : (typeof row.value === "object" ? JSON.stringify(row.value) : String(row.value));
+            line.appendChild(el("span", "step-input-value", value));
+            line.appendChild(el("span", "step-input-state", String(row.state || "")));
+            const why = row.at || row.reason || row.source || "";
+            if (why) { line.appendChild(el("span", "step-input-why", String(why))); }
+            block.appendChild(line);
+        });
+        return block;
+    }
+
+    function stepConditions(conditions) {
+        const block = el("div", "step-conditions");
+        (conditions || []).forEach(function (row) {
+            const line = el("div", "step-condition is-" + String(row.state || "not_stated"));
+            line.appendChild(el("span", "step-condition-name", row.condition || ""));
+            line.appendChild(el("span", "step-condition-state", String(row.state || "")));
+            if (row.quote) {
+                line.appendChild(el("q", "step-condition-quote", String(row.quote)));
+            }
+            block.appendChild(line);
+        });
+        return block;
+    }
+
+    /* the approval control: the only way a `not_stated` step becomes a run, and it
+     * is not offered for a step the policy forbids or permits. */
+    function stepApproval(reading, payload, onChange) {
+        const allowed = payload.may_run || {};
+        if (!allowed.needs_decision) { return null; }
+        const box = el("div", "step-approval");
+        box.appendChild(el("p", "step-approval-note",
+            "This program's policy does not settle this step. Silence is not permission: "
+            + "the decision is yours, and it is recorded against this step and this "
+            + "policy version."));
+        const note = document.createElement("textarea");
+        note.className = "step-approval-note-input";
+        note.placeholder = "Why you are allowing it (kept with the record)";
+        box.appendChild(note);
+        const button = el("button", "step-approve", "Allow this step");
+        button.type = "button";
+        button.addEventListener("click", function () {
+            button.disabled = true;
+            const body = {
+                program: reading.program,
+                step: reading.step,
+                note: note.value || ""
+            };
+            const fetchJson = (window.arsenal && window.arsenal.fetch) || null;
+            if (!fetchJson) {
+                button.disabled = false;
+                bad("Could not record the approval: the page could not reach the API.");
+                return;
+            }
+            fetchJson("/api/step/approve", {
+                method: "POST",
+                body: JSON.stringify(body)
+            }).then(function (res) {
+                button.disabled = false;
+                if (!res.ok) {
+                    bad("The approval was not recorded: " +
+                        ((window.arsenal.errorText && window.arsenal.errorText(res.data)) ||
+                         ("HTTP " + res.status)));
+                    return;
+                }
+                if (onChange) { onChange(res.data.result || res.data); }
+            }).catch(function (error) {
+                button.disabled = false;
+                bad("The approval was not recorded: " + String(error));
+            });
+        });
+        box.appendChild(button);
+        return box;
+    }
+
+    /* the doors: every path that starts a step, and whether it is shut. The count is
+     * of the paths this app's own enumeration found, and it says so on the same line
+     * as the number, because a count is not wider than the thing it counted. */
+    function doorsBlock(doors) {
+        const block = el("div", "step-doors");
+        if (!doors) { return block; }
+        const count = doors.doors;
+        const shut = doors.shut;
+        block.appendChild(el("p", "step-doors-count",
+            shut + " of " + count + " doors shut in the paths this app enumerates"));
+        const list = el("ul", "step-doors-list");
+        (doors.doors_named || []).forEach(function (door) {
+            const shutRow = Boolean(door.starts);
+            const item = el("li", "step-door " + (shutRow ? "is-shut" : "is-open"),
+                (door.route || "") + " → " + (door.starts || "no gate on this path"));
+            list.appendChild(item);
+        });
+        (doors.in_process || []).forEach(function (door) {
+            list.appendChild(el("li", "step-door " + (door.shut ? "is-shut" : "is-open"),
+                (door.module || "") + " → " + (door.shut ? "below a gated door" : "no gate")));
+        });
+        if (doors.in_process_open && doors.in_process_open.length) {
+            list.appendChild(el("li", "step-door is-open",
+                "open in-process: " + doors.in_process_open.map(function (row) {
+                    return row.module;
+                }).join(", ")));
+        }
+        block.appendChild(list);
+        const unverified = doors.unverified || [];
+        if (unverified.length) {
+            block.appendChild(el("p", "step-doors-unverified",
+                "Not verified from here (" + unverified.length + "): "
+                + unverified.map(function (row) { return row.script || row.module; }).join(", ")));
+        }
+        return block;
+    }
+
+    function renderStep(container, payload) {
+        if (!container) { return; }
+        const data = payload || {};
+        const reading = data.reading || data;
+        const allowed = data.may_run || {};
+        container.innerText = "";
+        container.style.display = "block";
+        const verdict = String(reading.verdict || "not_stated");
+        container.appendChild(el("p", "step-headline", stepHeadline(reading)));
+        container.appendChild(el("p", "step-verdict is-" + verdict,
+            "Verdict: " + (VERDICT_TEXT[verdict] || verdict)));
+        if (reading.quote) {
+            const quote = el("blockquote", "step-quote", String(reading.quote));
+            container.appendChild(quote);
+            container.appendChild(el("p", "step-quote-source",
+                "from the program's policy"
+                + (reading.section ? " · " + reading.section : "")
+                + (reading.source ? " · " + reading.source : "")));
+        } else {
+            container.appendChild(el("p", "step-quote-none",
+                reading.reason || "No sentence of this program's policy addresses this step."));
+        }
+        /* which of the two produced this verdict: the policy text read now, or the
+         * program's stored profile. A person reading "forbidden" is entitled to know
+         * that the sentence behind it was read months ago, and that the policy has
+         * moved since - the reason code alone does not say it on the surface. */
+        const gate = reading.gate || {};
+        const automationInput = (reading.inputs || {}).automation || {};
+        if (String(gate.decided_by || "") === "profile") {
+            const when = automationInput.at || automationInput.source || "";
+            container.appendChild(el("p", "step-source is-profile",
+                "Answered by: this program's stored profile"
+                + (when ? " read " + when : "")
+                + ", not the policy text read now."));
+            if (gate.posture_current === false) {
+                container.appendChild(el("p", "step-source is-stale",
+                    "The policy has moved since that profile was read, so the run needs "
+                    + "your attestation before it starts."));
+            }
+        } else if (String(gate.decided_by || "") === "rules") {
+            container.appendChild(el("p", "step-source is-text",
+                "Answered by: the policy text read for this step."));
+        }
+        /* a list item read with its lead-in, or the fact that no lead-in could be read */
+        if (reading.list_rule) {
+            const rule = reading.list_rule;
+            container.appendChild(el("p", "step-list-rule is-" + String(rule.kind || ""),
+                (rule.kind === "submission"
+                    ? "This sentence is an item under a rule about reports: "
+                    : "This sentence is an item under: ")
+                + "\u201c" + String(rule.quote || "") + "\u201d"));
+        } else if (reading.list_unresolved) {
+            container.appendChild(el("p", "step-list-rule is-unresolved",
+                "The list this sentence belongs to could not be read: "
+                + String(reading.list_unresolved)));
+        }
+        if (reading.refusal) {
+            container.appendChild(el("p", "step-refusal", reading.refusal));
+        }
+        if (reading.note) {
+            container.appendChild(el("p", "step-note", reading.note));
+        }
+        if (allowed.reason && !allowed.run) {
+            container.appendChild(el("p", "step-blocked", allowed.reason));
+        }
+        container.appendChild(stepInputs(reading.inputs));
+        if (reading.inputs_note) {
+            container.appendChild(el("p", "step-inputs-note", reading.inputs_note));
+        }
+        if (reading.conditions && reading.conditions.length) {
+            container.appendChild(stepConditions(reading.conditions));
+        }
+        const approval = stepApproval(reading, data, function (result) {
+            renderStep(container, result);
+        });
+        if (approval) { container.appendChild(approval); }
+        if (data.doors) { container.appendChild(doorsBlock(data.doors)); }
+        const policy = reading.policy || {};
+        const stamp = [];
+        if (policy.policy_version) { stamp.push("policy version " + policy.policy_version); }
+        if (policy.policy_sha256) { stamp.push(String(policy.policy_sha256).slice(0, 12)); }
+        if (policy.read_at) { stamp.push("read " + policy.read_at); }
+        if (reading.reader) { stamp.push(String(reading.reader)); }
+        if (stamp.length) { container.appendChild(el("p", "step-stamp", stamp.join(" · "))); }
+        return container;
+    }
+
     window.arsenal = window.arsenal || {};
     window.arsenal.renderRun = renderRun;
+    window.arsenal.renderStep = renderStep;
+    window.arsenal.doorsBlock = doorsBlock;
     window.arsenal.renderFindings = function (container, findings, emptyText) {
         if (!container) { return; }
         container.innerText = "";

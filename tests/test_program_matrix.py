@@ -103,7 +103,13 @@ def test_an_automation_verdict_is_one_of_three_and_never_a_default():
         "Do not use automated scanners against this program.", "x")
     assert restricted["value"] == "restricted"
     assert "automated" in (restricted["quote"] or "").lower()
-    unstated = pm.automation_verdict("We like reports about our products.", "x")
+    # A policy that never mentions automation is permitted: the owner's rule, text read and
+    # no prohibition in it. What is not permitted is a policy that mentions automation and was
+    # not resolved into a ban, which is the case that keeps the answer from being a default.
+    silent = pm.automation_verdict("We like reports about our products.", "x")
+    assert silent["state"] == "says_nothing"
+    unstated = pm.automation_verdict(
+        "Automated tools are used by our own security team.", "x")
     assert unstated["value"] == "unstated"
 
 
@@ -125,3 +131,129 @@ def test_a_prohibition_about_something_else_goes_to_manual():
     with_profile = pm.automation_verdict(note, "grab")
     assert with_profile["value"] == "manual", with_profile
     assert with_profile["quote"] and "Mergers and Acquisitions" in with_profile["quote"]
+
+
+# --------------------- allowed needs a stated permission, not the absence of a ban
+def test_a_policy_that_names_automation_and_permits_nothing_is_not_allowed():
+    """The defect this closes: "we found no prohibition" read as "the program says yes".
+
+    legalrobot's only automation sentence is an exclusion list item. Nothing in it says a
+    scanner may run, and version 1 of the reader called that allowed.
+    """
+    legalrobot = ("* Anything from an automated scan, anything that is already public, or "
+                  "anything not under our control (Intercom chat box, Disqus blog comments).")
+    verdict = pm.automation_verdict(legalrobot, "a-program-with-no-profile")
+    assert verdict["value"] != "allowed", verdict
+    assert verdict["value"] == "unstated", verdict
+
+    # A sentence that states a rule, names automation and grants nothing: the reader has
+    # something to read and still no permission in it.
+    nothing_granted = pm.automation_verdict(
+        "Automated tools are used by our own security team.", "a-program-with-no-profile")
+    assert nothing_granted["value"] == "unstated", nothing_granted
+    assert "did not read as a prohibition" in (nothing_granted["reason"] or "")
+
+    permitted = pm.automation_verdict(
+        "* Note: We _do_ allow the use of automated tools so long as they do not produce "
+        "excessive amounts of traffic.", "a-program-with-no-profile")
+    assert permitted["value"] == "allowed", permitted
+    assert "allow" in (permitted["quote"] or "").lower()
+
+
+def test_a_permission_that_excludes_the_automated_case_is_not_a_permission():
+    """bookingcom: "you can use a real account (except for automated testing)"."""
+    bookingcom = ("If you cannot reproduce an issue with a test account, you can use a real "
+                  "account (except for automated testing).")
+    verdict = pm.automation_verdict(bookingcom, "a-program-with-no-profile")
+    # Two readings reach the same answer here and both are refusals: the sentence is not a
+    # permission (no_permission_stated), or it is the only automation rule and it permits
+    # the non-automated case (non_automated_only). What it must never be is `allowed`.
+    assert verdict["value"] in ("unstated", "restricted"), verdict
+    assert verdict["value"] != "allowed"
+
+
+def test_politeness_does_not_turn_a_negative_imperative_into_a_request():
+    """blockchain: "Please do NOT use automatic scanners" is a ban, not a request."""
+    verdict = pm.automation_verdict(
+        "- Please do NOT use automatic scanners. We cannot accept any submissions found by "
+        "using automatic scanners.", "a-program-with-no-profile")
+    assert verdict["value"] == "restricted", verdict
+    assert "automatic scanners" in (verdict["quote"] or "").lower()
+
+
+def test_a_ban_on_security_scanners_is_a_ban_and_does_not_absorb_the_next_bullet():
+    """mapbox: "**Do not** use security scanners", with the emphasis markers in the text."""
+    policy = ("## Rules\n"
+              "- **Do not** subject our website to DoS, DDoS, scraping or automated attack.\n"
+              "- **Do not** use security scanners or tools which may cause DoS against our "
+              "web services.\n"
+              "- **Do not** try to gain access to another user's account or data - please use "
+              "test accounts.\n")
+    verdict = pm.automation_verdict(policy, "a-program-with-no-profile")
+    assert verdict["value"] == "restricted", verdict
+    assert "please use test accounts" not in (verdict["quote"] or "")
+
+
+def test_refrain_from_automated_scanning_is_a_rule():
+    """goodrx: "Refrain from automated scanning against these URLs" - verb first, no modal."""
+    verdict = pm.automation_verdict(
+        "* Refrain from automated scanning against these URLs: https://www.example.com/a",
+        "a-program-with-no-profile")
+    assert verdict["value"] == "restricted", verdict
+
+
+def test_a_report_list_under_a_refrain_lead_in_is_not_a_method_ban():
+    """homebargains: "we'd like to ask you to refrain from: ... Forwarding the output of
+    vulnerability scanners". The list forbids forwarding output, not running a scanner.
+
+    This is the regression the goodrx fix caused when "refrain" was made a rule marker
+    everywhere: the lead-in became a prohibition and the item inherited it.
+    """
+    policy = ("# Exclusions\n"
+              "While researching, we'd like to ask you to refrain from:\n"
+              "* Denial of service\n"
+              "* Spamming\n"
+              "* Forwarding the output of vulnerability scanners such as Nessus\n")
+    verdict = pm.automation_verdict(policy, "a-program-with-no-profile")
+    assert verdict["value"] == "unstated", verdict
+
+
+# --------------------- five states, each a different true statement
+def test_the_five_states_are_five_different_statements():
+    forbids = pm.automation_verdict("Do not use automated scanners against this program.", "x")
+    assert forbids["state"] == pm.STATE_FORBIDS
+    limits = pm.automation_verdict(
+        "Please limit any automated scanning to 60 requests per second.", "x")
+    assert limits["state"] == pm.STATE_LIMITS, limits
+    assert "60 requests per second" in (limits["quote"] or "")
+    permits = pm.automation_verdict(
+        "Feel free to use security scanners, but please don't copy-paste their output.", "x")
+    assert permits["state"] == pm.STATE_PERMITS, permits
+    nothing = pm.automation_verdict(
+        "We like reports about our products. Test accounts are available.", "x")
+    assert nothing["state"] == pm.STATE_SAYS_NOTHING
+    unresolved = pm.automation_verdict(
+        "Automated tools are used by our own security team.", "x")
+    assert unresolved["state"] == pm.STATE_COULD_NOT_TELL
+    assert len({forbids["state"], limits["state"], permits["state"], nothing["state"],
+                unresolved["state"]}) == 5
+
+
+def test_a_rate_cap_is_a_condition_and_the_gate_still_asks():
+    """`limits` is not a pass. The step runs only after the person has seen the cap.
+
+    files' policy: "Limit automated testing to a combined maximum of two requests per second
+    across all in-scope assets." The state says what was found; the gate says the run is not
+    settled by it, which is the difference between "you may run at two requests per second" and
+    "you may run".
+    """
+    from engine import program_rules, step_policy
+
+    cap = ("Limit automated testing to a combined maximum of two requests per second across all "
+           "in-scope assets.")
+    verdict = pm.automation_verdict(cap, "a-program-with-no-profile")
+    assert verdict["state"] == pm.STATE_LIMITS, verdict
+    assert "two requests per second" in (verdict["quote"] or "")
+    gate = program_rules.check(cap, None, program_rules.CLASS_AUTOMATED)
+    assert gate["status"] != "allowed", gate
+    assert gate["automation_reading"]["state"] == pm.STATE_LIMITS

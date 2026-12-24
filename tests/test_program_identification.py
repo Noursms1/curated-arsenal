@@ -351,7 +351,7 @@ def test_the_recon_route_refuses_when_nothing_read_the_policy(client, auth):
     from conftest import PROGRAM, SCOPE_HOST
 
     response = client.post("/api/workflow/recon",
-                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                           json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     assert response.status_code == 403, response.get_data(as_text=True)
     detail = response.get_json()["error"]["detail"]
     # This fixture's program is reached through HackerOne and the test deployment

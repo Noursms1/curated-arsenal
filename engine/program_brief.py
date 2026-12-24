@@ -299,6 +299,49 @@ def ineligible_classes(text: str, used: _Used, limit: int = 60) -> List[Dict[str
     return found
 
 
+def submission_conditions(patterns: Dict[str, Any], text: str,
+                          limit: int = 8) -> List[Dict[str, Any]]:
+    """What the program requires of a report, one quoted sentence per condition.
+
+    The same reader and the same quoting as the rest of the card, with a `_Used` of its
+    own: a sentence already on the card as "other requirements" is still the sentence that
+    governs a submission, and dropping it here because the card showed it would leave the
+    submit step silent about the requirement it is meant to enforce.
+    """
+    section = _section(patterns, "submission_conditions")
+    found: List[Dict[str, Any]] = []
+    used = _Used()
+    for condition in section.get("conditions") or ():
+        entries, _extra = _collect(
+            {"id": condition.get("id"), "phrases": condition.get("phrases") or []},
+            text, used, 1)
+        class_scoped = False
+        if not entries and condition.get("class_scoped_phrases"):
+            # A sentence that conditions a class of report ("unless you have a working
+            # proof of concept") is a condition, and it is not a mandate for every report.
+            # It is matched and quoted, and marked so the reading can say "not checkable"
+            # instead of failing a report the program never ruled out.
+            entries, _extra = _collect(
+                {"id": condition.get("id"),
+                 "phrases": condition.get("class_scoped_phrases") or []},
+                text, used, 1)
+            class_scoped = bool(entries)
+        if not entries:
+            continue
+        first = entries[0]
+        found.append({
+            "id": condition.get("id"),
+            "label": condition.get("label"),
+            "phrase": first.get("phrase"),
+            "quote": first.get("quote"),
+            "source": first.get("source"),
+            "class_scoped": class_scoped,
+        })
+        if len(found) >= limit:
+            break
+    return found
+
+
 def _item(section_id: str, entries: List[Dict[str, Any]], prominent: bool = False) -> Dict[str, Any]:
     """One card line: the first quote, and every quote behind it."""
     item: Dict[str, Any] = {
@@ -570,6 +613,7 @@ def build(
     handle: Optional[str] = None,
     profile: Optional[Dict[str, Any]] = None,
     profiles: Optional[Dict[str, Any]] = None,
+    verdict: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """The pre-scan brief for one program, from that program's own policy text.
 
@@ -633,6 +677,7 @@ def build(
         "cross_asset_rules": [],
         "payout_model": {},
         "generic": None,
+        "submission_conditions": [],
     }
 
     unreadable = program_profiles.unreadable_reason(profile)
@@ -647,13 +692,17 @@ def build(
         brief.update(status="unavailable", reason=reason, message=UNAVAILABLE_MESSAGES[reason])
         return brief
 
-    verdict = program_rules.check(
-        text or None,
-        instructions,
-        program_rules.CLASS_AUTOMATED,
-        rules=rules,
-        profile=profile,
-    )
+    # A caller that already holds this program's verdict for automated tools hands
+    # it in, so the card and the run gate stand on one reading of the text instead
+    # of two that can drift. engine.policy_read is that caller.
+    if verdict is None:
+        verdict = program_rules.check(
+            text or None,
+            instructions,
+            program_rules.CLASS_AUTOMATED,
+            rules=rules,
+            profile=profile,
+        )
     used = _Used()
     items: Dict[str, Dict[str, Any]] = {}
 
@@ -712,6 +761,10 @@ def build(
         )
         brief["other_requirements"] = others
         brief["requirement_overflow"] = overflow
+        # The submission conditions, quoted for the submit_report step. A policy that
+        # states none of them gives an empty list, which the step reports as the policy
+        # being silent about what a report must contain.
+        brief["submission_conditions"] = submission_conditions(patterns, text)
     else:
         # No live text this time, but a profile exists: the fields below are the
         # policy as it was published when the profile was made.

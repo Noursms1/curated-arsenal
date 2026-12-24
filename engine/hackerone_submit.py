@@ -18,6 +18,8 @@ caller that wants to send has to say so for that report.
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 import json
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -204,6 +206,49 @@ def compose(report: Dict[str, Any], *, username: str = "") -> Dict[str, Any]:
     }
 
 
+def _approved_by_the_person(reading: Dict[str, Any]) -> Dict[str, Any]:
+    """This reading with the person's approval attached, if one is recorded for it.
+
+    The step routes ask the same question in app.py, of the same store and the same
+    rule, and this is that rule reached from the send path rather than a second one:
+    the approval is looked up by program, step and policy version, and `step_policy`
+    decides whether it carries. A ledger that cannot be read is not an approval.
+    """
+    from . import step_log, step_policy
+
+    if reading.get("verdict") not in (step_policy.VERDICT_NOT_STATED,
+                                      step_policy.VERDICT_UNSETTLED):
+        return reading
+    if (reading.get("decision") or {}).get("approval") == "human":
+        return reading
+    step_row = reading.get("step") or {}
+    version = (reading.get("policy") or {}).get("policy_version")
+    try:
+        stored = step_log.find_approval(reading.get("program"), step_row, version)
+    except step_log.StepLogError:
+        stored = None
+    if not stored or not step_policy.approval_carries(stored, reading):
+        # An approval is one step at one policy version. A record that does not carry
+        # for this reading is not this report's approval, and re-applying it would let
+        # one person's decision answer a step they never saw.
+        return reading
+    # The stored record carries the time as text; the approval it is re-applied as
+    # keeps that time rather than the time of the send, so the two paths agree about
+    # when the person decided.
+    at: Any = None
+    raw = stored.get("at")
+    if isinstance(raw, str) and raw:
+        try:
+            at = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            at = None
+    try:
+        return step_policy.approve(reading, approver=stored.get("made_by") or "user",
+                                   at=at, note=stored.get("note"))
+    except step_policy.StepError:
+        return reading
+
+
 def submission_refusal(report: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Why this report may not be sent, when its run says so.
 
@@ -211,7 +256,79 @@ def submission_refusal(report: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     program excludes a class and the findings cannot be shown to be outside it,
     this is the last place before the network, so it refuses here rather than
     trusting the screen that composed the text.
+
+    The program's own conditions on a report come from the same step reading the
+    panel shows, and the question "does this reading let it through" is
+    `step_policy.may_run`, the function the routes ask. Three refusals come from it:
+    a stated prohibition, silence nobody approved, and a reading about another
+    program. A report that arrives with no reading at all falls through to the class
+    gate alone, which is the older and narrower check - and says so, rather than
+    implying the conditions were read.
     """
+    reading = report.get("submission_step")
+    if isinstance(reading, dict) and reading.get("verdict"):
+        from . import step_policy
+
+        # Defence in depth: a report composed for one program must not be cleared, or
+        # refused, against another program's policy by a caller that skipped the layer
+        # that refuses it below. The handles are compared here as well.
+        handle = str(report.get("program") or "").strip()
+        read_handle = str(reading.get("program") or "").strip()
+        if handle and read_handle and handle != read_handle:
+            return {
+                "allowed": False,
+                "reason": ("the report is for %r and the policy was read for %r, so one "
+                           "program's conditions cannot answer another's report"
+                           % (handle, read_handle)),
+                "quote": None,
+                "verdict": "unknown",
+                "conditions": [],
+                "blocked": [],
+                "handle_mismatch": {"report": handle, "policy": read_handle},
+            }
+        settled = _approved_by_the_person(reading)
+        allowed = step_policy.may_run(settled)
+        if not allowed.get("run"):
+            verdict = settled.get("verdict")
+            blocking = [row for row in (settled.get("conditions") or [])
+                        if row.get("satisfied") is False]
+            if verdict == step_policy.VERDICT_FORBIDDEN:
+                return {
+                    "allowed": False,
+                    "reason": settled.get("refusal") or "The program's policy refuses this report.",
+                    "quote": settled.get("quote"),
+                    "verdict": verdict,
+                    "conditions": blocking,
+                    "blocked": [row.get("id") for row in blocking],
+                }
+            if verdict == step_policy.VERDICT_UNSETTLED:
+                # The policy states a condition this report cannot answer. The send holds:
+                # no answer means no send, there is no expiry, and the same report can be
+                # sent later on the approval recorded then. Nothing here decides it.
+                return {
+                    "allowed": False,
+                    "reason": (settled.get("note") or step_policy.UNSETTLED_NOTE),
+                    "quote": settled.get("quote"),
+                    "verdict": verdict,
+                    "needs_decision": True,
+                    "waits_for_answer": True,
+                    "expires_at": None,
+                    "conditions": settled.get("conditions") or [],
+                    "blocked": [],
+                }
+            # Silence, and no approval recorded for this report at this policy version:
+            # the same answer the step routes give, reached from the send path.
+            return {
+                "allowed": False,
+                "reason": (settled.get("note") or allowed.get("reason")
+                           or "The program's policy does not state what a report must "
+                              "contain, and no approval is recorded for this report."),
+                "quote": settled.get("quote"),
+                "verdict": verdict,
+                "needs_decision": bool(allowed.get("needs_approval")),
+                "conditions": blocking,
+                "blocked": [row.get("id") for row in blocking],
+            }
     decision = report.get("class_filter")
     if not isinstance(decision, dict):
         return None
@@ -233,7 +350,12 @@ def send(report: Dict[str, Any], *, username: str, token: str,
     refusal = submission_refusal(report)
     if refusal:
         return {"sent": False, "status": 0, "refused": True,
-                "reason": refusal["reason"], "blocked_classes": refusal["blocked"]}
+                "reason": refusal["reason"],
+                # The sentence that refused it, when the refusal came from the step
+                # reading: a refusal that names a rule is one a reader can check.
+                "quote": refusal.get("quote"),
+                "conditions": refusal.get("conditions") or [],
+                "blocked_classes": refusal.get("blocked") or []}
     import requests
 
     issues = problems(report)

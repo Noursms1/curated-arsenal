@@ -218,7 +218,25 @@ ASSET_FIELDS = (
     "reference",
 )
 
-POLICY_LIMIT = 20000
+# The cap on a program's policy text, and why it is this number.
+#
+# It was 20,000 with no reason recorded, and that was wrong in a way the gate could not
+# see: on 24 Dec 2026, 30 of the 592 programs the account can see published a policy
+# longer than that - 24 open, 6 paused - including files (77,215 characters), cloudflare
+# (47,279), zebra_vdp (43,868) and slack (36,827), so a prohibition after character
+# 20,000 read as "cannot tell" instead of "forbidden".
+#
+# The ceiling is not the API's - HackerOne documents no limit on the policy string - it
+# is what this deployment can carry: the longest text seen is 77,215 characters, and the
+# document store that keeps a run's history refuses a whole document over 4 MiB
+# (engine/history.py MAX_BYTES). 128 KiB clears the longest policy seen by 1.7x and keeps
+# a single program's text far below the size at which it could crowd a stored document.
+#
+# The cap stays a cap: a text over it is still cut and still reported as cut
+# (`policy_truncated`), and the submission reading treats a cut policy as silence rather
+# than as a complete one, so raising this number widens what is read without ever making
+# a partial read look whole.
+POLICY_LIMIT = 131072
 
 
 def _present(source: Dict[str, Any], fields) -> Dict[str, Any]:
@@ -753,6 +771,57 @@ def _program_record(handle: str, username: str, token: str, timeout: int) -> Dic
     except HackerOneError:
         pass
     return program_attributes_from_list(username, handle)
+
+
+POLICY_VERSIONS_PATH = "/hackers/programs/%s/policy_versions"
+
+
+def fetch_policy_versions(
+    handle: str, username: str, token: str, *, timeout: int = TIMEOUT_SECONDS
+) -> List[Dict[str, Any]]:
+    """A program's policy revisions, newest first, as HackerOne lists them.
+
+    HackerOne added this endpoint on 2026-12-14: every version of a program's policy,
+    as the program page's "Policy changes" shows them. It is the formal answer to the
+    question a per-step citation has to answer - "has this policy moved since the
+    reading this verdict stands on?" - without re-reading and re-hashing the text on
+    every step.
+
+    A deployment whose credentials cannot read it gets an empty list rather than an
+    error: no credentials, another platform, a program the account cannot see, or an
+    API that does not have the endpoint yet. The caller then stands on the SHA-256 of
+    the text, which changes exactly when the bytes do, so a changed policy is still
+    never served from a reading taken before the change.
+    """
+    key = "%s|policy_versions|%s" % (username.strip().lower(), handle)
+    cached = CACHE.get(key)
+    if cached is not None:
+        return cached  # type: ignore[return-value]
+
+    url = API_ROOT + POLICY_VERSIONS_PATH % handle
+    response = _get(url, username, token, timeout=timeout)
+    status = getattr(response, "status_code", 0)
+    if status in (401, 403, 429):
+        raise _refusal(response, status)
+    if status == 404:
+        # The endpoint is not there for this account or this program. That is a
+        # version question this deployment cannot answer formally, not a failure.
+        CACHE.set(key, [])  # type: ignore[arg-type]
+        return []
+    if status >= 400:
+        raise HackerOneUnavailable(
+            "HackerOne answered %d for the program's policy versions." % status)
+    payload = _json(response)
+    rows = payload.get("data") if isinstance(payload, dict) else None
+    versions: List[Dict[str, Any]] = []
+    for row in rows or ():
+        attributes = (row or {}).get("attributes") or {}
+        versions.append({
+            "id": str((row or {}).get("id") or "") or None,
+            "created_at": attributes.get("created_at"),
+        })
+    CACHE.set(key, versions)  # type: ignore[arg-type]
+    return versions
 
 
 def fetch_program_detail(

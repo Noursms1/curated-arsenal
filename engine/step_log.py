@@ -1,0 +1,151 @@
+# -*- coding: utf-8 -*-
+"""The step ledger: every step of a hunt, with the policy reading it carried.
+
+The run history keeps runs; this keeps steps. A run record answers "what did this run
+find". A step record answers "what did I do, on which program, under which sentence of
+its policy, and did the policy allow it" - for every action taken, including the ones
+that ran nothing: a manual step, a request by hand, a phase that stopped at its gate.
+
+What is kept is the compact entry `engine.step_policy.ledger_entry` builds: the step,
+its verdict, the quoted sentence, the section it came from, who decided a step the
+policy did not settle, and the policy version. The policy text itself is not kept here:
+it may change, and a copy of it in a ledger would be a second source of truth for what a
+program allows.
+
+Storage is the deployment's existing state store, under a key of its own, so this adds
+no new dependency. Entries are capped oldest-first, because a ledger nobody can load is
+not a record.
+"""
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, List, Optional
+
+from . import access
+
+DOC_VERSION = 1
+MAX_ENTRIES = 400
+MAX_BYTES = 256 * 1024
+KEY_SUFFIX = ":steps"
+
+
+class StepLogError(RuntimeError):
+    """The ledger could not be read or written."""
+
+
+def store_from_env():
+    """The deployment's store, under a ledger key of its own."""
+    base = access.state_store_from_env()
+    if getattr(base, "kind", "") == "redis":
+        return access.RedisRestStateStore(base.url, base.token, "%s%s" % (base.prefix, KEY_SUFFIX))
+    return access.FileStateStore(base.path + ".steps.json")
+
+
+def _load(store: Any) -> Dict[str, Any]:
+    try:
+        doc = store.load_doc()
+    except Exception as exc:  # noqa: BLE001 - an unreadable ledger is not a crash
+        raise StepLogError("the step ledger could not be read: %s" % exc)
+    if not isinstance(doc, dict):
+        return {"version": DOC_VERSION, "entries": []}
+    doc.setdefault("version", DOC_VERSION)
+    doc.setdefault("entries", [])
+    if not isinstance(doc["entries"], list):
+        doc["entries"] = []
+    return doc
+
+
+def _trim(doc: Dict[str, Any]) -> Dict[str, Any]:
+    entries = doc.get("entries") or []
+    if len(entries) > MAX_ENTRIES:
+        entries = entries[-MAX_ENTRIES:]
+    while entries and len(json.dumps(entries)) > MAX_BYTES:
+        entries = entries[1:]
+    doc["entries"] = entries
+    return doc
+
+
+def append(entry: Dict[str, Any], store: Any = None) -> Dict[str, Any]:
+    """Keep one step, and say so when the store would not take it."""
+    if not isinstance(entry, dict) or not entry.get("verdict"):
+        raise StepLogError("a ledger entry needs a verdict")
+    store = store if store is not None else store_from_env()
+    try:
+        doc = _load(store)
+        doc["entries"].append(entry)
+        store.save_doc(_trim(doc))
+    except StepLogError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - the deployment store may be read-only
+        raise StepLogError("the step ledger could not be written: %s" % exc)
+    return entry
+
+
+def record_approval(decision: Dict[str, Any], store: Any = None) -> Dict[str, Any]:
+    """Keep a human approval, so a step can find it and no body field can forge it.
+
+    The approval is stored rather than trusted from the request that runs the step:
+    a `proceed` typed into a payload is a claim, and a stored approval with the
+    person's key label on it, the program, the step and the policy version, is a
+    record. One approval is one step at one policy version - nothing here grants
+    anything wider.
+    """
+    if not isinstance(decision, dict) or decision.get("approval") != "human":
+        raise StepLogError("an approval has to be the person's, and say so")
+    store = store if store is not None else store_from_env()
+    try:
+        doc = _load(store)
+        doc.setdefault("approvals", [])
+        doc["approvals"].append(decision)
+        if len(doc["approvals"]) > MAX_ENTRIES:
+            doc["approvals"] = doc["approvals"][-MAX_ENTRIES:]
+        store.save_doc(doc)
+    except StepLogError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - the store may be read-only
+        raise StepLogError("the approval could not be written: %s" % exc)
+    return decision
+
+
+def find_approval(program: Optional[str], step: Dict[str, Any],
+                  policy_version: Optional[Dict[str, Any]],
+                  store: Any = None) -> Optional[Dict[str, Any]]:
+    """The newest approval for exactly this step, under exactly this policy version."""
+    store = store if store is not None else store_from_env()
+    doc = _load(store)
+    mine = (policy_version or {})
+    for decision in reversed(doc.get("approvals") or []):
+        if not isinstance(decision, dict) or decision.get("approval") != "human":
+            continue
+        if str(decision.get("program") or "") != str(program or ""):
+            continue
+        approved = decision.get("step") or {}
+        if str(approved.get("kind") or "") != str(step.get("kind") or ""):
+            continue
+        if str(approved.get("id") or "") != str(step.get("id") or ""):
+            continue
+        if str(approved.get("target") or "") != str(step.get("target") or ""):
+            continue
+        theirs = decision.get("policy_version") or {}
+        if str(theirs.get("kind") or "") != str(mine.get("kind") or ""):
+            continue
+        if mine.get("kind") == "hackerone_policy_version":
+            if str(theirs.get("id") or "") != str(mine.get("id") or ""):
+                continue
+        elif (theirs.get("sha256") or "") != (mine.get("sha256") or ""):
+            continue
+        return decision
+    return None
+
+
+def entries(store: Any = None, *, program: Optional[str] = None,
+            limit: int = 200) -> List[Dict[str, Any]]:
+    """The steps recorded, newest last, optionally for one program only."""
+    store = store if store is not None else store_from_env()
+    doc = _load(store)
+    rows = [row for row in doc.get("entries") or [] if isinstance(row, dict)]
+    if program:
+        rows = [row for row in rows if str(row.get("program") or "") == str(program)]
+    if limit and limit > 0:
+        rows = rows[-limit:]
+    return rows

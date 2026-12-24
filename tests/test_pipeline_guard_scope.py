@@ -35,7 +35,7 @@ def test_a_smart_scan_tool_is_guarded_to_the_target_it_was_authorised_for(
     seen = _capture(monkeypatch)
     response = client.post(
         "/api/smart_scan",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -60,7 +60,7 @@ def test_a_recon_scan_is_guarded_to_the_host_it_scans(
     )
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -82,7 +82,7 @@ def test_a_guarded_pipeline_run_names_its_scope_rather_than_leaving_it_absent(
     from engine import runner
 
     seen = _capture(monkeypatch)
-    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM},
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
                 headers=auth)
     assert seen
     assert all(call["scope_hosts"] is not None for call in seen)

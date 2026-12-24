@@ -44,7 +44,7 @@ def test_a_workflow_that_found_no_subdomains_is_not_a_success(client, auth, monk
 
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -72,7 +72,7 @@ def test_the_workflow_carries_which_sources_answered(client, auth, monkeypatch):
 
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -116,7 +116,7 @@ def test_a_workflow_that_found_subdomains_still_scans(client, auth, monkeypatch)
 
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -150,7 +150,7 @@ def test_only_the_hosts_that_resolved_are_scanned(client, auth, monkeypatch):
 
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     result = response.get_json()["result"]
@@ -180,7 +180,7 @@ def test_a_host_outside_the_scope_is_not_scanned(client, auth, monkeypatch):
 
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     result = response.get_json()["result"]
@@ -201,7 +201,7 @@ def test_the_page_shows_the_run_summary_the_server_built(client, auth, monkeypat
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/workflow/recon",
-                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                           json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
     assert result["summary"] == result["message"]
@@ -268,7 +268,7 @@ def test_the_chain_findings_survive_the_merge(client, auth, monkeypatch):
 
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -307,7 +307,7 @@ def test_the_workflow_keeps_a_run_in_the_history(client, auth, monkeypatch):
 
     run = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert run.status_code == 200, run.get_data(as_text=True)
@@ -344,7 +344,7 @@ def test_a_workflow_that_scanned_nothing_is_recorded_as_not_checked(client, auth
 
     run = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert run.status_code == 200, run.get_data(as_text=True)
@@ -381,7 +381,7 @@ def test_the_workflow_keeps_the_policy_it_ran_against(client, auth, monkeypatch)
 
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -405,7 +405,7 @@ def test_the_workflow_hands_back_the_run_id_it_kept(client, auth, monkeypatch):
 
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)

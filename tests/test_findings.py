@@ -222,7 +222,7 @@ def test_two_tools_in_one_scan_are_one_finding(client, auth, monkeypatch):
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post(
         "/api/smart_scan",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)
@@ -266,7 +266,7 @@ def test_a_workflow_returns_its_findings(client, auth, monkeypatch):
     )
     response = client.post(
         "/api/workflow/recon",
-        json={"target": SCOPE_HOST, "program": PROGRAM},
+        json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
         headers=auth,
     )
     assert response.status_code == 200, response.get_data(as_text=True)

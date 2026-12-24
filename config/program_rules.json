@@ -18,7 +18,12 @@
         "refrain from using automated",
         "re:(?<!\\bwhere\\s)no\\s+automated\\s+tools\\b",
         "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanners\\b",
-        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanning\\b"
+        "re:(?<!\\bwhere\\s)no\\s+automated\\s+scanning\\b",
+        "re:do not use automatic (scanners?|tools?|scanning)",
+        "re:(?<!\\bwhere\\s)no\\s+automatic\\s+(scanners?|tools?)\\b",
+        "re:(?<!\\bwhere\\s)no\\s+(destructive\\s+|aggressive\\s+)?automated\\s+testing\\b",
+        "re:do not use automated testing",
+        "re:refrain\\s+from\\s+(?:using\\s+)?automated"
       ],
       "_comment": "A prohibition, and only a prohibition. A bare \"no automated tools\" is guarded against the one wording that describes a report rather than a ban (\"Reports where no automated tools were used are also welcome\"), and \"without automated tools\" only counts when it is the subject of a prohibition, because a policy may also invite findings submitted without them."
     },
@@ -30,7 +35,8 @@
         "do not use scanners",
         "no scanners",
         "do not run scanners",
-        "scanners are not permitted"
+        "scanners are not permitted",
+        "re:\\bdo\\s+not\\**\\s*use\\s+security\\s+scanners?\\b"
       ],
       "_comment": "Running a scanner, not what a report made with one is. \"scanner output\" used to live here and refused programs that accept scanner output when it shows impact, and refused policies whose only rule was that raw scanner output is closed as N/A. That rule is a finding class, and the card already quotes it through the finding_classes section of config/program_brief.json."
     },
@@ -49,7 +55,7 @@
       "applies_to": "automated",
       "_comment": "A program that accepts reports and not testing. Two wordings are deliberately absent. A bare \"do not test\" is how a policy scopes one asset or one target, not how it refuses testing altogether. And a bare \"reports only\" is how a policy says what a report is FOR: \"This program is for security vulnerability reports only. Billing disputes ... should be sent to Support\" means security reports rather than billing complaints, not \"do not test\", and matching it refused a whole legitimate program. So \"reports only\" counts only as the clause's own statement, and the accept-shaped wordings are listed explicitly. The testing phrases carry the same guard: \"testing is not allowed on production systems\" and \"no testing allowed on accounts you do not own\" scope where or for whom testing is off, and refused the whole program; \"testing is not permitted on this program\" and \"no testing allowed without prior approval\" still refuse.",
       "phrases": [
-        "re:(?:^|[-*•\\n.;:!?]\\s*)reports?\\s+only\\b(?!\\s+for\\b)",
+        "re:(?:^|[-*\u2022\\n.;:!?]\\s*)reports?\\s+only\\b(?!\\s+for\\b)",
         "re:\\b(?:we\\s+)?(?:only\\s+)?accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\s+only\\b(?!\\s+for\\b)",
         "re:\\bwe\\s+only\\s+accept\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",
         "re:\\b(?:this\\s+program\\s+)?only\\s+accepts?\\s+(?:vulnerability\\s+|security\\s+)?reports?\\b",

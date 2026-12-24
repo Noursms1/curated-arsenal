@@ -209,8 +209,12 @@ def test_a_smart_scan_has_one_summary_and_collapsed_output(client, auth, monkeyp
                      "kind": "missing-header"}]})}
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
+    # The stored engagement carries a last-known posture rather than a live policy read,
+    # so a run under it is attested - the smart scan now asks the same gate every other
+    # door asks, and this is the attestation that gate wants.
     response = client.post("/api/smart_scan",
-                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                           json={"target": SCOPE_HOST, "program": PROGRAM,
+                                 "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
     assert result["summary"].startswith("1 finding: 1 low.")
@@ -236,7 +240,7 @@ def test_the_workflow_carries_the_same_summary(client, auth, monkeypatch, policy
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/workflow/recon",
-                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                           json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
     # Whatever the chain reports, the summary is one sentence and the raw
@@ -313,7 +317,7 @@ def test_a_scan_with_only_diagnostics_says_the_check_did_not_complete(client, au
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/smart_scan",
-                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                           json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
     assert result["findings"] == []
@@ -376,7 +380,7 @@ def test_the_combination_he_saw_cannot_happen(client, auth, monkeypatch):
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/smart_scan",
-                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                           json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     body = response.get_data(as_text=True)
     result = response.get_json()["result"]
@@ -401,7 +405,7 @@ def test_a_clean_scan_still_says_the_clean_sentence(client, auth, monkeypatch):
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/smart_scan",
-                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                           json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     result = response.get_json()["result"]
     assert result["no_findings_line"] == "No findings: the scan ran and reported nothing to submit."
 
@@ -508,7 +512,7 @@ def test_a_top_level_diagnostics_list_drives_the_summary(client, auth, monkeypat
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/smart_scan",
-                           json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                           json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
     assert result["findings"] == []

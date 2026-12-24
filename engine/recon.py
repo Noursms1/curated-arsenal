@@ -301,9 +301,46 @@ def run(
     asn_step = asn_source.lookup(addresses, timeout=timeout)
     by_address = {record["ip"]: record for record in asn_step.get("records") or []}
 
+    # Before the first request this chain makes to the program's own host - and it
+    # is made from inside this process, where no route sees it: the program's own
+    # rule, read here. A program that forbids automated testing gets no page, no
+    # bundle and no route check, and the report carries the sentence that stopped it.
+    # This is the seventh door, and it is the one that looked shut because the route
+    # above had already been authorised.
+    from engine import program_profiles
+
+    known = profile if profile is not None else program_profiles.get_profile(program)
+    posture = _posture(program, known, policy)
+    policy_gate: Dict[str, Any] = {
+        "status": posture.get("status"),
+        "sentence": posture.get("sentence"),
+        "decided_by": posture.get("decided_by"),
+        "phase": "page fetch",
+    }
+    # The page fetch and the route checks now answer the same question the same way.
+    # A stated prohibition refuses both. A posture nobody has read - no profile, no
+    # policy text - refuses both too, unless the run carries the caller's attestation:
+    # an unread policy is worse than a silent one, and silence is not permission. The
+    # route checks have always worked this way; the page fetch did not, and a screen
+    # that showed only the routes would have repeated that overclaim.
+    attested_unread = posture.get("status") != "allowed" and bool(allow_attested)
+    fetch_forbidden = (posture.get("status") == "blocked"
+                       or (posture.get("status") != "allowed" and not allow_attested))
+    if fetch_forbidden:
+        policy_gate.update(
+            verdict="forbidden" if posture.get("status") == "blocked" else "not_stated",
+            refused_before="the page fetch",
+            reason=("the program states a prohibition" if posture.get("status") == "blocked"
+                    else "no policy this run could read, and the run carries no attestation"))
+    elif attested_unread:
+        policy_gate.update(
+            attested=True,
+            note=("the program's rules were not read, so the page fetch was made as an "
+                  "attested run and nothing in it rests on the program allowing it"))
+
     # 3 and 4 -- one page fetch, shared by the endpoint and fingerprint steps
     page: Optional[http.Answer] = None
-    if target_host:
+    if target_host and not fetch_forbidden:
         # The program's own required identification replaces what this app would
         # have sent: a program that asked for a header asked for it on every
         # request, and the chain's first request to the target is this one.
@@ -390,7 +427,21 @@ def run(
             "Nothing was identified because nothing was served." % fingerprint_outcomes[0].detail
         )
 
-    if include_endpoints:
+    if include_endpoints and fetch_forbidden:
+        # The endpoint step fetches the page itself when it is given none, so the
+        # gate above has to reach this call too - otherwise the chain refuses the
+        # page and then asks for it from one function deeper.
+        endpoints_step = {
+            "state": states.NOT_CHECKED if hasattr(states, "NOT_CHECKED") else "not_checked",
+            "sentence": (
+                "No page was fetched and no endpoint was extracted, because the program's "
+                "rules prohibit automated testing%s."
+                % (": \"%s\"" % posture.get("sentence") if posture.get("sentence") else "")),
+            "count": 0,
+            "endpoints": [],
+            "page_url": "",
+        }
+    elif include_endpoints:
         endpoints_step = endpoints.extract(
             target_host, timeout=timeout, page=page, session=session
         )
@@ -525,6 +576,7 @@ def run(
     report["findings"] = to_findings(report, context=context)
     report["context"] = context
 
+    report["policy_gate"] = policy_gate
     report["finished_at"] = contract.isoformat(contract.utc_now())
     report["duration_ms"] = int((time.monotonic() - started) * 1000)
     return report

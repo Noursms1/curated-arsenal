@@ -51,6 +51,16 @@ ERROR_CODES = (
     "unauthorized",
     "not_configured",
     "scope_denied",
+    # A run the step's own reading refused, with the sentence that refused it. Its own
+    # code because it is not a scope answer and not the program gate's: the caller is
+    # being told that this step, as cited, may not run.
+    "policy_step_refused",
+    # A step the policy does not settle takes the person's approval, and only that:
+    # a forbidden step is not approvable at all, a permitted one needs no approval,
+    # and an approval that could not be stored is its own refusal rather than a run
+    # that quietly proceeds without the record.
+    "not_approvable",
+    "approval_not_stored",
     "session_refused",
     "session_unavailable",
     "rate_limited",
