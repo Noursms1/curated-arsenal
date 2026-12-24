@@ -249,6 +249,48 @@ After, measured on the corrected tree with the same command and the same reader:
 The reader's own columns agree with that table without being told it: of the 703
 it now finds 16 with `party_supplied_by_raiser`, where it found 7 before.
 
+**The moves, row by row, because the totals can be right and the table still wrong.**
+Measured, not reasoned: each of the 13 read in the reader's own output before and
+after, by file and sentence.
+
+Nine flipped from `party_supplied_by_raiser` false to true, and they are the nine
+that are the guard's decision:
+
+| sentence | before | after |
+| --- | --- | --- |
+| "Unknown or revoked API key." (4 sites) | 794, 836, 840, 844 - supplied false | 801, 843, 847, 851 - supplied true |
+| "This key is %s." | 848 - false | 855 - true |
+| "This key expired on %s." | 855 - false | 862 - true |
+| "Too many pending requests from this address." | 1224 - false | 1231 - true |
+| "This caller is revoked in the committed key file." | 1096 - false | 1103 - true |
+| "That caller is %s. A key is issued to an active caller..." | 1013 - false | 1020 - true |
+
+Four did not flip, and where each lands is a reading of its own sentence:
+
+| sentence | class after | why |
+| --- | --- | --- |
+| "Tool execution is disabled on this deployment: no API key store is configured." | names a missing **setting** | it names the setting that is absent |
+| "Access state cannot be read, so no key can be checked." | names a missing **state** | it names the access-state document, not a setting |
+| "Access state is unavailable, so no key can be checked." | names a missing **state** | same |
+| "The change was not saved. %s" | names a missing **state** | the change is the state document; the deployment detail is in the `%s` |
+
+So the row arithmetic is: the gap row loses all 12 it held - 8 to the supplied
+row, 4 to the two no-party rows; the supplied row gains those 8 and one more, the
+reissue row, which came out of the state row; the setting row gains 1 (352); the
+state row loses 1 and gains 3 (141).
+
+0 + 16 + 352 + 141 + 52 + 142 = 703, and 12 + 7 + 351 + 139 + 52 + 142 = 703.
+
+**Where a different walk is also consistent, and why the split is the only
+disagreement.** Treating all four configuration rows as "names a missing setting"
+gives 355 and 138, and that also sums to 703. The two walks differ only in how
+the four are classified, not in the arithmetic: the rule used here is that a
+sentence naming a configuration value the deployment must provide is a missing
+setting, and a sentence naming a stored record or document that could not be
+read or written is a missing state. Under that rule three of the four name the
+access-state document. Anyone reading them differently moves up to three rows
+between two buckets that both mean "no party owed", and the gap row stays 0.
+
 **1. Where the thirteenth site was.** Inside the 139 that name a missing state,
 not inside the 142 and not outside the 823. Its sentence is "That caller is %s. A
 key is issued to an active caller: reactivate it first", which reads as a state,
