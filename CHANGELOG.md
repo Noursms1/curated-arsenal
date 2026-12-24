@@ -7,6 +7,27 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+## 2026-12-25
+
+### The evidence run starts only when someone asks for it
+`dccf6be` - `.github/workflows/proof-pack-sample.yml`.
+
+The sample workflow ran on a push that touched the sample, the harness, the survey or
+the workflow file itself. That meant landing any of those started a run nobody asked
+for, and because the dry-run input defaulted to false, that run was a counted one. On
+24 Dec a merge started run 51685318795 by push while a dry run was being dispatched by
+hand on the same commit, so two runs raced and the record could not say which of them
+counted. Run 51685318795 is recorded here as unrequested_by_trigger and is not the
+counted run.
+
+The trigger is dispatch-only now. The choice is a required input with no default -
+`dry_run` or `counted` - so a counted run cannot happen by leaving a checkbox alone;
+the person dispatching has to say which one this is. A guard step refuses any run whose
+event is not a dispatch, with `unrequested_by_trigger` in the log and the job summary,
+so a push trigger that ever comes back stops the job instead of producing evidence
+nobody asked for.
+
+
 ## 2026-12-24
 
 ### The caller's identity comes from Android, and the capture is bounded, named and counted
