@@ -4,8 +4,8 @@ name: Proof pack sample
 # produces.
 #
 # Why its own workflow file: an emulator job costs runner minutes and disk, and a
-# red one must never block the suite in ci.yml. It runs on dispatch, and on a push
-# that touches the sample itself, the harness, the survey or this file.
+# red one must never block the suite in ci.yml. It runs on dispatch only, and the
+# person dispatching says whether the run is a dry run or the counted one.
 #
 # What it does, in order: build the zero-permission harness from harness/intent,
 # build the synthetic app from cases/proof-pack-sample/app unsigned, check the
@@ -27,34 +27,23 @@ name: Proof pack sample
 # on a step nobody read.
 
 on:
+  # Dispatch only, and the choice is required. A counted run is deliberate: it is the
+  # first run that passes on purpose, after a dry run has shown the capture can see.
+  # Nothing else may start one. A push trigger here meant that landing any change to
+  # the sample, the harness or this file started a counted run nobody asked for, and a
+  # run produced by a push is exactly the silent rerun the owner ruled out. Two runs
+  # also raced on one commit, which leaves the record ambiguous about which one counts.
   workflow_dispatch:
     inputs:
-      dry_run:
-        # A dry run proves the capture can see and is recorded as a dry run; the pack
-        # takes the counted run and leaves it out. The counted run happens only after a
-        # dry run comes back clean.
-        description: "Dry run: prove the capture, do not count it"
-        type: boolean
-        default: false
-  push:
-    paths:
-      - ".github/workflows/proof-pack-sample.yml"
-      # The run is about the app, the harness and the driver. A change to the pack
-      # layer alone does not need a device: the pack is rebuilt from the committed
-      # build and record, and the suite's drift test is what holds that.
-      #
-      # The whole case directory, not just the app: the signed sample, its manifest
-      # and the pin live there, and a run that does not start when those change is a
-      # run that never checks the thing it exists to check. Committing a rebuilt
-      # sample and seeing no run is the failure this line prevents.
-      - "cases/proof-pack-sample/**"
-      - "harness/intent/**"
-      - "engine/mobile_intent_survey.py"
-      - "scripts/build_proof_pack_sample_apk.sh"
-      - "scripts/build_intent_harness_apk.sh"
-      - "scripts/proof_pack_sample_run.sh"
-      - "scripts/sign_proof_pack_sample.sh"
-      - "scripts/verify_signed_sample.py"
+      mode:
+        # Required, with no default, so a counted run cannot happen by leaving a
+        # checkbox alone: the person dispatching has to say which one this is.
+        description: "dry_run proves the capture and builds no pack; counted is the evidence run"
+        type: choice
+        required: true
+        options:
+          - dry_run
+          - counted
 
 # Read-only by default. One job raises it, for one step, and only to propose the
 # files it generated in a pull request: a commit-back would mix provenance with the
@@ -94,10 +83,43 @@ jobs:
       EMULATOR_ABI: x86_64
       SAMPLE_PACKAGE: com.northwind.tickets
       SAMPLE_COMPONENT: .share.ShareReceiverActivity
+      PROOF_PACK_MODE: ${{ inputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Refuse a run nobody dispatched
+        # The trigger above is dispatch-only, and this is the belt beside it: if a push
+        # trigger ever comes back, the job stops here rather than producing an evidence
+        # record that no one asked for. An unrequested run is not the counted run.
+        run: |
+          set -euo pipefail
+          refusal="${RUNNER_TEMP}/unrequested_by_trigger.log"
+          if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]; then
+            printf 'unrequested_by_trigger: this run was started by %s, not by a dispatch\n' \
+              "${GITHUB_EVENT_NAME}" | tee "$refusal" >&2
+            cat "$refusal" >> "$GITHUB_STEP_SUMMARY"
+            exit 4
+          fi
+          if [ -z "${PROOF_PACK_MODE:-}" ]; then
+            printf 'unrequested_by_trigger: the run does not say whether it is a dry run or the counted one\n' \
+              | tee "$refusal" >&2
+            cat "$refusal" >> "$GITHUB_STEP_SUMMARY"
+            exit 4
+          fi
+          echo "mode: ${PROOF_PACK_MODE}"
+
+      - name: Keep the refusal
+        # A defence that does not record itself is weak: the refusal above exits 4, and
+        # without this step the only trace is a log nobody kept. The artifact is written
+        # whether the guard refused the event or the mode was missing.
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unrequested-run-refusal
+          path: ${{ runner.temp }}/unrequested_by_trigger.log
+          if-no-files-found: ignore
 
       - name: Disk baseline
         run: |
@@ -179,7 +201,7 @@ jobs:
       - name: Boot headless emulator and run the probe
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          PROOF_PACK_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          PROOF_PACK_DRY_RUN: ${{ inputs.mode == 'dry_run' && '1' || '0' }}
         with:
           api-level: ${{ env.EMULATOR_API_LEVEL }}
           target: google_apis
@@ -294,7 +316,7 @@ jobs:
         # was only proving it could see.
         if: |
           always() &&
-          !inputs.dry_run &&
+          inputs.mode == 'counted' &&
           !startsWith(github.ref, 'refs/heads/proof-pack-sample-generated') &&
           github.actor != 'github-actions[bot]'
         env:
