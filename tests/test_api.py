@@ -875,7 +875,9 @@ def test_the_run_route_applies_the_policy_gate_the_panel_applies(client, auth, m
 
     asked = {}
 
-    def blocked(scope, allow_attested=False, handle=None, tool_class=None):
+    def blocked(scope, allow_attested=False, handle=None, tool_class=None, versions=None):
+        # `versions` is the policy-version list the gate passes to the read, so a
+        # run's verdict can say which version of the policy it stood on.
         # The route has to ask about the tool it is about to run, not about
         # tools in general: the answer depends on the class.
         asked["tool_class"] = tool_class
@@ -939,3 +941,56 @@ def test_the_scope_guard_is_given_the_host_behind_the_argument(
     # The guard itself allows it. This is the refusal the run actually hit:
     # 'api.tumblr.com' is not in this run scope, with the URL as the entry.
     net_guard.check(SCOPE_HOST, 443, captured["scope_hosts"], [])
+
+
+def test_a_run_the_step_reading_forbids_does_not_run_even_where_the_program_gate_allows(
+        client, auth, monkeypatch):
+    """The step's own reading is a gate on the run route, not a label beside it.
+
+    `_step_or_deny` existed and was called from nowhere, so a step reading that refused
+    could be recorded next to a run that went out anyway. This test states the condition
+    rather than the mechanism: the program gate allows the run, the step's reading forbids
+    it with a sentence, and the route returns the refusal without the tool running.
+    """
+    import app as app_module
+
+    started = []
+
+    def allowed_gate(scope, allow_attested=False, handle=None, tool_class=None, versions=None):
+        return {"status": "allowed", "reason": None, "matches": [], "tool_class": tool_class}
+
+    def forbidding_reading(**kwargs):
+        return {
+            "verdict": "forbidden",
+            "program": PROGRAM,
+            "quote": "DO NOT use automated tools or scanners. Reports as such will be closed as N/A.",
+            "refusal": "Program rules forbid this: \"DO NOT use automated tools or scanners.\"",
+            "step": {"kind": "tool_run", "id": "tool_run:crtsh", "tool": "crtsh",
+                     "target": "in-scope.test"},
+            "policy": {"policy_sha256": "0" * 64, "policy_version": {"kind": "sha256",
+                                                                     "sha256": "0" * 64}},
+            "conditions": [],
+        }
+
+    monkeypatch.setattr(app_module, "_program_policy", allowed_gate)
+    monkeypatch.setattr(app_module, "_step_reading", forbidding_reading)
+    # The counter, read through the app's own surface rather than the module: a refused
+    # run that still spends a scan is what the counter decision rules out.
+    before = client.get("/api/whoami", headers=auth).get_json()["result"]["quota"]
+    monkeypatch.setattr(app_module.runner, "run_tool",
+                        lambda *a, **k: started.append(a) or {"status": "ok"})
+    response = client.post(
+        "/api/run_tool/crtsh",
+        json={"args": ["in-scope.test"], "program": PROGRAM},
+        headers=auth,
+    )
+    assert response.status_code == 403, response.get_data(as_text=True)
+    payload = response.get_json()
+    assert payload["error"]["code"] == "policy_step_refused", payload
+    assert "DO NOT use automated tools" in payload["error"]["detail"]["quote"]
+    assert payload["error"]["detail"]["verdict"] == "forbidden"
+    assert started == [], "the tool ran on a step its own reading forbids"
+    after = client.get("/api/whoami", headers=auth).get_json()["result"]["quota"]
+    assert before and after, (before, after)
+    assert after["used"] == before["used"], (before, after)
+    assert after["remaining"] == before["remaining"], (before, after)

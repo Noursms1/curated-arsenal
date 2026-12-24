@@ -211,7 +211,7 @@ def test_the_route_validates_a_kept_run(client, auth, monkeypatch):
                                    "excerpt": "GET / HTTP/1.1\\nHost: %s" % SCOPE_HOST}]}]})}
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
-    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     detail = client.get("/api/history/target",
                         query_string={"program": PROGRAM, "target": SCOPE_HOST},
                         headers=auth).get_json()["result"]
@@ -258,7 +258,7 @@ def test_a_stored_run_policy_beats_a_permissive_body_copy(client, auth, monkeypa
                 "stdout": json.dumps({"findings": []})}
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
-    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     detail = client.get("/api/history/target",
                         query_string={"program": PROGRAM, "target": SCOPE_HOST},
                         headers=auth).get_json()["result"]
@@ -273,7 +273,8 @@ def test_a_stored_run_policy_beats_a_permissive_body_copy(client, auth, monkeypa
 
     _blocking_sender(monkeypatch)
     response = client.post("/api/validate/run/%s" % run_id,
-                           json={"rate_seconds": 0, "policy": PERMISSIVE}, headers=auth)
+                           json={"rate_seconds": 0, "policy": PERMISSIVE, "allow_attested": True},
+                           headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     summary = response.get_json()["result"]["validation"]
     assert summary["policy_source"] == "run"
@@ -296,7 +297,7 @@ def test_a_run_without_a_policy_uses_the_requests_copy_and_says_so(client, auth,
                                    "excerpt": "GET / HTTP/1.1\\nHost: %s" % SCOPE_HOST}]}]})}
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
-    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     detail = client.get("/api/history/target",
                         query_string={"program": PROGRAM, "target": SCOPE_HOST},
                         headers=auth).get_json()["result"]
@@ -304,7 +305,8 @@ def test_a_run_without_a_policy_uses_the_requests_copy_and_says_so(client, auth,
 
     _blocking_sender(monkeypatch)
     response = client.post("/api/validate/run/%s" % run_id,
-                           json={"rate_seconds": 0, "policy": PERMISSIVE}, headers=auth)
+                           json={"rate_seconds": 0, "policy": PERMISSIVE, "allow_attested": True},
+                           headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     summary = response.get_json()["result"]["validation"]
     assert summary["policy_source"] == "request"
@@ -342,7 +344,7 @@ def test_a_run_keeps_the_policy_it_stood_on_and_its_validation_uses_it(
                                    "excerpt": "GET / HTTP/1.1\nHost: %s" % SCOPE_HOST}]}]})}
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
-    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     detail = client.get("/api/history/target",
                         query_string={"program": PROGRAM, "target": SCOPE_HOST},
                         headers=auth).get_json()["result"]
@@ -356,7 +358,7 @@ def test_a_run_keeps_the_policy_it_stood_on_and_its_validation_uses_it(
     assert kept["text"] == blocking
 
     # A second run on the same policy keeps one copy of the text, not two.
-    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+    client.post("/api/smart_scan", json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     assert book.storage()["policies_kept"] == 1
 
     # ...and it does not move the first run's date. The stored copy is shared and
@@ -473,7 +475,7 @@ def test_the_scan_hands_back_its_run_id_and_the_states_stick(client, auth, monke
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     scan = client.post("/api/smart_scan",
-                       json={"target": SCOPE_HOST, "program": PROGRAM}, headers=auth)
+                       json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True}, headers=auth)
     assert scan.status_code == 200, scan.get_data(as_text=True)
     run_id = scan.get_json()["result"]["run_id"]
     assert run_id and run_id.startswith("r_")

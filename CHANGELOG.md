@@ -9,33 +9,27 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-24
 
-### A report now shows what the program requires before it is sent
-`(this commit)` - on `feat/submission-policy-gate`.
+### Every step carries the policy sentence that governs it
+`step/policy-citation` - per-step policy citation.
 
-The scan card reads a program's policy for what a scan may do. `engine/submission_brief.py`
-reads the same policy, from the same fetch, for what a report must contain: a working proof
-of concept, the evidence format, an automation or AI-authorship clause, disclosure terms, the
-first-to-report and reproducibility rule, severity expectations, eligibility terms and the
-identity the report carries. Every condition quotes the program's own sentence; hard versus
-preference is read from the wording, and a bullet inherits the modal from the lead-in above it,
-which is how Dyson's "Have a working POC ..." under "you must:" is a requirement rather than a
-suggestion.
+A hunt step now carries what it is, the sentence of the program's own policy that governs
+it, quoted, and a verdict of permitted, forbidden or not stated - taken before the step
+runs. A forbidden step stops before its first request and names the sentence that refused
+it; a step the policy does not settle needs the user's own approval, pressed as a control
+that exists only for that case, stored against the program, the step and the policy
+version it was given under, and never carried to another step or to a policy that moved. Each
+step also reports six inputs (policy, scope, identification, limits, class, automation),
+each with its value, its source and its state: live, cached with the time of the read,
+unknown with the reason, or not applicable. Three doors that started work without reading
+the automation sentence - `smart_scan`, `validate/run`, `validate/findings` - now pass the
+same gate `run_tool` passes, and `engine/step_doors.py` counts the doors so a new one
+cannot open quietly. See `docs/STEP-POLICY.md`.
 
-Four states, kept apart: met, unmet, not checkable, not stated. `met` is only ever reached from
-an evidence bundle, never from a policy sentence, and "not stated" never clears a send. The
-verdict is block, warn or clear, and a policy that could not be read blocks with the reason it
-could not be read.
+A fourth verdict, `unsettled`, covers the case the policy settles and the evidence cannot
+answer: the condition is quoted, the send waits for one answer, no answer means no send and
+nothing expires it into one, and the answer covers only the claim and the policy version it
+was given for.
 
-Against the Dyson report of 24 Dec 2026 the gate returns block: `working_poc` unmet, quoting
-"Have a working POC outlining the security implications for your report." Against Basecamp,
-whose PoC sentence is a conditional, the same report warns instead.
-
-Two boundaries hold around anyone's answer. The ask-once confirmation is internal to the person
-who owns the send: it is never a question to the program, it covers only the claim and the policy
-version it was asked about, and it expires when either changes. It covers what nothing could check
-and never a hard requirement the evidence failed. The owner-decision path needs a recorded decision
-reference and the report it covers; without them the send stays blocked, and a decision to send
-leaves the unmet requirement unmet in the record.
 
 ### Evidence bytes are kept, encrypted, and given an end
 `9e40c06` - on `observation/evidence-store`.

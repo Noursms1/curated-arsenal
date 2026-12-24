@@ -35,19 +35,23 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional
 
-from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
+from flask import (Flask, abort, current_app, g, has_app_context, render_template,
+                    request, send_file,
+                   send_from_directory)
 
 from engine.refusal import APP_GUARD, PROGRAM_SCOPE
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
                     findings as findings_model, history, identity, pilot as pilot_module,
                     sample_pack as sample_module,
-                    pipeline, program_profiles, program_rules, recon, refusals as refusals_module,
+                    pipeline, policy_read, program_profiles, program_rules, recon,
+                    refusals as refusals_module, step_log, step_policy,
                     runner, scan_planner, sessions, validation, container,
                     verdict as verdict_model,
                     billing as billing_model, first_result as first_result_model,
                     limits as limits_model, quota as quota_model,
                     usage as usage_model)
 from engine.access import AccessControl, AccessError
+from engine import policy_read
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
 from engine.plans import PlanCatalogue
@@ -2600,6 +2604,29 @@ def api_run_tool(tool_id: str):
         call.fields["policy_gate"] = _policy_gate_or_deny(
             body, program, lookup, _allow_attested(body), tool_class)
 
+    # This step's citation, taken before the run and kept with it: what the step
+    # is, the sentence of the program's policy that governs it, and the verdict.
+    # It is a gate here, not a label: `_step_or_deny` refuses the run when the step's
+    # own reading refuses, so a mechanism whose job is to refuse is proven to refuse
+    # rather than sitting in the tree with nobody calling it. For a tool run the
+    # reading and the program gate read the same sentence, so the two agree today;
+    # the point is that a step reading which ever refuses on its own stops the run
+    # here instead of being recorded beside it.
+    if targets or tool_class == program_rules.CLASS_OFFLINE:
+        call.fields["step_policy"] = _record_step(_step_or_deny(
+            forbid_only=True,
+            body=body,
+            program=program,
+            scope=_program_scope(lookup, program),
+            kind=step_policy.STEP_TOOL_RUN,
+            tool=str(tool.get("id") or tool_id),
+            target=targets[0] if targets else None,
+            label=str(tool.get("name") or tool.get("id") or tool_id),
+            allow_attested=_allow_attested(body),
+            identification=(call.fields or {}).get("identification_block"),
+            class_decision=None,
+        ))
+
     # What the tool produces against what the program accepts. A run whose whole
     # output is a class the program rejects is traffic that can report nothing,
     # and a list the filter cannot read is a question for a person, so both are
@@ -2638,6 +2665,10 @@ def api_run_tool(tool_id: str):
             "note": identification_note,
         }
         call.fields["identification"] = dict(identification)
+        # The identification answer travels to the step's panel as well: the same block the
+        # run is sending, so the panel's third input is the header this run carries and not
+        # a second reading of the same sentence.
+        call.fields["identification_block"] = dict(header_block)
     _attach_session(call, body, targets[0] if targets else None, tool)
     _took, _env = _session_for_tool(call, tool)
     if (call.fields or {}).get("session"):
@@ -2701,6 +2732,10 @@ def api_run_tool(tool_id: str):
     # read is an assertion; this is the record of a reading.
     if call.fields.get("policy_gate"):
         payload["program_policy"] = dict(call.fields["policy_gate"])
+    if call.fields.get("step_policy"):
+        # The step's own line, beside the run's: this is what a report cites for
+        # this action, and it is on the result rather than only in a log.
+        payload["step_policy"] = dict(call.fields["step_policy"])
     if call.fields.get("intigriti_conduct"):
         payload["intigriti_conduct"] = dict(call.fields["intigriti_conduct"])
     if call.fields.get("bugcrowd_conduct"):
@@ -2786,6 +2821,8 @@ def api_run_tool(tool_id: str):
              if class_decision else [])
             + ([dict((call.fields or {}).get("policy_gate") or {}, kind="program_policy")]
                if (call.fields or {}).get("policy_gate") else [])
+            + ([{"kind": "policy_step", "step": (call.fields or {}).get("step_policy")}]
+               if (call.fields or {}).get("step_policy") else [])
             + ([{"kind": "package", "sha256": package["sha256"],
                  "size": package["size"], "filename": package["filename"]}]
                if package else [])
@@ -3113,6 +3150,9 @@ def _policy_gate_or_deny(
             scope_for_rules = lookup(program)
         except Exception:  # noqa: BLE001 - an unreadable scope is not a permission
             scope_for_rules = None
+    # The versions first, so the read this request builds - the one the card, the
+    # gate and every step share - names the policy version it stands on.
+    _policy_versions(body, program)
     policy_gate = _program_policy(scope_for_rules, allow_attested, program, tool_class)
     status = (policy_gate or {}).get("status")
     if status != "allowed" and not (status == "unknown" and allow_attested):
@@ -3126,6 +3166,11 @@ def _policy_gate_or_deny(
                 "reason": "policy_%s" % (status or "unknown"),
                 "decided_by": (policy_gate or {}).get("decided_by"),
                 "profile": (policy_gate or {}).get("profile"),
+                # The sentence that refused the run, quoted, so the refusal can
+                # show what the program said instead of only that it said no.
+                "verdict": "forbidden",
+                "quote": (policy_gate or {}).get("sentence"),
+                "policy": (policy_gate or {}).get("policy_read"),
             }, party=PROGRAM_SCOPE,
         )
     return policy_gate or {}
@@ -3182,31 +3227,18 @@ def _program_policy(scope: Any, allow_attested: bool = False,
     # on the scope. It decides before the keyword rules do, so a structured rule
     # - a zero rate, a header that cannot be formed - is not overruled by prose.
     scope_profile = getattr(scope, "profile", None) if scope is not None else None
-    verdict = program_rules.check(
-        policy_text,
-        getattr(scope, "instructions", None) if scope is not None else None,
-        tool_class or program_rules.CLASS_AUTOMATED,
-        profile=scope_profile or profile,
-        handle=handle,
-        allow_attested=allow_attested,
-    )
+    # One parse for the gate, the card and every step of this request. Asking the
+    # rules and then asking the card was two readings of one text, which is how a
+    # step ends up citing a sentence the gate never read.
+    reader = _policy_read_for(scope, handle, allow_attested=allow_attested,
+                              profile=scope_profile or profile)
+    verdict = reader.verdict(tool_class or program_rules.CLASS_AUTOMATED)
     sentence = None
     if verdict.get("matches"):
         sentence = verdict["matches"][0].get("sentence")
     # A policy can allow the run and still close what it produces unvalidated,
     # and the panel says so instead of "nothing forbids it".
-    requirement = None
-    if verdict.get("status") == "allowed":
-        from engine import program_brief
-
-        try:
-            card = program_brief.build(getattr(scope, "policy", None), handle=handle)
-        except Exception:  # noqa: BLE001 - the panel must not fail on a card
-            card = {}
-        for item in card.get("items") or []:
-            if item.get("id") == "automated_scanning" and item.get("state") == "needs_validation":
-                requirement = item.get("quote")
-                break
+    requirement = reader.requirement()
     source = (scope_profile or profile) if isinstance(scope_profile or profile, dict) else {}
     return {
         "status": verdict.get("status"),
@@ -3234,7 +3266,651 @@ def _program_policy(scope: Any, allow_attested: bool = False,
         "posture_current": verdict.get("posture_current", True),
         "attestation_note": verdict.get("attestation_note"),
         "attested": bool(verdict.get("attested")),
+        # The parse this verdict came from, named so a step's citation and the
+        # gate's answer can be compared instead of trusted to agree.
+        "policy_read": reader.snapshot(),
     }
+
+
+# -- one policy read per program, cited on every step -------------------------
+
+_STANDALONE_READS: Dict[str, Any] = {}
+
+
+def _policy_reads() -> Dict[str, Any]:
+    """The policy reads this request has made, so one program is parsed once.
+
+    The pre-scan card, the run gate, the submission gate and every step of one
+    request stand on the same parse, because four parses of one text are four
+    chances to disagree about it. The key carries the program and the hash of the
+    text that was read: a second program is a second read, and a policy that
+    changed is a different one.
+    """
+    if not has_app_context():
+        # Called outside a request - a script, or a test of the gate itself. There
+        # is no request to share the parse with, so the process answers instead:
+        # still one parse of one text, not a second reading of the same policy.
+        return _STANDALONE_READS
+    reads = getattr(g, "_arsenal_policy_reads", None)
+    if reads is None:
+        reads = {}
+        g._arsenal_policy_reads = reads
+    return reads
+
+
+def _known_versions(program: Optional[str]) -> List[Dict[str, Any]]:
+    """The policy versions this request has already read for a program."""
+    if not has_app_context():
+        return []
+    known = getattr(g, "_arsenal_policy_versions", None) or {}
+    return list(known.get(str(program or "")) or [])
+
+
+def _policy_read_for(scope: Any, program: Optional[str], *,
+                     allow_attested: bool = False,
+                     versions: Optional[List[Dict[str, Any]]] = None,
+                     profile: Optional[Dict[str, Any]] = None
+                     ) -> "policy_read.PolicyRead":
+    """This request's read of one program's policy, from the text already fetched."""
+    from engine import program_automation
+
+    handle = program or (getattr(scope, "program", None) if scope is not None else None)
+    text = getattr(scope, "policy", None) if scope is not None else None
+    if versions is None:
+        versions = _known_versions(handle)
+    # The platform's own version is part of the key, not only the hash of the text: a
+    # policy can be republished with the same bytes and a new created_at, and that is a
+    # reading that has to be taken again rather than served from the parse before it.
+    newest = {}
+    for entry in versions or ():
+        if isinstance(entry, dict) and (entry.get("id") or entry.get("created_at")):
+            newest = entry
+            break
+    key = "%s|%s|%s|%s|%s|%s" % (
+        handle or "",
+        program_automation.policy_hash(text) if text else "-",
+        "attested" if allow_attested else "read",
+        "profile" if profile is not None else "-",
+        str(newest.get("id") or "-"),
+        str(newest.get("created_at") or "-"),
+    )
+    reads = _policy_reads()
+    if key not in reads:
+        if profile is not None:
+            # A stored engagement carries the posture the program was read with. It
+            # is the profile this read stands on when there is no live text.
+            reads[key] = policy_read.PolicyRead(
+                program=handle,
+                text=text,
+                instructions=getattr(scope, "instructions", None) if scope is not None else None,
+                profile=profile,
+                allow_attested=allow_attested,
+                versions=versions,
+                source=str(getattr(scope, "policy_source", "") or "") or None,
+            )
+        else:
+            reads[key] = policy_read.from_scope(
+                scope, handle, allow_attested=allow_attested, versions=versions,
+                source=str(getattr(scope, "policy_source", "") or "") or None,
+            )
+    return reads[key]
+
+
+def _policy_versions(body: Dict[str, Any], program: Optional[str]) -> List[Dict[str, Any]]:
+    """HackerOne's own list of this program's policy revisions, newest first.
+
+    A step's verdict is recomputed when the policy moves, and this is the formal
+    way to know it moved: the platform's version of the document, not a hash this
+    app invented. A deployment that cannot read the list - no credentials, another
+    platform, an older API - gets an empty list, and the hash of the text answers
+    the same question: it changes exactly when the bytes do, so a changed policy
+    is never served from a reading taken before the change.
+    """
+    if not program:
+        return []
+    try:
+        if _resolve_source(body) != "hackerone":
+            return []
+    except Exception:  # noqa: BLE001 - an unreadable source is answered by the hash
+        return []
+    try:
+        username, token = _require_hackerone_credentials()
+    except ApiDenied:
+        return []
+    from engine import hackerone_api
+
+    try:
+        versions = hackerone_api.fetch_policy_versions(program, username, token)
+    except Exception:  # noqa: BLE001 - no version list is a hash, not a failure
+        return []
+    if not has_app_context():
+        return []
+    known = getattr(g, "_arsenal_policy_versions", None)
+    if known is None:
+        known = {}
+        g._arsenal_policy_versions = known
+    known[str(program)] = list(versions or [])
+    return versions
+
+
+def _panel_for_step(*, reader: Any, call: Any, program: Optional[str],
+                    step: Dict[str, Any], tool: Optional[str],
+                    identification: Optional[Dict[str, Any]] = None,
+                    class_decision: Optional[Dict[str, Any]] = None
+                    ) -> Dict[str, Any]:
+    """The six inputs this step stands on, each with value, source and state.
+
+    A number is not allowed to be wider than its evidence, so nothing here is shown
+    as live unless it was established for this step, in this request. A value that
+    came from an earlier read is `cached` with the time of that read; a value nobody
+    established is `unknown` with the reason; an input this step does not read is
+    `not_applicable` and says so instead of showing a placeholder.
+    """
+    from engine import step_state
+
+    card = reader.card()
+    snapshot = reader.snapshot()
+    profile = reader.profile or {}
+    profile_source = (profile.get("source") or {}) if isinstance(profile, dict) else {}
+    profile_at = profile_source.get("fetched_at")
+    version = snapshot.get("policy_version") or {}
+    version_value = {
+        "id": version.get("id"),
+        "created_at": version.get("created_at"),
+        "sha256": version.get("sha256"),
+        "kind": version.get("kind"),
+    }
+    inputs: Dict[str, Any] = {}
+
+    # 1. the program's policy: which version, when it was created, and whether the
+    #    reading this step stands on was taken now or comes from an earlier read.
+    if card.get("status") == "ok":
+        inputs["policy"] = step_state.live(
+            dict(version_value, chars=snapshot.get("chars")),
+            snapshot.get("source") or "the program record read for this request",
+            at=snapshot.get("read_at"))
+    elif card.get("status") == "profile_only":
+        inputs["policy"] = step_state.cached(
+            version_value, "the profile this program's policy was read into",
+            profile_at or snapshot.get("read_at") or "unknown",
+            note=card.get("message"))
+    else:
+        inputs["policy"] = step_state.unknown(
+            card.get("message") or "the policy could not be read")
+
+    # 2. scope: was this target checked against this program, for this request.
+    auth = getattr(call, "authorization", None) if call is not None else None
+    target = step.get("target")
+    if auth is None:
+        if target:
+            inputs["scope"] = step_state.unknown("no scope check ran for this step")
+        else:
+            inputs["scope"] = step_state.not_applicable(
+                "this step names no target to check against the program's scope")
+    else:
+        inputs["scope"] = step_state.live(
+            {
+                "verification": getattr(auth, "verification", None),
+                "verified": getattr(auth, "verification", None) == "verified",
+                "scope_entry": getattr(auth, "scope_entry", None),
+                "verified_against": getattr(auth, "verified_against", None),
+                "scope_mode": getattr(auth, "scope_mode", None),
+                "stored_at": getattr(auth, "scope_stored_at", None),
+            },
+            getattr(auth, "source", None) or "the stored scope for this program",
+            at=contract.isoformat(contract.utc_now()))
+
+    # 3. identification: the header the program asked for, in the words the read
+    #    produced. policy_named_none and policy_read_unanswered are answers, not
+    #    blanks, and only the answered ones are live.
+    if isinstance(identification, dict) and identification.get("state"):
+        state = str(identification.get("state"))
+        if state in ("policy_read_unanswered", "policy_not_read", "policy_read_failed"):
+            problems = identification.get("problems") or []
+            inputs["identification"] = step_state.unknown(
+                "; ".join(str(item) for item in problems)
+                or "the program's identification requirement was not answered for this step")
+        else:
+            inputs["identification"] = step_state.live(
+                {
+                    "state": state,
+                    "headers": sorted((identification.get("headers") or {}).keys()),
+                    "quotes": identification.get("quotes") or [],
+                },
+                "the identification block this step computed",
+                at=contract.isoformat(contract.utc_now()))
+    elif target:
+        inputs["identification"] = step_state.unknown(
+            "this route did not read the program's identification requirement for this step")
+    else:
+        inputs["identification"] = step_state.not_applicable(
+            "this step reaches no host of the program's")
+
+    # 4. limits: rate, daily quota and concurrency, each with its own state.
+    numbers = dict(getattr(call, "numbers", None) or {}) if call is not None else {}
+    quota = dict(getattr(call, "quota_status", None) or {}) if call is not None else {}
+    if not numbers:
+        inputs["limits"] = step_state.unknown("this route did not resolve the caller's limits")
+    else:
+        parts: Dict[str, Any] = {
+            "rate_limit_per_minute": {"value": numbers.get("rate_limit_per_minute"),
+                                      "state": "live"},
+            "daily_quota": {"value": numbers.get("daily_quota"), "state": "live"},
+            "max_concurrency": {"value": numbers.get("max_concurrency"), "state": "live"},
+            "slot_held": {"value": bool(getattr(call, "slot_held", False)), "state": "live"},
+        }
+        if quota:
+            parts["quota_remaining"] = {"value": quota.get("remaining"), "state": "live",
+                                        "resets_at": quota.get("resets_at")}
+            inputs["limits"] = step_state.live(
+                parts, "the caller's plan and the quota ledger", at=quota.get("resets_at"))
+        else:
+            parts["quota_remaining"] = {
+                "value": None, "state": "unknown",
+                "reason": "the daily counter was not read for this route",
+            }
+            inputs["limits"] = step_state.entry(
+                parts, source="the caller's plan", state=step_state.UNKNOWN,
+                reason="the daily counter was not read for this route")
+
+    # 5. class: is this step's class of work mapped, and is it excluded here.
+    from engine import program_rules
+
+    rules = program_rules.load_rules()
+    mapped_classes = rules.get("tool_classes") or {}
+    klass = program_rules.tool_class(tool) if tool else program_rules.CLASS_AUTOMATED
+    excluded: Any = None
+    excluded_state = "unknown"
+    excluded_reason = "this program's excluded classes were not read for this step"
+    if isinstance(class_decision, dict):
+        excluded_classes = [str(name).lower() for name in
+                            (class_decision.get("program_excluded_classes") or [])]
+        if excluded_classes:
+            excluded = klass.lower() in excluded_classes
+            excluded_state = "live"
+            excluded_reason = None
+    inputs["class"] = step_state.entry(
+        {
+            "tool_class": klass,
+            "mapped": bool(tool and str(tool) in mapped_classes),
+            "excluded_for_program": {"value": excluded, "state": excluded_state,
+                                     "reason": excluded_reason},
+        },
+        source="config/program_rules.json and this program's excluded classes",
+        state=step_state.LIVE if tool else step_state.UNKNOWN,
+        reason=None if tool else "this step names no tool, so no class is mapped for it")
+
+    # 6. automation: the reading itself, with the sentence it stands on.
+    reading = reader.reading(klass)
+    if card.get("status") == "ok":
+        inputs["automation"] = step_state.live(
+            {"value": reading.get("value"), "quote": reading.get("quote")},
+            "the policy read for this request", at=snapshot.get("read_at"))
+    elif card.get("status") == "profile_only":
+        inputs["automation"] = step_state.cached(
+            {"value": reading.get("value"), "quote": reading.get("quote")},
+            "the profile this program's policy was read into",
+            profile_at or snapshot.get("read_at") or "unknown")
+    else:
+        inputs["automation"] = step_state.unknown(
+            card.get("message") or "the policy could not be read")
+    return inputs
+
+
+def _step_id(kind: str, tool: Optional[str], label: Optional[str],
+             target: Optional[str]) -> str:
+    """A step's stable id, so an approval names one step and not a kind of step."""
+    return "%s:%s" % (kind, tool or label or target or "-")
+
+
+def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
+                  kind: str, tool: Optional[str] = None, target: Optional[str] = None,
+                  label: Optional[str] = None, phase: Optional[str] = None,
+                  question: Optional[str] = None,
+                  allow_attested: bool = False,
+                  call: Any = None,
+                  identification: Optional[Dict[str, Any]] = None,
+                  class_decision: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The citation for one step, from this request's read of the program's policy.
+
+    The step is normalised here so every door describes its step the same way, and
+    the reading carries the program it was read for: a step on one program never
+    inherits another program's verdict.
+    """
+    _policy_versions(body, program)
+    reader = _policy_read_for(scope, program, allow_attested=allow_attested)
+    try:
+        one = step_policy.step(kind=kind, id=_step_id(kind, tool, label, target),
+                               label=label, tool=tool,
+                               target=target, question=question, program=program,
+                               phase=phase)
+    except step_policy.StepError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_step"})
+    reading = reader.step(one, inputs=_panel_for_step(
+        reader=reader, call=call or current_call(), program=program, step=one, tool=tool,
+        identification=identification, class_decision=class_decision))
+    verdict = reader.verdict()
+    # What the app's own gate read, beside what the step read: a step whose policy
+    # is silent can still have been allowed by this program's profile, and a reader
+    # is entitled to see which of the two answered.
+    reading["gate"] = {
+        "status": verdict.get("status"),
+        "decided_by": verdict.get("decided_by"),
+        "posture_current": verdict.get("posture_current", True),
+        "attestation_note": verdict.get("attestation_note"),
+    }
+    # A sentence that is a list item is read with its lead-in, and the panel says which
+    # lead-in it found or that it could not resolve one: an item under "not eligible" is a
+    # rule about reports, and an item with no readable list is a question, not a stance.
+    automation_reading = verdict.get("automation_reading") or {}
+    if automation_reading.get("list_rule"):
+        reading["list_rule"] = automation_reading["list_rule"]
+    if automation_reading.get("list_unresolved"):
+        reading["list_unresolved"] = automation_reading["list_unresolved"]
+    if reading.get("verdict") == step_policy.VERDICT_NOT_STATED:
+        # Silence is the person's to settle, and only with an approval recorded for
+        # this step at this policy version. A body field cannot supply one: the
+        # approval is looked up, never read from the request.
+        stored = step_log.find_approval(program, one,
+                                        (reading.get("policy") or {}).get("policy_version"))
+        if stored:
+            reading = step_policy.approve(
+                reading, approver=stored.get("made_by") or "user",
+                at=stored.get("at"), note=stored.get("note"))
+    return reading
+
+
+def _record_step(reading: Dict[str, Any]) -> Dict[str, Any]:
+    """Keep one step in the ledger, and return the entry the record carries."""
+    entry = step_policy.ledger_entry(reading)
+    try:
+        step_log.append(entry)
+    except step_log.StepLogError:
+        # A ledger that cannot be written must not lose the run, and it must not
+        # pretend the step was recorded either.
+        entry = dict(entry, ledger="unwritten")
+    return entry
+
+
+def _step_refusal(reading: Dict[str, Any], allowed: Dict[str, Any]) -> ApiDenied:
+    """A refusal that names the sentence that refused it."""
+    policy = reading.get("policy") or {}
+    return ApiDenied(
+        "policy_step_refused",
+        allowed.get("reason") or "This step is refused by the program's policy.",
+        403,
+        {
+            "reason": "policy_%s" % (reading.get("verdict") or "unknown"),
+            "verdict": reading.get("verdict"),
+            "quote": reading.get("quote"),
+            "section": reading.get("section"),
+            "step": reading.get("step"),
+            "program": reading.get("program"),
+            "needs_decision": bool(allowed.get("needs_decision")),
+            "policy": {
+                "policy_sha256": policy.get("policy_sha256"),
+                "policy_version": policy.get("policy_version"),
+                "read_at": policy.get("read_at"),
+                "source": policy.get("source"),
+            },
+        },
+        # The same party the program gate's refusal names: a step the program's policy
+        # refuses owes the program nothing, and the refusal says so the same way.
+        party=PROGRAM_SCOPE,
+    )
+
+
+def _step_or_deny(*, forbid_only: bool = False, **kwargs: Any) -> Dict[str, Any]:
+    """The reading, or a refusal that quotes the sentence that refused it.
+
+    `forbid_only` is what a run route asks for: a stated prohibition from the step's own
+    reading stops the run, while a step the policy does not settle is left to the program
+    gate and the approval control that already answer it. That is deliberate rather than
+    tidy - enforcing silence here as well would refuse runs the program gate allows under
+    an attestation, which is a behaviour change this fix does not make on its own.
+    """
+    reading = _step_reading(**kwargs)
+    allowed = step_policy.may_run(reading)
+    if not allowed.get("run"):
+        if forbid_only and reading.get("verdict") != step_policy.VERDICT_FORBIDDEN:
+            return reading
+        raise _step_refusal(reading, allowed)
+    return reading
+
+
+def _workflow_steps(body: Dict[str, Any], program: Optional[str], scope: Any,
+                    report: Dict[str, Any], *, allow_attested: bool = False,
+                    first: Optional[Dict[str, Any]] = None,
+                    kind: str = step_policy.STEP_RECON_PHASE) -> List[Dict[str, Any]]:
+    """One citation per phase of a recon chain, recorded as the phases happened.
+
+    The chain is several steps, not one: the enumeration asks sources about the
+    target's name, and each host it found alive is then scanned separately. A
+    single reading for the whole workflow is the granularity that failed, so each
+    phase gets its own line - the phase, the host it went to, the sentence.
+    """
+    entries: List[Dict[str, Any]] = []
+    if isinstance(first, dict):
+        entries.append(first)
+    phases: List[tuple] = []
+    for row in report.get("step2_scans") or ():
+        if not isinstance(row, dict):
+            continue
+        host = str(row.get("host") or row.get("target") or "").strip()
+        if not host:
+            continue
+        phases.append(("recon:scan:%s" % host, "Auto Recon: scan of %s" % host, host))
+    for step_id, label, host in phases:
+        tool = None
+        for row in report.get("step2_scans") or ():
+            if isinstance(row, dict) and str(row.get("host") or "") == host:
+                tool = str(row.get("tool_id") or "") or None
+                break
+        reading = _step_reading(body=body, program=program, scope=scope, kind=kind,
+                                tool=tool, target=host, label=label,
+                                allow_attested=allow_attested)
+        entry = _record_step(reading)
+        entry["step_id"] = step_id
+        entries.append(entry)
+    return entries
+
+
+@app.route("/api/step/reading", methods=["POST"])
+@tool_route(engagements, keys, access, costly=False)
+def api_step_reading():
+    """The citation for a step before it runs: the step, the sentence, the verdict.
+
+    No tool runs here and no request goes to a program's hosts: this is the read
+    that lets a screen show the sentence before the step, which is the whole point
+    of a per-step citation. A forbidden step comes back with the sentence that
+    refused it and `may_run.run` false; a `not_stated` one comes back asking for
+    the user's decision.
+    """
+    call = current_call()
+    body = _json_body()
+    raw = body.get("step") if isinstance(body.get("step"), dict) else {}
+    target = str(raw.get("target") or "").strip() or None
+    program = _require_program(body, [target] if target else [])
+    kind = str(raw.get("kind") or step_policy.STEP_TOOL_RUN)
+    try:
+        one = step_policy.step(kind=kind, id=None, label=raw.get("label"),
+                               tool=raw.get("tool"), target=target,
+                               question=raw.get("question"), program=program,
+                               phase=raw.get("phase"), report=raw.get("report"))
+    except step_policy.StepError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_step"})
+    lookup, source = _scope_lookup(body, program)
+    lookup = _memo_lookup(lookup)
+    # No scope check here, on purpose: the store's authorisation applies the program's
+    # rule before anything else, so it refuses a program that forbids automation -
+    # exactly the program whose step has to be able to say why. These routes send
+    # nothing, so there is nothing to authorise: the panel says the scope was not
+    # checked for this step, and the door that starts the step checks it.
+    scope = _program_scope(lookup, program)
+    reading = _step_reading(
+        body=body, program=program, scope=scope, kind=one["kind"], tool=one["tool"],
+        target=one["target"], label=one["label"], phase=one["phase"],
+        question=one["question"], allow_attested=_allow_attested(body))
+    return call.respond(result={
+        "reading": reading,
+        "may_run": step_policy.may_run(reading),
+    })
+
+
+@app.route("/api/step/record", methods=["POST"])
+@tool_route(engagements, keys, access, costly=False)
+def api_step_record():
+    """Record a step the user took by hand, with the citation it carried.
+
+    The reading is computed here, from the policy this deployment reads, and never
+    taken from the caller: a record whose quote came from the thing being recorded
+    is not a record. A step the policy does not settle needs the user's decision,
+    and without one this answers with the reading and asks for it.
+    """
+    call = current_call()
+    body = _json_body()
+    raw = body.get("step") if isinstance(body.get("step"), dict) else {}
+    target = str(raw.get("target") or "").strip() or None
+    program = _require_program(body, [target] if target else [])
+    kind = str(raw.get("kind") or step_policy.STEP_MANUAL)
+    try:
+        one = step_policy.step(kind=kind, id=None, label=raw.get("label"),
+                               tool=raw.get("tool"), target=target,
+                               question=raw.get("question"), program=program,
+                               phase=raw.get("phase"), report=raw.get("report"))
+    except step_policy.StepError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400, {"reason": "invalid_step"})
+    lookup, _source = _scope_lookup(body, program)
+    scope = _program_scope(_memo_lookup(lookup), program)
+    reading = _step_reading(
+        body=body, program=program, scope=scope, kind=one["kind"], tool=one["tool"],
+        target=one["target"], label=one["label"], phase=one["phase"],
+        question=one["question"], allow_attested=_allow_attested(body))
+    allowed = step_policy.may_run(reading)
+    if not allowed.get("run"):
+        raise _step_refusal(reading, allowed)
+    entry = _record_step(reading)
+    return call.respond(result={"entry": entry, "reading": reading})
+
+
+@app.route("/api/step/approve", methods=["POST"])
+@tool_route(engagements, keys, access, costly=False)
+def api_step_approve():
+    """The person's approval of one step the policy does not settle.
+
+    This is the control behind the button: it exists only for a `not_stated` step,
+    it records who approved, when, which program, which step and the policy version
+    read at that moment, and it grants nothing beyond that step at that version. A
+    forbidden step is refused here - a stated prohibition is not approvable - and a
+    permitted one needs no approval, so it is refused too rather than recorded as if
+    it had needed one.
+    """
+    call = current_call()
+    body = _json_body()
+    raw = body.get("step") if isinstance(body.get("step"), dict) else {}
+    target = str(raw.get("target") or "").strip() or None
+    program = _require_program(body, [target] if target else [])
+    kind = str(raw.get("kind") or step_policy.STEP_TOOL_RUN)
+    lookup, source = _scope_lookup(body, program)
+    lookup = _memo_lookup(lookup)
+    # No scope check here, on purpose: the store's authorisation applies the program's
+    # rule before anything else, so it refuses a program that forbids automation -
+    # exactly the program whose step has to be able to say why. These routes send
+    # nothing, so there is nothing to authorise: the panel says the scope was not
+    # checked for this step, and the door that starts the step checks it.
+    scope = _program_scope(lookup, program)
+    reading = _step_reading(
+        body=body, program=program, scope=scope, kind=kind, tool=raw.get("tool"),
+        target=target, label=raw.get("label"), phase=raw.get("phase"),
+        question=raw.get("question"), allow_attested=False, call=call)
+    try:
+        approved = step_policy.approve(
+            reading, approver="user",
+            note=str(body.get("note") or "").strip() or None)
+    except step_policy.StepError as exc:
+        raise ApiDenied("not_approvable", str(exc), 409,
+                        {"reason": "not_approvable", "verdict": reading.get("verdict")})
+    approved["decision"]["approver_key"] = getattr(call, "key_label", None)
+    approved["decision"]["approver_account"] = getattr(call, "account_id", None)
+    try:
+        step_log.record_approval(approved["decision"])
+    except step_log.StepLogError as exc:
+        raise ApiDenied("approval_not_stored", str(exc), 503,
+                        {"reason": "approval_not_stored"})
+    entry = _record_step(approved)
+    return call.respond(result={"reading": approved, "entry": entry,
+                                "may_run": step_policy.may_run(approved)})
+
+
+@app.route("/api/steps/doors", methods=["GET"])
+@tool_route(engagements, keys, access, costly=False)
+def api_steps_doors():
+    """Every path that starts a step, and whether a gate is on it.
+
+    The panel shows this beside the step it is about to start, so the reader can see
+    that the step in front of them is one of a counted set rather than the only path
+    into the engine. The count is this app's own enumeration of its own source, and
+    it says which paths it did not verify: a number is not wider than what was counted.
+    """
+    call = current_call()
+    from engine import step_doors
+
+    doors = step_doors.enumeration(BASE_DIR)
+    network = step_doors.classification(BASE_DIR)
+    return call.respond(result={
+        "doors": doors,
+        "network": {
+            "count": network["count"],
+            "below_a_gated_door": network["below_a_gated_door"],
+            "platform_traffic": network["platform_traffic"],
+            "not_reachable": network["not_reachable"],
+            "untraced": network["untraced"],
+        },
+    })
+
+
+@app.route("/api/steps", methods=["GET"])
+@tool_route(engagements, keys, access, costly=False)
+def api_steps():
+    """Every step recorded, with the policy sentence it carried."""
+    call = current_call()
+    program = (request.args.get("program") or "").strip() or None
+    limit = request.args.get("limit")
+    try:
+        limit_value = max(1, min(int(limit or 200), 400))
+    except (TypeError, ValueError):
+        raise ApiDenied("invalid_request", "limit must be a whole number.", 400)
+    rows = step_log.entries(program=program, limit=limit_value)
+    # The formal drift signal, beside the verdicts it applies to: a stored row was
+    # computed against one policy version, and this is the version the platform names
+    # now. A row whose version moved is marked stale rather than shown as current,
+    # because a verdict is only true for the version it was read against.
+    versions = _known_versions(program) if program else []
+    current = policy_read.version_of(None, versions) if versions else None
+    if current:
+        for row in rows:
+            stored = ((row or {}).get("policy") or {}).get("policy_version")
+            moved = policy_read.drift(stored, current)
+            row["policy_drift"] = {"stale": moved["stale"], "reason": moved["reason"]}
+    return call.respond(result={
+        "steps": rows,
+        "summary": step_policy.summary(rows),
+        "program": program,
+        "policy_version": current,
+    })
+
+
+@app.route("/api/steps/export", methods=["GET"])
+@tool_route(engagements, keys, access, costly=False)
+def api_steps_export():
+    """The citation list a report carries: one line per step, with its sentence."""
+    call = current_call()
+    program = (request.args.get("program") or "").strip() or None
+    rows = step_log.entries(program=program, limit=400)
+    return call.respond(result={
+        "markdown": step_policy.report(rows, program),
+        "summary": step_policy.summary(rows),
+    })
 
 
 @app.route("/api/tool_suggestions", methods=["POST"])
@@ -3590,6 +4266,13 @@ def api_workflow_recon():
     # traffic the program asked not to receive.
     run_profile = _run_profile(body, program, scope, source)
     run_headers = _run_headers(run_profile, body, source, program=program)
+    # The chain's first phase, cited before the chain starts. recon.run refuses a
+    # program whose policy forbids automated testing, with the sentence, so this is
+    # the reading that either lets the phase begin or never gets here.
+    first_step = _record_step(_step_reading(
+        body=body, program=program, scope=scope, kind=step_policy.STEP_RECON_PHASE,
+        tool=recon.RECON_TOOL_ID, target=target,
+        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested))
     report = recon.run(
         target,
         program=program,
@@ -3604,10 +4287,14 @@ def api_workflow_recon():
         session=(call.fields or {}).get("session_material"),
         headers=run_headers,
     )
+    policy_steps = _workflow_steps(body, program, scope, report,
+                                   allow_attested=allow_attested, first=first_step)
+    report["policy_steps"] = policy_steps
     step = report["steps"]["subdomains"]
     result: Dict[str, Any] = {
         "target": target,
         "program": program,
+        "policy_steps": policy_steps,
         "step1_subdomains": {
             "state": step.get("state"),
             "partial": step.get("partial"),
@@ -3777,6 +4464,10 @@ def api_recon():
 
     run_profile = _run_profile(body, program, scope, source)
     run_headers = _run_headers(run_profile, body, source, program=program)
+    first_step = _record_step(_step_reading(
+        body=body, program=program, scope=scope, kind=step_policy.STEP_RECON_PHASE,
+        tool=recon.RECON_TOOL_ID, target=target,
+        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested))
     report = recon.run(
         target,
         program=program,
@@ -3790,6 +4481,8 @@ def api_recon():
         allow_attested=allow_attested,
         headers=run_headers,
     )
+    report["policy_steps"] = _workflow_steps(
+        body, program, scope, report, allow_attested=allow_attested, first=first_step)
     # The scan pipeline, when the caller asks for it: the map decides which tool
     # runs on which parameter, and every result lands in this same run.
     if body.get("pipeline") or body.get("pipeline_plan"):
@@ -3872,6 +4565,12 @@ def api_smart_scan():
     call.authorize(program, target, _declared_entry(body), lookup, allow_attested, strict,
                    source=source)
 
+    # The program's own rule about automated tools, asked here as every other door
+    # asks it. This route ran tools without reading the sentence at all, which is
+    # the door today's failure walked through: four programs, ten requests, and the
+    # automation sentence read afterwards, in another place.
+    call.fields["policy_gate"] = _policy_gate_or_deny(
+        body, program, lookup, allow_attested, program_rules.CLASS_AUTOMATED)
     call.fields["credential"] = _preflight_hackerone_credentials()
     plans = scan_planner.plan_for_target(target, registry().public_tools())
     if not plans:
@@ -3885,6 +4584,7 @@ def api_smart_scan():
     _attach_session(call, body, target)
     results = []
     session_tools = []
+    policy_steps: List[Dict[str, Any]] = []
     for plan in plans:
         tool = plan["tool"]
         call.tool_id = tool.get("id")
@@ -3898,6 +4598,15 @@ def api_smart_scan():
                                  scan_id=call.scan_id)
         _record(call, tool, target, run.get("status", "ok"), 200,
                 payload["verdict"], handle)
+        # One citation per tool run: the smart scan is several steps, and a single
+        # reading for the whole scan is the granularity that failed.
+        step_entry = _record_step(_step_reading(
+            body=body, program=program, scope=_program_scope(lookup, program),
+            kind=step_policy.STEP_TOOL_RUN, tool=str(tool.get("id")),
+            target=target, label=str(tool.get("name") or tool.get("id")),
+            allow_attested=allow_attested))
+        payload["step_policy"] = step_entry
+        policy_steps.append(step_entry)
         if (call.fields or {}).get("session"):
             payload["session"] = dict(took)
         results.append(payload)
@@ -3962,6 +4671,7 @@ def api_smart_scan():
             "verdicts": verdicts,
             "billing": billing,
             "results": results,
+            "policy_steps": policy_steps,
         },
         extra={"hackerone_handle": handle},
     )
@@ -5112,8 +5822,18 @@ def api_validate_findings():
                        _allow_attested(body), strict, source=source)
     else:
         lookup = None
+    if target:
+        call.fields["policy_gate"] = _policy_gate_or_deny(
+            body, program, lookup, _allow_attested(body), program_rules.CLASS_AUTOMATED)
+        call.fields["step_policy"] = _record_step(_step_reading(
+            body=body, program=program, scope=_program_scope(lookup, program),
+            kind=step_policy.STEP_REQUEST, target=target,
+            label="Validation: re-issue against %s" % target,
+            allow_attested=_allow_attested(body)))
     result = _validate(call, body, [item for item in findings if isinstance(item, dict)],
                        target, lookup=lookup)
+    if (call.fields or {}).get("step_policy"):
+        result["step_policy"] = dict(call.fields["step_policy"])
     return call.respond(result=result)
 
 
@@ -5135,7 +5855,21 @@ def api_validate_run(run_id: str):
                        _allow_attested(body), strict, source=source)
     else:
         lookup = None
+    # A validation re-issues requests, so it is a step, and a step on this program
+    # passes the same gate every other door passes. This route authorised the scope
+    # and never read the automation sentence, which made the re-issue the one door
+    # a program that forbids scanners was still reachable through.
+    if target:
+        call.fields["policy_gate"] = _policy_gate_or_deny(
+            body, program, lookup, _allow_attested(body), program_rules.CLASS_AUTOMATED)
+        call.fields["step_policy"] = _record_step(_step_reading(
+            body=body, program=program, scope=_program_scope(lookup, program),
+            kind=step_policy.STEP_REQUEST, target=target,
+            label="Validation: re-issue against %s" % target,
+            allow_attested=_allow_attested(body)))
     result = _validate(call, body, run.get("findings") or [], target, run=run, lookup=lookup)
+    if (call.fields or {}).get("step_policy"):
+        result["step_policy"] = dict(call.fields["step_policy"])
     # The kept run carries the states, so the next export and the diff agree.
     updated = dict(run, findings=result["findings"],
                    counts=history.counts(result["findings"]),

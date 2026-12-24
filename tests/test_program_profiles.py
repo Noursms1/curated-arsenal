@@ -154,7 +154,11 @@ def test_the_profile_blocks_where_the_generic_rules_found_nothing():
     covers that wording, and the profile does."""
     policy = _policy("basecamp")
     generic = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
-    assert generic["status"] == "allowed", generic
+    # Not blocked, and not allowed either: the only line the keyword reader matches is a
+    # disqualifier bullet with no predicate, which states no rule on its own. The profile
+    # read the list and its lead-in, so it is the one that can decide - which is the point
+    # of the test.
+    assert generic["status"] != "blocked", generic
 
     decided = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED, handle="basecamp")
     assert decided["status"] == "blocked"
@@ -296,7 +300,9 @@ def test_a_handle_with_no_profile_behaves_exactly_as_before():
     assert without["profile"] is None
     assert without["gate"]["decided_by"] == "rules"
     assert with_profile["gate"]["status"] == "blocked"
-    assert without["gate"]["status"] == "allowed"
+    # Without the profile the generic reader has only a list item to go on, so it asks
+    # rather than permitting: silence and fragments are not permissions.
+    assert without["gate"]["status"] != "blocked"
 
 
 def test_the_panel_says_when_a_verdict_came_from_the_profile():

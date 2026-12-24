@@ -51,7 +51,7 @@ def _scan(client, auth, monkeypatch, titles=("Stays",)):
 
     monkeypatch.setattr(runner, "run_tool", fake_run)
     response = client.post("/api/smart_scan",
-                           json={"target": SCOPE_HOST, "program": PROGRAM},
+                           json={"target": SCOPE_HOST, "program": PROGRAM, "allow_attested": True},
                            headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     return response.get_json()["result"]

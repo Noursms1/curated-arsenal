@@ -288,7 +288,11 @@ def test_a_scope_sentence_no_longer_refuses_a_whole_program():
         # "allowed" is the defect this rule was written to stop.
         assert result["status"] == "unknown", (policy, result)
         assert result["reason"] == "policy_unstated", (policy, result)
+        # The badge's answer is that the policy was read and forbids nothing; the gate's is
+        # that a policy which does not address this step is not permission for it. Both are
+        # in the record, and the split is deliberate - see the note in _with_silence_guard.
         assert result["automation_reading"]["value"] == "unstated", (policy, result)
+        assert result["automation_reading"]["state"] == "says_nothing", (policy, result)
 
 
 def test_a_sentence_about_what_a_report_is_for_is_not_report_only():
@@ -364,7 +368,11 @@ def test_a_permission_or_a_report_about_tooling_is_not_a_ban_on_tooling():
         "Reports where no automated scanners were used are welcome too.",
     ):
         result = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
-        assert result["status"] == "allowed", (policy, result)
+        # Not a ban, and no longer a permission either: every one of these is a sentence
+        # about what a report may contain, and none of them says a scanner may run. The
+        # old assertion was `allowed`, which was a permission read out of a report rule.
+        assert result["status"] != "blocked", (policy, result)
+        assert result["automation_reading"]["value"] != "restricted", (policy, result)
 
     # a prohibition that names the method still refuses
     for policy in (
@@ -383,7 +391,9 @@ def test_a_reporting_rule_is_still_quoted_on_the_card():
     from engine import program_brief
 
     policy = "Reports that are raw scanner output will be closed as N/A."
-    assert program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)["status"] == "allowed"
+    verdict = program_rules.check(policy, None, program_rules.CLASS_AUTOMATED)
+    assert verdict["status"] != "blocked", verdict
+    assert verdict["automation_reading"]["report_rule_mention"] is True, verdict
     brief = program_brief.build(policy)
     assert brief["finding_classes"], brief
     assert "raw scanner output" in brief["finding_classes"][0]["quote"]
@@ -503,3 +513,69 @@ def test_a_last_known_permission_is_refused_until_the_caller_attests(client, aut
     assert records, "the attested run is recorded"
     assert records[-1]["extra"]["rule_attestation"]
     assert records[-1]["attested_by"] == "test-caller"
+
+
+# --------------------- the run path answers the same text the same way
+def test_a_negative_imperative_behind_politeness_still_refuses():
+    result = program_rules.check(
+        "- Please do NOT use automatic scanners. We cannot accept any submissions found by "
+        "using automatic scanners.", None, program_rules.CLASS_AUTOMATED)
+    assert result["status"] == "blocked", result
+    assert "automatic scanners" in (result["matches"][0]["sentence"] or "").lower()
+
+
+def test_a_ban_on_security_scanners_refuses():
+    result = program_rules.check(
+        "- **Do not** use security scanners or tools which may cause DoS against our web "
+        "services.", None, program_rules.CLASS_AUTOMATED)
+    assert result["status"] == "blocked", result
+
+
+def test_refrain_from_automated_scanning_refuses():
+    result = program_rules.check(
+        "* Refrain from automated scanning against these URLs: https://www.example.com/a",
+        None, program_rules.CLASS_AUTOMATED)
+    assert result["status"] == "blocked", result
+
+
+def test_a_policy_that_never_mentions_automation_is_permitted_on_the_badge():
+    """The program owner's rule: text read, no automation prohibition, so permitted.
+
+    The badge (the matrix, the pre-scan card's own line) answers `allowed`, because a policy
+    that says nothing about automation has no rule about it to have found. The gate still
+    answers `unknown`, because a policy that does not address the step is not permission for
+    it; that is the rule the step policy and its tests were built on, and the two are
+    separated on purpose.
+    """
+    text = "We like reports about our products. Test accounts are available on request."
+    from engine import program_matrix
+    badge = program_matrix.automation_verdict(text, "a-program-with-no-profile")
+    assert badge["state"] == "says_nothing", badge
+    assert badge["value"] != "allowed", badge
+    gate = program_rules.check(text, None, program_rules.CLASS_AUTOMATED)
+    assert gate["status"] == "unknown"
+    assert gate["automation_reading"]["state"] == "says_nothing"
+
+
+def test_a_mention_the_reader_could_not_resolve_is_unknown_with_its_own_reason():
+    """A policy that does mention automation and was not resolved into a ban is not a yes."""
+    unrecognised = program_rules.check(
+        "Automated tools are used by our own security team.", None,
+        program_rules.CLASS_AUTOMATED)
+    assert unrecognised["status"] == "unknown"
+    assert unrecognised["reason"] == "policy_unrecognised_rule"
+    fragment = program_rules.check(
+        "* Anything from an automated scan, anything already public.", None,
+        program_rules.CLASS_AUTOMATED)
+    assert fragment["status"] == "unknown"
+    assert fragment["reason"] == "policy_fragment"
+    assert fragment["reason"] != unrecognised["reason"]
+
+
+def test_a_permission_that_excludes_automation_is_its_own_reason():
+    """bookingcom's "you can use a real account (except for automated testing)"."""
+    result = program_rules.check(
+        "You can use a real account (except for automated testing). Do not send reports from "
+        "automated tools without verifying a working PoC.", None, program_rules.CLASS_AUTOMATED)
+    assert result["status"] == "unknown", result
+    assert result["reason"] == "policy_permission_excludes_automated"

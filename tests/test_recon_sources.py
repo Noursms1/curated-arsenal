@@ -7,6 +7,8 @@ monkeypatched, so the suite never scans anything.
 """
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from engine import recon
@@ -406,6 +408,15 @@ def test_a_target_that_is_not_edge_only_does_not_dismiss_the_port_scanner():
 
 
 # ---------------------------------------------------------- the whole chain
+# The chain reads the program's own rule before its first request to the host, so a
+# fixture that means to exercise the chain's steps has to give it a policy that permits
+# them. This is AmazonVRP's published text: automation allowed, capped at 5 requests a
+# second - a permitting program, quoted, rather than an unread one.
+POLICY_TEXT = open(
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                 "data", "policies", "amazonvrp.md"), encoding="utf-8").read()
+
+
 def _stub_chain(monkeypatch, *, page_state=states.ANSWERED, sub_state=states.ANSWERED):
     def fake_discover(target, **kwargs):
         outcomes = [
@@ -543,7 +554,8 @@ def _stub_chain(monkeypatch, *, page_state=states.ANSWERED, sub_state=states.ANS
 
 def test_the_report_keeps_a_blocked_source_in_the_ledger(monkeypatch):
     _stub_chain(monkeypatch)
-    report = recon.run("api.slack.com", program="slack", tools=_registry_tools())
+    report = recon.run("api.slack.com", program="amazonvrp", tools=_registry_tools(),
+               policy=POLICY_TEXT)
     ledger = {item["id"]: item for item in report["sources"]}
     assert ledger["crt"]["state"] == states.BLOCKED
     assert "502" in ledger["crt"]["detail"]
@@ -554,14 +566,16 @@ def test_the_report_keeps_a_blocked_source_in_the_ledger(monkeypatch):
 
 def test_every_step_carries_a_sentence(monkeypatch):
     _stub_chain(monkeypatch)
-    report = recon.run("api.slack.com", program="slack", tools=_registry_tools())
+    report = recon.run("api.slack.com", program="amazonvrp", tools=_registry_tools(),
+               policy=POLICY_TEXT)
     for name, step in report["steps"].items():
         assert step["sentence"].strip(), "step %s has no sentence" % name
 
 
 def test_a_blocked_page_is_reported_as_blocked_in_both_steps(monkeypatch):
     _stub_chain(monkeypatch, page_state=states.BLOCKED)
-    report = recon.run("api.slack.com", program="slack", tools=_registry_tools())
+    report = recon.run("api.slack.com", program="amazonvrp", tools=_registry_tools(),
+               policy=POLICY_TEXT)
     assert report["steps"]["fingerprint"]["state"] == states.BLOCKED
     assert (
         "nothing was identified because nothing was served"
@@ -583,7 +597,8 @@ def test_the_host_list_and_the_edge_are_context_not_findings(monkeypatch):
     """Three facts a reader cannot act on made the findings count say six when
     three of them were background. They stay in the report, without a severity."""
     _stub_chain(monkeypatch)
-    report = recon.run("api.slack.com", program="slack", tools=_registry_tools())
+    report = recon.run("api.slack.com", program="amazonvrp", tools=_registry_tools(),
+               policy=POLICY_TEXT)
     context = report["context"]
     titles = [item["title"] for item in context]
     assert any("host(s) discovered" in title for title in titles), titles
@@ -603,7 +618,8 @@ def test_the_host_list_and_the_edge_are_context_not_findings(monkeypatch):
 
 def test_findings_match_the_shared_shape(monkeypatch):
     _stub_chain(monkeypatch)
-    report = recon.run("api.slack.com", program="slack", tools=_registry_tools())
+    report = recon.run("api.slack.com", program="amazonvrp", tools=_registry_tools(),
+               policy=POLICY_TEXT)
     assert report["findings"], "the chain found something and said nothing"
     required = {
         "id",
@@ -644,14 +660,17 @@ def test_findings_match_the_shared_shape(monkeypatch):
 
 def test_finding_ids_are_stable_across_runs(monkeypatch):
     _stub_chain(monkeypatch)
-    first = recon.run("api.slack.com", program="slack", tools=_registry_tools())
-    second = recon.run("api.slack.com", program="slack", tools=_registry_tools())
+    first = recon.run("api.slack.com", program="amazonvrp", tools=_registry_tools(),
+               policy=POLICY_TEXT)
+    second = recon.run("api.slack.com", program="amazonvrp", tools=_registry_tools(),
+               policy=POLICY_TEXT)
     assert [f["id"] for f in first["findings"]] == [f["id"] for f in second["findings"]]
 
 
 def test_the_report_names_the_edge_it_saw(monkeypatch):
     _stub_chain(monkeypatch)
-    report = recon.run("api.slack.com", program="slack", tools=_registry_tools())
+    report = recon.run("api.slack.com", program="amazonvrp", tools=_registry_tools(),
+               policy=POLICY_TEXT)
     assert report["edge"]["edge_only"] is True
     assert "Cloudflare" in report["edge"]["cdns"]
 

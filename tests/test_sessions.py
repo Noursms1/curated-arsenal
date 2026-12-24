@@ -328,7 +328,8 @@ def test_a_smart_scan_marks_each_tool_separately(client, auth, monkeypatch):
     program, host = _planted(monkeypatch, seen)
     response = client.post("/api/smart_scan",
                            json={"target": host, "program": program,
-                                 "session": "acme test account"},
+                                 "session": "acme test account",
+                                 "allow_attested": True},
                            headers=auth)
     assert response.status_code == 200, response.get_data(as_text=True)
     result = response.get_json()["result"]
