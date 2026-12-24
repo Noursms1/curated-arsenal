@@ -513,6 +513,37 @@ one row is a false positive, "Scope storage is unavailable" being the worked cas
 **Netlify wording, corrected to the tense that is true:** it *will be* merged past
 by decision. The merge has not happened, and the hash is still moving.
 
+## #27 merged: the numbers from the default branch, and the prediction rule
+
+Merged at `59ae5ec`, on head `7af8b5c`. Re-answered on the default branch, which
+is where these numbers get written down - they are identical to the branch head's,
+because the merge added no code:
+
+**1,361 sentences / 823 counted refusals / 120 containing a word from the party
+dictionary / 703 naming none / 28 with a party supplied by the raiser**, of which
+15 are inside the 703, 13 are in both sets, and the union is 135. Setting plus
+state is 494, with the split between them still open.
+
+**The expectation for this workflow, corrected.** Each test job reports
+**5,484 tests, 5,474 passed, 0 failures, 0 errors, 10 skipped**. The number is not
+the collected total: the workflow runs `python -m pytest -q
+--ignore=tests/test_security_lab_container.py`, and that file holds exactly 12
+tests. 5,496 collected minus 12 ignored is 5,484. A job reporting a materially
+different count, or a higher skip count than the same job on the previous head, is
+the one to stop on.
+
+**The rule for predictions.** Predict from the workflow's own command, never from
+a bare local collection. A prediction taken from a different command than the one
+CI runs is a guess wearing a number's clothes, and it fails a merge condition for
+a reason that has nothing to do with the code - which is what happened here: the
+run was complete and the prediction was wrong.
+
+**Netlify, as a decision that was made.** Merged past, with the three checks red
+(project `scanptc`: Redirect rules, Header rules, Pages changed, all `Deploy
+failed`). The evidence that they are external: the same three fail on PR #23
+(`a29bfd4`) and PR #22 (`58fdac2`), and no Netlify check runs on the default
+branch at all. The merge commit records the decision.
+
 ## How Blackbox #7 was merged, and what the evidence was
 
 Merged into Blackbox's default branch at `fea4f17`. The evidence, stated with
