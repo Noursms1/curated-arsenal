@@ -129,8 +129,11 @@ def run_tool(tool_id: str, argv, target: str) -> dict:
     }
 
 
-def _run_block(run: dict) -> dict:
-    return {"verdict": run["verdict"], "reason": run["reason"]}
+def _run_block(run: dict, caller_gaps=None) -> dict:
+    block = {"verdict": run["verdict"], "reason": run["reason"]}
+    if caller_gaps is not None:
+        block["caller_gaps"] = caller_gaps
+    return block
 
 
 # --------------------------------------------------------------------------
@@ -330,6 +333,10 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
     back = (response.get("data_back") or {}) if isinstance(response, dict) else {}
     extras = (back.get("extras") or response.get("extras") or {}) if isinstance(response, dict) else {}
     device = (observation or {}).get("device") or {}
+    # Which of the nine caller facts this record leaves out, computed from the record
+    # rather than asserted here. The pack refuses the claim on this list, so a builder
+    # that stopped carrying it could not promote C-1 by leaving the link out.
+    caller_gaps = proof_pack.caller_gaps(observation)
     if not observation:
         add(
             id="L2", kind="the harness run", tag=proof_pack.MISSING,
@@ -377,6 +384,7 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
                       device.get("api"))),
             excerpt="; ".join("%s=%s" % (key, value) for key, value in extras.items()) or None,
             sha256=apk_sha,
+            run={"caller_gaps": caller_gaps},
         )
 
     search = truth["search"]
@@ -396,18 +404,40 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
         run=_run_block(surface_run),
     )
 
-    add(
-        id="L9",
-        kind="the caller's identity",
-        tag=proof_pack.MISSING,
-        source="the local-run record, which names the device and the build but not the caller",
-        locator="local-run/observation.json",
-        shows=("the caller's identity is not recorded: the run does not name the harness's "
-               "package or its UID, so nothing in this pack says the intent came from a "
-               "different app, under a different UID, outside the target's process, on the "
-               "Android version the run names. Exported, and a run that answered it, is "
-               "reachability; it is not proof that any app on the device can do it"),
-    )
+    # The caller loop is read off the record rather than asserted: a run carrying all
+    # nine caller facts lifts it, and one that leaves any of them out names which. A
+    # record with no caller at all is the common case today, and it is a missing loop
+    # rather than a failed run - reachability is real, and it is not this claim.
+    caller = ((observation or {}).get("probe") or {}).get("caller") or {}
+    if caller_gaps:
+        add(
+            id="L9",
+            kind="the caller's identity",
+            tag=proof_pack.MISSING,
+            source="the local-run record, which names the device and the build but not the caller",
+            locator="local-run/observation.json",
+            shows=("the caller's identity is not recorded, so nothing in this pack says the "
+                   "intent came from a different app, under a different UID, outside the "
+                   "target's process, on the Android version the run names. Exported, and a "
+                   "run that answered it, is reachability; it is not proof that any app on "
+                   "the device can do it. Missing: %s" % "; ".join(caller_gaps)),
+        )
+    else:
+        add(
+            id="L9",
+            kind="the caller's identity",
+            tag=proof_pack.OBSERVED,
+            source="the caller block the run recorded, read from the device and the two APKs",
+            locator="local-run/observation.json",
+            shows=("the run names the caller: %s ran as UID %s, the target %s runs as UID %s, "
+                   "the two certificates are %s and %s and differ, and neither UID is a "
+                   "shell, root or the instrumentation UID"
+                   % (caller.get("harness_package"), caller.get("harness_uid"),
+                      caller.get("target_package"), caller.get("target_uid"),
+                      caller.get("harness_certificate_sha256"),
+                      caller.get("target_certificate_sha256"))),
+            sha256=apk_sha,
+        )
 
     source_path = os.path.join(case_dir, "app", "src", "com", "northwind", "tickets",
                                "share", "ShareReceiverActivity.java")
@@ -561,8 +591,15 @@ def build_claims() -> list:
     }
     context = {"C-1": ["L3"], "C-2": ["L5", "L7"], "C-3": []}
     would_change = {
-        "C-1": ("nothing the customer could send would change it, because it rests on "
-                "Arsenal's own reading of the delivered build and on Arsenal's own run"),
+        # C-1's missing loop is the caller, and a run that records it is something the
+        # customer can send. Saying "nothing would change it" beside a named absent loop
+        # was the pack contradicting itself two lines apart.
+        "C-1": ("a run that records its own caller: the harness's package name and the UID "
+                "it ran as, both signing certificates, the target's UID, the component's "
+                "enabled state and whether android:permission guards it, the Android version "
+                "with the API level, the build's hash and the raw result. Arsenal can make "
+                "that run; until one exists, the claim rests on Android's general rule and "
+                "on reachability, not on anything observed about who called"),
         "C-2": ("a token that differs between two accounts and is rejected once the account "
                 "is signed out, captured with the raw intent and the build's hash. The "
                 "value this build returns is the same constant for every caller"),
@@ -613,6 +650,10 @@ def build_claims() -> list:
             would_change=would_change[claim_id],
             steps=steps[claim_id],
             notes=notes[claim_id],
+            # C-1 says what another application can do to this build. That rests on a
+            # run whose caller was observed, not on Android's general rule, so the pack
+            # refuses it while any of the nine caller facts is absent.
+            requires="unrelated_caller" if claim_id == "C-1" else None,
         ))
     return claims
 

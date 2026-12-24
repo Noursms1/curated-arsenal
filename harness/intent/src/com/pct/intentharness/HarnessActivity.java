@@ -637,7 +637,26 @@ public final class HarnessActivity extends Activity {
      * (readable with run-as), and the external app-specific one is what a phone
      * with no adb can pull, which is the Termux path. Neither needs a permission.
      */
+    /**
+     * Who this caller is, in the caller's own words.
+     *
+     * The claim a run like this carries is that an unrelated application reached the
+     * component, and a driver reading it off the device could only guess at what the
+     * caller believed itself to be. So every result carries the harness's own package
+     * name and the UID the platform gave it, written by the process that sent the
+     * intent. Nothing here is inferred from the build: the values are read at runtime.
+     */
+    private String withCaller(String json) {
+        if (json == null || !json.endsWith("}")) {
+            return json;
+        }
+        String caller = "{\"package\":" + q(getPackageName())
+                + ",\"uid\":" + q(String.valueOf(android.os.Process.myUid())) + "}";
+        return json.substring(0, json.length() - 1) + ",\"harness\":" + caller + "}";
+    }
+
     private void write(String json, String name) {
+        json = withCaller(json);
         File[] dirs = new File[] {getFilesDir(), getExternalFilesDir(null)};
         for (File dir : dirs) {
             if (dir == null) {

@@ -398,6 +398,19 @@ def test_the_sample_lands_on_the_verdicts_its_evidence_gives():
         assert missing, finding["id"]
         assert all(item["shows"].strip() for item in missing), finding["id"]
 
+    # C-1 is the claim about another application, so it carries the pack's caller
+    # requirement, and the loop that holds it below supported is the caller's
+    # identity read off the record rather than asserted by the builder.
+    c1 = next(finding for finding in pack["findings"] if finding["id"] == "C-1")
+    assert c1["requires"] == "unrelated_caller"
+    assert any(item["id"] == "L9" and item["tag"] == proof_pack.MISSING
+               for item in c1["chain"]), c1["chain"]
+    with open(os.path.join(CASE_DIR, "local-run", "observation.json"), encoding="utf-8") as fh:
+        record = json.load(fh)
+    gaps = proof_pack.caller_gaps(record)
+    assert gaps, "the committed record now carries the caller, so this premise moved"
+    assert "probe.caller.harness_uid" in " ".join(gaps), gaps
+
 
 def test_every_verdict_rests_on_the_tag_its_chain_weakest_link_carries():
     _needs_sample()
