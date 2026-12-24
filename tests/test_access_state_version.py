@@ -365,6 +365,6 @@ def test_the_badge_cache_cannot_write_into_the_access_document(tmp_path, monkeyp
     badge_store = program_automation.store_from_env()
     assert badge_store.path != str(tmp_path / "access_state.json")
     assert program_automation.remember(badge_store, "acme", program_automation.NOT_READ,
-                                       None) is True
+                                       source=program_automation.SOURCE_PROGRAM_LIST) is True
     assert not (tmp_path / "access_state.json").exists()
     assert badge_store.load_doc()
