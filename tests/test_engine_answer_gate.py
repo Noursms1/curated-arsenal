@@ -141,3 +141,48 @@ def test_the_first_engine_answered_record_is_in_this_repository():
     assert answered, "no record in skills/ is answered by the engine"
     for path, question in answered:
         assert question.strip(), path
+
+
+# ------------------------------------------- the third form: a decision reference
+def test_a_recorded_decision_reference_passes_the_gate(capsys):
+    body = ("Decision reference: the owner's 24 Dec 2026 decision that a step's own "
+            "reading gates the run, recorded in the merge record of PR #22 and in the "
+            "engine-gate todo.\n")
+    code = gate.main(["--changed-file", "scripts/engine_answer_gate.py", "--body", body])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "PASS by decision reference" in out
+    assert "24 Dec 2026" in out
+
+
+def test_a_decision_line_with_no_reference_is_refused(capsys):
+    body = "Decision reference: the owner approved this.\n"
+    code = gate.main(["--changed-file", "scripts/engine_answer_gate.py", "--body", body])
+    assert code == 1
+    out = capsys.readouterr().out
+    assert "it is not a reference" in out
+    assert "where that decision is recorded" in out
+
+
+def test_a_decision_line_with_no_value_is_refused(capsys):
+    body = "Decision reference:\n"
+    code = gate.main(["--changed-file", "scripts/engine_answer_gate.py", "--body", body])
+    assert code == 1
+    assert "it is not a reference" in capsys.readouterr().out
+
+
+def test_a_body_with_no_form_at_all_still_fails_and_lists_all_three(capsys):
+    code = gate.main(["--changed-file", "app.py", "--body", "No description provided."])
+    assert code == 1
+    out = capsys.readouterr().out
+    assert "names no engine question" in out
+    assert "Engine question:" in out
+    assert "Decision reference:" in out
+    assert "Engine answer: not required" in out
+
+
+def test_the_waiver_form_still_passes_unchanged(capsys):
+    body = "Engine answer: not required\nReason: the change raises no engine question.\n"
+    code = gate.main(["--changed-file", "app.py", "--body", body])
+    assert code == 0
+    assert "PASS by waiver" in capsys.readouterr().out
