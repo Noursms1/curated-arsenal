@@ -124,15 +124,15 @@ The document is the customer's: `policy.md`, sha256 `66dcb837634285c63ec0d851b80
 
 Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.
 
-**cannot_determine.** The claim cannot be determined: L9 is missing (the caller's identity is not recorded: the run does not name the harness's package or its UID, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it).
+**cannot_determine.** The claim cannot be determined: L9 is missing (the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release)).
 
 | link | tag | what it shows |
 | --- | --- | --- |
 | `L1` | `recomputed_from_supplied_apk` | the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported) |
 | `L2` | `observed_in_local_run` | a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30) |
-| `L9` | `missing` | the caller's identity is not recorded: the run does not name the harness's package or its UID, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it |
+| `L9` | `missing` | the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release) |
 
-What evidence would change this verdict: Nothing the customer could send would change it, because it rests on Arsenal's own reading of the delivered build and on Arsenal's own run.
+What evidence would change this verdict: A run that records its own caller: the harness's package name and the UID it ran as, both signing certificates, the target's UID, the component's enabled state and whether android:permission guards it, the Android version with the API level, the build's hash and the raw result. Arsenal can make that run; until one exists, the claim rests on Android's general rule and on reachability, not on anything observed about who called.
 
 `L1` says: Exported activity: .share.ShareReceiverActivity
 
@@ -310,15 +310,15 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 
 | phase | seconds | measured |
 | --- | --- | --- |
-| intake (hash the supplied files) | 0.002 | yes |
+| intake (hash the supplied files) | 0.001 | yes |
 | local run (one intent from the harness on an emulator) | 11.640 | yes |
-| pipeline run (three readers over the build) | 0.287 | yes |
-| pack assembly and verdicts | 0.303 | yes |
+| pipeline run (three readers over the build) | 0.222 | yes |
+| pack assembly and verdicts | 0.234 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 12.232 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 12.098 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 

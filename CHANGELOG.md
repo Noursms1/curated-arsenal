@@ -9,6 +9,47 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-24
 
+### A claim about another application needs a run that recorded its caller
+`9eff984` - `engine/proof_pack.py`, `engine/mobile_intent_survey.py`,
+`harness/intent/src/com/pct/intentharness/HarnessActivity.java`,
+`scripts/build_proof_pack_sample.py`, `tests/test_proof_pack_caller_identity.py`,
+`tests/test_proof_pack.py`, `cases/proof-pack-sample/out/proof-pack.json`,
+`cases/proof-pack-sample/out/proof-pack.md`.
+
+A pack could say supported about what another application can do to the build on the
+strength of a run that never recorded which application called. The sample answered
+that with a missing link, but a missing link is a link the builder remembered to add:
+a chain that reached supported on tags alone still stood, and nothing in the pack could
+say which caller fact was absent.
+
+`engine/proof_pack.py` now carries the nine facts such a run has to record - the
+harness package and the UID it ran as, a separate application signed with a different
+certificate, not a shell or root or instrumentation and not the target's UID, the raw
+intent, the component, the component's exported and enabled state and whether
+`android:permission` guards it, the Android version and API level, the build's hash and
+the raw result - and `caller_gaps()` says which of them a record leaves out. `judge()`
+refuses to reach supported on a claim carrying `requires="unrelated_caller"` while a
+run under it has a gap, and its sentence names the missing field, so a reader learns
+what to send rather than only that something is absent. `expected_verdict()` applies
+the same rule, so the pack's own check cannot disagree with the verdict it printed. A
+field recorded as null is a fact ("the component has no `android:permission`"); an
+absent field is not, and the two are kept apart.
+
+The run records them: the harness writes its own package name and
+`android.os.Process.myUid()` into the result, and `engine/mobile_intent_survey.py`
+reads both UIDs from the device and both certificate SHA-256s from
+`apksigner verify --print-certs`, writing the two comparisons out as values rather
+than the conclusion "not root". The component's enabled state is written out rather
+than only filtered on, and the device block gains `ro.build.version.release`.
+
+In the sample, the caller link is read off the record instead of asserted, so the same
+missing verdict now names the absent fields, and C-1 says what would change it - a run
+that records its caller - because "nothing the customer could send would change it"
+sat two lines from a named absent loop the customer can fill. The tag vocabulary is
+untouched. `tests/test_proof_pack_caller_identity.py` holds the rule from both sides:
+refused when one field is dropped, standing when all nine are present.
+
+
 ### The program list badges every program from the policy it already carries
 `trial/badge-from-list` - automation badge from the list response.
 

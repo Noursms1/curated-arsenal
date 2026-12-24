@@ -136,6 +136,7 @@ def normalise_components(dump):
             "kind": item["kind"],
             "name": item["name"],
             "exported": bool(item.get("exported")),
+            "enabled": item.get("enabled") is not False,
             "permission": item.get("permission") or None,
             "authority": item.get("authority") or None,
             "read_permission": item.get("readPermission") or None,
@@ -1191,6 +1192,88 @@ def observer_probe(device, args, out_dir):
     return record, 0
 
 
+def package_uid(device, package):
+    """The UID the platform gave this package, or None when it would not say.
+
+    `pm list packages -U` is the platform's own answer and needs no root. None is a
+    fact too: a caller whose UID nobody read is not a caller whose identity was
+    observed, and the record leaves the field out rather than filling it in.
+    """
+    rc, out = device.shell("pm list packages -U %s" % shlex.quote(package))
+    for line in out.splitlines():
+        if package in line and "uid:" in line:
+            return line.split("uid:", 1)[1].strip()
+    return None
+
+
+def certificate_fingerprint(apk):
+    """The signing certificate's SHA-256, read by apksigner, and why when it is not.
+
+    The evidence for "a different application" is the certificate, not the script
+    that generated a key: two packages signed by different certificates are two
+    applications, whatever built them.
+    """
+    try:
+        proc = subprocess.run(["apksigner", "verify", "--print-certs", apk],
+                              capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, "apksigner could not be run: %s" % exc
+    for line in proc.stdout.splitlines():
+        if "SHA-256 digest" in line:
+            return line.split(":", 1)[1].strip(), None
+    return None, "apksigner printed no certificate digest (rc=%s)" % proc.returncode
+
+
+def caller_block(device, args, response):
+    """Who sent the intent: the facts, and the fields nobody could read.
+
+    The claim this serves is that an unrelated application reached the component, so
+    the record has to show which application it was, that it is not the target, that
+    it is not a shell or root, and that the two are signed differently. Every value
+    here is read from the device or from the APK on disk. A value that could not be
+    read is absent and named in `unobserved` with the reason - never defaulted,
+    because a defaulted caller is the anonymous caller this exists to replace.
+    """
+    harness = getattr(args, "harness_package", None)
+    target = args.target
+    reported = (response or {}).get("harness") or {}
+    harness_uid = reported.get("uid")
+    harness_package = reported.get("package") or harness
+    if not harness_uid:
+        harness_uid = package_uid(device, harness)
+    target_uid = package_uid(device, target)
+    block = {
+        "harness_package": harness_package,
+        "harness_uid": harness_uid,
+        "target_package": target,
+        "target_uid": target_uid,
+    }
+    unobserved = []
+    for field in ("harness_uid", "target_uid"):
+        if block.get(field) is None:
+            unobserved.append("%s: the device did not report it" % field)
+    harness_cert, harness_why = (None, "no harness APK was named")
+    if getattr(args, "harness_apk", None):
+        harness_cert, harness_why = certificate_fingerprint(args.harness_apk)
+    target_cert, target_why = (None, "no target APK was named")
+    if getattr(args, "apk", None):
+        target_cert, target_why = certificate_fingerprint(args.apk)
+    block["harness_certificate_sha256"] = harness_cert
+    block["target_certificate_sha256"] = target_cert
+    for field, why in (("harness_certificate_sha256", harness_why),
+                       ("target_certificate_sha256", target_why)):
+        if block.get(field) is None:
+            unobserved.append("%s: %s" % (field, why))
+    if harness_uid and target_uid:
+        block["uids_differ"] = harness_uid != target_uid
+    if harness_cert and target_cert:
+        block["certificates_differ"] = harness_cert != target_cert
+    if harness_uid:
+        block["harness_uid_is_application"] = harness_uid not in ("0", "1000", "2000")
+    block["unobserved"] = unobserved
+    return block
+
+
 def probe_device(device, args, out_dir):
     """One named component and one caller-specified intent, captured in full."""
     os.makedirs(out_dir, exist_ok=True)
@@ -1270,6 +1353,8 @@ def probe_device(device, args, out_dir):
         "component": chosen["name"],
         "kind": chosen["kind"],
         "exported": chosen["exported"],
+        "enabled": chosen.get("enabled"),
+        "permission": chosen.get("permission"),
         "intent": intent,
         "outcome": "crash" if crashed else outcome,
         "detail": detail,
@@ -1286,6 +1371,15 @@ def probe_device(device, args, out_dir):
         "network": {"mode": mode, "verified": cut_ok, "evidence": cut_evidence, "probes": probes},
         "session": "no_session",
         "logcat": logtext.splitlines()[:400],
+    }
+    # Who called, and on what: the two blocks a claim about another application
+    # rests on. Read here rather than in the pack, because this is where the device
+    # and the APKs are.
+    record["caller"] = caller_block(device, args, record.get("response"))
+    record["device"] = {
+        "api": device.shell_text("getprop ro.build.version.sdk"),
+        "release": device.shell_text("getprop ro.build.version.release"),
+        "fingerprint": device.shell_text("getprop ro.build.fingerprint"),
     }
     if getattr(args, "program", None):
         record["proof"] = proof_module().judge(args.program, finding)

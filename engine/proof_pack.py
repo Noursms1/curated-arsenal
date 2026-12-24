@@ -214,12 +214,62 @@ def link(
     }
 
 
+# What a run has to record before it can carry a claim about what another
+# application can do. The claim rests on Android's own rule plus proof that a
+# genuinely unrelated application reached the component; a run whose caller was
+# never recorded carries the rule and none of the proof. Nine facts, and a run
+# that is missing any one of them is a missing loop rather than a supported claim.
+CALLER_REQUIREMENTS = (
+    ("1 the harness package and the UID it ran as",
+     ("probe.caller.harness_package", "probe.caller.harness_uid")),
+    ("2 a separate application, signed with a different certificate",
+     ("probe.caller.harness_certificate_sha256", "probe.caller.target_certificate_sha256",
+      "probe.caller.certificates_differ", "probe.caller.uids_differ")),
+    ("3 not a shell, not root, not instrumentation, not the target's UID",
+     ("probe.caller.harness_uid", "probe.caller.target_uid",
+      "probe.caller.harness_uid_is_application")),
+    ("4 the raw intent that was sent", ("probe.intent",)),
+    ("5 the component it addressed", ("probe.component",)),
+    ("6 the component's exported state, its enabled state, and whether "
+     "android:permission guards it", ("probe.exported", "probe.enabled", "probe.permission")),
+    ("7 the Android version and the API level", ("probe.device.api", "probe.device.release")),
+    ("8 the hash of the build that ran", ("apk.sha256",)),
+    ("9 the raw result", ("probe.response",)),
+)
+
+
+def _recorded(record: Any, path: str) -> bool:
+    """Whether the record holds this field at all.
+
+    Presence, not truth: a field recorded as null is a fact ("the component has no
+    android:permission"), while an absent field is a fact nobody observed. The two
+    read differently and are not allowed to collapse into each other.
+    """
+    node = record
+    for part in path.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return False
+        node = node[part]
+    return True
+
+
+def caller_gaps(record: Dict[str, Any]) -> List[str]:
+    """Which of the nine this run does not record, named the way a reader needs them."""
+    gaps = []
+    for label, paths in CALLER_REQUIREMENTS:
+        missing = [path for path in paths if not _recorded(record, path)]
+        if missing:
+            gaps.append("%s (missing %s)" % (label, ", ".join(missing)))
+    return gaps
+
+
 def claim(*, id: str, statement: str, chain: Sequence[str],
           claim_class: Optional[str] = None,
           context: Sequence[str] = (),
           would_change: Optional[str] = None,
           steps: Optional[Sequence[Dict[str, Any]]] = None,
           notes: Optional[Sequence[str]] = None,
+          requires: Optional[str] = None,
           **extra: Any) -> Dict[str, Any]:
     """A claim the customer makes, and the critical chain it has to stand on.
 
@@ -245,6 +295,9 @@ def claim(*, id: str, statement: str, chain: Sequence[str],
         raise PackError("claim %s names no critical link, so nothing could carry it" % id)
     if not _text(would_change):
         raise PackError("claim %s does not say what evidence would change its verdict" % id)
+    if requires is not None and requires != "unrelated_caller":
+        raise PackError("claim %s asks for %r, and this build only knows the requirement "
+                        "\"unrelated_caller\"" % (id, requires))
     for step in steps or []:
         if not (step.get("using") or []):
             raise PackError("claim %s has a reproduction step that cites no link: %r"
@@ -258,6 +311,7 @@ def claim(*, id: str, statement: str, chain: Sequence[str],
         "would_change": would_change.strip(),
         "steps": [dict(step) for step in (steps or [])],
         "notes": list(notes or []),
+        "requires": requires,
     }
 
 
@@ -406,6 +460,8 @@ def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str,
             # path from a run to a claim rather than take it on trust.
             "run_verdict": (item.get("run") or {}).get("verdict")
                            if isinstance(item.get("run"), dict) else None,
+            "caller_gaps": (item.get("run") or {}).get("caller_gaps")
+                           if isinstance(item.get("run"), dict) else None,
         })
     tag = weakest(item["tag"] for item in chain)
     word = verdict_for_tag(tag)
@@ -436,6 +492,21 @@ def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str,
             word = CANNOT_DETERMINE
             reason = _unwalked_sentence(stray)
 
+    # A claim about what another application can do is a claim about a caller, and a
+    # run whose caller was never recorded cannot carry it. The verdict drops here, on
+    # the record's own contents, and the sentence names the field that is missing so
+    # the customer knows what to send rather than only that something is absent.
+    if word == SUPPORTED and a_claim.get("requires") == "unrelated_caller":
+        gaps = []
+        for item in chain:
+            gaps.extend(item.get("caller_gaps") or [])
+        if gaps:
+            word = CANNOT_DETERMINE
+            reason = ("the claim cannot be determined: the run it rests on does not record "
+                      "%s, and a claim about what another application can do rests on a "
+                      "caller whose identity, signature and result were observed rather "
+                      "than assumed" % "; ".join(gaps))
+
     return {
         "id": a_claim.get("id"),
         "statement": a_claim.get("statement"),
@@ -446,6 +517,7 @@ def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str,
         "chain": chain,
         "context": list(a_claim.get("context") or []),
         "would_change": a_claim.get("would_change"),
+        "requires": a_claim.get("requires"),
         "steps": list(a_claim.get("steps") or []),
         "notes": list(a_claim.get("notes") or []),
     }
@@ -461,6 +533,12 @@ def expected_verdict(finding: Dict[str, Any]) -> str:
         # a walked chain, so it cannot be supported here either.
         if _unwalked_run(finding):
             return CANNOT_DETERMINE
+        # And the caller rule, read the same way: a claim that needs an unrelated
+        # caller cannot stand while the run it rests on leaves one of the nine out.
+        if finding.get("requires") == "unrelated_caller":
+            for item in finding.get("chain") or []:
+                if item.get("caller_gaps"):
+                    return CANNOT_DETERMINE
     return word
 
 
