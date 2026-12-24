@@ -150,6 +150,10 @@
         requests.forEach(function (item) {
             var row = document.createElement('tr');
             textCell(row, (item.created_at || '').replace('T', ' ').replace('Z', ''));
+            // The string the visitor was handed on their receipt, so an answer can
+            // quote the same reference they already hold.
+            var referenceCell = textCell(row, item.reference || '—');
+            referenceCell.className = 'access-ref';
             textCell(row, item.name);
             textCell(row, item.email);
             var useCell = textCell(row, item.use_case, 'access-use-case');
@@ -263,7 +267,7 @@
         if (!callers.length) {
             var empty = document.createElement('tr');
             textCell(empty, 'No callers yet.', 'access-muted');
-            empty.firstChild.colSpan = 8;
+            empty.firstChild.colSpan = 11;
             callersBody.appendChild(empty);
             return;
         }
@@ -282,6 +286,33 @@
             textCell(row, (caller.created_at || '').replace('T', ' ').replace('Z', ''));
             textCell(row, caller.last_used_at
                 ? caller.last_used_at.replace('T', ' ').replace('Z', '') : 'never');
+            // What the caller actually did, from the runs already kept: the programs,
+            // how many runs, and when the last one was. Read in one glance, so the
+            // decision about the key is not made from the form answer alone.
+            var activity = caller.activity || {};
+            var runs = activity.runs || 0;
+            textCell(row, runs ? String(runs) : 'none', runs ? '' : 'access-muted');
+            var programsCell = document.createElement('td');
+            if (!runs || !activity.programs || !activity.programs.length) {
+                programsCell.textContent = 'no runs yet';
+                programsCell.className = 'access-muted';
+            } else {
+                activity.programs.slice(0, 3).forEach(function (entry, index) {
+                    if (index) { programsCell.appendChild(document.createElement('br')); }
+                    var line = document.createElement('span');
+                    line.textContent = entry.program + ' \u00b7 ' + entry.runs;
+                    programsCell.appendChild(line);
+                });
+                if (activity.programs.length > 3) {
+                    var more = document.createElement('div');
+                    more.className = 'access-muted';
+                    more.textContent = '+' + (activity.programs.length - 3) + ' more';
+                    programsCell.appendChild(more);
+                }
+            }
+            row.appendChild(programsCell);
+            textCell(row, activity.last_run_at ? whenShort(activity.last_run_at) : 'never',
+                activity.last_run_at ? '' : 'access-muted');
             textCell(row, caller.origin);
             var actions = document.createElement('td');
             actions.appendChild(button('Save plan', '', function () {
