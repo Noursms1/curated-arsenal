@@ -35,7 +35,8 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional
 
-from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
+from flask import (Flask, abort, current_app, make_response, render_template, request, send_file,
+                   send_from_directory)
 
 from engine.refusal import APP_GUARD, PROGRAM_SCOPE
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
@@ -47,7 +48,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     billing as billing_model, first_result as first_result_model,
                     limits as limits_model, quota as quota_model,
                     usage as usage_model)
-from engine.access import AccessControl, AccessError
+from engine.access import AccessControl, AccessError, receipt_of
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
 from engine.plans import PlanCatalogue
@@ -5408,25 +5409,149 @@ def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,
     ), status
 
 
+@app.template_filter("when")
+def _when(value: Any) -> str:
+    """A stored timestamp as a person reads it: 24 Dec 2026, 13:17 UTC.
+
+    The receipt is the only place a visitor sees a time, and an ISO string with
+    milliseconds in it is the record's shape, not theirs.
+    """
+    text = str(value or "").strip()
+    if len(text) < 16:
+        return text or "not recorded"
+    months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    try:
+        return "%d %s %s, %s UTC" % (int(text[8:10]), months[int(text[5:7]) - 1],
+                                     text[0:4], text[11:16])
+    except (ValueError, IndexError):
+        return text
+
+
+REQUEST_COOKIE = "arsenal_request"
+REQUEST_COOKIE_DAYS = 90
+REQUEST_FIELDS = ("name", "email", "use_case")
+REQUEST_FIELD_BY_REASON = {
+    "name_required": "name",
+    "name_too_long": "name",
+    "email_required": "email",
+    "invalid_email": "email",
+    "use_case_too_short": "use_case",
+    "use_case_too_long": "use_case",
+}
+
+
+def _request_cookie_id() -> Optional[str]:
+    """The request id this browser carries, if it is shaped like one of ours.
+
+    Checked before it reaches the store so a cookie somebody edited is a blank
+    form rather than a lookup with arbitrary text in it.
+    """
+    raw = (request.cookies.get(REQUEST_COOKIE) or "").strip()
+    if not raw.startswith("req_") or not 8 <= len(raw) <= 80:
+        return None
+    if any(character not in
+           "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+           for character in raw):
+        return None
+    return raw
+
+
+def _own_request() -> Optional[Dict[str, Any]]:
+    """The request this browser made, or None.
+
+    The id in the cookie is the whole claim: it is 72 random bits, it is set
+    HttpOnly by the answer to the form, and it is scoped to this page. It names
+    one request, so it can show that request and nothing else.
+    """
+    request_id = _request_cookie_id()
+    if not request_id:
+        return None
+    return access().request_by_id(request_id)
+
+
+def _remember_request(response, request_id: str):
+    """Attach the request to this browser, so a return visit shows it again."""
+    response.set_cookie(
+        REQUEST_COOKIE,
+        request_id,
+        max_age=REQUEST_COOKIE_DAYS * 24 * 3600,
+        httponly=True,
+        samesite="Lax",
+        # Only over TLS: a cookie set on plain HTTP would be sent on plain HTTP.
+        secure=request.is_secure,
+        path="/request-access",
+    )
+    return response
+
+
 @app.route("/request-access")
 def request_access_page():
-    """The public form. It issues nothing: it writes a request and stops."""
-    return render_template("request_access.html")
+    """The public form, or the request this browser already made.
+
+    It issues nothing: it writes a request and stops. A browser that has already
+    asked sees its own receipt instead of an empty form, which is the difference
+    between "nothing happened" and "it is with us".
+    """
+    record = _own_request()
+    if record is not None:
+        return render_template("request_received.html", receipt=receipt_of(record),
+                               returning=True)
+    return render_template("request_access.html", values={}, error="", error_field="")
+
+
+@app.route("/request-access", methods=["POST"])
+@form_route()
+def request_access_submit():
+    """The form posted as a form: a receipt and a cookie, or the form with the reason.
+
+    The JSON route below answers a machine and says nothing about who asked. This
+    one answers the person who filled the form, and only they see the receipt:
+    it is rendered once here and afterwards only to the browser holding the
+    cookie this response sets.
+    """
+    values = {name: request.form.get(name) or "" for name in REQUEST_FIELDS}
+    try:
+        result = access().submit_request(
+            values["name"], values["email"], values["use_case"], _address_hash()
+        )
+    except AccessError as exc:
+        if not _prefers_html():
+            raise _access_denied(exc)
+        return render_template(
+            "request_access.html", values=values, error=exc.message,
+            error_field=REQUEST_FIELD_BY_REASON.get(exc.reason or "", ""),
+        ), exc.http_status
+    record = result.get("request")
+    if record is None:
+        # The same address, already pending. It gets the answer a new request
+        # gets and no receipt, because a receipt would say the address had
+        # already asked.
+        return render_template("request_access.html", values={}, error="",
+                               error_field="", received=True)
+    response = make_response(render_template(
+        "request_received.html", receipt=receipt_of(record), returning=False), 201)
+    return _remember_request(response, record["id"])
 
 
 @app.route("/api/access/request", methods=["POST"])
 @form_route()
 def api_access_request():
-    """Record an access request. No key, no caller, no scan can come of it."""
+    """Record an access request. No key, no caller, no scan can come of it.
+
+    The answer is the same for every address, whether the request was written or
+    already existed: whether an address already asked is not something this
+    route confirms.
+    """
     call = current_call()
     body = _json_body()
     try:
-        result = access().submit_request(
+        access().submit_request(
             body.get("name"), body.get("email"), body.get("use_case"), _address_hash()
         )
     except AccessError as exc:
         raise _access_denied(exc)
-    return call.respond(result=result, headers=NO_STORE)
+    return call.respond(result={"received": True}, headers=NO_STORE)
 
 
 @app.route("/pilot")
@@ -5583,6 +5708,21 @@ def api_admin_callers():
         statuses = {}
     for row in callers:
         row["quota"] = statuses.get(row.get("account") or "")
+    # What each caller did, read out of the runs already kept: the programs, how
+    # many runs, and the last activity. No new storage and no new field: a run
+    # has carried its owner since the owner was added to the record.
+    try:
+        activity = history.History().activity_by_owner()
+    except history.HistoryError:  # noqa: BLE001 - the page still lists keys without it
+        activity = {}
+    for row in callers:
+        seen = (activity.get(row.get("id") or "")
+                or activity.get(row.get("label") or "") or {})
+        row["activity"] = {
+            "runs": seen.get("runs", 0),
+            "programs": seen.get("programs", []),
+            "last_run_at": seen.get("last_at"),
+        }
     return call.respond(
         result={
             "callers": callers,
