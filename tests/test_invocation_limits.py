@@ -394,11 +394,17 @@ def test_an_attempt_before_the_promised_time_is_refused_and_at_it_succeeds(share
     """The decisive test: the promise a 429 makes about the clock is either kept or it
     is a false promise. Nothing new is consumed between the two attempts."""
     client, a = shared["client"], shared["a"]
-    spend(ACCOUNT, 100)
     # The clock the refusal reads: one wall clock, moved by the test.
+    #
+    # The clock is moved BEFORE the quota is spent. `spend()` consumes against
+    # `limits.utcnow()`, and the request below is judged against the moved clock;
+    # spending first put the hundred on the real calendar day and the request on
+    # the hardcoded one, so the test passed until UTC midnight and failed after
+    # it - it was measuring the machine's date, not the limiter's promise.
     base = datetime.datetime(2026, 12, 23, 23, 50, 0, tzinfo=datetime.timezone.utc)
     moved = {"now": base}
     monkeypatch.setattr(limits, "utcnow", lambda: moved["now"])
+    spend(ACCOUNT, 100)
 
     refused = client.post("/api/run_tool/%s" % TOOL, json=ARGV, headers=a)
     assert refused.status_code == 429
