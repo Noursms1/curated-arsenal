@@ -2694,6 +2694,16 @@ def api_run_tool(tool_id: str):
     validated_findings, validation_summary = _validation_stage(
         call, body, payload.get("findings") or [], targets[0] if targets else None)
     payload["findings"] = validated_findings
+    if class_decision:
+        # The decision names the classes this program excludes; the findings are
+        # what this run produced. Marking them here is the only place the two
+        # meet on the run path, so a reader of the result sees which findings the
+        # program's list does not admit without having to reach the submission
+        # gate first. The mark travels with the finding into anything composed
+        # from this payload.
+        from engine import class_filter as _class_filter_marks
+        payload["findings"] = _class_filter_marks.mark_findings(
+            class_decision, payload["findings"])
     if validation_summary:
         payload["validation"] = validation_summary
     # Nothing the session carried may come back out in readable form; its own
