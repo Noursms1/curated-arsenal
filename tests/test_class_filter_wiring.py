@@ -33,11 +33,13 @@ def test_the_route_refuses_a_tool_whose_output_classes_nobody_declared(client, a
     error = response.get_json()["error"]
     assert error["detail"]["reason"] == "class_needs_decision"
     assert "cannot be read well enough to clear" in error["message"]
-    # The coverage travels with the refusal, so a person can see what was read.
+    # The coverage travels with the refusal, so a person can see what was read. This
+    # program has no profile, so what was read is nothing: 0 rows is an unread list and
+    # the explanation says that rather than explaining rows that do not exist.
     coverage = error["detail"]["coverage"]
     assert {"rows", "mapped", "unmapped", "unindexed"} <= set(coverage)
-    # The numbers carry the sentence that makes them readable.
-    assert "no library class corresponds to the line" in coverage["explanation"]
+    assert coverage["read"] is False
+    assert "unread list" in coverage["explanation"]
 
 
 def test_the_panel_shows_every_row_and_says_what_is_outstanding(client, auth,

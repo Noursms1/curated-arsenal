@@ -49,7 +49,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import program_profiles, program_rules
+from . import program_matrix, program_profiles, program_rules
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATTERNS_FILE = os.path.join(BASE_DIR, "config", "program_brief.json")
@@ -429,6 +429,160 @@ def _automated_item(
     return _item("automated_scanning", [])
 
 
+# The run gate's status, as the card says it. One table, because two tables is how the
+# card and the gate came to disagree: for airtable the card said "not stated in this
+# program's policy" while the run path's reader had found a permission and quoted it.
+# The card is not a second reading of the policy any more; it is this reading, shown.
+STATE_FOR_STATUS = {
+    "blocked": "forbidden",
+    "allowed": "allowed",
+    # Everything else is a question for a person - a policy that does not say, a text
+    # that could not be read, a rule the reader could not resolve - and the card says
+    # so rather than borrowing either neighbouring word.
+    "unknown": "not_stated",
+    "unstated": "not_stated",
+}
+
+# A block that came from one asset's instruction, not from the program's policy. The
+# card's automation line answers the program-level question, so this block belongs on
+# the gate line - where it is shown, quoting the instruction - and not on the policy
+# line, which would then say the program forbids what its own policy permits.
+ASSET_INSTRUCTION = "asset instruction"
+
+
+def _speaks_without_permitting(reading: Dict[str, Any]) -> bool:
+    """Whether the policy addresses automation without saying a scan may run.
+
+    These are the readings where the card must not print a bare "not stated": the
+    program did write something about automated tools, and what it wrote refuses
+    something the output produces, or asks for something in the report. The
+    headline then says that, so a reader is not told the policy is silent when it
+    is not.
+    """
+    return bool(
+        reading.get("report_rule_mention")
+        or reading.get("requirement_only")
+        or reading.get("no_permission_stated")
+        or reading.get("permission_excludes_automated")
+    )
+
+
+def automation_answer(
+    policy: Optional[str],
+    verdict: Optional[Dict[str, Any]],
+    handle: Optional[str] = None,
+    shown_state: Optional[str] = None,
+) -> Dict[str, Any]:
+    """The automation line, from the verdict the run gate acts on and its own reader.
+
+    The run path asks two things of one policy: `program_rules.check` decides whether a
+    run may start, and `program_matrix.automation_reading` says what the text actually
+    says - permitted, forbidden, or not resolved. The card used to answer the same
+    question a third way, from the keyword sections in config/program_brief.json, and
+    the three could disagree about one sentence: for airtable the card said the policy
+    was silent while the run path had found a permission and quoted it.
+
+    The precedence below is the rule that keeps the two surfaces from disagreeing:
+
+    * a permission comes from the gate, and only from it. A policy the gate permits is
+      shown as permitted, with the reader's own sentence. The card cannot invent a
+      permission, and it cannot withhold one the run path would act on;
+    * a refusal comes from either surface. A prohibition the gate found is shown as
+      forbidden, and so is one the brief's own reading found and the owner decided on -
+      a card that reads stricter than the gate never lets a run start, and dropping that
+      reading would quietly lose the decision;
+    * a block that belongs to one asset's instruction stays on the gate line, because
+      this line is about the program's policy.
+
+    `shown_state` is the state the keyword sections or the profile had already reached,
+    which is what lets the third rule keep a stated prohibition the gate's keyword
+    rules did not match.
+    """
+    reading = program_matrix.automation_reading(policy, verdict or {}, handle=handle)
+    verdict = verdict or {}
+    status = str(verdict.get("status") or "")
+    blocked = status == "blocked"
+    instruction_block = blocked and any(
+        str((match or {}).get("source") or "") == ASSET_INSTRUCTION
+        for match in verdict.get("matches") or ())
+    if instruction_block:
+        # The verdict this caller handed in was decided by one asset's instruction, so
+        # its sentence and its reading are about that asset and not about the program's
+        # policy. The line falls back to the reading the brief already made of the
+        # policy, and the instruction stays on the gate line where it is quoted.
+        reading = {}
+    program_block = blocked and not instruction_block
+    permitted = status == "allowed"
+    reader_allowed = reading.get("value") == "allowed"
+
+    if permitted:
+        if verdict.get("needs_validation"):
+            # Permitted, and the policy says what unvalidated output is worth. Still a
+            # permission - which is why it is not "not stated" - and not a bare one.
+            state, headline = "needs_validation", HEADLINES["needs_validation"]
+        else:
+            state, headline = "allowed", HEADLINES["allowed"]
+    elif instruction_block and shown_state in ("allowed", "needs_validation"):
+        state = shown_state
+        headline = HEADLINES[state]
+    elif reader_allowed and not program_block:
+        # The reader found a permission and the gate does not refuse the program's
+        # policy: either the gate agrees, or it could not resolve the sentence and this
+        # is the reading that did. Either way the card says what the run path found.
+        state, headline = "allowed", HEADLINES["allowed"]
+    elif program_block:
+        state, headline = "forbidden", HEADLINES["forbidden"]
+    elif shown_state == "forbidden" or reading.get("value") == "restricted":
+        state, headline = "forbidden", HEADLINES["forbidden"]
+    else:
+        state = "not_stated"
+        headline = (HEADLINES["refusal"] if _speaks_without_permitting(reading)
+                    else HEADLINES["not_stated"])
+    return {"state": state, "headline": headline, "quote": reading.get("quote"),
+            "reading": reading}
+
+
+def _apply_automation_answer(item: Dict[str, Any], answer: Dict[str, Any]) -> Dict[str, Any]:
+    """Put the run gate's answer on the card line, keeping the quotes it already had.
+
+    The keyword sections and the profile still contribute quotes, sections and notes -
+    the things a reader needs beside the verdict - but they no longer decide the
+    verdict. When the reader's own sentence is not already among the quotes it is
+    added first, so the line always carries the sentence the verdict was read from.
+    """
+    item["state"] = answer["state"]
+    item["headline"] = answer["headline"]
+    # The reader's own five-state answer travels beside the verdict, so a record can
+    # show what the policy said without a second parse: permits, forbids, limits,
+    # says_nothing or could_not_tell.
+    item["reading"] = {
+        "reader": answer["reading"].get("reader"),
+        "state": answer["reading"].get("state"),
+        "quote": answer["reading"].get("quote"),
+        "reason": answer["reading"].get("reason"),
+    }
+    quote = answer.get("quote")
+    if quote:
+        flat = " ".join(str(quote).split())
+        known = [" ".join(str(entry.get("quote") or "").split())
+                 for entry in item.get("quotes") or ()]
+        if item.get("quote"):
+            known.append(" ".join(str(item["quote"]).split()))
+        if not any(flat and flat in other for other in known):
+            item["quotes"] = [{
+                "phrase": None,
+                "quote": quote,
+                "source": answer["reading"].get("source") or "policy",
+                "section": None,
+            }] + list(item.get("quotes") or [])
+            item["quote"] = quote
+            item["source"] = item["source"] or "policy"
+    if answer["state"] in ("forbidden", "allowed", "needs_validation"):
+        # The line that changes whether a run happens is never behind a tap.
+        item["open"] = True
+    return item
+
+
 def _gate(verdict: Dict[str, Any]) -> Dict[str, Any]:
     """This app's own verdict, quoted, so the card can show it as ours."""
     first = (verdict.get("matches") or [{}])[0]
@@ -702,6 +856,10 @@ def build(
             program_rules.CLASS_AUTOMATED,
             rules=rules,
             profile=profile,
+            # The handle travels with the check so this is the same call the run gate
+            # makes: a card built from a different call is a second reading of the
+            # same text, and two readings are what this module exists to prevent.
+            handle=handle,
         )
     used = _Used()
     items: Dict[str, Dict[str, Any]] = {}
@@ -826,6 +984,15 @@ def build(
             brief["finding_classes"] = ineligible
 
         brief.update(_profile_sections(profile))
+
+    # The automation line last, because everything above contributes to it: the keyword
+    # sections and the profile bring the quotes, and the run gate's own reading decides
+    # the verdict. A card that decided this line itself is how one sentence came to be
+    # "allowed" on the run path and "not stated" on the card.
+    items["automated_scanning"] = _apply_automation_answer(
+        items["automated_scanning"],
+        automation_answer(text or None, verdict, handle,
+                          shown_state=items["automated_scanning"].get("state")))
 
     brief["items"] = [
         items["automated_scanning"],

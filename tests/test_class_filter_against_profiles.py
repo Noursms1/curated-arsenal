@@ -84,8 +84,12 @@ def test_an_unmapped_row_does_not_suppress_a_real_finding():
 def test_the_wave_row_passes_and_carries_its_coverage():
     decision = class_filter.decide("manual_get_under_guard", ROWS, DECLARED)
     assert decision["decision"] == class_filter.PASSES
+    # `read` says a list was read at all. It is the number that keeps an unread list
+    # from being counted as a list that excludes nothing.
     assert decision["coverage"] == {"rows": len(ROWS), "mapped": 2,
-                                    "unmapped": len(ROWS) - 2, "unindexed": 0}
+                                    "unmapped": len(ROWS) - 2, "unindexed": 0,
+                                    "read": True}
+    assert decision["exclusions_determined"] is True
 
 
 def test_a_profile_whose_rows_cannot_be_indexed_cannot_pass():

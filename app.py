@@ -3075,7 +3075,7 @@ def _class_filter_for(program: Optional[str], tool_id: str,
     from engine import class_filter
 
     profile, _record = _program_profile(body or {}, program) if program else (None, None)
-    return class_filter.decide(tool_id, (profile or {}).get("ineligible") or [])
+    return class_filter.decide(tool_id, (profile or {}).get("ineligible") if profile else None)
 
 
 def _class_filter_or_deny(program: Optional[str], tool_id: str,
@@ -3090,14 +3090,20 @@ def _class_filter_or_deny(program: Optional[str], tool_id: str,
     # of them gets needs_decision rather than a pass.
     coverage = dict(decision.get("coverage") or {})
     if coverage:
-        coverage["explanation"] = (
-            "%d of %d row(s) are mapped to a library class and %d are marked unmapped "
-            "because no library class corresponds to the line; %d carry no class id at "
-            "all. An unmapped row matches nothing on purpose, and any row without a "
-            "class id turns a pass into needs_decision rather than clearing the tool."
-            % (coverage.get("mapped", 0), coverage.get("rows", 0),
-               coverage.get("unmapped", 0), coverage.get("unindexed", 0))
-        )
+        if coverage.get("read") is False:
+            coverage["explanation"] = (
+                "no out-of-scope list was read for this program, so the filter has nothing "
+                "to measure the tool against: 0 rows is an unread list, not a list that "
+                "excludes nothing, and this run is not a clean result")
+        else:
+            coverage["explanation"] = (
+                "%d of %d row(s) are mapped to a library class and %d are marked unmapped "
+                "because no library class corresponds to the line; %d carry no class id at "
+                "all. An unmapped row matches nothing on purpose, and any row without a "
+                "class id turns a pass into needs_decision rather than clearing the tool."
+                % (coverage.get("mapped", 0), coverage.get("rows", 0),
+                   coverage.get("unmapped", 0), coverage.get("unindexed", 0))
+            )
         decision = dict(decision, coverage=coverage)
     state = decision.get("decision")
     if state in (class_filter.FILTERED, class_filter.NEEDS_DECISION):
