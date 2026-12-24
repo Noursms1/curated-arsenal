@@ -205,6 +205,33 @@ What is left of the 703 that a party would belong on: nothing. The other 691 are
 an upstream answer, a missing state, a missing setting or a malformed input, and
 a party on those would be a label with no referent.
 
+## How Blackbox #7 was merged, and what the evidence was
+
+Merged into Blackbox's default branch at `fea4f17`. The evidence, stated with
+its limit rather than around it:
+
+- **Not a CI pass.** No workflow conclusion could be read for that repository:
+  the token this work holds answers `403 Resource not accessible by personal
+  access token` for its Actions API, before and after the push. That is why the
+  run below exists, and it is a substitute for a conclusion, never a conclusion.
+- **A run made as the workflow makes it.** CPython 3.12.16 - the interpreter
+  the project declares - `pip install -e ".[dev,demo]"`, then `python -m pytest`.
+- **Branch against control.** Head `3068219` = 855 tests, 1 failure, 4 skipped.
+  Master at `88b9f98` = 852 tests, 1 failure, 4 skipped. The failure is the same
+  test in both, `test_v110_changelog`, and it names the same six commits:
+  `3ddeef6, 71418ba, 64f4229, 6acc9f3, bfd64d5, 77126fd`. None of the branch's
+  commits is among them.
+- **The claim is therefore "adds no new failure".** Not "the suite passes": it
+  does not, and that failure predates the branch.
+
+#6 (`feat/android-manifest`) was measured the same way and meets the same terms:
+head `153a339` = 878 tests, 1 failure, 4 skipped, the same `test_v110_changelog`
+failure naming the same six commits. It has not merged: after #7 landed, its
+CHANGELOG section conflicts with #7's, so it needs a rebase onto the default
+branch and a fresh run on the combined tree. A conflict in the changelog is a
+place where a rushed resolution would rewrite someone else's entries, so it is
+being done deliberately rather than by taking one side wholesale.
+
 ## What this record can and cannot say about the CI gate
 
 Two claims that are separate and must stay separate:
