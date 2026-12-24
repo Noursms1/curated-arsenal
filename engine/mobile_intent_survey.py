@@ -42,6 +42,7 @@ contents of the row.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -644,8 +645,25 @@ class Device(object):
         return [line for line in lines if not line.startswith("---------")]
 
     def logcat(self, timeout=120):
-        rc, out = self.shell("logcat -d -v threadtime", timeout=timeout)
+        # Epoch timestamps, so a line can be placed inside the window the send
+        # defines without guessing a year or a timezone from "MM-DD HH:MM:SS.mmm".
+        rc, out = self.shell("logcat -d -v epoch", timeout=timeout)
         return out
+
+    def now(self, timeout=30):
+        """The device's own clock, as epoch seconds, or None when it will not say.
+
+        Sub-second first, because the window is tightest that way; whole seconds when
+        the device's `date` will not do fractions, which some toybox builds will not.
+        A whole-second bound is still a bound, and the window records which it got.
+        """
+        for command in ("date +%s.%N", "date +%s"):
+            text = self.shell_text(command, timeout=timeout)
+            try:
+                return float(text)
+            except (TypeError, ValueError):
+                continue
+        return None
 
     def clear_logs(self):
         self.shell("logcat -c; logcat -b crash -c")
@@ -1253,6 +1271,120 @@ def certificate_fingerprint(apk, apksigner=None):
     return None, "apksigner printed no certificate digest (rc=%s)" % proc.returncode
 
 
+def _epoch_of(line):
+    """The epoch timestamp a `logcat -v epoch` line starts with, or None."""
+    head = line.split(None, 1)[0] if line.strip() else ""
+    try:
+        return float(head)
+    except (TypeError, ValueError):
+        return None
+
+
+def log_window(logtext, started, ended, slack=1.0):
+    """The log lines the send itself bounds, and the bounds that were searched.
+
+    A counted slice is blind: it cannot say whether the line it was looking for fell
+    outside it. This window is defined by the device's clock around the send, so the
+    record can say exactly where it looked - which line of the buffer, which range of
+    time - and carry a hash of what it found there. An empty window is then a finding
+    with a location rather than a silence.
+    """
+    lines = (logtext or "").splitlines()
+    picked = []
+    first_index = last_index = None
+    for index, line in enumerate(lines):
+        moment = _epoch_of(line)
+        if moment is None:
+            continue
+        if started is not None and ended is not None:
+            if not (started - slack <= moment <= ended + slack):
+                continue
+        picked.append(line)
+        if first_index is None:
+            first_index = index
+        last_index = index
+    window = {
+        "source": "logcat -d -v epoch",
+        "started_at": started,
+        "ended_at": ended,
+        "slack_seconds": slack,
+        "buffer_lines": len(lines),
+        "first_line_index": first_index,
+        "last_line_index": last_index,
+        "lines": len(picked),
+        "sha256": hashlib.sha256("\n".join(picked).encode("utf-8")).hexdigest()
+                  if picked else None,
+    }
+    return picked, window
+
+
+def activity_start(window_lines, component, window):
+    """Android's own line about who started the activity, inside the searched window.
+
+    ActivityTaskManager logs "START u0 {...} from uid N" and system_server writes it,
+    not the caller. The result carries the line when it is there, and when it is not
+    the record carries the window it searched instead of an empty list.
+    """
+    # The record names the component in full ("pkg.Class"), the log in the platform's
+    # form ("pkg/.Class"); the class is what both carry.
+    short = component.rsplit(".", 1)[-1] if component else ""
+    found = [line.strip() for line in window_lines
+             if "START u0" in line
+             and ((component and component in line) or (short and short in line))]
+    return {
+        "found": bool(found),
+        "lines": found,
+        "searched_for": ("ActivityTaskManager START naming %s" % component),
+        "window": window,
+    }
+
+
+def calling_from_dumpsys(device, component, taken_at=None, timeout=90):
+    """What ActivityManager records about who started this activity.
+
+    `dumpsys activity activities` carries mCallingUid and mCallingPackage on the
+    activity record: the system's own statement about the UID and package that
+    started it, which is what a claim about another application has to rest on. The
+    raw lines are kept beside the parsed values, and a record without them says so
+    rather than leaving a null that reads like a fact.
+    """
+    block = {"source": "dumpsys activity activities", "taken_at": taken_at,
+             "raw": [], "uid": None, "package": None,
+             "mCallingUid": None, "mCallingPackage": None, "unobserved": None}
+    rc, out = device.shell("dumpsys activity activities", timeout=timeout)
+    short = component.rsplit(".", 1)[-1] if component else ""
+    lines = (out or "").splitlines()
+    start = None
+    for index, line in enumerate(lines):
+        if (component and component in line) or (short and short in line):
+            start = index
+            block["raw"].append(line.strip())
+            break
+    if start is None:
+        block["unobserved"] = ("no activity record for %s in dumpsys activity activities"
+                               % component)
+        return block
+    for line in lines[start:start + 40]:
+        for key, pattern in (("uid", r"mCallingUid=(\S+)"),
+                             ("package", r"mCallingPackage=(\S+)")):
+            match = re.search(pattern, line)
+            if match and block[key] is None:
+                block[key] = match.group(1)
+                # The assignment as the system printed it, kept beside the value:
+                # "mCallingUid=10168" is evidence, "10168" alone is a number.
+                block["mCallingUid" if key == "uid" else "mCallingPackage"] = match.group(0)
+                if line.strip() not in block["raw"]:
+                    block["raw"].append(line.strip())
+    if block["uid"] is None or block["package"] is None:
+        block["unobserved"] = ("the activity record carried no %s, so the system did not "
+                               "say who started it"
+                               % " and no ".join(name for name, key in
+                                                 (("mCallingUid", "uid"),
+                                                  ("mCallingPackage", "package"))
+                                                 if block[key] is None))
+    return block
+
+
 def caller_block(device, args, response):
     """Who sent the intent: the facts, and the fields nobody could read.
 
@@ -1266,21 +1398,31 @@ def caller_block(device, args, response):
     harness = getattr(args, "harness_package", None)
     target = args.target
     reported = (response or {}).get("harness") or {}
-    harness_uid = reported.get("uid")
-    harness_package = reported.get("package") or harness
-    if not harness_uid:
-        harness_uid = package_uid(device, harness)
+    self_reported_uid = reported.get("uid")
+    self_reported_package = reported.get("package")
+    # The platform's answer, always, and never a fallback. A UID the harness wrote
+    # about itself is the harness's claim; only PackageManager's number is the
+    # system's. Keeping both lets a disagreement be seen for what it is.
+    harness_uid = package_uid(device, harness)
     target_uid = package_uid(device, target)
     block = {
-        "harness_package": harness_package,
+        "harness_package": harness,
         "harness_uid": harness_uid,
+        "harness_self_reported_uid": self_reported_uid,
+        "harness_self_reported_package": self_reported_package,
         "target_package": target,
         "target_uid": target_uid,
     }
+    if harness_uid and self_reported_uid:
+        block["harness_uid_agrees"] = harness_uid == self_reported_uid
+    if harness and self_reported_package:
+        block["harness_package_agrees"] = harness == self_reported_package
     unobserved = []
     for field in ("harness_uid", "target_uid"):
         if block.get(field) is None:
             unobserved.append("%s: the device did not report it" % field)
+    if self_reported_uid is None:
+        unobserved.append("harness_self_reported_uid: the harness's result carried none")
     apksigner = getattr(args, "apksigner", None)
     block["apksigner"] = resolve_apksigner(apksigner)[0]
     harness_cert, harness_why = (None, "no harness APK was named")
@@ -1362,7 +1504,13 @@ def probe_device(device, args, out_dir):
 
     device.clear_logs()
     before = device.observe(args.target)
+    sent_at = device.now()
     response = send_intent(device, args.harness_package, intent, args.target)
+    answered_at = device.now()
+    # Taken here, between the send and anything else: the activity record can be
+    # finished and dropped once the screen moves on, and then the system's own
+    # statement about who started it is gone.
+    calling = calling_from_dumpsys(device, chosen["name"], taken_at=answered_at)
     logtext = device.logcat()
     dump = flatten_views(shell_views(device, marker)) if marker else ""
     files = device.shell_text(
@@ -1380,6 +1528,12 @@ def probe_device(device, args, out_dir):
     after_late = device.observe(args.target)
     outcome, detail = classify(response)
     crashed = bool(after.get("crash_lines")) or (before["alive"] and not after["alive"])
+    # The log the record carries is the part the send bounds, not a counted slice.
+    window_lines, window = log_window(logtext, sent_at, answered_at)
+    if len(window_lines) > 2000:
+        window["capped_from_lines"] = len(window_lines)
+        window_lines = window_lines[-2000:]
+        window["lines_kept"] = len(window_lines)
     record = {
         "component": chosen["name"],
         "kind": chosen["kind"],
@@ -1401,7 +1555,14 @@ def probe_device(device, args, out_dir):
         "network_mode": mode,
         "network": {"mode": mode, "verified": cut_ok, "evidence": cut_evidence, "probes": probes},
         "session": "no_session",
-        "logcat": logtext.splitlines()[:400],
+        # Bounded by the send rather than by a count, so the record says where it
+        # looked: the window's bounds, its place in the buffer, and a hash of what it
+        # held. A counted slice could not tell "not in the log" from "not in the part
+        # of the log I kept".
+        "logcat": window_lines,
+        "log_window": window,
+        "activity_start": activity_start(window_lines, chosen["name"], window),
+        "calling": calling,
     }
     # Who called, and on what: the two blocks a claim about another application
     # rests on. Read here rather than in the pack, because this is where the device

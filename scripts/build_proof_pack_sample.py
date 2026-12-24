@@ -431,11 +431,15 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
             locator="local-run/observation.json",
             shows=("the run names the caller: %s ran as UID %s, the target %s runs as UID %s, "
                    "the two certificates are %s and %s and differ, and neither UID is a "
-                   "shell, root or the instrumentation UID"
+                   "shell, root or the instrumentation UID. Android's own record says the "
+                   "activity was started by %s as UID %s (%s)"
                    % (caller.get("harness_package"), caller.get("harness_uid"),
                       caller.get("target_package"), caller.get("target_uid"),
                       caller.get("harness_certificate_sha256"),
-                      caller.get("target_certificate_sha256"))),
+                      caller.get("target_certificate_sha256"),
+                      ((observation or {}).get("probe") or {}).get("calling", {}).get("package"),
+                      ((observation or {}).get("probe") or {}).get("calling", {}).get("uid"),
+                      ((observation or {}).get("probe") or {}).get("calling", {}).get("source"))),
             sha256=apk_sha,
         )
 
