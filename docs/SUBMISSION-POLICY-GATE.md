@@ -63,6 +63,26 @@ too. A wrong match is one line in the config file.
 - **not stated**: the policy is silent. Silence is neither permission nor a
   requirement, and it never clears a send.
 
+### A condition scoped to a class of report
+
+Some policies condition a requirement on a class of report. Vimeo's list closes
+insecure SSL/TLS cipher reports "unless you have a working proof of concept -- and
+not just a report from a scanner". The class is not in the sentence, so the gate
+cannot say whether it applies to the report in hand: the row is `not checkable`,
+not failed, and `engine/step_policy.py` carries that through as an unsettled
+reading rather than an unmet one.
+
+On the send path that is the whole answer: the report stays open with
+`needs_decision: true`, `waits_for_answer: true` and `expires_at: null`. It asks
+once, and it never becomes a send on its own.
+
+The tool run against Vimeo is a different gate at a different moment. The same
+policy forbids automated tools and scanners, so a run is refused before its first
+request (`docs/STEP-POLICY.md`), and that refusal is a reading of a different
+sentence. Neither answer covers the other: a Vimeo report that gets its one
+question answered still stands on a program whose scans are refused, and a refused
+scan says nothing about whether the report can be sent.
+
 ## Hard or preference
 
 Read from the wording of the quoted sentence, then from the lead-in above a
