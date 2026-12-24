@@ -43,12 +43,23 @@ class InvalidTarget(ScopeError):
 
 
 class ScopeDenied(ScopeError):
-    """The target is not covered by the program's stored scope."""
+    """The target is not covered by the program's stored scope.
 
-    def __init__(self, reason: str, message: str):
+    The party is required rather than defaulted. A scope refusal is normally the
+    program's, and the raiser says so at the site that knows; a caller that
+    cannot say which party refused has not established the refusal, and the type
+    does not let it pretend otherwise.
+    """
+
+    def __init__(self, reason: str, message: str, *, party: str):
+        from engine.refusal import PARTY_LABELS, Refusal  # engine.scope is imported early
+
+        Refusal(reason, message, party=party)  # validates the party and its spelling
         super().__init__(message)
         self.reason = reason
         self.message = message
+        self.party = party
+        self.party_label = PARTY_LABELS[party]
 
 
 @dataclass(frozen=True)
