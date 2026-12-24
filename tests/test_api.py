@@ -939,7 +939,8 @@ def test_the_scope_guard_is_given_the_host_behind_the_argument(
     assert response.status_code == 200, response.get_data(as_text=True)
     assert captured["scope_hosts"] == [SCOPE_HOST]
     # The guard itself allows it. This is the refusal the run actually hit:
-    # 'api.tumblr.com' is not in this run scope, with the URL as the entry.
+    # the guard refuses 'api.tumblr.com': the list it was installed with does not
+    # include it, and the list is named as the run's target list (24 Dec 2026).
     net_guard.check(SCOPE_HOST, 443, captured["scope_hosts"], [])
 
 

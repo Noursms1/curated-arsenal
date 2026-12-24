@@ -288,7 +288,8 @@ def test_the_run_stops_before_it_exceeds_the_request_budget(monkeypatch):
     request, rather than pausing for a decision after it has gone out."""
     calls = {"n": 0}
 
-    def fake_run_one(tool_id, target, timeout, scope_hosts=None, expected_hosts=None):
+    def fake_run_one(tool_id, target, timeout, scope_hosts=None, expected_hosts=None,
+                     scope_list_name=None):
         calls["n"] += 1
         return {"state": "reported", "fired": True, "findings": 1,
                 "connections": 1, "refusals": []}

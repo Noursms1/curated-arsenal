@@ -194,6 +194,7 @@ def make_run(*, program: Optional[str], target: str, route: str,
              ai: Optional[Dict[str, Any]] = None,
              conduct: Optional[Dict[str, Any]] = None,
              identification: Optional[Dict[str, Any]] = None,
+             scope_rule: Optional[Dict[str, Any]] = None,
              owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append.
 
@@ -260,6 +261,14 @@ def make_run(*, program: Optional[str], target: str, route: str,
         # under instead of a summary of it. Absent, not empty, on a run that
         # carried no attestation - and such a run is refused before it starts.
         "conduct": {name: dict(value) for name, value in (conduct or {}).items() if value} or None,
+        # Which rule authorised this run: the program's scope for a chain that
+        # declares each host, the single target for a narrow scan. A reader
+        # comparing two runs needs it, because "authorised" means something
+        # different under each.
+        "scope_rule": dict(scope_rule) if scope_rule else {
+            "rule": None,
+            "reason": "the route named no scope rule for this run",
+        },
     }
     # Every count the record carries names what it counted and over what, so a
     # zero can be read as a measured silence rather than as a clean target.

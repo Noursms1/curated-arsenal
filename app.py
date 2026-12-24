@@ -1920,6 +1920,7 @@ def _run_one(
     extra_env: Optional[Dict[str, str]] = None,
     program_headers: Optional[Dict[str, str]] = None,
     scope_hosts: Optional[List[str]] = None,
+    scope_list_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     try:
         script = registry().script_path(tool)
@@ -1933,7 +1934,11 @@ def _run_one(
         }
     return runner.run_tool(script, argv, hackerone_handle=hackerone_handle,
                            extra_env=extra_env, program_headers=program_headers,
-                           scope_hosts=scope_hosts)
+                           scope_hosts=scope_hosts,
+                           # These hosts were read from the run's own arguments,
+                           # so the list that refuses is the run's target list and
+                           # a refusal says so.
+                           scope_list_name=scope_list_name or _net_guard().TARGET_LIST)
 
 
 def history_book():
@@ -2206,7 +2211,8 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
                     artefact: Optional[Dict[str, Any]] = None,
                     manifest_sha256: Optional[str] = None,
                     job_id: Optional[str] = None,
-                    identification: Optional[Dict[str, Any]] = None) -> Optional[str]:
+                    identification: Optional[Dict[str, Any]] = None,
+                    scope_rule: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """Keep this run so the target can be compared with it later.
 
     Returns the run's id when it was kept, so a caller can point at it later -
@@ -2247,7 +2253,7 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             started_at=started_at, finished_at=finished_at,
             exit_code=exit_code, termination=termination,
             environment=environment, artefact=artefact,
-            manifest_sha256=manifest_sha256, job_id=job_id,
+            manifest_sha256=manifest_sha256, job_id=job_id, scope_rule=scope_rule,
         )
         run_id = (entry or {}).get("run_id")
         _note_first_result(call, tools, run_id)
@@ -4177,6 +4183,113 @@ def _workflow_findings(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> L
     return findings_model.sort_findings(findings_model.dedupe(found))
 
 
+def _net_guard():
+    """The guard's own names for the lists a run can be installed with."""
+    from engine import net_guard
+
+    return net_guard
+
+
+RECON_CHILD_MODULE = "engine.recon_child"
+# What a chain run is allowed to take, wall clock. The child has its own cap on
+# every source it reads and on every request it makes; this is the outer one, so
+# a chain that hangs is a run that ended rather than a worker that never returns.
+RECON_CHILD_TIMEOUT = runner.MAX_TIMEOUT
+
+SCOPE_RULE_PROGRAM = "program_scope"
+SCOPE_RULE_SINGLE = "single_target"
+
+
+def _scope_rule(rule: str, sentence: str) -> Dict[str, Any]:
+    """Which rule authorised this run, in the run record's own words."""
+    return {"rule": rule, "sentence": sentence}
+
+
+def _recon_report_from(run: Dict[str, Any]) -> Dict[str, Any]:
+    """The report the child printed, or a refusal that says why there is none."""
+    if run.get("status") != "ok":
+        raise ApiDenied(
+            "recon_failed",
+            "The recon chain did not finish (%s), so there is no report."
+            % (run.get("error_code") or run.get("status")),
+            502,
+            {"status": run.get("status"), "error_code": run.get("error_code")},
+        )
+    lines = [line for line in str(run.get("stdout") or "").strip().splitlines()
+             if line.strip()]
+    if not lines:
+        raise ApiDenied("recon_failed",
+                        "The recon chain finished without a report.", 502)
+    try:
+        report = json.loads(lines[-1])
+    except ValueError:
+        raise ApiDenied("recon_failed",
+                        "The recon chain's report could not be read.", 502)
+    if not isinstance(report, dict):
+        raise ApiDenied("recon_failed",
+                        "The recon chain's report was not a report.", 502)
+    # What the exchange cost and what the guard saw, kept with the report: a run
+    # whose page was refused for a reason is readable without a log.
+    report["egress"] = {
+        "guard_connections": run.get("connections"),
+        "declarations": run.get("declarations"),
+    }
+    return report
+
+
+def _recon_child_report(call, target: str, program: str, *, scope: Any,
+                        asset_types: List[str], max_hosts: int, body: Dict[str, Any],
+                        run_profile: Any, run_headers: Dict[str, str],
+                        handle: Optional[str], allow_attested: bool) -> Dict[str, Any]:
+    """The chain, in a child, under the guard, with every host it fetches declared.
+
+    Step 1 used to run in this process, where the guard the runner installs in a
+    child cannot reach it. It is a child now, and the child's scope starts empty:
+    it holds the run's own target and grows only with a declaration the program's
+    scope allowed, so a host the chain discovered is a host the program covered
+    and not a host the chain decided to trust.
+    """
+    from engine import duplex, recon_authority
+
+    job = {
+        "target": target,
+        "program": program,
+        "asset_types": asset_types,
+        "tools": registry().public_tools(),
+        "max_hosts": max_hosts,
+        "timeout": 12,
+        "include_endpoints": bool(body.get("include_endpoints", True)),
+        "max_route_checks": _route_check_cap(body),
+        "policy": getattr(scope, "policy", None) if scope is not None else None,
+        "profile": run_profile,
+        "allow_attested": allow_attested,
+        "session": (call.fields or {}).get("session_material"),
+        "headers": run_headers,
+    }
+    authority = recon_authority.authority_for(scope, target)
+    channel = duplex.DeclarationChannel(
+        authority.answer_line,
+        "the recon chain declares each host before it fetches it, and the program's "
+        "scope answers",
+    )
+    run = runner.run_tool(
+        module=RECON_CHILD_MODULE,
+        stdin_data=json.dumps(job),
+        hackerone_handle=handle,
+        program_headers=run_headers,
+        # Fail closed, and no ceiling: the child adds one host per allowed
+        # declaration. A scope installed here would be a list its discoveries
+        # could never be added to, and the chain would lose the hosts it found.
+        scope_hosts=[],
+        # The chain's list is the program's scope, answered one declaration at a
+        # time: a refusal there is the program's, not the run's target list.
+        scope_list_name=_net_guard().PROGRAM_SCOPE_LIST,
+        declarations=channel,
+        timeout=RECON_CHILD_TIMEOUT,
+    )
+    return _recon_report_from(run)
+
+
 def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """What the workflow actually used, for the run history.
 
@@ -4195,7 +4308,14 @@ def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[
     else:
         chain_status = "not_checked"
     tools: List[Dict[str, Any]] = [
-        {"id": recon.RECON_TOOL_ID, "version": recon.RECON_TOOL_VERSION, "status": chain_status}
+        {
+            "id": recon.RECON_TOOL_ID,
+            "version": recon.RECON_TOOL_VERSION,
+            "status": chain_status,
+            # The chain was authorised by the program's scope, one declaration at
+            # a time: a wildcard the program published covers the host it found.
+            "scope_rule": SCOPE_RULE_PROGRAM,
+        }
     ]
     for scan in scans or []:
         tools.append(
@@ -4203,6 +4323,9 @@ def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[
                 "id": scan.get("tool_id"),
                 "version": scan.get("tool_version"),
                 "status": scan.get("status"),
+                # Each scan was authorised for one host, so a redirect to another
+                # host is refused even when the program lists it.
+                "scope_rule": SCOPE_RULE_SINGLE,
                 "verdict": (scan.get("verdict") or {}).get("verdict"),
                 "verdict_reason": (scan.get("verdict") or {}).get("reason"),
             }
@@ -4266,26 +4389,23 @@ def api_workflow_recon():
     # traffic the program asked not to receive.
     run_profile = _run_profile(body, program, scope, source)
     run_headers = _run_headers(run_profile, body, source, program=program)
-    # The chain's first phase, cited before the chain starts. recon.run refuses a
+    # The chain's first phase, cited before the chain starts. The child refuses a
     # program whose policy forbids automated testing, with the sentence, so this is
     # the reading that either lets the phase begin or never gets here.
     first_step = _record_step(_step_reading(
         body=body, program=program, scope=scope, kind=step_policy.STEP_RECON_PHASE,
         tool=recon.RECON_TOOL_ID, target=target,
         label="Auto Recon: subdomain enumeration", allow_attested=allow_attested))
-    report = recon.run(
-        target,
-        program=program,
+    report = _recon_child_report(
+        call, target, program,
+        scope=scope,
         asset_types=list(getattr(scope, "other_assets", {}) or {}) if scope is not None else [],
-        tools=registry().public_tools(),
         max_hosts=max_hosts,
-        include_endpoints=bool(body.get("include_endpoints", True)),
-        max_route_checks=_route_check_cap(body),
-        policy=getattr(scope, "policy", None) if scope is not None else None,
-        profile=run_profile,
+        body=body,
+        run_profile=run_profile,
+        run_headers=run_headers,
+        handle=handle,
         allow_attested=allow_attested,
-        session=(call.fields or {}).get("session_material"),
-        headers=run_headers,
     )
     policy_steps = _workflow_steps(body, program, scope, report,
                                    allow_attested=allow_attested, first=first_step)
@@ -4407,6 +4527,10 @@ def api_workflow_recon():
         status="not_checked" if result.get("state") == "nothing_to_scan" else "ok",
         route_checks=report.get("route_checks"),
         context=report.get("context"),
+        scope_rule=_scope_rule(
+            SCOPE_RULE_PROGRAM,
+            "the chain's own requests were authorised by the program's scope, one "
+            "declaration per host, and each step-2 scan by the one host it ran on"),
     )
     # Nothing the session carried may come back out in readable form, on any
     # surface: the result, the report inside it, or the findings.
@@ -4468,18 +4592,16 @@ def api_recon():
         body=body, program=program, scope=scope, kind=step_policy.STEP_RECON_PHASE,
         tool=recon.RECON_TOOL_ID, target=target,
         label="Auto Recon: subdomain enumeration", allow_attested=allow_attested))
-    report = recon.run(
-        target,
-        program=program,
+    report = _recon_child_report(
+        call, target, program,
+        scope=scope,
         asset_types=asset_types,
-        tools=registry().public_tools(),
         max_hosts=max_hosts,
-        include_endpoints=bool(body.get("include_endpoints", True)),
-        max_route_checks=_route_check_cap(body),
-        policy=getattr(scope, "policy", None) if scope is not None else None,
-        profile=run_profile,
+        body=body,
+        run_profile=run_profile,
+        run_headers=run_headers,
+        handle=_hackerone_handle(body),
         allow_attested=allow_attested,
-        headers=run_headers,
     )
     report["policy_steps"] = _workflow_steps(
         body, program, scope, report, allow_attested=allow_attested, first=first_step)
@@ -4535,6 +4657,10 @@ def api_recon():
         status="ok",
         route_checks=report.get("route_checks"),
         context=report.get("context"),
+        scope_rule=_scope_rule(
+            SCOPE_RULE_PROGRAM,
+            "the chain's own requests were authorised by the program's scope, one "
+            "declaration per host"),
     )
     return call.respond(result=report, extra={
         "hackerone_handle": _hackerone_handle(body),
@@ -4632,8 +4758,14 @@ def api_smart_scan():
         [{"id": item.get("tool_id"), "version": item.get("tool_version"),
           "status": item.get("status"),
           "verdict": (item.get("verdict") or {}).get("verdict"),
-          "verdict_reason": (item.get("verdict") or {}).get("reason")}
+          "verdict_reason": (item.get("verdict") or {}).get("reason"),
+          # One host was authorised for these tools, so a redirect to another
+          # host is refused even when the program lists it.
+          "scope_rule": SCOPE_RULE_SINGLE}
          for item in results],
+        scope_rule=_scope_rule(
+            SCOPE_RULE_SINGLE,
+            "each tool ran on the one target this call was authorised for"),
     )
     # What the whole order of runs was worth: the runs that can be billed, the
     # ones that examined nothing, and never one number for both.

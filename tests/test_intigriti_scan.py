@@ -130,6 +130,44 @@ def stub_chain(monkeypatch, fetched=None):
             "duration_ms": 0,
         },
     )
+    # The routes run the chain in a child now, where none of the stubs above can
+    # reach it. The child's start is intercepted and answers with the report a
+    # stubbed chain would have produced - and the job it was handed is recorded,
+    # because the job is where the run's required headers are decided now.
+    import json as _json
+
+    from engine import runner as runner_module
+
+    inner = runner_module.run_tool
+
+    def run_tool(script_path=None, args=None, **kwargs):
+        if kwargs.get("module") == "engine.recon_child":
+            try:
+                job = _json.loads(kwargs.get("stdin_data") or "{}")
+            except ValueError:
+                job = {}
+            headers = dict(job.get("headers") or {})
+            if fetched is not None:
+                fetched.append(("https://%s/" % (job.get("target") or HOST), headers))
+            built = {
+                "recon_version": "1",
+                "target": job.get("target"),
+                "host": job.get("target"),
+                "apex": job.get("target"),
+                "program": job.get("program"),
+                "steps": {"subdomains": {"state": "empty", "partial": False, "count": 0,
+                                         "hosts": [], "outcomes": [],
+                                         "sentence": "No source answered."}},
+                "identification": {"headers": sorted(headers),
+                                   "source": "program" if headers else None},
+                "findings": [], "context": [], "sources": [],
+                "route_checks": {"state": "not_checked"},
+            }
+            return {"status": "ok", "exit_code": 0, "stdout": _json.dumps(built) + "\n",
+                    "stderr": "", "duration_ms": 1, "connections": 0, "guard": []}
+        return inner(script_path, args, **kwargs)
+
+    monkeypatch.setattr(runner_module, "run_tool", run_tool)
     return fetched
 
 

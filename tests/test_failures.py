@@ -231,10 +231,19 @@ def test_the_workflow_carries_the_same_summary(client, auth, monkeypatch, policy
     from conftest import PROGRAM, SCOPE_HOST
 
     calls = []
+    from conftest import recon_report
 
-    def fake_run(script_path, args=None, **kwargs):
+    built = recon_report(target=SCOPE_HOST, apex="wild.test", hosts=["a.wild.test"],
+                         resolved=["a.wild.test"], live=["a.wild.test"],
+                         sentence="Cert Spotter answered: 1 host.")
+
+    def fake_run(script_path=None, args=None, **kwargs):
         calls.append(1)
-        body = {"subdomains": ["a.wild.test"]} if len(calls) == 1 else {"findings": []}
+        if kwargs.get("module"):
+            # The chain runs in a child now: its report is the child's last line.
+            return {"status": "ok", "exit_code": 0, "stdout": json.dumps(built) + "\n",
+                    "stderr": "", "duration_ms": 1}
+        body = {"findings": []}
         return {"status": "ok", "exit_code": 0, "stdout": json.dumps(body),
                 "stderr": "", "duration_ms": 1}
 

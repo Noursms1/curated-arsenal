@@ -30,7 +30,7 @@ import threading
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
-from engine import runner  # noqa: E402
+from engine import net_guard, runner  # noqa: E402
 
 sys.path.insert(0, os.path.join(BASE_DIR, "data", "scripts"))
 import passive_enum  # noqa: E402
@@ -124,7 +124,7 @@ def python_face(inside, outside):
     out = {"name": "python", "observations": {}}
     _Recorder.rows.clear()
     ok = runner.run_tool(_tool(_fetch(inside), "inside.py"), [], timeout=30,
-                         program_headers=HEADER, scope_hosts=[inside])
+                         program_headers=HEADER, scope_hosts=[inside], scope_list_name=net_guard.TARGET_LIST)
     arrived = [r for r in _Recorder.rows if r["server"] == "inside"]
     out["observations"]["in_scope"] = {
         "exit_code": ok.get("exit_code"),
@@ -135,7 +135,7 @@ def python_face(inside, outside):
 
     before = len(_Recorder.rows)
     refused = runner.run_tool(_tool(_fetch(outside), "outside.py"), [], timeout=30,
-                              program_headers=HEADER, scope_hosts=[inside])
+                              program_headers=HEADER, scope_hosts=[inside], scope_list_name=net_guard.TARGET_LIST)
     out["observations"]["out_of_scope"] = {
         "exit_code": refused.get("exit_code"),
         "requests": len(_Recorder.rows) - before,
@@ -146,7 +146,7 @@ def python_face(inside, outside):
     # Breaker: no handle, so the value cannot be rendered.
     before = len(_Recorder.rows)
     no_handle = runner.run_tool(_tool(_fetch(inside), "nohandle.py"), [], timeout=30,
-                                scope_hosts=[inside])
+                                scope_hosts=[inside], scope_list_name=net_guard.TARGET_LIST)
     out["observations"]["breaker_no_handle"] = {
         "exit_code": no_handle.get("exit_code"),
         "requests": len(_Recorder.rows) - before,
@@ -170,7 +170,7 @@ def nuclei_face(inside, outside, binary):
     result = runner.run_tool(
         os.path.join(BASE_DIR, "data", "scripts", "nuclei_scan.py"),
         ["http://%s" % inside, "--templates", template, "--timeout", "60"],
-        timeout=120, extra_env=env, program_headers=HEADER, scope_hosts=[inside])
+        timeout=120, extra_env=env, program_headers=HEADER, scope_hosts=[inside], scope_list_name=net_guard.TARGET_LIST)
     probe_ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
     from_nuclei = [r for r in _Recorder.rows
                    if r["server"] == "inside" and not (r["user_agent"] or "").startswith(probe_ua)]
@@ -189,7 +189,7 @@ def nuclei_face(inside, outside, binary):
     result = runner.run_tool(
         os.path.join(BASE_DIR, "data", "scripts", "nuclei_scan.py"),
         ["http://%s" % inside, "--templates", redirect_template, "--timeout", "60"],
-        timeout=120, extra_env=env, program_headers=HEADER, scope_hosts=[inside])
+        timeout=120, extra_env=env, program_headers=HEADER, scope_hosts=[inside], scope_list_name=net_guard.TARGET_LIST)
     to_outside = [r for r in _Recorder.rows if r["server"] == "outside"]
     out["observations"]["breaker_redirect_out"] = {
         "exit_code": result.get("exit_code"),

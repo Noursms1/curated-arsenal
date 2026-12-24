@@ -389,7 +389,7 @@ def test_a_network_attempt_in_disabled_mode_stops_the_run(tmp_path):
                           "expected_connections": 0})
     approval = run_evidence.approve(plan, "Nour", directory=str(tmp_path))
     samples = [{"tool": "xss_reflected", "side": "positive", "state": "test run failure",
-                "detail": "'example.test' is not in this run scope, so the request was not sent"},
+                "detail": "this application's guard refused 'example.test': this run's target list does not include it, so the request was not sent"},
                _samples(2)[1]]
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
                                  network_attempts=1, directory=str(tmp_path), root=ROOT)
@@ -1126,7 +1126,7 @@ def test_a_target_the_plan_declares_but_does_not_scope_pauses_for_a_decision(tmp
                                         reason="'127.0.0.1' is the target this run's plan "
                                                "declares for its fixture and it is not in the "
                                                "plan's own scope (10.0.0.5)")],
-                  "detail": "'127.0.0.1' is not in this run scope, so the request was not sent"}
+                  "detail": "this application's guard refused '127.0.0.1': this run's target list does not include it, so the request was not sent"}
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
                                  network_undeclared=1, directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.PAUSED_NEEDS_DECISION
@@ -1147,7 +1147,7 @@ def test_an_attempt_outside_the_approved_scope_stops_the_run(tmp_path):
                   "refusals": [_refused(net_guard.OUTSIDE_APPROVED_SCOPE, host="example.test",
                                         reason="an attempt to reach 'example.test' was made "
                                                "and it is outside the approved scope")],
-                  "detail": "'example.test' is not in this run scope, so the request was not sent"}
+                  "detail": "this application's guard refused 'example.test': this run's target list does not include it, so the request was not sent"}
     actual = run_evidence.record(plan, {"approval": approval}, samples=samples, requests=2,
                                  network_attempts=1, directory=str(tmp_path), root=ROOT)
     assert actual["state"] == run_evidence.FAILED_GUARD

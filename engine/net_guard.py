@@ -31,6 +31,15 @@ looks for new connection sites outside the modules allowed to have them.
 """
 from __future__ import annotations
 
+try:  # the bootstrap imports this module top-level, beside the engine package
+    from . import refusal
+except ImportError:  # pragma: no cover - the child's own import path
+    # The sitecustomize bootstrap puts the engine directory on PYTHONPATH and does
+    # `import net_guard`, so there is no parent package to be relative to. A
+    # relative-only import raised there, the bootstrap swallowed it, and every
+    # child ran with no guard at all - a fail-open that read as a clean install.
+    import refusal  # type: ignore
+
 import ipaddress
 import json
 import os
@@ -40,6 +49,20 @@ import types
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 SCOPE_ENV = "ARSENAL_SCOPE_HOSTS"
+# Which list the scope is, so a refusal can name it. The guard knows the entries
+# it was given and nothing about where they came from; the installer knows, and
+# this is how it says so. A refusal that leaves the reader guessing sends them to
+# check the run's targets when the program's scope was what refused.
+LIST_ENV = "ARSENAL_SCOPE_LIST"
+
+# The three lists a guard is installed with, named as the reader needs them.
+PROGRAM_SCOPE_LIST = refusal.PARTY_LABELS[refusal.PROGRAM_SCOPE]
+TARGET_LIST = "this run's target list"
+PLAN_LIST = "the plan's scope"
+# What the sentence says when the installer named no list. It is deliberately not
+# a party: the guard cannot know whose list it holds, and a sentence that guessed
+# would be the defect this replaced.
+UNNAMED_LIST = "the list this run's guard was given, which its installer did not name"
 # Where a child writes the connections it judged, so the run that started it can count
 # decisions instead of counting its own calls.
 LOG_ENV = "ARSENAL_GUARD_LOG"
@@ -392,7 +415,8 @@ def _check(name: str, port: Optional[int], entries: Sequence[str],
     in_scope = _in_scope(name, port, entries)
     if not (in_scope or _matches_allowlist(name, allowlist)):
         raise OutOfScope(
-            "%r is not in this run scope, so the request was not sent" % name
+            "%s refused %r: %s does not include it, so the request was not sent"
+            % (refusal.PARTY_LABELS[refusal.APP_GUARD], name, list_name())
         )
     if in_scope and not _is_literal(name) and resolves_inward(name):
         # The scope named a host, not a network. A name that reaches a private
@@ -414,7 +438,8 @@ def _check(name: str, port: Optional[int], entries: Sequence[str],
         )
     if not (_in_scope(claimed, None, entries) or _matches_allowlist(claimed, allowlist)):
         raise OutOfScope(
-            "%r is not in this run scope, so the request was not sent" % claimed
+            "%s refused %r: %s does not include it, so the request was not sent"
+            % (refusal.PARTY_LABELS[refusal.APP_GUARD], claimed, list_name())
         )
 
 
@@ -503,9 +528,26 @@ def _active(installed: Sequence[str]) -> List[str]:
     return list(installed or [])
 
 
+# The name of the list this process was installed with. One install per process,
+# like the scope it names, so one holder.
+_LIST: Dict[str, str] = {"name": ""}
+
+
+def list_name(value: Optional[Any] = None) -> str:
+    """Which list the guard holds, as the installer named it.
+
+    Read by every refusal sentence. An installer that named nothing gets the
+    sentence that says so rather than a party it cannot know.
+    """
+    if value is not None:
+        return str(value).strip() or UNNAMED_LIST
+    return _LIST["name"] or UNNAMED_LIST
+
+
 def install(entries: Optional[Sequence[str]] = None,
             allowlist: Optional[Sequence[str]] = None,
-            expected: Optional[Sequence[str]] = None) -> bool:
+            expected: Optional[Sequence[str]] = None,
+            scope_list: Optional[str] = None) -> bool:
     """Patch http.client so an out-of-scope connection never leaves.
 
     Idempotent, like the header patch beside it: one install per process, and a
@@ -516,6 +558,8 @@ def install(entries: Optional[Sequence[str]] = None,
     allowed.
     """
     allowed = list(entries if entries is not None else parse_entries(os.environ.get(SCOPE_ENV)))
+    _LIST["name"] = list_name(scope_list if scope_list is not None
+                              else os.environ.get(LIST_ENV, ""))
     _EXPECTED["entries"] = _entries(expected if expected is not None
                                      else parse_entries(os.environ.get(EXPECTED_ENV)))
     _CEILING["entries"] = list(allowed) if allowed else None
@@ -577,7 +621,8 @@ def install(entries: Optional[Sequence[str]] = None,
 
 
 def env_for(entries: Optional[Sequence[str]] = None,
-            expected: Optional[Sequence[str]] = None) -> Dict[str, str]:
+            expected: Optional[Sequence[str]] = None,
+            scope_list: Optional[str] = None) -> Dict[str, str]:
     """The environment a child needs so the bootstrap installs this guard."""
     if entries is None:
         return {}
@@ -594,4 +639,7 @@ def env_for(entries: Optional[Sequence[str]] = None,
         # declared no target", which is a fact rather than a missing value.
         env[EXPECTED_ENV] = json.dumps([str(item) for item in expected
                                         if str(item or "").strip()], sort_keys=True)
+    # Always sent with a scope: a refusal has to say whose list refused, and the
+    # child cannot work that out for itself.
+    env[LIST_ENV] = list_name(scope_list)
     return env

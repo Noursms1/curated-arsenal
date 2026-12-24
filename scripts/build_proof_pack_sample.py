@@ -50,7 +50,7 @@ from engine import program_rules  # noqa: E402
 from engine import proof_pack  # noqa: E402
 from engine import redact  # noqa: E402
 from engine import registry as registry_model  # noqa: E402
-from engine import runner  # noqa: E402
+from engine import net_guard, runner  # noqa: E402
 from engine import verdict as run_verdict  # noqa: E402
 
 CASE_DIR = os.path.join(ROOT, "cases", "proof-pack-sample")
@@ -90,7 +90,7 @@ def run_tool(tool_id: str, argv, target: str) -> dict:
     """Run one tool the way the app does, and keep what the run was worth."""
     script = os.path.join(SCRIPTS, tool_id + ".py")
     started = time.monotonic()
-    result = runner.run_tool(script, argv, scope_hosts=[])
+    result = runner.run_tool(script, argv, scope_hosts=[], scope_list_name=net_guard.TARGET_LIST)
     elapsed = time.monotonic() - started
     try:
         parsed = json.loads(result.get("stdout") or "")
@@ -397,95 +397,6 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
     )
 
     add(
-        id="L9",
-        kind="the caller's identity",
-        tag=proof_pack.MISSING,
-        source="the local-run record, which names the device and the build but not the caller",
-        locator="local-run/observation.json",
-        shows=("the caller's identity is not recorded: the run does not name the harness's "
-               "package or its UID, so nothing in this pack says the intent came from a "
-               "different app, under a different UID, outside the target's process, on the "
-               "Android version the run names. Exported, and a run that answered it, is "
-               "reachability; it is not proof that any app on the device can do it"),
-    )
-
-    source_path = os.path.join(case_dir, "app", "src", "com", "northwind", "tickets",
-                               "share", "ShareReceiverActivity.java")
-    source_lines = _read(source_path).splitlines()
-
-    def _src(number):
-        return source_lines[number - 1].strip()
-
-    field_line = next(n for n, line in enumerate(source_lines, 1)
-                      if "DEMO_TOKEN =" in line)
-    method_start = next(n for n, line in enumerate(source_lines, 1)
-                        if "void onCreate" in line)
-    method_end = next(n for n in range(method_start, len(source_lines) + 1)
-                      if source_lines[n - 1].strip() == "}")
-    method_body = [_src(n) for n in range(method_start, method_end)]
-
-    add(
-        id="L10",
-        kind="where the static final field sits",
-        tag=proof_pack.QUOTED_SOURCE,
-        source="the build's own source: app/src/com/northwind/tickets/share/ShareReceiverActivity.java",
-        locator="ShareReceiverActivity.java:%d" % field_line,
-        shows=("the value the activity answers with is a class constant, declared once and "
-               "not assigned anywhere: %s" % _src(field_line)),
-        excerpt=_src(field_line),
-    )
-
-    add(
-        id="L11",
-        kind="the onCreate path",
-        tag=proof_pack.QUOTED_SOURCE,
-        source="the build's own source: the activity's onCreate",
-        locator="ShareReceiverActivity.java:%d-%d" % (method_start, method_end),
-        shows=("the method that answers the intent puts that constant into the result and "
-               "sets account to the literal none, with no branch on a signed-in account: %s"
-               % " ".join(method_body)),
-        excerpt=" ".join(method_body),
-    )
-
-    signed_record = json.loads(_read(os.path.join(case_dir, "signed.json")))
-    signed_file = signed_record.get("signed") or {}
-    unsigned_file = signed_record.get("unsigned") or {}
-
-    add(
-        id="L12",
-        kind="the record that binds the delivered file to a commit",
-        tag=proof_pack.QUOTED_SOURCE,
-        source="cases/proof-pack-sample/signed.json",
-        locator="signed.json",
-        shows=("the signed file in this pack, %s (%s bytes), is recorded as the signed output "
-               "of the unsigned build %s, built at commit %s, signed with the certificate "
-               "sha256 %s, and the signing is recorded as done outside CI (%s)"
-               % (signed_file.get("name"), signed_file.get("bytes"),
-                  unsigned_file.get("sha256"), signed_record.get("source_commit"),
-                  signed_record.get("certificate_sha256"),
-                  signed_record.get("signed_outside_ci"))),
-        excerpt="source_commit=%s unsigned=%s certificate_sha256=%s" % (
-            signed_record.get("source_commit"), unsigned_file.get("sha256"),
-            signed_record.get("certificate_sha256")),
-    )
-
-    add(
-        id="L13",
-        kind="how that binding is checked, and what the check does not reach",
-        tag=proof_pack.RECOMPUTED,
-        source="the delivered container, compared with signed.json",
-        locator="sample.apk against signed.json",
-        shows=("two comparisons Arsenal recomputes: the delivered file's sha256 equals "
-               "signed.sha256 (%s), and the signature certificate the readers read out of "
-               "the delivered file is the certificate signed.json names (%s). That makes "
-               "this file the signed output recorded, signed by that key. It does not make "
-               "the unsigned build the output of that commit: nothing here rebuilds the "
-               "commit"
-               % (apk_sha, signed_record.get("certificate_sha256"))),
-        sha256=apk_sha,
-    )
-
-    add(
         id="L6",
         kind="the claim's assumption, against the evidence",
         tag=proof_pack.CONTRADICTED,
@@ -555,8 +466,8 @@ def build_claims() -> list:
     by_id = {row["id"]: row for row in stated["claims"]}
 
     chains = {
-        "C-1": ["L1", "L2", "L9"],
-        "C-2": ["L1", "L2", "L4", "L6", "L10", "L11", "L12", "L13"],
+        "C-1": ["L1", "L2"],
+        "C-2": ["L1", "L2", "L4", "L6"],
         "C-3": ["L7", "L5", "L8"],
     }
     context = {"C-1": ["L3"], "C-2": ["L5", "L7"], "C-3": []}
