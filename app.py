@@ -2200,7 +2200,8 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
                     environment: Optional[Dict[str, Any]] = None,
                     artefact: Optional[Dict[str, Any]] = None,
                     manifest_sha256: Optional[str] = None,
-                    job_id: Optional[str] = None) -> Optional[str]:
+                    job_id: Optional[str] = None,
+                    identification: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """Keep this run so the target can be compared with it later.
 
     Returns the run's id when it was kept, so a caller can point at it later -
@@ -2216,6 +2217,12 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
             policy = None
         entry = book.record(
             policy=policy,
+            # What this run knew about identifying itself, in the same shape the
+            # response carries it: the state and the sentence. Kept on the run
+            # because the record is what a later reader has, and a run that sent
+            # no header because the policy named none has to be distinguishable
+            # there from one where nobody checked.
+            identification=identification,
             skip_if_empty=skip_if_empty,
             owner=_owner_of(call),
             session=(call.fields or {}).get("session"),
@@ -2608,6 +2615,7 @@ def api_run_tool(tool_id: str):
     # pipeline run and an unidentified single-tool run.
     required_headers: Dict[str, str] = {}
     identification_note: Optional[str] = None
+    identification: Optional[Dict[str, Any]] = None
     if targets:
         profile, _program_record = _program_profile(body, program)
         # The handle arrives with the request and the profile keeps the
@@ -2619,6 +2627,16 @@ def api_run_tool(tool_id: str):
             raise _identification_denied(header_block)
         required_headers = dict(header_block["headers"])
         identification_note = program_profiles.identification_note(header_block)
+        # The state and the sentence together, in one shape, because the record
+        # and the response have to answer the same question the same way: a run
+        # that sent no header because the policy named none and a run where
+        # nobody checked are different facts, and an empty header list says
+        # neither of them.
+        identification = {
+            "state": header_block.get("state"),
+            "note": identification_note,
+        }
+        call.fields["identification"] = dict(identification)
     _attach_session(call, body, targets[0] if targets else None, tool)
     _took, _env = _session_for_tool(call, tool)
     if (call.fields or {}).get("session"):
@@ -2635,6 +2653,9 @@ def api_run_tool(tool_id: str):
     # The hosts this run may reach. A run with no targets still passes the list,
     # empty: the guard then refuses every connection rather than reading an
     # absent list as no limit.
+    # From here a tool starts: the scan this call spent is for a run, not for a
+    # request that a gate in front of it refused.
+    call.run_started = True
     result = _run_one(tool, argv, handle, extra_env=_env,
                       program_headers=required_headers,
                       scope_hosts=_guard_scope(targets))
@@ -2661,9 +2682,10 @@ def api_run_tool(tool_id: str):
             payload["verdict"], handle, program_headers=required_headers,
             identification=identification_note)
     if identification_note:
-        # The reader of the result sees which of the four identification states
-        # this run was in, rather than inferring it from an empty header list.
-        payload["identification"] = identification_note
+        # The reader of the result sees which identification state this run was
+        # in, rather than inferring it from an empty header list. The run record
+        # carries the same block, so the two cannot drift apart.
+        payload["identification"] = dict(identification or {"note": identification_note})
     if class_decision:
         from engine import class_filter as _class_filter
         shown = _class_filter.present(class_decision)
@@ -2747,6 +2769,7 @@ def api_run_tool(tool_id: str):
                            "reason": None if payload.get("exit_code") is not None
                            else "no_exit_code"}),
         skip_if_empty=not package,
+        identification=identification,
         context=(
             ([dict(_class_filter.present(class_decision), kind="class_filter")]
              if class_decision else [])
@@ -3627,6 +3650,7 @@ def api_workflow_recon():
             except ApiDenied as denied:
                 skipped.append({"target": host, "reason": (denied.detail or {}).get("reason")})
                 continue
+            call.run_started = True
             run = _run_one(scanner, [host], handle, extra_env=_session_env(call, scanner),
                            scope_hosts=_guard_scope([host]))
             scan = _tool_payload(scanner, run, target=host, asset=asset,
@@ -3856,6 +3880,7 @@ def api_smart_scan():
         call.tool_version = registry().version_of(tool)
         took, env = _session_for_tool(call, tool)
         session_tools.append({"id": tool.get("id"), "used": bool(took.get("used"))})
+        call.run_started = True
         run = _run_one(tool, plan["argv"], handle, extra_env=env,
                        scope_hosts=_guard_scope([target]))
         payload = _tool_payload(tool, run, target=target, asset=_scope_asset(call),
