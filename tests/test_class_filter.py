@@ -286,3 +286,51 @@ def test_the_mark_reads_the_same_record_the_submission_gate_reads():
 
     assert marked[0]["admissible"] is False
     assert gate["allowed"] is False
+
+
+# --- the decision cannot reach the payload unconsumed -----------------------
+
+def test_a_partial_decision_marks_the_findings_the_run_returns():
+    """A PARTIAL decision suppresses something observable on the run path.
+
+    This is the defect as it was reported: `suppressed` was written by the
+    decision and read only by tests, so a partial decision changed nothing about
+    what the run reported. The mark must be on the finding the run returns.
+    """
+    from engine import class_filter
+
+    decision = {
+        "decision": class_filter.PARTIAL,
+        "tool": "demo",
+        "reason": "this program excludes one of the classes this tool produces",
+        "classes": ["xss", "info"],
+        "program_excluded_classes": ["info"],
+        "quote": None,
+        "override": None,
+    }
+    finding = {"class": "info", "title": "a low-signal observation"}
+
+    marked = class_filter.mark_findings(decision, [finding])
+
+    assert marked[0]["admissible"] is False
+    assert marked[0]["blocked_classes"] == ["info"]
+    assert marked[0]["admissible_reason"]
+
+
+def test_the_findings_section_has_one_assignment_on_the_run_path():
+    """A structural pin: the decision is an argument, not a condition around it.
+
+    Before this, the marking sat inside `if class_decision:`, so the section had a
+    second assignment that skipped it. A run path cannot be trusted to remember a
+    call; it can be held to having one place that writes the key.
+    """
+    from pathlib import Path
+
+    text = Path("app.py").read_text(encoding="utf-8")
+    call = 'payload["findings"] = _class_filter_marks.mark_findings('
+    assert text.count(call) == 1, "the findings section is written in more than one place"
+    before = text[: text.index(call)].splitlines()[-6:]
+    guarded = [line for line in before if line.lstrip().startswith("if ")]
+    assert guarded == [], (
+        "the marking is inside a condition again, so a path can write the findings "
+        "section without consuming the decision: %r" % guarded)
