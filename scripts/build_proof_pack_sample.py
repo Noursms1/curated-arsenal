@@ -431,11 +431,15 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
             locator="local-run/observation.json",
             shows=("the run names the caller: %s ran as UID %s, the target %s runs as UID %s, "
                    "the two certificates are %s and %s and differ, and neither UID is a "
-                   "shell, root or the instrumentation UID"
+                   "shell, root or the instrumentation UID. Android's own record says the "
+                   "activity was started by %s as UID %s (%s)"
                    % (caller.get("harness_package"), caller.get("harness_uid"),
                       caller.get("target_package"), caller.get("target_uid"),
                       caller.get("harness_certificate_sha256"),
-                      caller.get("target_certificate_sha256"))),
+                      caller.get("target_certificate_sha256"),
+                      ((observation or {}).get("probe") or {}).get("calling", {}).get("package"),
+                      ((observation or {}).get("probe") or {}).get("calling", {}).get("uid"),
+                      ((observation or {}).get("probe") or {}).get("calling", {}).get("source"))),
             sha256=apk_sha,
         )
 
@@ -696,6 +700,9 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
     observation = {}
     if os.path.isfile(observation_path):
         observation = json.loads(_read(observation_path))
+    kind_problem = proof_pack.record_kind_problem(observation)
+    if kind_problem:
+        raise SystemExit("the record cannot be the pack's evidence: %s" % kind_problem)
     apk_sha = proof_pack.digest(apk_path)
     truth = {"sha256": apk_sha, "package": stated["asset"].split()[0],
              "search": member_search(apk_path, TOKEN)}

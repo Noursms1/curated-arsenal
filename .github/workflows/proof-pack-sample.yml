@@ -28,6 +28,14 @@ name: Proof pack sample
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        # A dry run proves the capture can see and is recorded as a dry run; the pack
+        # takes the counted run and leaves it out. The counted run happens only after a
+        # dry run comes back clean.
+        description: "Dry run: prove the capture, do not count it"
+        type: boolean
+        default: false
   push:
     paths:
       - ".github/workflows/proof-pack-sample.yml"
@@ -170,6 +178,8 @@ jobs:
 
       - name: Boot headless emulator and run the probe
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PROOF_PACK_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
         with:
           api-level: ${{ env.EMULATOR_API_LEVEL }}
           target: google_apis
@@ -279,8 +289,12 @@ jobs:
         # git will not create refs/heads/proof-pack-sample/generated while
         # refs/heads/proof-pack-sample exists, because a ref cannot also be a
         # directory of refs.
+        # A dry run proposes nothing: its record is not evidence, and putting it on
+        # the proposal branch would replace the evidence record with a capture that
+        # was only proving it could see.
         if: |
           always() &&
+          !inputs.dry_run &&
           !startsWith(github.ref, 'refs/heads/proof-pack-sample-generated') &&
           github.actor != 'github-actions[bot]'
         env:
