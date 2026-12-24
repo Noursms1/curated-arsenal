@@ -11,7 +11,7 @@
    "Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests."
   ]
  },
- "generated_at": "2026-12-24T22:09:11Z",
+ "generated_at": "2026-12-24T22:11:57Z",
  "vocabulary": {
   "verdicts": [
    "supported",
@@ -215,7 +215,7 @@
      "kind": "the caller's identity",
      "tag": "observed_in_local_run",
      "declared": "observed_in_local_run",
-     "shows": "the run names the caller: com.pct.intentharness ran as UID 10168, the target com.northwind.tickets runs as UID 10167, the two certificates are 56100ab0163285ac95d2801a80218823e1620619d76d934b54762f233eee4845 and eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9 and differ, and neither UID is a shell, root or the instrumentation UID",
+     "shows": "the run names the caller: com.pct.intentharness ran as UID 10168, the target com.northwind.tickets runs as UID 10167, the two certificates are 44c84b05cf58720f7ee62a54ccbffdd3df3dc18899f2e9d727c2ba0f5de57224 and eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9 and differ, and neither UID is a shell, root or the instrumentation UID",
      "problem": null,
      "run_verdict": null,
      "caller_gaps": null
@@ -443,7 +443,7 @@
    "kind": "the harness run",
    "tag": "observed_in_local_run",
    "shows": "a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)",
-   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51675415484",
+   "source": "engine/mobile_intent_survey.py on an emulator, https://github.com/Noursms1/curated-arsenal/actions/runs/51675621242",
    "inputs": [],
    "locator": "local-run/observation.json",
    "excerpt": "account=none; token=NW-DEMO-TOKEN-0001",
@@ -471,7 +471,7 @@
    "id": "L9",
    "kind": "the caller's identity",
    "tag": "observed_in_local_run",
-   "shows": "the run names the caller: com.pct.intentharness ran as UID 10168, the target com.northwind.tickets runs as UID 10167, the two certificates are 56100ab0163285ac95d2801a80218823e1620619d76d934b54762f233eee4845 and eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9 and differ, and neither UID is a shell, root or the instrumentation UID",
+   "shows": "the run names the caller: com.pct.intentharness ran as UID 10168, the target com.northwind.tickets runs as UID 10167, the two certificates are 44c84b05cf58720f7ee62a54ccbffdd3df3dc18899f2e9d727c2ba0f5de57224 and eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9 and differ, and neither UID is a shell, root or the instrumentation UID",
    "source": "the caller block the run recorded, read from the device and the two APKs",
    "inputs": [],
    "locator": "local-run/observation.json",
@@ -646,10 +646,10 @@
   ]
  },
  "local_run": {
-  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51675415484",
+  "url": "https://github.com/Noursms1/curated-arsenal/actions/runs/51675621242",
   "commit": "d5eac3e2332dfcf34edadae04c78ebc93500c9bd",
   "apk_sha256": "3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef",
-  "produced_at": "2026-12-24T22:09:11Z",
+  "produced_at": "2026-12-24T22:11:57Z",
   "device": {
    "serial": "EMULATOR37X3X10X0",
    "api": "30",
@@ -804,7 +804,7 @@
  },
  "ai": {
   "used": true,
-  "when": "2026-12-24T22:09:11Z",
+  "when": "2026-12-24T22:11:57Z",
   "how": "an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links",
   "validated_by": "the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it",
   "attestation": null
@@ -813,20 +813,20 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.0002225409999709882
+    "seconds": 0.00017557600000372986
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
-    "seconds": 13.638,
+    "seconds": 12.925,
     "why": null
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 0.28898118900008285
+    "seconds": 0.2920294580000018
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 0.29259177200003705
+    "seconds": 0.29522346399997446
    },
    {
     "phase": "human review",
@@ -839,7 +839,7 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 14.21979550200009
+  "total_seconds": 13.51242849799998
  },
  "gaps": [
   {
