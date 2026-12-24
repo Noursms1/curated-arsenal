@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | Your access request</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header>
+        <h1>⚔️ {% if returning %}Your access request{% else %}Request received{% endif %}</h1>
+        <p>
+            {% if returning %}
+            This browser has already asked. Here is what was sent, and where it stands.
+            {% else %}
+            It is recorded, and nothing has been issued.
+            {% endif %}
+        </p>
+        <p style="font-size:13px;"><a href="/sample" style="color:var(--accent);">Read the sample pack</a> · <a href="/" style="color:var(--accent);">What a pack is</a></p>
+    </header>
+
+    <main>
+        <div class="access-box">
+            <h3>Reference <span class="access-ref">{{ receipt.reference }}</span></h3>
+            <p class="access-hint">
+                Quote this reference if you write to us about the request. It names this
+                request and nothing else.
+            </p>
+            <table class="access-table">
+                <tbody>
+                    <tr>
+                        <th>Status</th>
+                        <td>
+                            {% if receipt.status == 'pending' %}
+                            <span class="access-good">Pending</span>: a person has not read it yet
+                            {% elif receipt.status == 'approved' %}
+                            <span class="access-good">Approved</span>{% if receipt.decided_at %} on {{ receipt.decided_at | when }}{% endif %}
+                            {% else %}
+                            <span class="access-bad">Not approved</span>{% if receipt.decided_at %} on {{ receipt.decided_at | when }}{% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr><th>Sent</th><td>{{ receipt.submitted_at | when }}</td></tr>
+                    <tr><th>Name</th><td>{{ receipt.name }}</td></tr>
+                    <tr><th>Email</th><td>{{ receipt.email }}</td></tr>
+                    <tr><th>What you will use it for</th><td>{{ receipt.use_case }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="access-box">
+            <h3>What happens next</h3>
+            {% if receipt.status == 'pending' %}
+            <p class="access-hint">
+                A person reads this and decides. Nothing is issued until then: no key, no
+                scan, no access.
+            </p>
+            <p class="access-hint">
+                You will hear back at the address you gave. If you need to add something,
+                write to that address and quote the reference above.
+            </p>
+            <p class="access-hint">
+                Opening this page again in this browser shows this request rather than an
+                empty form. Sending it a second time would not make it arrive sooner.
+            </p>
+            {% elif receipt.status == 'approved' %}
+            <p class="access-hint">
+                The request was approved. The key is handed over by the person who approved
+                it, not on this page, and it cannot be shown a second time.
+            </p>
+            {% else %}
+            <p class="access-hint">
+                The request was not approved, so no key was issued and nothing was changed
+                on your side. The address you gave is where a reason would go.
+            </p>
+            {% endif %}
+        </div>
+    </main>
+</body>
+</html>

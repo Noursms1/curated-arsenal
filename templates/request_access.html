@@ -10,6 +10,7 @@
     <header>
         <h1>⚔️ Curated Arsenal</h1>
         <p>Request access to the tool API.</p>
+        <p style="font-size:13px;"><a href="/" style="color:var(--accent);">What a pack is</a></p>
     </header>
 
     <main>
@@ -21,24 +22,41 @@
                 and the request is reviewed by hand.
             </p>
 
-            <form id="accessForm" novalidate>
-                <label for="name">Name</label>
-                <input type="text" id="name" name="name" maxlength="120" autocomplete="name" required>
+            {% if error %}
+            <p class="access-message bad" role="alert">{{ error }}</p>
+            {% endif %}
+            {% if received %}
+            <p class="access-message good" role="status">Request received. You will hear back at the address you gave.</p>
+            {% endif %}
 
-                <label for="email">Email</label>
-                <input type="email" id="email" name="email" maxlength="254" autocomplete="email" required>
+            {% set bad = error_field or '' %}
+            <form id="accessForm" method="post" action="/request-access">
+                <label for="name">Name <span class="access-required">required</span></label>
+                <input type="text" id="name" name="name" maxlength="120" autocomplete="name" required
+                       {% if bad == 'name' %}class="field-error" {% endif %}value="{{ values.get('name', '') }}">
 
-                <label for="use_case">What will you use it for?</label>
-                <textarea id="use_case" name="use_case" rows="5" maxlength="1000" required></textarea>
-                <p class="access-hint" id="useCaseHint">A sentence or two is enough.</p>
+                <label for="email">Email <span class="access-required">required</span></label>
+                <input type="email" id="email" name="email" maxlength="254" autocomplete="email" required
+                       {% if bad == 'email' %}class="field-error" {% endif %}value="{{ values.get('email', '') }}">
+
+                <label for="use_case">What will you use it for? <span class="access-required">required</span></label>
+                <textarea id="use_case" name="use_case" rows="5" maxlength="1000" required
+                          {% if bad == 'use_case' %}class="field-error" {% endif %}>{{ values.get('use_case', '') }}</textarea>
+                <p class="access-hint" id="useCaseHint">
+                    Your own words, not ours: what you will point it at, and which program
+                    or policy says you may. A sentence or two is enough.
+                </p>
 
                 <button type="submit" id="submitBtn">Send request</button>
             </form>
 
-            <div id="accessMessage" class="access-message" role="status" aria-live="polite"></div>
             <p class="access-hint">
                 A request is not an approval. Nothing is issued until a person
                 reads it and decides.
+            </p>
+            <p class="access-hint">
+                Sending it gives you a reference for what you sent, and this browser
+                remembers the request: come back to this page to see where it stands.
             </p>
         </div>
     </main>

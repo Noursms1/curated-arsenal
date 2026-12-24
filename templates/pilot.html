@@ -113,9 +113,15 @@
                        value="{{ values.get('authorisation_detail', '') }}">
 
                 <label for="needed_by">When do you need the answer?</label>
-                <input type="date" id="needed_by" name="needed_by"{% if bad == "needed_by" %} class="field-error"{% endif %} required value="{{ values.get('needed_by', '') }}">
+                <input type="text" id="needed_by" name="needed_by"{% if bad == "needed_by" %} class="field-error"{% endif %}
+                       inputmode="numeric" autocomplete="off" spellcheck="false"
+                       placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" maxlength="10"
+                       required value="{{ values.get('needed_by', '') }}">
                 {% if bad == 'needed_by' %}<p class="field-error-text">{{ error }}</p>{% endif %}
-                <p class="access-hint">Written as YYYY-MM-DD. The field shows your browser's own date format.</p>
+                <p class="access-hint">
+                    Written as YYYY-MM-DD, and the field shows it the same way: 2027-01-15.
+                    It is the date you need the answer by, so nothing fills it in for you.
+                </p>
 
                 <label for="note">Anything else (optional)</label>
                 <textarea id="note" name="note" rows="4" maxlength="2000"
@@ -129,6 +135,31 @@
                 <button type="submit">Request a proof review</button>
             </form>
             <script>
+            // The date is typed, not picked from the browser's own widget: a native date
+            // input shows the browser's locale (07/06/1983) while the note beside it asked
+            // for YYYY-MM-DD, and the browser would fill a saved birthday into it. Digits
+            // are kept in the order they are typed, Arabic-Indic ones are read as the digits
+            // they are, and the dashes are put where the field says they go.
+            (function () {
+                var field = document.getElementById('needed_by');
+                if (!field) { return; }
+                function ascii(text) {
+                    return text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, function (digit) {
+                        var code = digit.charCodeAt(0);
+                        if (code >= 0x0660 && code <= 0x0669) { return String(code - 0x0660); }
+                        return String(code - 0x06F0);
+                    });
+                }
+                function shape() {
+                    var digits = ascii(field.value).replace(/\D/g, '').slice(0, 8);
+                    var out = digits.slice(0, 4);
+                    if (digits.length > 4) { out += '-' + digits.slice(4, 6); }
+                    if (digits.length > 6) { out += '-' + digits.slice(6, 8); }
+                    field.value = out;
+                }
+                field.addEventListener('input', shape);
+            }());
+
             // "Nothing yet" is an answer of its own, so it cannot be held with a real kind.
             (function () {
                 var boxes = document.querySelectorAll('.pilot-check input[data-kind]');
