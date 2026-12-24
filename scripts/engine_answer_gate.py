@@ -45,6 +45,16 @@ GATE_FILES = ("app.py", "build_arsenal.py")
 QUESTION_MARKER = "engine question:"
 WAIVER_MARKER = "engine answer: not required"
 REASON_MARKER = "reason:"
+# The owner's ruling, 24 Dec 2026: a pull request of this kind without a recorded
+# decision reference is refused, and a waiver is not a substitute for a reference.
+# So the third accepted form is a reference, not free text: the line has to name
+# the decision and say where it is recorded, and a bare claim of approval is
+# refused. This route exists because the record, not the check, is what decides.
+DECISION_MARKER = "decision reference:"
+# A locator is a place a later reader can go: a URL, a pull request or issue
+# number, a repository path, or a recorded id. Prose is not a reference.
+LOCATOR = re.compile(
+    r"(https?://\S+|#\d+|(?:[\w.-]+/)+[\w.-]+|(?:todo|wakeschedule|agentmsg|agent)-[A-Za-z0-9]+)")
 
 # A skills record carries its question and who answered it in the frontmatter.
 RECORD_QUESTION = re.compile(r"(?mi)^question:\s*(.+?)\s*$")
@@ -86,6 +96,16 @@ def parse_body(body: str) -> Dict[str, Optional[str]]:
             if value:
                 question = value
             break
+    decision = {"present": False, "value": None, "locator": None}
+    for line in lines:
+        stripped = line.strip().strip("*` ")
+        if stripped.lower().startswith(DECISION_MARKER):
+            decision["present"] = True
+            value = stripped[len(DECISION_MARKER):].strip(" :-")
+            decision["value"] = value or None
+            match = LOCATOR.search(value or "")
+            decision["locator"] = match.group(0).strip() if match else None
+            break
     waiver = any(line.strip().strip("*` ").lower().startswith(WAIVER_MARKER) for line in lines)
     reason = None
     for index, line in enumerate(lines):
@@ -97,7 +117,8 @@ def parse_body(body: str) -> Dict[str, Optional[str]]:
                 value = lines[index + 1].strip()
             reason = value or None
             break
-    return {"question": question, "waiver": waiver, "reason": reason}
+    return {"question": question, "waiver": waiver, "reason": reason,
+            "decision": decision}
 
 
 def records(skills_dir: str) -> List[Tuple[str, str, str]]:
@@ -210,13 +231,31 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     body = read_body(args)
     if body is None:
         print("engine-answer-gate: FAIL. This pull request changes %s, and its body could "
-              "not be read, so there is no question and no waiver. Name the question with "
-              "`Engine question: <question>` and add a skills/ record with "
-              "`answered_by: engine`, or write `Engine answer: not required` with a "
-              "`Reason:` line." % ", ".join(touched))
+              "not be read, so there is no question, no decision reference and no waiver. "
+              "Name the question with `Engine question: <question>` and add a skills/ "
+              "record with `answered_by: engine`, or write `Decision reference: <the "
+              "owner's decision and where it is recorded>`, or write `Engine answer: not "
+              "required` with a `Reason:` line." % ", ".join(touched))
         return 2
 
     parsed = parse_body(body)
+    if parsed["decision"]["present"]:
+        reference = parsed["decision"]["locator"]
+        if not parsed["decision"]["value"] or not reference:
+            print("engine-answer-gate: FAIL. This pull request writes a decision reference "
+                  "and it is not a reference. The line has to name the owner's decision and "
+                  "say where that decision is recorded: a URL, a pull request or issue "
+                  "number, a repository path, or a recorded id. A claim of approval with no "
+                  "place to check it is refused, and so is a decision line with no value. "
+                  "This pull request changes %s." % ", ".join(touched))
+            return 1
+        verdict = ("engine-answer-gate: PASS by decision reference. This pull request changes "
+                   "%s and names the owner's decision: %s. The reference is recorded here as "
+                   "%s." % (", ".join(touched), parsed["decision"]["value"], reference))
+        print(verdict)
+        _summarise(args.summary_file, verdict)
+        return 0
+
     if parsed["waiver"]:
         if not parsed["reason"]:
             print("engine-answer-gate: FAIL. This pull request waives the engine answer "
@@ -236,8 +275,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
               "path or a data-file consumer, and its body names no engine question. Add a "
               "line `Engine question: <the question this change answers>`, and a skills/ "
               "record whose frontmatter carries that question and `answered_by: engine`. "
-              "If the change raises no question for the engine, write `Engine answer: not "
-              "required` and a `Reason:` line instead."
+              "A change the owner has already decided takes a line `Decision reference: "
+              "<the decision and where it is recorded>`. If the change raises no question "
+              "for the engine, write `Engine answer: not required` and a `Reason:` line "
+              "instead."
               % ", ".join(touched))
         return 1
 
