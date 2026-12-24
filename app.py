@@ -740,6 +740,7 @@ def _hackerone_credentials():
                 % (hackerone_api.USERNAME_ENV, hackerone_api.TOKEN_ENV),
                 503,
                 {"reason": "hackerone_env_incomplete"},
+                party=APP_GUARD,
             )
     if not username or not token:
         raise ApiDenied(
@@ -870,7 +871,7 @@ def _intigriti_failure(exc):
              "reasons": getattr(exc, "reasons", []),
              "causes": intigriti_api.FORBIDDEN_CAUSES,
              "not_a_verdict": "a 403 is an answer about access, not about whether the program exists"},
-        )
+            party=APP_GUARD)
     return ApiDenied("upstream_unavailable", str(exc), 502, {"reason": "intigriti_unavailable"})
 
 

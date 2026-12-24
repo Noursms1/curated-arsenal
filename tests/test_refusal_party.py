@@ -182,3 +182,34 @@ def test_every_party_decision_in_the_access_layer_names_its_party():
         line = text[: match.start()].count("\n") + 1
         missing.append("engine/access.py:%d" % line)
     assert missing == [], "a party decision raised without a party: " + ", ".join(missing)
+
+
+def test_no_production_module_raises_a_party_decision_without_one():
+    """The scan, over the whole run path rather than engine/ alone.
+
+    app.py raised two party codes without a party until this test existed: the
+    rule held inside engine/ and not at the routes, which is where most of the
+    guard's refusals are actually built. tests/ is excluded because a bare
+    construction there is the thing under test.
+    """
+    from engine.refusal import PARTY_REQUIRED_CODES
+
+    missing = []
+    for path in sorted(ROOT.rglob("*.py")):
+        parts = set(path.relative_to(ROOT).parts)
+        if parts & {"tests", ".git", "build", "dist", "node_modules"}:
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for name in ("ApiDenied(", "AccessError("):
+            if name not in text:
+                continue
+            for match in re.finditer(re.escape(name) + r"(?:[^()]|\([^()]*\))*\)", text):
+                body = match.group(0)
+                if not any("'%s'" % code in body or '"%s"' % code in body
+                           for code in PARTY_REQUIRED_CODES):
+                    continue
+                if "party=" in body:
+                    continue
+                line = text[: match.start()].count("\n") + 1
+                missing.append("%s:%d" % (path.relative_to(ROOT), line))
+    assert missing == [], "a party decision raised without a party: " + ", ".join(missing)
