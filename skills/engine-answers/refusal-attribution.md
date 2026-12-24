@@ -291,6 +291,53 @@ read or written is a missing state. Under that rule three of the four name the
 access-state document. Anyone reading them differently moves up to three rows
 between two buckets that both mean "no party owed", and the gap row stays 0.
 
+**The row that was a state before the change, named.** It is the reissue
+conflict: "That caller is %s. A key is issued to an active caller: reactivate it
+first" at line 1013 before the change and 1020 after. That single row is the
+movement ledger's closing entry: it left the state row and joined the supplied
+row, which is why the state row loses one while the four configuration rows add
+three.
+
+**The rule, as precedence.** A refusal that decides something about a specific
+caller or key outranks the name of a document: "This caller is revoked in the
+committed key file" names a caller and a stored file, and it is a decision about
+that caller, so it is the guard's. Where the sentence decides nothing about a
+caller or a key, it is a setting or a state according to what it names - a
+configuration value the deployment must provide is a setting, a stored record or
+document that could not be read or written is a state.
+
+**Which flag moved, and the footnote on the 120.** The row that left the
+intersection is `engine/security.py`'s "Scope storage is unavailable on this
+deployment." It lost `party_supplied_by_raiser` (app_guard before, none after,
+because it is `not_configured`); it did not lose naming, and nothing entered the
+naming set to compensate - measured: one row left the intersection, none joined,
+and the naming count is 120 on both trees.
+
+That row is also a **known false positive inside the 120**: the reader's
+`party_words` for it is `["scope"]`, matched against the noun in "Scope storage",
+not against a party. The sentence names no party. So the 120 carries at least one
+row that does not belong in it, and that belongs beside the number rather than
+inside it: 120 naming a party in their words, of which at least one is a word
+match on a noun. The party work is not what put it there and not what removes it;
+a reader that read the sentence rather than its words would.
+
+**Expected before the run, not interpreted after.** For head `c8070f7`, both jobs
+run the same collection: 5,496 tests collected locally on this sha, so
+`tests (python 3.10)` and `tests (python 3.12)` are each expected to report 5,496
+tests with 0 failures, and a job reporting a materially lower count is a job that
+did not run the suite rather than a job that passed.
+
+**Netlify: disposition chosen, and why.** Merge with it red, as a conscious
+decision recorded here. The evidence for treating it as external rather than as a
+code failure: the default branch's head (`dca9fa2`) carries no Netlify check at
+all - five checks, all success - so these are deploy-preview checks that exist
+only on a pull request; the same three fail on every head of this branch with the
+same output, `Deploy failed`, on project `scanptc`, which is not the app under
+test. Whether they are required to merge cannot be read (the protection endpoint
+answers 403), so the honest statement is: an external red that does not run on
+the default branch, merged past deliberately rather than removed from the
+picture, and the merge commit is the record of that decision.
+
 **1. Where the thirteenth site was.** Inside the 139 that name a missing state,
 not inside the 142 and not outside the 823. Its sentence is "That caller is %s. A
 key is issued to an active caller: reactivate it first", which reads as a state,
