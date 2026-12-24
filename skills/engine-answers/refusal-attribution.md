@@ -91,3 +91,37 @@ by the raiser**, up from 10 and from 0 before any of this.
 The number is smaller than the number of converted sites because the reader counts
 sentences, and a denial whose message is assembled at run time is not a literal it
 can read. That gap is stated here rather than closed by loosening the reader.
+
+## The denominator was wrong, and is now stated
+
+The counts above were of *sentences*, and most of those sentences were never
+refusals. Three things in this tree look like a refusal and are not:
+
+- a **tool script's own string** under `data/` - the tool refuses its own input,
+  and the engine neither raised it nor can attribute it to a party;
+- a **test fixture's string** - nothing is refused;
+- an **argument validation** raised as `InvalidTarget` ("empty target",
+  "target must be a string") - the caller passed something that is not a usable
+  target, which is a malformed request and not a party's decision.
+
+Counting them inflated the denominator and buried the number that matters. The
+count now counts refusals, and both numbers are reported so the change is
+visible rather than a quiet improvement:
+
+| | old count (every sentence) | now (refusals only) |
+| --- | --- | --- |
+| sentences / refusals | 1,361 sentences | **823 refusals**, 538 not counted |
+| name a party | 151 | **120** |
+| name no party | 1,210 | **703** |
+| party supplied by the raiser | 21 | 21 |
+
+The 538 not counted are 538 sentences the old figure counted against this
+question. What remains true after the correction: most refusals still name no
+party in their words (703 of 823), and 21 of them carry a party supplied by the
+raiser, which is the change this work made.
+
+What the 703 still are, stated so the number is not read as one defect: upstream
+failures ("HackerOne could not be reached"), state failures ("No run with that id
+is kept"), and configuration failures. They are refusals a run records, and the
+party for most of them is the application's own guard; they are not yet labelled,
+and labelling them is the next honest step rather than a claim this record makes.
