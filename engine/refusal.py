@@ -38,6 +38,36 @@ PARTY_LABELS = {
 }
 
 
+# Codes whose denial is a party's decision rather than a malformed request. A
+# request that is not a JSON object was refused by nobody in particular; a scope
+# that does not cover the target was refused by the program, a credential that
+# does not authorise was refused by this application's guard, and a run's target
+# list that does not include the host was refused by the run. Only the second
+# kind has a party, and only that kind may not be built without one.
+PARTY_REQUIRED_CODES = frozenset({"scope_denied", "unauthorized", "rate_limited", "not_configured"})
+
+
+def require_party(code: str, party: Optional[str]) -> Optional[str]:
+    """The party for a denial, refusing to build a party's decision that names none."""
+
+    if code in PARTY_REQUIRED_CODES:
+        if not party:
+            raise ValueError(
+                "the denial %r is a party's decision, so it must name which party: %s"
+                % (code, ", ".join(PARTIES))
+            )
+        if party not in PARTIES:
+            raise ValueError(
+                "a refusal's party must be one of %s, not %r: the three parties are distinct "
+                "on purpose" % (", ".join(PARTIES), party)
+            )
+    elif party and party not in PARTIES:
+        raise ValueError(
+            "a refusal's party must be one of %s, not %r" % (", ".join(PARTIES), party)
+        )
+    return party
+
+
 class Refusal(Exception):
     """A refusal that names the party that refused.
 

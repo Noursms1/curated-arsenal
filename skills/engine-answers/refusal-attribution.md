@@ -62,3 +62,32 @@ What has not moved: the application's guard (`engine/security.py`'s `ApiDenied`,
 no party, so a refusal from the guard still reaches a reader as a sentence and
 not as a party's decision. That is the next half, and this record says so rather
 than implying the count is now complete.
+
+## Re-answered again: the guard's denials now carry a party too
+
+`ApiDenied` is the application's general denial, and most of its 132 sites are not
+a party's decision at all: `invalid_request`, `not_found`, `tool_not_found`,
+`internal_error` and `upstream_unavailable` are a malformed request or an
+unavailable dependency, and nobody refused a target. Forcing a party onto those
+would have produced 132 statements about parties that did not speak.
+
+So the rule is by code, not by type: `engine/refusal.py` names the codes that
+carry a party's decision - `scope_denied`, `unauthorized`, `rate_limited`,
+`not_configured` - and `ApiDenied` refuses to be constructed with one of those and
+no party. A malformed request still needs none. The 8 `scope_denied` sites in
+`app.py` supply `program_scope` (a program's stored scope, its conduct terms, its
+rule about automated tools, or its excluded classes refused); the 13 party-code
+sites in `engine/security.py` supply `app_guard` (a missing or revoked key, a
+rate limit, a deployment with no key store).
+
+Re-measured on this tree:
+
+    blackbox refusals . --guard-module engine.net_guard --scope-module engine.scope
+
+1,361 sentences (1,195 distinct), 151 naming a party in their words, 1,210
+naming none, 63 emitted from more than one module, and **21 with a party supplied
+by the raiser**, up from 10 and from 0 before any of this.
+
+The number is smaller than the number of converted sites because the reader counts
+sentences, and a denial whose message is assembled at run time is not a literal it
+can read. That gap is stated here rather than closed by loosening the reader.

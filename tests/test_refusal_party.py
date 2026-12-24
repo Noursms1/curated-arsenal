@@ -82,3 +82,58 @@ def test_every_scope_denial_raised_in_the_engine_supplies_a_party():
                 line = text[: match.start()].count("\n") + 1
                 missing.append(f"{path.relative_to(ROOT)}:{line}")
     assert missing == [], "ScopeDenied raised without a party: " + ", ".join(missing)
+
+
+# --- the same rule for the application's denials -----------------------------
+
+def test_a_scope_denial_cannot_be_built_without_a_party():
+    from engine.security import ApiDenied
+
+    with pytest.raises(ValueError):
+        ApiDenied("scope_denied", "No stored scope for that program.", 404)
+
+
+def test_a_guard_denial_cannot_be_built_without_a_party():
+    from engine.security import ApiDenied
+
+    with pytest.raises(ValueError):
+        ApiDenied("unauthorized", "Missing API key.", 401)
+
+
+def test_a_malformed_request_is_not_a_partys_decision_and_needs_no_party():
+    from engine.security import ApiDenied
+
+    denied = ApiDenied("invalid_request", "Request body must be a JSON object.", 400)
+
+    assert denied.party is None
+    assert denied.party_label is None
+
+
+def test_a_denial_that_names_a_party_carries_it_with_its_label():
+    from engine.security import ApiDenied
+
+    denied = ApiDenied("scope_denied", "No stored scope for that program.", 404,
+                       party=PROGRAM_SCOPE)
+
+    assert denied.party == PROGRAM_SCOPE
+    assert denied.party_label == "the program's scope"
+
+
+def test_every_party_decision_raised_in_the_engine_names_its_party():
+    """A source scan: the codes that carry a party's decision must pass one."""
+    from engine.refusal import PARTY_REQUIRED_CODES
+
+    missing = []
+    for path in sorted((ROOT / "engine").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if "ApiDenied(" not in text:
+            continue
+        for match in re.finditer(r"ApiDenied\((?:[^()]|\([^()]*\))*\)", text):
+            body = match.group(0)
+            if not any("'%s'" % code in body or '"%s"' % code in body for code in PARTY_REQUIRED_CODES):
+                continue
+            if "party=" in body:
+                continue
+            line = text[: match.start()].count("\n") + 1
+            missing.append(f"{path.relative_to(ROOT)}:{line}")
+    assert missing == [], "a party decision raised without a party: " + ", ".join(missing)
