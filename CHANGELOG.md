@@ -9,6 +9,34 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-24
 
+### The caller's identity comes from Android, not from the caller
+`91e3a93` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
+`scripts/build_proof_pack_sample.py`, `tests/test_proof_pack_caller_identity.py`,
+`cases/proof-pack-sample/out/proof-pack.json`, `cases/proof-pack-sample/out/proof-pack.md`.
+
+Three defects with one theme: the record let the caller say who it was, and discarded
+the place where the system says it.
+
+The log buffer is captured whole after being cleared, so ActivityTaskManager's
+"START u0 {...} from uid N" line - written by system_server - is in it, and the record
+kept `splitlines()[:400]`, the oldest lines, which is the part before the send. The
+launch and everything after it were thrown away. The record keeps the tail now and the
+START line is its own field, verbatim.
+
+The harness UID was the harness's own `Process.myUid()` copied from its result, with
+PackageManager only as a fallback, so "the caller is not the target" compared a
+self-reported number against a platform one. PackageManager is asked every time now and
+the harness's claim is kept beside it; a disagreement is a gap the pack names, because a
+run that contradicts itself about who called cannot carry a claim about who called.
+
+`dumpsys activity activities` is captured after the send and `mCallingUid` and
+`mCallingPackage` are recorded as the system's record of the receipt, raw lines beside
+the parsed values and the absence named when the activity record carries neither. Item
+3 of the nine requires it, so the claim can no longer rest on self-asserted identity.
+The committed pack is regenerated because the generator's gap list changed; the record
+is untouched and no verdict moved.
+
+
 ### The recorded certificate digest is the digest, not the digest plus its label
 `a93ba2a` - `engine/mobile_intent_survey.py`, `tests/test_proof_pack_caller_identity.py`.
 
