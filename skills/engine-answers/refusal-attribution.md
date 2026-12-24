@@ -614,6 +614,87 @@ on `0c59269` - 823 / 120 / 703 / 28 - are bound to that commit. The pre-fix tree
 answers 819 / 120 / 699 / 0. Nothing measured on `0c59269` is retro-edited: the
 world changed, the old number was not wrong.
 
+## The rule for a refusal that owes no party: four classes
+
+Written so a second person can apply it and get the same answer.
+
+- **malformed input** - the sentence tells the caller what they must send, or
+  names the field, value or shape their request lacked or carried wrongly. "Send
+  the package as the multipart field 'file'", "program is required", "scope entry
+  must be a string".
+- **missing setting** - the sentence names a configuration value the deployment
+  must provide and that is absent. "no API key store is configured", "This
+  deployment sets one of X and Y but not both".
+- **missing state** - the sentence names a stored record or document that could
+  not be read, written or found. "No such caller.", "Access state cannot be read",
+  "the document carries no version".
+- **external source** - the sentence reports what an actor outside this tree did
+  or failed to do: answered, refused, timed out, was unreachable. "HackerOne
+  answered %d for the identity check."
+
+**Precedence.** A decision about a specific caller or key outranks the name of a
+document - "This caller is revoked in the committed key file" is the guard's,
+because it decides about that caller. The class of a sentence that decides nothing
+follows what it names.
+
+## The split of the 494 is open, and this is its reason
+
+The rule it was measured against had two classes and **no class for malformed
+input**. Roughly 300 of the 546 rows that carry neither a supplied party nor a
+computed type tell the caller what to send, so the old column of 351 was malformed
+input and missing setting counted together, and the split of 494 into setting and
+state cannot be produced from it. It closes when someone reads the 546 against the
+four classes above.
+
+No number is produced now, because producing one would mean either a reading
+nobody is waiting on or a keyword count that moves with its patterns. **A number
+that moves with the patterns is not a measurement.**
+
+## The 120, with the floor replaced by a count
+
+Of the 120 rows that contain a word from the party dictionary, **91 match on
+nothing but `program` or `scope`**, and **29** match on one of those plus another
+word. The 91, read in context:
+
+- **16 name a party that refused** - the six `net_guard` run-scope refusals ("%r is
+  not in this run scope, so the request was not sent", "the connection went to %r
+  and the request claimed %r", and the rest), the eight program-scope refusals
+  ("Target is explicitly out of scope for this program", "Target does not match any
+  in-scope asset stored for this program", "The declared scope entry does not match
+  the scope stored for this program", "No stored scope for that program", and the
+  rest), and two program decisions ("This program does not allow automated
+  testing", "Refused: this program does not enable collaboration").
+- **75 match a noun** - field and file names ("program is required", "scope_mode
+  must be 'program' or 'standard'", "program_profiles.json must hold an object
+  under 'programs'"), external answers that mention a program as their object
+  ("HackerOne has no such program for this account"), GitHub token scopes, and
+  state sentences ("This program published no rule text").
+- **1 stays ambiguous and is named rather than assigned**: "A program is selected
+  and one argument looks like a URL that could not be checked against its scope."
+
+The **29** rows that match on another word are not read in this pass and are the
+stated residual. So the column is no longer "at least one is a false positive": it
+is 120 dictionary matches, of which 91 match only on program or scope and 75 of
+those are nouns, 1 ambiguous, 29 unread.
+
+## A fast-forward to the default branch leaves the gate unrun
+
+The engine answer gate runs on **pull requests**. A branch push is not one, so a
+direct fast-forward to the default branch can satisfy the suite condition and
+silently skip the gate condition - and the next time it will not be documentation,
+and nobody will notice the gate was absent because the suite was green.
+
+**The rule.** On a fast-forward to the default branch, the gate condition is
+satisfied by the pull request it ran on, and the landing commit must state
+explicitly: which PR, which sha the gate ran on, and that the diff between that
+sha and the landing commit is documentation only. If the diff is not
+documentation only, the fast-forward is not available and the change goes through
+a pull request like anything else.
+
+**The worked case, stated the way the rule requires.** `0c59269` landed by
+fast-forward on top of `59ae5ec`. The gate ran on **PR #27** at **`7af8b5c`**. The
+diff `7af8b5c` -> `0c59269` is one file, `skills/engine-answers/refusal-attribution.md`,
+documentation only.
 ## How Blackbox #7 was merged, and what the evidence was
 
 Merged into Blackbox's default branch at `fea4f17`. The evidence, stated with
