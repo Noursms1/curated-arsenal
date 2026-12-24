@@ -217,6 +217,9 @@ pre { margin: 0; border-radius: 8px; }
 .access-box button { margin-top: 16px; background: var(--accent); color: #000; border: none; padding: 10px 22px; border-radius: 4px; cursor: pointer; font-weight: bold; }
 .access-box button:disabled { opacity: 0.6; cursor: default; }
 .access-hint { font-size: 12px; color: #8b949e; line-height: 1.5; }
+/* The one promise that decides whether a security-minded person asks at all: a sentence,
+   at the weight of a sentence, above the fields rather than after them. */
+.access-trust { font-size: 13px; line-height: 1.55; color: #c9d1d9; margin: 12px 0 0; }
 /* Which fields are required, said on the page instead of in the browser's bubble. */
 .access-box label .access-required {
     float: right; font-size: 10px; letter-spacing: .06em; text-transform: uppercase;
@@ -658,7 +661,11 @@ header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
     max-width: var(--measure);
     margin: 0 0 var(--s-3);
 }
-.door-page .cta-row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.door-page .cta-row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-3); align-items: flex-start; }
+/* The trust sentence sits in the same block as the button it belongs to, so it is read at
+   the moment the decision is made rather than at the foot of the page. */
+.door-page .cta-pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.door-page .cta-note { font-size: 12px; line-height: 1.45; color: var(--ink-soft); max-width: 340px; }
 .door-page .btn {
     display: inline-flex;
     align-items: center;
