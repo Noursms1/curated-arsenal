@@ -52,6 +52,7 @@ understood gets deleted.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -220,6 +221,47 @@ class Caller:
 
 def new_id(prefix: str) -> str:
     return prefix + secrets.token_urlsafe(9)
+
+
+# No 0/O and no 1/I/L: a reference is read off a screen and said out loud.
+REFERENCE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def reference_for(request_id: str) -> str:
+    """The short reference a person can quote, derived from the request id.
+
+    Derived rather than stored: every request this build has ever written gets
+    one without a migration, and two requests cannot share one because their
+    ids cannot. The same id always yields the same reference, so a receipt
+    printed today still matches the queue tomorrow.
+    """
+    digest = hashlib.sha256(("arsenal-request:" + str(request_id)).encode("utf-8")).hexdigest()
+    value = int(digest[:16], 16)
+    chars = []
+    for _ in range(8):
+        value, index = divmod(value, len(REFERENCE_ALPHABET))
+        chars.append(REFERENCE_ALPHABET[index])
+    return "AR-%s-%s" % ("".join(chars[:4]), "".join(chars[4:]))
+
+
+def receipt_of(record: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """What the person who asked may see of their own request, and nothing else.
+
+    No address hash, no decision note, no request id: a copy of what they sent
+    and where it stands, so it can be read back to them without opening the
+    queue to them.
+    """
+    if not isinstance(record, dict) or not str(record.get("id") or "").strip():
+        return None
+    return {
+        "reference": reference_for(record["id"]),
+        "name": record.get("name"),
+        "email": record.get("email"),
+        "use_case": record.get("use_case"),
+        "status": record.get("status") or REQUEST_PENDING,
+        "submitted_at": record.get("created_at"),
+        "decided_at": record.get("decided_at"),
+    }
 
 
 def _now() -> str:
@@ -1238,32 +1280,60 @@ class AccessControl:
         )
         if duplicate:
             # Answer exactly as a new request would: whether an address already
-            # asked is not something the public form should confirm.
+            # asked is not something the public form should confirm. No receipt
+            # either, for the same reason: a receipt would confirm it.
             return {"received": True}
-        state["requests"].append(
-            {
-                "id": new_id("req_"),
-                "name": fields["name"],
-                "email": fields["email"],
-                "use_case": fields["use_case"],
-                "status": REQUEST_PENDING,
-                "created_at": _now(),
-                "decided_at": None,
-                "decided_note": None,
-                "caller_id": None,
-                "address_hash": address_hash,
-            }
-        )
+        record = {
+            "id": new_id("req_"),
+            "name": fields["name"],
+            "email": fields["email"],
+            "use_case": fields["use_case"],
+            "status": REQUEST_PENDING,
+            "created_at": _now(),
+            "decided_at": None,
+            "decided_note": None,
+            "caller_id": None,
+            "address_hash": address_hash,
+        }
+        state["requests"].append(record)
         self._save(state)
-        return {"received": True}
+        # The record goes back with the answer so the page that took the request
+        # can hand the person a receipt for it. It is a dict of the caller's own
+        # words; the address hash stays in the store.
+        return {"received": True, "request": record}
 
     def list_requests(self) -> List[Dict[str, Any]]:
-        """Pending first, newest first inside each group."""
+        """Pending first, newest first inside each group, each with its reference.
+
+        The reference is what the person was given, so the queue and the receipt
+        name the same thing and an answer can be matched to a request by the
+        words the two sides already hold.
+        """
         state = self._state()
-        requests = list(state["requests"])
+        requests = [dict(item, reference=reference_for(item["id"]))
+                    for item in state["requests"]]
         pending = [item for item in requests if item["status"] == REQUEST_PENDING]
         decided = [item for item in requests if item["status"] != REQUEST_PENDING]
         return _newest_first(pending) + _newest_first(decided)
+
+    def request_by_id(self, request_id: str) -> Optional[Dict[str, Any]]:
+        """One request, for the browser that made it. None when it is gone.
+
+        None rather than a refusal: a cookie naming a request that was deleted
+        (or that this build never wrote) is not an error a visitor can act on,
+        and the page falls back to the form.
+        """
+        wanted = str(request_id or "").strip()
+        if not wanted:
+            return None
+        try:
+            state = self._state()
+        except AccessError:
+            return None
+        for item in state["requests"]:
+            if item["id"] == wanted:
+                return item
+        return None
 
     def _request(self, state: Dict[str, Any], request_id: str) -> Dict[str, Any]:
         for item in state["requests"]:

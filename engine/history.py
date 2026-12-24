@@ -704,6 +704,49 @@ class History:
         rows = list(reversed(rows))
         return rows[:max(1, int(limit))]
 
+    def activity_by_owner(self) -> Dict[str, Dict[str, Any]]:
+        """What each owner did, read out of the runs already kept.
+
+        No new storage: a run has carried its owner since the owner was added to
+        the record, so the count, the programs and the last activity are a read
+        of that same document. Keyed by caller id and by label, because a run's
+        owner carries both and the caller list may match on either.
+
+        A run with no owner is not counted against anybody: it is a run kept
+        before owners existed, and handing it to a caller is the admin's
+        `claim_unowned`, not this read.
+        """
+        counts: Dict[str, Dict[str, Any]] = {}
+        for row in self._load().get("runs") or []:
+            owner = owner_of(row)
+            if owner is None:
+                continue
+            program = str(row.get("program") or "").strip() or "(no program named)"
+            at = str(row.get("at") or "").strip()
+            for key in (owner.get("id"), owner.get("label")):
+                if not key:
+                    continue
+                entry = counts.setdefault(key, {"runs": 0, "programs": {}, "last_at": None})
+                entry["runs"] += 1
+                entry["programs"][program] = entry["programs"].get(program, 0) + 1
+                if at and (entry["last_at"] is None or at > entry["last_at"]):
+                    entry["last_at"] = at
+        summary: Dict[str, Dict[str, Any]] = {}
+        for key, entry in counts.items():
+            summary[key] = {
+                "runs": entry["runs"],
+                "last_at": entry["last_at"],
+                # Most-run first: the program a caller lives in is the first thing
+                # the owner should read, and a tie falls back to the name so two
+                # reads of the same record give the same order.
+                "programs": [
+                    {"program": program, "runs": runs}
+                    for program, runs in sorted(entry["programs"].items(),
+                                                key=lambda pair: (-pair[1], pair[0]))
+                ],
+            }
+        return summary
+
     def run(self, run_id: str,
             owner: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """One run by id, and None when it is not this caller's to read.
