@@ -17,6 +17,11 @@
     var requestsBody = document.querySelector('#requestsTable tbody');
     var callersBody = document.querySelector('#callersTable tbody');
     var pilotBody = document.querySelector('#pilotTable tbody');
+    var attention = document.getElementById('attention');
+    var attentionPilot = document.getElementById('attentionPilot');
+    var attentionPending = document.getElementById('attentionPending');
+    var attentionFailed = document.getElementById('attentionFailed');
+    var attentionNote = document.getElementById('attentionNote');
 
     var state = { secret: '', plans: [], defaultPlan: 'free' };
 
@@ -86,6 +91,21 @@
         return element;
     }
 
+    /* Below 700px each row becomes a card, and a card needs its own labels: the table
+     * header is not on screen beside it. The label is the header the column had. */
+    var REQUEST_LABELS = ['When', 'Applicant', 'Address', 'What they asked for', 'Status',
+                          'Decide'];
+    var CALLER_LABELS = ['Label', 'Plan', 'Limits', 'Status', 'Created', 'Last used', 'Origin',
+                         'Actions'];
+    var PILOT_LABELS = ['Received', 'From', 'Build', 'Claim', 'Evidence they have',
+                        'Right to test', 'Needed by', 'Announcement', 'Actions'];
+
+    function labelCells(row, labels) {
+        Array.prototype.forEach.call(row.children, function (cell, index) {
+            cell.setAttribute('data-label', labels[index] || '');
+        });
+    }
+
     function planSelect(current) {
         var select = document.createElement('select');
         select.className = 'access-select';
@@ -138,6 +158,38 @@
         }));
     }
 
+    function renderAttention(requests, pilot) {
+        var counts = pilot.announcements || {};
+        var notSent = (counts.pending || 0) + (counts.failed || 0);
+        var failed = counts.failed || 0;
+        var pending = requests.pending || 0;
+        setCount(attentionPilot, notSent);
+        setCount(attentionPending, pending);
+        setCount(attentionFailed, failed);
+        var notifier = pilot.notifier || {};
+        if (!notifier.configured && notSent > 0) {
+            // Only what is actually missing, named one by one: a variable that is set but
+            // wrong is a different problem, and a list that names all three sends him to
+            // the wrong place.
+            var missing = notifier.missing || [];
+            var named = missing.length > 1
+                ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1]
+                : (missing[0] || '');
+            attentionNote.textContent = 'Announcements cannot be sent: ' + named +
+                (missing.length > 1 ? ' are not set.' : ' is not set.') +
+                ' The requests are stored; nothing is lost.';
+        } else {
+            attentionNote.textContent = '';
+        }
+        attention.hidden = false;
+    }
+
+    function setCount(element, value) {
+        if (!element) { return; }
+        element.textContent = String(value);
+        element.className = 'access-attention-number' + (value > 0 ? ' hot' : '');
+    }
+
     function renderRequests(requests) {
         requestsBody.innerHTML = '';
         if (!requests.length) {
@@ -164,9 +216,26 @@
                 labelInput.value = (item.email || '').split('@')[0]
                     .toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 40);
                 var select = planSelect(state.defaultPlan);
-                actions.appendChild(labelInput);
-                actions.appendChild(select);
-                actions.appendChild(button('Approve', 'access-primary', function () {
+                var reasonInput = document.createElement('input');
+                reasonInput.type = 'text';
+                reasonInput.className = 'access-input';
+                reasonInput.placeholder = 'reason (written to the record on reject)';
+                var decide = document.createElement('div');
+                decide.className = 'access-decide';
+                var pair = document.createElement('div');
+                pair.className = 'access-decide-pair';
+                pair.appendChild(labelInput);
+                pair.appendChild(select);
+                decide.appendChild(pair);
+                decide.appendChild(reasonInput);
+                var buttons = document.createElement('div');
+                buttons.className = 'access-decide-actions';
+                // Said before the click, not after: the key exists once, and a reload loses it.
+                var keyNote = document.createElement('div');
+                keyNote.className = 'access-muted';
+                keyNote.textContent = 'Approving creates the caller and shows its key once: ' +
+                    'only the hash is stored, so the key cannot be shown again.';
+                buttons.appendChild(button('Approve', 'access-primary', function () {
                     actions.querySelectorAll('button, input, select').forEach(function (node) {
                         node.disabled = true;
                     });
@@ -184,21 +253,34 @@
                         });
                     });
                 }));
-                actions.appendChild(button('Reject', '', function () {
-                    var note = window.prompt('Reason (optional, kept in the record):', '');
-                    if (note === null) { return; }
+                buttons.appendChild(button('Reject', '', function () {
+                    var note = reasonInput.value.trim();
+                    if (!note) {
+                        // A rejection with no reason is a decision the record cannot explain
+                        // later, which is the one thing this page exists to prevent.
+                        say(banner, 'A rejection needs a written reason: it is the only thing ' +
+                            'the record keeps about why.', 'bad');
+                        reasonInput.focus();
+                        return;
+                    }
                     api('/api/admin/requests/' + encodeURIComponent(item.id) + '/reject', {
                         method: 'POST',
                         body: { note: note }
                     }).then(function () {
-                        say(banner, 'Rejected.', 'good');
+                        say(banner, 'Rejected, with the reason on the record.', 'good');
                         return load();
                     }).catch(function (error) { say(banner, error.message, 'bad'); });
                 }));
+                decide.appendChild(buttons);
+                decide.appendChild(keyNote);
+                actions.appendChild(decide);
             } else {
-                textCell(actions, item.decided_at ? 'decided' : '');
+                textCell(actions, item.decided_note
+                    ? item.status + ' \u00b7 ' + item.decided_note
+                    : (item.decided_at ? 'decided' : ''), 'access-muted');
             }
             row.appendChild(actions);
+            labelCells(row, REQUEST_LABELS);
             requestsBody.appendChild(row);
         });
     }
@@ -331,8 +413,31 @@
                 }));
             }
             row.appendChild(actions);
+            labelCells(row, CALLER_LABELS);
             callersBody.appendChild(row);
         });
+    }
+
+    /* A failed announcement is a request the owner may never hear about. One attempt per
+     * failed row per page load, and only when a notifier is actually configured: a retry
+     * that fails on the same missing variable adds a try to the record and tells nobody
+     * anything, which is noise rather than an attempt. The per-row button stays for a
+     * deliberate retry. */
+    var retriedThisLoad = false;
+
+    function retryFailedAnnouncements(pilot) {
+        if (retriedThisLoad) { return Promise.resolve(false); }
+        var notifier = pilot.notifier || {};
+        if (!notifier.configured) { return Promise.resolve(false); }
+        var failed = (pilot.requests || []).filter(function (item) {
+            return (item.notification || {}).state === 'failed';
+        });
+        if (!failed.length) { return Promise.resolve(false); }
+        retriedThisLoad = true;
+        return Promise.all(failed.map(function (item) {
+            return api('/api/admin/pilot/' + encodeURIComponent(item.case_id) + '/notify',
+                { method: 'POST' }).catch(function () { return null; });
+        })).then(function () { return true; });
     }
 
     function load() {
@@ -355,6 +460,10 @@
             renderRequests(requests.requests);
             renderCallers(callers.callers);
             renderPilot(pilot.requests);
+            renderAttention(requests, pilot);
+            return retryFailedAnnouncements(pilot).then(function (retried) {
+                return retried ? load() : undefined;
+            });
         }).catch(function (error) {
             if (error.status === 401 || error.status === 503) {
                 lock();
@@ -368,8 +477,25 @@
     function readTelegramChat() {
         var out = document.querySelector('#telegramChatOut');
         api('/api/admin/pilot/telegram-chat-id').then(function (result) {
-            out.textContent = 'chat id: ' + result.chat_id + ' - put it in ' + result.variable;
-            out.className = 'access-muted';
+            // The one line that may carry the id: what it read, and which source an
+            // announcement will actually use.
+            var line = 'chat id: ' + result.chat_id;
+            if (!result.stored) {
+                line += ' - read, but this store could not keep it; put it in ' + result.variable;
+                out.className = 'access-danger';
+            } else if (result.conflict) {
+                line += ' - stored, but ' + result.variable + ' is set in the deployment to a ' +
+                    'different id, and that one wins. Remove it there to use this one.';
+                out.className = 'access-danger';
+            } else if (result.chat_source === 'environment') {
+                line += ' - stored; ' + result.variable + ' is already set to this id.';
+                out.className = 'access-muted';
+            } else {
+                line += ' - stored. Announcements will use it; no redeploy needed.';
+                out.className = 'access-muted';
+            }
+            out.textContent = line;
+            return load();
         }).catch(function (error) {
             out.textContent = error.message;
             out.className = 'access-danger';
@@ -420,6 +546,17 @@
                         }).catch(function (error) { say(banner, error.message, 'bad'); });
                 }));
             }
+            actions.appendChild(button('Copy answer', '', function () {
+                api('/api/admin/pilot/' + encodeURIComponent(item.case_id) + '/answer')
+                    .then(function (result) {
+                        if (navigator.clipboard) {
+                            navigator.clipboard.writeText(result.answer).then(function () {
+                                say(banner, 'The answer for ' + result.case_id +
+                                    ' is on the clipboard.', 'good');
+                            });
+                        }
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+            }));
             actions.appendChild(button('Delete', 'access-danger', function () {
                 if (!window.confirm('Delete ' + item.case_id + '? Exactly this request goes.')) {
                     return;
@@ -431,6 +568,7 @@
                     }).catch(function (error) { say(banner, error.message, 'bad'); });
             }));
             row.appendChild(actions);
+            labelCells(row, PILOT_LABELS);
             pilotBody.appendChild(row);
         });
     }
@@ -463,6 +601,8 @@
         requestsBody.innerHTML = '';
         callersBody.innerHTML = '';
         pilotBody.innerHTML = '';
+        if (attention) { attention.hidden = true; }
+        if (attentionNote) { attentionNote.textContent = ''; }
     }
 
     unlockButton.addEventListener('click', unlock);
@@ -471,6 +611,7 @@
     });
     document.getElementById('refreshBtn').addEventListener('click', function () {
         say(banner, '', '');
+        retriedThisLoad = false;
         load();
     });
     document.getElementById('lockBtn').addEventListener('click', lock);

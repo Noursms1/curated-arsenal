@@ -44,6 +44,19 @@
             <div id="keyBox" class="access-keybox" style="display:none;"></div>
             <div id="banner" class="access-message" role="status" aria-live="polite"></div>
 
+            <section id="attention" class="access-attention" hidden aria-live="polite">
+                <span class="access-attention-label">Needs attention</span>
+                <ul class="access-attention-counts">
+                    <li><span class="access-attention-number" id="attentionPilot">0</span>
+                        pilot requests not announced</li>
+                    <li><span class="access-attention-number" id="attentionPending">0</span>
+                        access requests waiting for a decision</li>
+                    <li><span class="access-attention-number" id="attentionFailed">0</span>
+                        announcements failed</li>
+                </ul>
+                <p id="attentionNote" class="access-hint"></p>
+            </section>
+
             <h3 class="access-heading">Requests</h3>
             <div class="access-table-wrap">
                 <table class="access-table" id="requestsTable">

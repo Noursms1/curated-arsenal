@@ -757,3 +757,90 @@ header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
     color: inherit;
     text-decoration: underline;
 }
+
+/* The needs-attention block: the three numbers the owner acts on, above both tables.
+   The number is the message; the sentence under it only ever names a variable that is
+   missing, never a summary of what the tables already say. */
+.access-attention {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 18px 0 6px 0;
+}
+.access-attention[hidden] { display: none; }
+.access-attention-label {
+    display: block;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8b949e;
+}
+.access-attention-counts {
+    list-style: none;
+    margin: 10px 0 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 26px;
+}
+.access-attention-counts li { font-size: 13px; color: #c9d1d9; }
+.access-attention-number {
+    display: inline-block;
+    min-width: 18px;
+    margin-right: 7px;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1;
+    color: #8b949e;
+}
+.access-attention-number.hot { color: #ff7b72; }
+.access-attention p { margin: 8px 0 0 0; }
+@media (max-width: 480px) {
+    .access-attention-counts { flex-direction: column; gap: 8px; }
+}
+
+/* The decide cell: label and plan, then the reason a rejection needs, then the two
+   decisions. Stacked rather than inline, because a clipped reason field is a field
+   the owner will not fill in. */
+.access-decide { display: flex; flex-direction: column; gap: 6px; min-width: 210px; }
+.access-decide-pair { display: flex; gap: 6px; align-items: center; }
+.access-decide-pair .access-input { flex: 1 1 auto; min-width: 90px; }
+.access-decide .access-input { width: 100%; box-sizing: border-box; }
+.access-decide-actions { display: flex; gap: 6px; }
+.access-decide .access-muted { font-size: 11px; line-height: 1.4; }
+
+/* Below 700px a row becomes a card. The tables were a sideways scroll on the device he
+   actually uses, which put the decision off the right edge of the screen; a card carries
+   its own labels and its actions full width at the bottom, so nothing important is off
+   the side. */
+@media (max-width: 700px) {
+    .access-table-wrap { border: none; overflow: visible; }
+    .access-table, .access-table tbody, .access-table tr, .access-table td { display: block; width: 100%; }
+    .access-table thead { display: none; }
+    .access-table tr {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px 14px;
+        margin: 0 0 12px 0;
+    }
+    .access-table tr:last-child { margin-bottom: 0; }
+    .access-table td { border: none; padding: 6px 0; font-size: 13px; }
+    .access-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #8b949e;
+        margin-bottom: 3px;
+    }
+    .access-table td[data-label=""]::before { content: none; }
+    .access-table td:not([data-label])::before { content: none; }
+    .access-decide { min-width: 0; }
+    .access-decide .access-input, .access-decide select { width: 100%; }
+    .access-decide-actions { flex-wrap: wrap; }
+    .access-decide-actions .term-btn { flex: 1 1 auto; }
+    .access-table td button { margin: 4px 6px 4px 0; }
+}
