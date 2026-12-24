@@ -351,6 +351,59 @@ def present(decision: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     return shown
 
 
+def mark_findings(decision: Optional[Dict[str, Any]],
+                  findings: Optional[Sequence[Dict[str, Any]]] = None
+                  ) -> Optional[Sequence[Dict[str, Any]]]:
+    """Mark every finding with whether this program's list admits it.
+
+    A decision that names the classes a program excludes is a fact about the
+    program. A finding that carries one of those classes is a fact about the run.
+    Until the two meet, a partial decision changes what may be submitted and
+    nothing about what the run reports it found: the findings go back to the
+    reader looking identical, and the only place the exclusion bites is the
+    submission gate, which a reader who never submits never reaches.
+
+    This is the meeting, on the run path itself. Each finding carries:
+
+    - `admissible`: whether this program's list admits it;
+    - `admissible_reason`: the sentence a reader checks it against;
+    - `blocked_classes`: the classes this program excludes, so the mark says what
+      it was measured against and not only what it concluded.
+
+    A finding with no class id is not admissible under an excluding program: it
+    cannot be shown to be outside a class nobody has assigned it to. That is the
+    same rule `submission_gate` applies, applied where the run can see it.
+    """
+    rows = [row for row in (findings or []) if isinstance(row, dict)]
+    if not isinstance(decision, dict):
+        return findings
+    shown = present(decision) or {}
+    excluded = [str(name).strip() for name in (shown.get("program_excluded_classes") or [])
+                if str(name).strip()]
+    excluded_lower = {name.lower() for name in excluded}
+    for row in rows:
+        klass = str(row.get("class") or "").strip()
+        row["blocked_classes"] = sorted(excluded)
+        if not excluded:
+            row["admissible"] = True
+            row["admissible_reason"] = (
+                "this program's list excludes no class, so no finding here is excluded by it")
+        elif not klass:
+            row["admissible"] = False
+            row["admissible_reason"] = (
+                "this finding carries no class id, so it cannot be shown to be outside the "
+                "classes this program excludes (%s)" % ", ".join(sorted(excluded)))
+        elif klass.lower() in excluded_lower:
+            row["admissible"] = False
+            row["admissible_reason"] = (
+                "this finding is classed %r, which this program excludes" % klass)
+        else:
+            row["admissible"] = True
+            row["admissible_reason"] = (
+                "this finding is classed %r, which this program does not exclude" % klass)
+    return findings
+
+
 def submission_gate(decision: Optional[Dict[str, Any]],
                     findings: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Whether findings from this run may be submitted to this program as they are.

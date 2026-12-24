@@ -224,3 +224,65 @@ def test_the_submission_gate_stops_findings_that_cannot_be_shown_to_be_outside()
     # A decision that excludes nothing never blocks.
     assert class_filter.submission_gate(
         class_filter.decide("clean_scanner", REJECTED, DECLARED), [{"title": "x"}])["allowed"] is True
+
+
+# --- the mark on the run path: a partial decision has to reach the findings ---
+
+EXCLUDING = {
+    "decision": "partial",
+    "tool": "mixed_scanner",
+    "classes": ["missing_security_header", "exposed_file"],
+    "program_excluded_classes": ["missing_security_header"],
+    "quote": "Missing security headers without a demonstrated impact are not eligible.",
+}
+
+
+def test_a_finding_in_an_excluded_class_is_marked_inadmissible_where_the_run_reports_it():
+    findings = [{"title": "no CSP", "class": "missing_security_header"}]
+
+    marked = class_filter.mark_findings(EXCLUDING, findings)
+
+    assert marked[0]["admissible"] is False
+    assert "missing_security_header" in marked[0]["admissible_reason"]
+    assert marked[0]["blocked_classes"] == ["missing_security_header"]
+
+
+def test_a_finding_outside_the_excluded_classes_is_admissible_and_says_what_it_was_measured_against():
+    findings = [{"title": "backup file", "class": "exposed_file"}]
+
+    marked = class_filter.mark_findings(EXCLUDING, findings)
+
+    assert marked[0]["admissible"] is True
+    assert marked[0]["blocked_classes"] == ["missing_security_header"]
+
+
+def test_a_finding_with_no_class_id_is_not_admissible_under_an_excluding_program():
+    findings = [{"title": "a header gap"}]
+
+    marked = class_filter.mark_findings(EXCLUDING, findings)
+
+    assert marked[0]["admissible"] is False
+    assert "no class id" in marked[0]["admissible_reason"]
+
+
+def test_a_decision_that_excludes_nothing_marks_every_finding_admissible_and_says_why():
+    decision = {"decision": "passes", "tool": "clean_scanner",
+                "classes": ["exposed_file"], "program_excluded_classes": []}
+    findings = [{"title": "a header gap"}, {"title": "backup file", "class": "exposed_file"}]
+
+    marked = class_filter.mark_findings(decision, findings)
+
+    assert [row["admissible"] for row in marked] == [True, True]
+    assert all("excludes no class" in row["admissible_reason"] for row in marked)
+    assert all(row["blocked_classes"] == [] for row in marked)
+
+
+def test_the_mark_reads_the_same_record_the_submission_gate_reads():
+    """One record, two readers: a finding marked inadmissible is a finding the gate blocks."""
+    findings = [{"title": "no CSP", "class": "missing_security_header"}]
+
+    marked = class_filter.mark_findings(EXCLUDING, findings)
+    gate = class_filter.submission_gate(EXCLUDING, marked)
+
+    assert marked[0]["admissible"] is False
+    assert gate["allowed"] is False
