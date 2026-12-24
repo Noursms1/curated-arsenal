@@ -9,6 +9,27 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-24
 
+### A report now shows what the program requires before it is sent
+`(this commit)` - on `feat/submission-policy-gate`.
+
+The scan card reads a program's policy for what a scan may do. `engine/submission_brief.py`
+reads the same policy, from the same fetch, for what a report must contain: a working proof
+of concept, the evidence format, an automation or AI-authorship clause, disclosure terms, the
+first-to-report and reproducibility rule, severity expectations, eligibility terms and the
+identity the report carries. Every condition quotes the program's own sentence; hard versus
+preference is read from the wording, and a bullet inherits the modal from the lead-in above it,
+which is how Dyson's "Have a working POC ..." under "you must:" is a requirement rather than a
+suggestion.
+
+Four states, kept apart: met, unmet, not checkable, not stated. `met` is only ever reached from
+an evidence bundle, never from a policy sentence, and "not stated" never clears a send. The
+verdict is block, warn or clear, and a policy that could not be read blocks with the reason it
+could not be read.
+
+Against the Dyson report of 24 Dec 2026 the gate returns block: `working_poc` unmet, quoting
+"Have a working POC outlining the security implications for your report." Against Basecamp,
+whose PoC sentence is a conditional, the same report warns instead.
+
 ### Evidence bytes are kept, encrypted, and given an end
 `9e40c06` - on `observation/evidence-store`.
 
