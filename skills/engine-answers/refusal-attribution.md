@@ -155,7 +155,7 @@ are raised as and, where that is not enough, by what the sentence says:
 
 | count | class | criterion |
 | --- | --- | --- |
-| **12** | **a party's decision with no party: the real gap** | raised as `ApiDenied`/`AccessError`/`LabRefused` and the sentence is a guard decision - an API key missing, revoked, expired or unissued, too many pending requests, access state unreadable, tool execution disabled on this deployment. All 12 are in `engine/access.py`. |
+| **0** (was 12) | **a party's decision with no party: the real gap - closed** | raised as `ApiDenied`/`AccessError`/`LabRefused` and the sentence is a guard decision - an API key missing, revoked, expired or unissued, too many pending requests, access state unreadable, tool execution disabled on this deployment. All 12 are in `engine/access.py`. |
 | 7 | the record already carries the party, the sentence stays silent | `party_supplied_by_raiser` is set; nothing to fix in the words |
 | 351 | names a missing setting or a malformed input: no party exists | e.g. "max_hosts must be a whole number.", "program_source must be 'hackerone', 'intigriti' or 'bugcrowd'.", "No session called %r is stored here." |
 | 139 | names a missing state: no party exists | e.g. "the document carries no version, so this build cannot tell which shape it is", "No such caller." |
@@ -166,6 +166,44 @@ So the number that decides the next piece of work is **12**, not 703. The rest a
 refusals whose party does not exist (an upstream answer, a missing state, a
 malformed input, a missing setting), and putting a party on them would be the
 silent improvement the two columns exist to prevent, in the other direction.
+
+## The 12 are closed, and the number that moved is the structural one
+
+`AccessError` now carries the same three party names `ApiDenied` does
+(`engine/refusal.py`): a code that states a party's decision - `unauthorized`,
+`rate_limited`, `not_configured`, `scope_denied` - cannot be raised without one,
+and a refusal whose raiser knows the party can name it even when the code does
+not imply it. Thirteen raise sites in `engine/access.py` pass
+`party=APP_GUARD`: the eleven that raise a party code (key missing, unknown,
+revoked, expired, tool execution disabled, access state unreadable or
+unavailable or unwritable, too many pending requests), the revoked-in-file
+conflict, and the reissue conflict where the guard refuses because the caller is
+not active. The first twelve are the twelve rows the classification above named;
+the thirteenth is the same kind of decision, found by reading the module rather
+than by the count.
+
+`_access_denied` passes the party through to the `ApiDenied` it builds, which
+would otherwise refuse to be constructed for a party code - the change would
+have broken every access-layer refusal at run time, not at import time.
+
+Re-measured on the same tree, same command:
+
+| | before | after |
+| --- | --- | --- |
+| sentences / refusals | 1,361 / 823 | 1,361 / 823 |
+| name a party in their words | 120 | 120 |
+| name none in their words | 703 | 703 |
+| **party supplied by the raiser** | **21** | **34** |
+
+The word-level split does not move, and it should not: a party supplied by the
+raiser is structure, not vocabulary, and these sentences say what happened
+rather than who decided. The count that answers the question is the last row,
+up by exactly the thirteen sites: `engine/access.py` 13,
+`engine/engagements.py` 10, `engine/security.py` 6, `app.py` 5.
+
+What is left of the 703 that a party would belong on: nothing. The other 691 are
+an upstream answer, a missing state, a missing setting or a malformed input, and
+a party on those would be a label with no referent.
 
 ## What this record can and cannot say about the CI gate
 
