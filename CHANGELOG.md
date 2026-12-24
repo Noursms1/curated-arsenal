@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-24
 
 ### The record names apksigner, and a null digest is a gap rather than a fact
-`84263c2` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
+`c969c66` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
 `scripts/proof_pack_sample_run.sh`, `tests/test_proof_pack_caller_identity.py`.
 
 The first run that carried the caller record came back with eight of the nine. The
