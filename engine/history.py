@@ -193,6 +193,7 @@ def make_run(*, program: Optional[str], target: str, route: str,
              verdict_reason: Optional[str] = None,
              ai: Optional[Dict[str, Any]] = None,
              conduct: Optional[Dict[str, Any]] = None,
+             identification: Optional[Dict[str, Any]] = None,
              owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append.
 
@@ -214,6 +215,12 @@ def make_run(*, program: Optional[str], target: str, route: str,
         "target_raw": target,
         "status": status,
         "scope": dict(scope or {}),
+        # How this run identified itself, in the same shape the response carries:
+        # the state and the sentence. Null on a run that had no target to identify
+        # for. A run that sent nothing because the policy named no header says
+        # `policy_named_none`; one where nobody checked says `policy_read_unanswered`,
+        # and a reader of the record can tell them apart without the response.
+        "identification": dict(identification) if identification else None,
         "tools": [_tool_entry(tool) for tool in tools or []],
         "findings": found,
         "counts": counts(found),

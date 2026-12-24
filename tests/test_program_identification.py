@@ -114,11 +114,21 @@ def test_the_refusal_says_where_the_record_goes():
     assert "'programs'" in message
 
 
-def test_a_profile_with_no_required_headers_block_also_says_where_it_goes():
+def test_a_profile_with_no_required_headers_block_named_no_header():
+    """Nour's decision, 24 Dec: absence is a reading, not an unanswerable question.
+
+    This used to refuse, and it refused every program whose policy asks for an
+    email alias rather than a header - spacexsi, cloudflare, amazonvrp - so no
+    run could start on any program the automation gate allowed. The profile was
+    read and it names no header; the run carries none and the record says which
+    reading produced that.
+    """
     block = program_profiles.required_headers({"handle": "x"}, handle="someone")
-    assert block["problems"], "a profile with no required_headers block came back clean"
-    assert "required_headers" in block["problems"][0]
-    assert "config/program_profiles.json" in block["problems"][0]
+    assert block["problems"] == [], block
+    assert block["state"] == program_profiles.STATE_POLICY_NAMED_NONE, block
+    note = program_profiles.identification_note(block)
+    assert note == program_profiles.IDENTIFICATION_NAMED_NONE
+    assert "names no identification header" in note
 
 
 # ------------------------------------------ the mechanism is general, not a case
@@ -195,12 +205,20 @@ def test_a_requirement_that_was_sent_and_one_that_was_recorded_read_differently(
     assert "recorded outside a profile" in program_profiles.identification_note(from_record)
 
 
-def test_a_profile_that_does_not_answer_the_question_is_its_own_state():
+def test_a_policy_that_named_no_header_is_its_own_state():
+    """The state is the reading, and it is not the one where nobody checked.
+
+    `policy_read_unanswered` is still what a run whose policy could not be read
+    says; a profile that was read and named nothing says `policy_named_none`.
+    The two are kept apart so a reader can tell "the policy asked for nothing"
+    from "nobody established what it asked for".
+    """
     block = program_profiles.required_headers({"handle": "x"}, handle="someone")
-    assert block["state"] == program_profiles.STATE_IDENTIFICATION_UNANSWERED
+    assert block["state"] == program_profiles.STATE_POLICY_NAMED_NONE
     note = program_profiles.identification_note(block)
-    assert note == program_profiles.IDENTIFICATION_UNANSWERED
-    assert "does not answer" in note
+    assert note == program_profiles.IDENTIFICATION_NAMED_NONE
+    assert note != program_profiles.IDENTIFICATION_UNANSWERED
+    assert "names no identification header" in note
 
 
 # ------------------------- the policy read for the run, not a cached reading

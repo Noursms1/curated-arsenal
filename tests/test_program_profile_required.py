@@ -32,7 +32,18 @@ def test_an_empty_profile_is_reported_as_a_problem_not_a_clean_empty():
     assert "no profile" in block["problems"][0]
 
 
-def test_a_profile_without_a_required_headers_block_is_reported_too():
+def test_a_profile_without_a_required_headers_block_names_no_header():
+    """A profile that was read and carries no block is a reading, not a gap.
+
+    It used to refuse, and it refused every program whose policy asks for an
+    email alias rather than a header - spacexsi, cloudflare, amazonvrp - so no
+    run could start on any program the automation gate allowed. Absence here
+    means the policy named no header: the run proceeds, sends none, and the
+    record says policy_named_none so it stays distinguishable from a policy
+    nobody read, which still refuses (the test above).
+    """
     block = program_profiles.required_headers({"handle": "x"}, handle="someone")
-    assert block["problems"], "a profile with no required_headers block came back clean"
-    assert "required_headers" in block["problems"][0]
+    assert block["problems"] == [], "a profile with no required_headers block is the policy naming none"
+    assert block["headers"] == {}
+    assert block["state"] == program_profiles.STATE_POLICY_NAMED_NONE
+    assert program_profiles.identification_note(block) == program_profiles.IDENTIFICATION_NAMED_NONE

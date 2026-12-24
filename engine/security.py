@@ -258,6 +258,11 @@ class ApiCall:
     numbers: Optional[Dict[str, Any]] = None
     slot_held: bool = False
     quota_status: Optional[Dict[str, Any]] = None
+    # Set by a route at the moment it starts a tool. A costly request is admitted
+    # and spends the day's quota before the route body runs, so a refusal that
+    # comes from a gate in front of the run has spent a scan for nothing. The flag
+    # is what tells the two apart: no tool started, the charge goes back.
+    run_started: bool = False
 
     def authorize(
         self,
@@ -474,6 +479,31 @@ def _request_target() -> Optional[str]:
             if isinstance(item, str) and item.strip() and not item.startswith("-"):
                 return item.strip()
     return None
+
+
+def _refund_unstarted(call: "ApiCall") -> None:
+    """Give back the scan a costly request spent when no tool started.
+
+    The quota is charged on admission, before the route body runs, because that is
+    the only place every costly route passes through. A refusal from a gate in
+    front of the run - the scope check, the program's rule, the identification
+    answer, the class filter - means no tool reached anything, and a counter that
+    bills it measures requests rather than scans. Nine refusals billed nine scans
+    before this existed.
+
+    A refusal here is swallowed and the charge stands: a refund that turns a
+    refused request into an error would be worse than the charge.
+    """
+    if getattr(call, "run_started", False):
+        return
+    if not getattr(call, "quota_status", None):
+        return
+    try:
+        refunded = quota.QUOTA.refund(call.account_id, call.numbers["daily_quota"])
+    except Exception:  # noqa: BLE001 - see the docstring
+        return
+    if refunded:
+        call.quota_status = refunded
 
 
 def _record_refusal(call: "ApiCall", denied: "ApiDenied") -> None:
@@ -695,6 +725,7 @@ def tool_route(
                 return view(*args, **kwargs)
             except ApiDenied as denied:
                 _record_refusal(call, denied)
+                _refund_unstarted(call)
                 return call.deny(denied)
             finally:
                 # Released on every way out of the view: a return, a refusal, a raised

@@ -250,6 +250,8 @@ def test_the_panel_verdict_and_the_run_gate_agree(profile, client, auth, monkeyp
         if expected_status == "blocked":
             assert "DO NOT use automated tools or scanners" in run.get_json()["error"]["message"]
         if expected_status == "unknown":
+            # No policy text at all is not silence that was read: the code says the
+            # rules could not be read, which is what happened.
             assert run.get_json()["error"]["detail"]["reason"] == "program_rules_unavailable"
 
 
