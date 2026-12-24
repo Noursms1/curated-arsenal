@@ -9,6 +9,22 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-24
 
+### The program list badges every program from the policy it already carries
+`trial/badge-from-list` - automation badge from the list response.
+
+The programs panel showed `automation: not read yet` on all 592 rows of a real
+account, because a badge was only ever written when a program was opened. The list
+response already carries each program's policy, so the panel now badges a row from
+the text that arrived with it, through the same parse the program card uses: one
+verdict per program, not one per route. Nothing extra is requested from HackerOne.
+
+An entry now says which read earned it - `program_list` or `program_scope` - and
+carries two hashes instead of one: the policy prose it read, and, only when a
+program was opened, the scope assembly that read also covered. A list read never
+replaces a stored scope read, and a program the list carried no policy for stays
+`not read yet` rather than becoming `not stated`: no text read is not a policy that
+is silent.
+
 ### Every step carries the policy sentence that governs it
 `step/policy-citation` - per-step policy citation.
 

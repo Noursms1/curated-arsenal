@@ -4778,6 +4778,13 @@ def api_whoami():
     return call.respond(result=_limits_view(call))
 
 
+# How long one list load may spend reading policies it has not read before. Reading
+# a program's policy is a parse of its own text; a 592-program account is around
+# twenty seconds of it, which is worth doing once and is not worth running into the
+# function's sixty-second limit for.
+AUTOMATION_BADGE_BUDGET_SECONDS = 25.0
+
+
 def _automation_store():
     """The badge cache's own store, or None when it cannot be reached.
 
@@ -4794,26 +4801,93 @@ def _automation_store():
         return None
 
 
-def _badge_programs(result: Dict[str, Any]) -> None:
+def _badge_programs(result: Dict[str, Any], username: str = "") -> None:
     """Put an automation badge on every row, from what has already been read.
 
-    No policy is fetched here. A row is badged only when this deployment read that
-    program's policy before and cached the answer against its hash; everything else
-    says `not stated`, and the panel says that opening a program reads its policy.
+    Two sources, in the order they are trusted. A badge this deployment stored before
+    is shown as it stands. A program with no stored badge is badged from the policy
+    the list response itself carried - the text is already here, so no second request
+    is made - and that entry records itself as a list read. A program the list carried
+    no policy for stays `not read yet`, which is not the claim that its policy is
+    silent.
+
+    The store is read once and written once: the list badges hundreds of rows, and a
+    read and a write per row would be hundreds of round trips for one panel.
     """
     from engine import program_automation
 
     store = _automation_store()
+    entries = program_automation.load_entries(store)
+    added = False
+    read_here = 0
+    unread = 0
+    started = time.monotonic()
     for program in result.get("programs") or []:
         if not isinstance(program, dict):
             continue
-        entry = program_automation.recall(store, program.get("handle") or "")
+        handle = program.get("handle") or ""
+        entry = entries.get(program_automation.cache_key(handle))
+        if not (isinstance(entry, dict) and entry.get("badge") in program_automation.BADGES):
+            # Reading a policy is the expensive half of this route, and a large
+            # account is hundreds of policies. The budget keeps one panel load from
+            # running into the function's own limit: what is read is kept, and the
+            # rest stays `not read yet` for the next load rather than being lost with
+            # the whole response.
+            if time.monotonic() - started < AUTOMATION_BADGE_BUDGET_SECONDS:
+                entry = _badge_from_list(entries, username, handle)
+                added = added or entry is not None
+                read_here += 1 if entry is not None else 0
         # A cache miss is `not_read`, not `not_stated`: nothing has claimed the
         # policy is silent, because nothing has read it at this hash.
         badge = (entry or {}).get("badge") or program_automation.NOT_READ
+        if badge == program_automation.NOT_READ:
+            unread += 1
         program["automation"] = badge
         program["automation_label"] = program_automation.LABELS[badge]
         program["automation_source"] = "cached" if entry else "not_read"
+    if added:
+        program_automation.save_entries(store, entries)
+    # What this load did, so a panel that still shows `not read yet` on some rows can
+    # say whether that is a policy with no text or a budget that ran out.
+    result["automation_read"] = {"badged_this_load": read_here, "still_not_read": unread}
+
+
+def _badge_from_list(entries: Dict[str, Any], username: str, handle: str) -> Optional[Dict[str, Any]]:
+    """The badge this program's own policy earns, from the text the list returned.
+
+    Returns the entry to show, or None when the list carried no policy text for this
+    program. The entry is applied to the document in memory as a list read; a stored
+    scope read is never replaced by it (`program_automation.remember_in` refuses that),
+    and the row shows the verdict either way, because the text was read in this
+    response whether or not the store takes it.
+    """
+    from engine import hackerone_api, program_automation
+
+    if not handle or not username:
+        return None
+    read = hackerone_api.list_policy_read(username, handle)
+    if read is None:
+        return None
+    badge = program_automation.badge(read.get("brief"))
+    policy_text_sha256 = program_automation.policy_hash(read.get("policy"))
+    program_automation.remember_in(
+        entries,
+        handle,
+        badge,
+        source=program_automation.SOURCE_PROGRAM_LIST,
+        policy_text_sha256=policy_text_sha256,
+    )
+    # When the write was refused because a stronger reading stands, that reading is
+    # the one to show.
+    stored = entries.get(program_automation.cache_key(handle))
+    if isinstance(stored, dict) and stored.get("badge") in program_automation.BADGES:
+        return stored
+    return {
+        "badge": badge,
+        "source": program_automation.SOURCE_PROGRAM_LIST,
+        "policy_text_sha256": policy_text_sha256,
+        "scope_text_sha256": None,
+    }
 
 
 def _remember_program_badge(handle: str, result: Dict[str, Any]) -> None:
@@ -4823,26 +4897,27 @@ def _remember_program_badge(handle: str, result: Dict[str, Any]) -> None:
     store = _automation_store()
     brief = result.get("brief") if isinstance(result, dict) else None
     badge = program_automation.badge(brief)
-    # The hash is taken over the same assembly the collection run hashes - the
-    # prose policy, every in-scope text, every out-of-scope text, the rules of
-    # engagement, each FAQ question and answer - so two readers of one program
-    # agree by construction rather than by explanation. HackerOne publishes the
-    # first three and has no separate rules-of-engagement field and no FAQ; those
-    # parts are omitted, not faked as empty ones.
+    # Two hashes, because opening a program reads two things: the policy prose, which
+    # the list also carries, and the scope assembly, which only this read has. The
+    # prose hash is the same value the list path would compute, so the two readings
+    # of one policy can be compared; the scope hash is not written by the list path
+    # at all, so it never claims to cover text that path did not read.
+    policy = (result or {}).get("policy")
     program_automation.remember(
         store,
         handle,
         badge,
-        program_automation.policy_hash(
+        source=program_automation.SOURCE_PROGRAM_SCOPE,
+        policy_text_sha256=program_automation.policy_hash(policy),
+        scope_text_sha256=program_automation.policy_hash(
             program_automation.policy_text(
-                policy=(result or {}).get("policy"),
+                policy=policy,
                 in_scope=[asset.get("asset_identifier") for asset in (result or {}).get("assets") or []
                           if isinstance(asset, dict)],
                 out_of_scope=[asset.get("asset_identifier") for asset in (result or {}).get("exclusions") or []
                               if isinstance(asset, dict)],
             )
         ),
-        "live",
     )
     if isinstance(result, dict):
         result["automation"] = badge
@@ -4866,7 +4941,7 @@ def api_hackerone_programs():
         result = hackerone_api.fetch_programs(username, token)
     except hackerone_api.HackerOneError as exc:
         raise _hackerone_failure(exc)
-    _badge_programs(result)
+    _badge_programs(result, username)
     return call.respond(result=result)
 
 
