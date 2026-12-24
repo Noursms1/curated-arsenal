@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "_comment": "Patterns for the submission gate in engine/submission_brief.py. One section per condition a program can put on a report before it is sent. A phrase is matched case-insensitively against the program's policy text and its per-asset instruction text; write it as plain words and any run of spaces matches any run of spaces, or start it with 're:' for a regular expression. Every line the gate shows quotes the matched sentence, so a wrong match is a one-line edit here. Hard and preference come from the wording of the quoted sentence (hard_markers / preference_markers below) and never from this file alone; a sentence that carries neither is a preference at most, which is why a conditional like Basecamp's 'unless you have a working proof of concept' is not read as a blanket requirement. Sections are read in the order below and a sentence already quoted is never quoted again.",
+  "hard_markers": [
+    "must",
+    "required",
+    "require",
+    "mandatory",
+    "have to",
+    "shall",
+    "will be rejected",
+    "will not be eligible",
+    "not eligible for a reward",
+    "no poc",
+    "no bounty",
+    "will be closed",
+    "only reports",
+    "only award"
+  ],
+  "preference_markers": [
+    "we prefer",
+    "please",
+    "encourage",
+    "encouraged",
+    "helps",
+    "may be helpful",
+    "would go a long way",
+    "appreciate",
+    "good faith",
+    "ideally",
+    "we ask you"
+  ],
+  "_avoid_comment": "Headings whose text is a scale rather than a requirement. A severity rubric lists what a High finding looks like; quoting its mention of a proof-of-concept exploit as a submission requirement is the false positive this list prevents.",
+  "lead_in_lines": 6,
+  "avoid_headings": [
+    "severity",
+    "critical",
+    "high",
+    "medium",
+    "low",
+    "informational",
+    "rewards",
+    "payout",
+    "bounty table",
+    "platform standards"
+  ],
+  "sections": [
+    {
+      "id": "working_poc",
+      "label": "Working proof of concept",
+      "limit": 3,
+      "_comment": "A report that has to carry a reproduction. Cloudflare writes 'A working Proof of Concept is required for all bounty-eligible reports. No PoC, no bounty.'; Dyson puts 'Have a working POC outlining the security implications' in a bullet under 'To qualify for a reward ... you must:', so the modal is in the lead-in and is read from there.",
+      "phrases": [
+        "working poc",
+        "working proof of concept",
+        "proof of concept is required",
+        "poc is required",
+        "no poc",
+        "proof of concept",
+        "proof-of-concept"
+      ]
+    },
+    {
+      "id": "evidence_format",
+      "label": "Evidence format",
+      "limit": 3,
+      "_comment": "What the report has to contain beyond the prose: screenshots, a video, plaintext rather than an attachment, request and response, a named version.",
+      "phrases": [
+        "screenshots",
+        "video",
+        "plaintext",
+        "attached file",
+        "steps to reproduce",
+        "reproducible steps",
+        "detailed reports",
+        "exact version",
+        "proof of concept code"
+      ]
+    },
+    {
+      "id": "automation_authorship",
+      "label": "Automation and AI authorship",
+      "limit": 3,
+      "_comment": "Clauses about what produced the report, not about what may run. Dyson: 'Submissions that appear fully automated and lack genuine human contribution will be rejected.' Cloudflare says the opposite about AI assistance, which is why the row quotes rather than assumes.",
+      "phrases": [
+        "fully automated",
+        "created entirely by ai",
+        "ai-generated",
+        "genuine human contribution",
+        "automated scanning tools",
+        "without verifying",
+        "use ai tools"
+      ]
+    },
+    {
+      "id": "disclosure_terms",
+      "label": "Disclosure terms",
+      "limit": 3,
+      "_comment": "Whether the report may be talked about, and when. A report that promises a disclosure the program forbids is a defect this catches.",
+      "phrases": [
+        "public disclosure",
+        "publicly disclos",
+        "disclosure guidelines",
+        "without prior written approval",
+        "coordinated disclosure",
+        "embargo"
+      ]
+    },
+    {
+      "id": "first_reporter",
+      "label": "First to report and reproducibility",
+      "limit": 3,
+      "_comment": "The duplicate rule. Whether a report is the first one is not exposed by the API, so the gate can quote the rule and cannot settle it.",
+      "phrases": [
+        "first reporter",
+        "first report",
+        "duplicate",
+        "fully reproduced",
+        "reproducible on the latest"
+      ]
+    },
+    {
+      "id": "severity_expectations",
+      "label": "Severity expectations",
+      "limit": 3,
+      "_comment": "What the program expects of the rating in the report: a CVSS vector, its own scale, a severity it will apply itself.",
+      "phrases": [
+        "cvss",
+        "will be assessed as",
+        "triaged as low severity",
+        "assessed as low severity",
+        "assessed as medium severity",
+        "severity assessment"
+      ]
+    },
+    {
+      "id": "eligibility_disqualifiers",
+      "label": "Eligibility and disqualifiers",
+      "limit": 3,
+      "_comment": "Terms that can disqualify a report whatever its technical merit. The full ineligible list is the scan card's job (program_brief.ineligible_classes); this row quotes the terms that bear on the report itself.",
+      "phrases": [
+        "not eligible for a reward",
+        "not eligible for bounty",
+        "will not be eligible",
+        "will be closed as",
+        "disqualif",
+        "anonymous hackerone reports"
+      ]
+    },
+    {
+      "id": "identification",
+      "label": "Identification on the report",
+      "limit": 2,
+      "_comment": "The alias or header the program asks a researcher to use. The scan card reads this for testing; a report that names the wrong identity is a submission defect.",
+      "phrases": [
+        "x-hackerone",
+        "user-agent",
+        "hacker email alias",
+        "researcher alias",
+        "identify yourself"
+      ]
+    }
+  ]
+}

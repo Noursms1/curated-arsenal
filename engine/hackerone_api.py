@@ -680,6 +680,31 @@ def _rules_verdict(
     )
 
 
+def _submission_brief(
+    policy_text: Optional[str],
+    *,
+    handle: Optional[str] = None,
+    truncated: bool = False,
+    read_ok: bool = True,
+) -> Dict[str, Any]:
+    """The submission gate's reading of the same policy, with no evidence yet.
+
+    It is built from the same text as the scan card, so the two readings cannot
+    quote different sentences from one program. No report has been composed at
+    this point, so nothing here is met: a condition the policy states comes back
+    not checkable, which is the honest answer and never a quiet pass.
+    """
+    from . import submission_brief
+
+    return submission_brief.build(
+        policy_text,
+        None,
+        read_ok=read_ok,
+        truncated=truncated,
+        handle=handle,
+    )
+
+
 def _brief(
     policy_text: Optional[str],
     assets: List[Dict[str, Any]],
@@ -877,6 +902,16 @@ def fetch_program_detail(
         "response_keys": sorted(set(program_attributes.keys()) | set(asset_keys)),
         "asset_keys": sorted(asset_keys),
         "exclusion_keys": sorted(exclusion_keys),
+        # What a report has to contain, from the same policy text the scan card
+        # reads and in the same fetch. Additive: it changes nothing the run gate
+        # or the scan card decides, and it carries no evidence yet, so every
+        # condition it states is reported as not checkable rather than met.
+        "submission_brief": _submission_brief(
+            policy_text,
+            handle=program.get("handle") or handle,
+            truncated=policy_truncated,
+            read_ok=details_available is not False,
+        ),
         "fetched_at": contract.isoformat(contract.utc_now()),
     }
     CACHE.set(key, result)  # type: ignore[arg-type]

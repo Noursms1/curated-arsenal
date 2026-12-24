@@ -1,0 +1,9 @@
+{
+  "bundle_read": true,
+  "source": "a report composed for a test: it carries a reproduction that was run, its steps and the PoC code, and no claim about anything it cannot show.",
+  "reproduction": { "ran": true, "steps": 4, "request": true, "response": true },
+  "artifacts": ["description", "steps", "poc_code", "screenshots"],
+  "authorship": "human_attested",
+  "disclosure_planned": false,
+  "severity_format": "cvss"
+}

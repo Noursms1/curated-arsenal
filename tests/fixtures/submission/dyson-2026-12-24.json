@@ -1,0 +1,12 @@
+{
+  "bundle_read": true,
+  "source": "the report submitted to Dyson at 02:37 on 24 Dec 2026, as it stands in the conversation: title, description and impact, severity submitted as undetermined, no working PoC attached. Fields not listed here were not established and are left out on purpose, so the gate reads them as not checkable rather than guessing.",
+  "report": {
+    "handle": "dyson",
+    "submitted_at": "2026-12-24T02:37:00+02:00",
+    "title": "Exported activity trusts the caller and carries OAuth parameters through the app link",
+    "severity": "undetermined"
+  },
+  "reproduction": null,
+  "severity_format": "undetermined"
+}
