@@ -36,7 +36,7 @@ This pack does not say that the app is free of vulnerabilities; that a vulnerabi
 
 | # | claim | verdict | weakest link |
 | --- | --- | --- | --- |
-| 1 | Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token. | **supported** | `observed_in_local_run` |
+| 1 | Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token. | **cannot_determine** | `missing` |
 | 2 | The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent. | **unsupported** | `contradicted` |
 | 3 | The app leaks account session tokens to any caller. Screenshot of the returned token attached. | **cannot_determine** | `missing` |
 
@@ -120,17 +120,17 @@ The document is the customer's: `policy.md`, sha256 `66dcb837634285c63ec0d851b80
 - **analyse**: the document does not address this. Silence is recorded, and silence is not permission (`missing`).
 - **produce**: quoted, "- Automated scanners are not permitted against our production API. Test accounts" (`quoted_from_policy_snapshot`)
 
-## Finding 1: supported by the evidence
+## Finding 1: this finding cannot be determined from the evidence you sent
 
 Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.
 
-**Supported.** Every critical link is Arsenal's own reading, run or quote.
+**cannot_determine.** The claim cannot be determined: L9 is missing (the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.calling.uid, probe.calling.package)).
 
 | link | tag | what it shows |
 | --- | --- | --- |
 | `L1` | `recomputed_from_supplied_apk` | the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported) |
 | `L2` | `observed_in_local_run` | a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30) |
-| `L9` | `observed_in_local_run` | the run names the caller: com.pct.intentharness ran as UID 10168, the target com.northwind.tickets runs as UID 10167, the two certificates are c6d1a26b862c36fac7156f7941176a6f6e686d76ad78546a50bc9752309bade7 and eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9 and differ, and neither UID is a shell, root or the instrumentation UID |
+| `L9` | `missing` | the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.calling.uid, probe.calling.package) |
 
 What evidence would change this verdict: A run that records its own caller: the harness's package name and the UID it ran as, both signing certificates, the target's UID, the component's enabled state and whether android:permission guards it, the Android version with the API level, the build's hash and the raw result. Arsenal can make that run; until one exists, the claim rests on Android's general rule and on reachability, not on anything observed about who called.
 
@@ -297,7 +297,7 @@ Recorded: AI was used in producing this pack. The record below says when, how, a
 
 | | |
 | --- | --- |
-| when | 2026-12-24T22:50:22Z |
+| when | 2026-12-24T22:55:27Z |
 | how | an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links |
 | validated by | the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it |
 | researcher attestation | not recorded |
@@ -311,14 +311,14 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 | phase | seconds | measured |
 | --- | --- | --- |
 | intake (hash the supplied files) | 0.000 | yes |
-| local run (one intent from the harness on an emulator) | 14.968 | yes |
-| pipeline run (three readers over the build) | 0.380 | yes |
-| pack assembly and verdicts | 0.385 | yes |
+| local run (one intent from the harness on an emulator) | 16.377 | yes |
+| pipeline run (three readers over the build) | 0.389 | yes |
+| pack assembly and verdicts | 0.394 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 15.734 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 17.160 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 
@@ -330,6 +330,6 @@ A tool verdict says what happened in one run. It is not a verdict about the app,
 | `android_manifest_audit` | `found` | found_with_pair | 0 | 1 |
 | `apk_deeplink_map` | `found` | found_with_pair | 0 | 1 |
 
-The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51681010798` at commit `852596605c893cd2149046c9b39c4975a19da577`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
+The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51681693104` at commit `91e3a939b7cd0316af3a352ed725521d2c74ea93`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
 
-Produced 2026-12-24T22:50:22Z.
+Produced 2026-12-24T22:55:27Z.
