@@ -40,7 +40,7 @@ def test_a_wrong_key_is_refused_the_same_way(client, method, path, body):
 
 def test_the_home_page_is_the_door_and_nothing_else(client):
     page = client.get("/").get_data(as_text=True)
-    assert "A proof pack for one Android build" in page
+    assert "A verdict on the evidence for an Android claim" in page
     assert "Request a proof review" in page
     # The operations panels are gone, not relocated.
     for gone in ("Auto Recon Workflow", "Smart Target Scanner", "Run History",
