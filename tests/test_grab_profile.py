@@ -136,11 +136,20 @@ def test_a_stale_profile_refuses_traffic_and_lets_the_local_experiment_run():
 
 
 def test_an_explicitly_empty_header_list_is_not_the_same_as_a_missing_block():
+    """Both send nothing, and the record still says which of the two it was.
+
+    A missing block used to be a gap and a refusal. It is the policy naming no
+    header - Nour's decision, 24 Dec - so the run proceeds, and the two states
+    stay apart so a reader can tell a decision from a reading.
+    """
     explicit = program_profiles.required_headers(
         {"required_headers": {"headers": {}, "problems": [], "explicitly_none": True}})
     missing = program_profiles.required_headers({"handle": "x"})
     assert explicit["problems"] == [], "an explicit 'requires none' is a decision, not a gap"
-    assert missing["problems"], "a missing block is a gap"
+    assert explicit["state"] == program_profiles.STATE_POLICY_STATES_NONE
+    assert missing["problems"] == [], "a missing block is the policy naming no header"
+    assert missing["state"] == program_profiles.STATE_POLICY_NAMED_NONE
+    assert explicit["state"] != missing["state"]
 
 
 def _parsed():
