@@ -1245,7 +1245,11 @@ def certificate_fingerprint(apk, apksigner=None):
         return None, "%s could not be run: %s" % (tool, exc)
     for line in proc.stdout.splitlines():
         if "SHA-256 digest" in line:
-            return line.split(":", 1)[1].strip(), None
+            # apksigner prints "Signer #1: certificate SHA-256 digest: <hex>", so the
+            # last colon is the one that ends the label. Splitting on the first kept
+            # "certificate SHA-256 digest: <hex>" as the value, which is not a digest a
+            # reader can compare against a pin without knowing this parser's habits.
+            return line.rsplit(":", 1)[1].strip(), None
     return None, "apksigner printed no certificate digest (rc=%s)" % proc.returncode
 
 

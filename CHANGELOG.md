@@ -9,6 +9,21 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-24
 
+### The recorded certificate digest is the digest, not the digest plus its label
+`a93ba2a` - `engine/mobile_intent_survey.py`, `tests/test_proof_pack_caller_identity.py`.
+
+apksigner prints `Signer #1: certificate SHA-256 digest: <hex>`, and the caller record
+split that line on its first colon, so the block carried
+`certificate SHA-256 digest: <hex>` as the value. The hex was correct and agreed with
+the pinned key, but the field exists so a reader can compare it against `signed.json`
+without knowing how this parser reads a line, and a value with a label in it cannot be
+compared to anything. The split is now on the last colon.
+
+The stand-in apksigner in the test prints the real shape, label and signer number
+included, and the test asserts the recorded value is the bare 64-character digest. The
+double had been easier than the tool it stood in for, which is how the defect passed.
+
+
 ### The record names apksigner, and a null digest is a gap rather than a fact
 `c969c66` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
 `scripts/proof_pack_sample_run.sh`, `tests/test_proof_pack_caller_identity.py`.

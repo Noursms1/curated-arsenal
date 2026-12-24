@@ -164,10 +164,12 @@ def test_a_run_with_a_named_apksigner_records_all_nine(tmp_path):
     from engine import mobile_intent_survey as survey
 
     tool = tmp_path / "apksigner"
+    # The double prints what apksigner actually prints, label and signer number
+    # included, so the test cannot pass on a shape that is easier than reality.
     tool.write_text("#!/bin/sh\n"
                     "for a in \"$@\"; do case \"$a\" in *.apk) f=\"$a\";; esac; done\n"
                     "case \"$f\" in *harness.apk) d=" + "b" * 64 + ";; *) d=" + "c" * 64 + ";; esac\n"
-                    "echo \"Signer #1 certificate SHA-256 digest: $d\"\n")
+                    "echo \"Signer #1: certificate SHA-256 digest: $d\"\n")
     tool.chmod(0o755)
     harness = tmp_path / "harness.apk"
     target = tmp_path / "target.apk"
@@ -182,8 +184,9 @@ def test_a_run_with_a_named_apksigner_records_all_nine(tmp_path):
     block = survey.caller_block(device, args, {"harness": {"package": "com.pct.intentharness",
                                                            "uid": "10168"}})
     assert block["apksigner"] == str(tool)
-    assert block["harness_certificate_sha256"]
-    assert block["target_certificate_sha256"]
+    # The value is the digest, not the digest plus the label apksigner printed.
+    assert block["harness_certificate_sha256"] == "b" * 64
+    assert block["target_certificate_sha256"] == "c" * 64
     assert block["certificates_differ"] is True
     assert block["uids_differ"] is True
     assert block["harness_uid_is_application"] is True
