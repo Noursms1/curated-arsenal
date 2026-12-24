@@ -10,7 +10,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-24
 
 ### The recorded certificate digest is the digest, not the digest plus its label
-`99dd573` - `engine/mobile_intent_survey.py`, `tests/test_proof_pack_caller_identity.py`.
+`a93ba2a` - `engine/mobile_intent_survey.py`, `tests/test_proof_pack_caller_identity.py`.
 
 apksigner prints `Signer #1: certificate SHA-256 digest: <hex>`, and the caller record
 split that line on its first colon, so the block carried
