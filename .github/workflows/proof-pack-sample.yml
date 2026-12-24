@@ -228,6 +228,74 @@ jobs:
                cases/proof-pack-sample/local-run/observation.json
           fi
 
+      - name: Print the record's fields, path and value
+        # A dry run whose facts live only in a token-gated artifact is not a dry run:
+        # nobody can read it, so it proves nothing. The fields are printed as they sit
+        # in the record, path and value, with no selection made in advance about which
+        # of them matter.
+        if: always()
+        run: |
+          set -euo pipefail
+          record=cases/proof-pack-sample/local-run/observation.json
+          if [ ! -f "$record" ]; then
+            echo "no record was written, so there are no fields to print" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - "$record" <<'PYFIELDS' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+
+          def walk(node, path):
+              if isinstance(node, dict):
+                  for key, value in node.items():
+                      walk(value, path + "." + str(key) if path else str(key))
+              elif isinstance(node, list):
+                  for index, value in enumerate(node):
+                      walk(value, "%s[%d]" % (path, index))
+              else:
+                  print("%s = %s" % (path, json.dumps(node, ensure_ascii=False)))
+
+          with open(sys.argv[1], "r", encoding="utf-8") as handle:
+              walk(json.load(handle), "")
+          PYFIELDS
+
+      - name: Publish the dry run's record to its own branch
+        # The dry run's record is readable without credentials, and it can never be
+        # mistaken for evidence: it goes to proof-pack-dry-run, never to the evidence
+        # branch, and it goes up whole and unedited rather than as a summary of itself.
+        if: always() && inputs.mode == 'dry_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          record=cases/proof-pack-sample/local-run/observation.json
+          if [ ! -f "$record" ]; then
+            echo "no record was written; nothing to publish" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch=proof-pack-dry-run
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/dry-run.index"
+          if git fetch --quiet origin "$branch"; then
+            parent=$(git rev-parse "refs/remotes/origin/$branch")
+          else
+            parent=$(git rev-parse HEAD)
+          fi
+          git read-tree "$parent"
+          git add -- "$record"
+          tree=$(git write-tree)
+          if [ "$tree" = "$(git rev-parse "$parent^{tree}")" ]; then
+            echo "the dry-run branch already carries this record" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          commit=$(git commit-tree "$tree" -p "$parent" \
+            -m "proof-pack-sample: the dry run's record from run $GITHUB_RUN_ID")
+          if ! push_error=$(git push origin "$commit:refs/heads/$branch" 2>&1); then
+            echo "::error title=the dry-run push was refused::$push_error"
+            exit 1
+          fi
+          echo "published the dry run's record to $branch at $commit" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Build the pack from the record the run wrote
         # The pack is built here rather than on a desk because the observation it
         # rests on exists only on this runner.
