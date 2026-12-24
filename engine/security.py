@@ -280,7 +280,7 @@ class ApiCall:
             raise ApiDenied(
                 "not_configured",
                 "Scope storage is unavailable on this deployment.",
-                503, party=APP_GUARD,
+                503,
             )
         try:
             authorization = self.engagements.authorize(
@@ -415,7 +415,7 @@ def _authenticate(key_store: Optional[KeyStore], access: Optional[AccessControl]
             "not_configured",
             "Tool execution is disabled on this deployment: no API key store is configured.",
             503,
-            {"reason": "api_key_store_missing"}, party=APP_GUARD,
+            {"reason": "api_key_store_missing"},
         )
     if not key_store.active_keys:
         raise ApiDenied(
@@ -423,7 +423,7 @@ def _authenticate(key_store: Optional[KeyStore], access: Optional[AccessControl]
             "Tool execution is disabled on this deployment: config/api_keys.json "
             "holds no active key. Issue one with scripts/add_key.py.",
             503,
-            {"reason": "no_active_api_keys"}, party=APP_GUARD,
+            {"reason": "no_active_api_keys"},
         )
     supplied = request.headers.get(API_KEY_HEADER, "")
     if not supplied:
@@ -806,7 +806,7 @@ def admin_route():
                         "The admin view is disabled: %s is not set, or is shorter than "
                         "%d characters." % (ADMIN_SECRET_ENV, MIN_ADMIN_SECRET_LENGTH),
                         503,
-                        {"reason": "admin_secret_missing"}, party=APP_GUARD,
+                        {"reason": "admin_secret_missing"},
                     )
                 )
             allowed, _remaining, retry_after = LIMITER.hit(

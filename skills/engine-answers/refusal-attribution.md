@@ -226,6 +226,115 @@ commits, so writing their entries is inside scope; the mis-attributed `daf087f`
 entry is the part that was actually wrong, and correcting a wrong attribution is
 not the same as describing someone else's change.
 
+## The audit of "the gap is zero", answered
+
+The claim was wider than the evidence. What is zero is the known gap in
+`engine/access.py` as the classification above defined it, after the correction
+below; it is not "the gap", because the classification still has an unclassified
+bucket and a reader cannot close a number it cannot see. Each point, answered:
+
+**The scoping, in one equation.** Before: 12 + 7 + 351 + 139 + 52 + 142 = 703.
+After, measured on the corrected tree with the same command and the same reader:
+
+| class | before | after |
+| --- | --- | --- |
+| a party's decision with no party: the known gap | 12 | **0** |
+| carries a party supplied by the raiser | 7 | **16** |
+| names a missing setting or a malformed input | 351 | 352 |
+| names a missing state | 139 | 141 |
+| names an external source or its answer | 52 | 52 |
+| unclassified: the raise names no plain exception type | 142 | 142 |
+| **total** | **703** | **703** |
+
+The reader's own columns agree with that table without being told it: of the 703
+it now finds 16 with `party_supplied_by_raiser`, where it found 7 before.
+
+**1. Where the thirteenth site was.** Inside the 139 that name a missing state,
+not inside the 142 and not outside the 823. Its sentence is "That caller is %s. A
+key is issued to an active caller: reactivate it first", which reads as a state,
+so the classification put it with the state rows. That is why the known gap was
+12 by the classification and 13 by reading the module: the reading found one row
+the criterion had filed as a state. The 139 loses that row and gains three of the
+four configuration rows below, which is how it becomes 141.
+
+**2. One site or two.** Two, and the earlier sentence that called the thirteenth
+"the same kind of decision" understated it. The 13 are 11 that raise a party code
+plus two that refuse because of a caller's state: the revoked-in-file conflict
+and the reissue conflict. The count is 11 + 2 = 13, which is what
+`grep -c 'party=APP_GUARD' engine/access.py` reports.
+
+**3. The columns overlap, and they are not complementary.** A sentence can name
+its party in its words and have it supplied by the raiser. Measured: 13 rows are
+in both (14 before the change), so the union is 136 of 823, not 120 + 29 = 149
+and not a difference. Nothing in the argument rests on subtracting them.
+
+**4. The 13, and what "party" means here.** The party is the party that made the
+decision, not the party affected and not the cause. On that definition the 13 do
+not split the same way, and the uniform label was wrong for four of them:
+
+| site | code | party | why that party |
+| --- | --- | --- | --- |
+| unknown or revoked key (4 sites) | unauthorized | app_guard | the guard checked the credential and refused it |
+| key status is not active | unauthorized | app_guard | the guard read the caller's status and refused |
+| key expired | unauthorized | app_guard | the guard applied the expiry it holds |
+| too many pending requests | rate_limited | app_guard | the guard's own limit refused the request |
+| caller revoked in the committed key file | invalid_request (409) | app_guard | the guard enforced the owner's committed revocation |
+| reissue for a caller that is not active | invalid_request (409) | app_guard | the guard refused to mint a key for a suspended caller |
+| no key store configured | not_configured | **none** | a deployment that is not configured has not decided anything; the sentence names the missing setting |
+| access state unreadable / unavailable / not saved (3 sites) | not_configured | **none** | the same: the state could not be read or written, and the sentence names which |
+
+So `not_configured` has left `PARTY_REQUIRED_CODES`, which now holds
+`scope_denied`, `unauthorized` and `rate_limited`, and the six `not_configured`
+sites that had been labelled (four here, two in `engine/security.py`) no longer
+carry a party. A configuration failure names its missing setting; a party on it
+was a label with no referent, which is the same silent improvement this record
+exists to prevent, in the other direction.
+
+`LabRefused` gained the same treatment for its one authority class: an
+`unknown_reader` is this deployment's allow-list refusing a reader it does not
+carry, so it names the guard. Its other classes name a state or an input.
+
+**5. The builder's strictness.** `require_party` refuses a party code with no
+party, refuses a party value that is not one of the three (on every path,
+including a code that does not require one), and permits a party on a code that
+does not require one - which is how a raiser that knows the party can name it.
+Tests walk the sets rather than an example: one loops over every code in
+`PARTY_REQUIRED_CODES` through both `ApiDenied` and `AccessError`, one loops over
+every code with an invalid party value, one pins the permitted case.
+
+**6. The conversion, asserted rather than inferred.** `_access_denied` is now
+walked over every code the access layer raises - `invalid_request`, `not_found`,
+`not_configured` and every party code - and the test asserts `denied.party ==
+exc.party` for each, including the codes that carry none, so a dropped or swapped
+party fails rather than passing on the absence of an exception. A second test
+reads `engine/access.py` and fails if it raises a code the conversion test does
+not walk.
+
+**7. What walks the construction sites.** Three things, with their limits stated:
+the source scan in `tests/test_refusal_party.py` over every production module for
+`ApiDenied(`/`AccessError(` with a party code (it caught the two `app.py` routes);
+an AST sweep of the tree, which finds no `AccessError` construction outside
+`engine/access.py` and the tests; and the code-walk test above. None of the three
+sees a code computed at run time - `party=APP_GUARD if exc.code in
+PARTY_REQUIRED_CODES else None` is the shape that passes a party through, and it
+is not a literal a scan can read. That is the residual risk, stated rather than
+closed.
+
+**8. The completeness claim is a scan plus a reading, and it is labelled.** The
+tree-wide AST sweep is the scan: no `AccessError` construction outside the module
+and the tests. What the sweep cannot say is which *sites* ought to carry a party;
+that part is a reading of each site, which is why the table in point 4 is the
+evidence rather than the count.
+
+**9. The CI claim, corrected twice.** The engine-answer gate passing is not CI
+passing, and this record does not say "CI green". Separately: the three red
+checks are **Netlify**, not Vercel - project `scanptc`, conclusion `failure`,
+output title `Deploy failed`, details at the deploy page for each. They are an
+external red standing in the way of the merge, not a code failure and not a
+removal from the picture. Whether they are required to merge cannot be read:
+`GET /branches/main/protection` answers 403 for this token, so "required" is
+unknown and the merge condition is stated as unknown rather than assumed.
+
 ## How Blackbox #7 was merged, and what the evidence was
 
 Merged into Blackbox's default branch at `fea4f17`. The evidence, stated with

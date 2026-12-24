@@ -690,14 +690,14 @@ class AccessControl:
         except StateUnreadable as exc:
             raise AccessError(
                 "Access state cannot be read, so no key can be checked. %s%s"
-                % (exc, self._where(payload)), party=APP_GUARD,
+                % (exc, self._where(payload)),
                 code="not_configured",
                 http_status=503,
                 reason="access_state_unreadable",
             )
         except StateUnavailable as exc:
             raise AccessError(
-                "Access state is unavailable, so no key can be checked. %s" % exc, party=APP_GUARD,
+                "Access state is unavailable, so no key can be checked. %s" % exc,
                 code="not_configured",
                 http_status=503,
                 reason="access_state_unavailable",
@@ -739,7 +739,7 @@ class AccessControl:
             self.store.save_doc(state)
         except StateUnavailable as exc:
             raise AccessError(
-                "The change was not saved. %s" % exc, party=APP_GUARD,
+                "The change was not saved. %s" % exc,
                 code="not_configured",
                 http_status=503,
                 reason="access_state_unwritable",
@@ -834,7 +834,7 @@ class AccessControl:
             key_store = self._key_store()
         if key_store is None:
             raise AccessError(
-                "Tool execution is disabled on this deployment: no API key store is configured.", party=APP_GUARD,
+                "Tool execution is disabled on this deployment: no API key store is configured.",
                 code="not_configured",
                 http_status=503,
                 reason="api_key_store_missing",

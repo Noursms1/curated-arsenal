@@ -38,13 +38,15 @@ PARTY_LABELS = {
 }
 
 
-# Codes whose denial is a party's decision rather than a malformed request. A
-# request that is not a JSON object was refused by nobody in particular; a scope
-# that does not cover the target was refused by the program, a credential that
-# does not authorise was refused by this application's guard, and a run's target
-# list that does not include the host was refused by the run. Only the second
-# kind has a party, and only that kind may not be built without one.
-PARTY_REQUIRED_CODES = frozenset({"scope_denied", "unauthorized", "rate_limited", "not_configured"})
+# Codes whose denial is a party's decision rather than a malformed request or a
+# configuration failure. A request that is not a JSON object was refused by
+# nobody in particular; a scope that does not cover the target was refused by the
+# program, a credential that does not authorise was refused by this application's
+# guard, and a run's target list that does not include the host was refused by the
+# run. `not_configured` is deliberately absent: a deployment with no key store or
+# no readable state has failed to be configured, and its sentence names the
+# missing setting, so no party decided anything.
+PARTY_REQUIRED_CODES = frozenset({"scope_denied", "unauthorized", "rate_limited"})
 
 
 def require_party(code: str, party: Optional[str]) -> Optional[str]:

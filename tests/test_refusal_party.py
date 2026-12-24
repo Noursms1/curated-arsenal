@@ -213,3 +213,77 @@ def test_no_production_module_raises_a_party_decision_without_one():
                 line = text[: match.start()].count("\n") + 1
                 missing.append("%s:%d" % (path.relative_to(ROOT), line))
     assert missing == [], "a party decision raised without a party: " + ", ".join(missing)
+
+
+# --- the strictness, walked rather than exemplified --------------------------
+
+def test_every_party_code_refuses_to_be_built_without_a_party():
+    """Not one example per kind: every code in the set, through both types."""
+    from engine.access import AccessError
+    from engine.refusal import PARTY_REQUIRED_CODES
+    from engine.security import ApiDenied
+
+    assert PARTY_REQUIRED_CODES, "an empty set would make this test prove nothing"
+    for code in sorted(PARTY_REQUIRED_CODES):
+        with pytest.raises(ValueError):
+            ApiDenied(code, "message", 403)
+        with pytest.raises(ValueError):
+            AccessError("message", code=code, http_status=403)
+
+
+def test_a_party_that_is_not_one_of_the_three_is_refused_on_every_path():
+    from engine.access import AccessError
+    from engine.refusal import PARTY_REQUIRED_CODES
+    from engine.security import ApiDenied
+
+    for code in sorted(PARTY_REQUIRED_CODES | {"invalid_request", "not_configured"}):
+        with pytest.raises(ValueError):
+            ApiDenied(code, "message", 400, party="refused")
+        with pytest.raises(ValueError):
+            AccessError("message", code=code, party="refused")
+
+
+def test_a_party_may_be_named_on_a_code_that_does_not_require_one():
+    """A configuration failure owes no party, and may still name one it knows."""
+    from engine.access import AccessError
+
+    exc = AccessError("Tool execution is disabled on this deployment.", code="not_configured",
+                      http_status=503, party=APP_GUARD)
+
+    assert exc.party == APP_GUARD
+
+
+def test_every_access_code_converts_to_a_denial_with_the_party_it_had():
+    """The conversion, walked over every code the access layer raises.
+
+    The absence of a ValueError proves nothing: a conversion that dropped the
+    party, or swapped it, would pass that. So the party is compared for identity
+    across every code, including the ones that carry none.
+    """
+    from app import _access_denied
+    from engine.access import AccessError
+    from engine.refusal import PARTY_REQUIRED_CODES
+
+    codes = {"invalid_request", "not_found"} | set(PARTY_REQUIRED_CODES) | {"not_configured"}
+    for code in sorted(codes):
+        party = APP_GUARD if code in PARTY_REQUIRED_CODES else None
+        exc = AccessError("message", code=code, http_status=403, party=party)
+
+        denied = _access_denied(exc)
+
+        assert denied.party == exc.party, "party lost or changed for %r" % code
+        assert denied.code == exc.code
+        assert denied.http_status == exc.http_status
+
+
+def test_the_access_layer_raises_only_codes_the_conversion_covers():
+    """A code no test walks would be a party that can go missing unobserved."""
+    import re as _re
+
+    from engine.refusal import PARTY_REQUIRED_CODES
+
+    text = (ROOT / "engine" / "access.py").read_text(encoding="utf-8")
+    codes = set(_re.findall(r'code="([a-z_]+)"', text))
+    walked = {"invalid_request", "not_found", "not_configured"} | set(PARTY_REQUIRED_CODES)
+    unvisited = sorted(codes - walked)
+    assert unvisited == [], "access codes no conversion test walks: " + ", ".join(unvisited)
