@@ -24,15 +24,36 @@ else.
 ## A request, end to end
 
 1. A visitor opens `/request-access` and fills in a name, an email and a short
-   "what will you use it for".
-2. `POST /api/access/request` validates it and appends a `pending` record with
-   the time, the text, and a short hash of the caller's address (never the
-   address itself). The answer is always `{"received": true}`: whether an
-   address already asked is not something the public form confirms.
-3. The form route never touches the tool runner. It cannot start a scan, and
+   "what will you use it for". All three are marked required on the page, and the
+   helper under the last one asks for the applicant's own words: what they will
+   point it at, and which program or policy says they may.
+2. `POST /request-access` (the form, as a form) validates it and appends a
+   `pending` record with the time, the text, and a short hash of the caller's
+   address (never the address itself). It answers with a receipt: a reference
+   (`AR-XXXX-XXXX`, derived from the record's id, so no migration ever has to
+   add one), the status, and the words the visitor sent.
+3. `POST /api/access/request` is the same write for a machine, and its answer is
+   always `{"received": true}`: whether an address already asked is not
+   something that route confirms. A second submission of an address that is
+   already pending gets the same answer and no receipt, for the same reason.
+4. The form route never touches the tool runner. It cannot start a scan, and
    there is a test that fails if it ever does.
-4. Limits: five posts per address per ten minutes on this route, plus the
+5. Limits: five posts per address per ten minutes on this route, plus the
    shared per-minute limit, plus at most five pending requests per address.
+
+## The receipt, and coming back
+
+The answer to the form sets `arsenal_request`, an HttpOnly cookie scoped to
+`/request-access`, holding the request's id. It is 72 random bits and it is the
+whole claim: a browser that carries it sees that one request and nothing else.
+Opening `/request-access` again renders the receipt for it - status, reference
+and what was sent - instead of an empty form, so a visitor who comes back is not
+left wondering whether anything happened, and is not invited to send it twice.
+A request that has been decided says so on the same page. The queue shows the
+same reference, so the owner and the visitor are quoting one string, not two.
+
+Deleting the request (below) makes the cookie name nothing, and the page falls
+back to the form. Nothing else is stored in the browser.
 
 ## An approval, end to end
 
@@ -46,6 +67,15 @@ else.
    `X-Arsenal-Key: <key>` returns its label.
 4. Handing the key over is the owner's job. It cannot be shown again; if it is
    lost, approve a new request or issue a key with `scripts/add_key.py`.
+
+## What a caller did, in the admin
+
+Each row of the caller list carries the runs that caller made: how many, on
+which programs (most-run first), and when the last one was. It is read from the
+run history the app already keeps - a run has carried its owner since owners
+were added - so there is no new storage and no new field for it. A run kept
+before owners existed belongs to nobody and is counted against nobody until the
+owner claims it (`POST /api/admin/history/claim`).
 
 ## Suspension and plans
 
