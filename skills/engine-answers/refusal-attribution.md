@@ -224,13 +224,30 @@ its limit rather than around it:
 - **The claim is therefore "adds no new failure".** Not "the suite passes": it
   does not, and that failure predates the branch.
 
-#6 (`feat/android-manifest`) was measured the same way and meets the same terms:
-head `153a339` = 878 tests, 1 failure, 4 skipped, the same `test_v110_changelog`
-failure naming the same six commits. It has not merged: after #7 landed, its
-CHANGELOG section conflicts with #7's, so it needs a rebase onto the default
-branch and a fresh run on the combined tree. A conflict in the changelog is a
-place where a rushed resolution would rewrite someone else's entries, so it is
-being done deliberately rather than by taking one side wholesale.
+**Correction, and what it cost.** The 855-test run above was taken before #7's
+last two commits existed. On the merged tree the same test named two more
+commits, `61d105d` and `3068219`: both change `blackbox/` and neither was in the
+changelog, and the entry written for the first credited `daf087f`, which is the
+changelog commit rather than the change. So #7 landed with a failure set wider
+than master's, which is exactly what the evidence was supposed to exclude. Fixed
+on the default branch at `cb865b6` by naming those two commits - not the six,
+which are still not this change's to describe. After the fix the failure names
+the same six as master again.
+
+#6 (`feat/android-manifest`) was measured the same way: head `153a339` = 878
+tests, 1 failure, 4 skipped, the same `test_v110_changelog` naming the same six.
+Its changelog conflicted with #7's, and the resolution rule was that both sides
+must be pure additions: they were, five entries in total, so both sets were kept
+and ordered newest first. Merged at `6254edc` after a run on the combined tree -
+887 tests, 1 failure, 4 skipped, the failure naming the same six commits as
+master - and the same run on the default branch after the merge.
+
+**What the Dyson evidence in #6 is, and is not.** It is a reading of the shipped
+app: `base.apk` (sha256 `cd6fc2d3...`, 117,817,796 bytes) decoded with androguard
+4.1.4 and jadx 1.5.1, giving 252 components with 17 exported at targetSdk 36,
+and 39,061 decompiled files over five dex. It is not the program's policy text.
+A manifest says which components exist and which are exported; it does not say
+what the program promises to accept, and nothing in #6 establishes that sentence.
 
 ## What this record can and cannot say about the CI gate
 
