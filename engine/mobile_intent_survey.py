@@ -46,6 +46,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -1206,18 +1207,42 @@ def package_uid(device, package):
     return None
 
 
-def certificate_fingerprint(apk):
+def resolve_apksigner(named=None):
+    """The apksigner this run will use, as a path, and why when there is none.
+
+    An explicit path is a fact the record can carry; an exported PATH is an
+    assumption about the environment that happens to hold in the shell that set it.
+    The harness build script puts build-tools on its own PATH and reads its
+    certificates there, and a caller that relies on that instead of passing the path
+    finds no apksigner at all - which is how a run records a null certificate while
+    the tool was present on the runner the whole time.
+    """
+    if named:
+        if os.path.isfile(named) and os.access(named, os.X_OK):
+            return named, None
+        return None, "the apksigner named does not exist or is not executable: %s" % named
+    found = shutil.which("apksigner")
+    if found:
+        return found, None
+    return None, ("no apksigner: none was named and none is on PATH, so the two "
+                  "certificates were not read")
+
+
+def certificate_fingerprint(apk, apksigner=None):
     """The signing certificate's SHA-256, read by apksigner, and why when it is not.
 
     The evidence for "a different application" is the certificate, not the script
     that generated a key: two packages signed by different certificates are two
     applications, whatever built them.
     """
+    tool, why = resolve_apksigner(apksigner)
+    if not tool:
+        return None, why
     try:
-        proc = subprocess.run(["apksigner", "verify", "--print-certs", apk],
+        proc = subprocess.run([tool, "verify", "--print-certs", apk],
                               capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.SubprocessError) as exc:
-        return None, "apksigner could not be run: %s" % exc
+        return None, "%s could not be run: %s" % (tool, exc)
     for line in proc.stdout.splitlines():
         if "SHA-256 digest" in line:
             return line.split(":", 1)[1].strip(), None
@@ -1252,12 +1277,14 @@ def caller_block(device, args, response):
     for field in ("harness_uid", "target_uid"):
         if block.get(field) is None:
             unobserved.append("%s: the device did not report it" % field)
+    apksigner = getattr(args, "apksigner", None)
+    block["apksigner"] = resolve_apksigner(apksigner)[0]
     harness_cert, harness_why = (None, "no harness APK was named")
     if getattr(args, "harness_apk", None):
-        harness_cert, harness_why = certificate_fingerprint(args.harness_apk)
+        harness_cert, harness_why = certificate_fingerprint(args.harness_apk, apksigner)
     target_cert, target_why = (None, "no target APK was named")
     if getattr(args, "apk", None):
-        target_cert, target_why = certificate_fingerprint(args.apk)
+        target_cert, target_why = certificate_fingerprint(args.apk, apksigner)
     block["harness_certificate_sha256"] = harness_cert
     block["target_certificate_sha256"] = target_cert
     for field, why in (("harness_certificate_sha256", harness_why),
@@ -1482,6 +1509,13 @@ def main(argv=None):
     parser.add_argument("--target", required=True)
     parser.add_argument("--apk", default=None, help="target APK to install first")
     parser.add_argument("--harness-apk", default=None)
+    # Named explicitly rather than found on PATH: the runner that builds the harness
+    # exports build-tools in its own process, and a probe run from another script
+    # inherits none of it. The path is written into the caller block, so a reader can
+    # see which binary read the certificates.
+    parser.add_argument("--apksigner", default=None,
+                        help="path to the SDK's apksigner; without it the certificates "
+                             "are not read and the run cannot carry a caller claim")
     parser.add_argument("--harness-package", default="com.pct.intentharness")
     parser.add_argument("--out", required=True)
     parser.add_argument("--mode", default="offline", choices=("offline", "loopback"))
