@@ -1,6 +1,21 @@
 {
   "_comment": "Source services a run may always reach, by exact host or an explicit dotted suffix. A discovery source is permitted here and is never given a program header: the allowlist permits the connection, it does not identify it. Nothing here is a wildcard over a program's estate, and a bare domain is never an entry.",
-  "version": 1,
+  "_provenance": {
+    "_why": "Every host here is a data source Arsenal reads by a constant URL. None is derived from a target: the target is substituted into a path or a query on one of these hosts, so the connection is to the source and the source is what is named here. A host that came from the target being scanned must never reach this list - that is what the guard is for.",
+    "crt.sh": "engine/sources/ct.py CRTSH_URL - certificate transparency",
+    ".crt.sh": "engine/sources/ct.py CRTSH_URL - the same service's subdomains",
+    "urlscan.io": "engine/sources/ct.py URLSCAN_URL - host index",
+    ".urlscan.io": "engine/sources/ct.py URLSCAN_URL - the same service's subdomains",
+    "index.commoncrawl.org": "engine/sources/archive.py CC_COLLINFO / CC_INDEX_TEMPLATE - archived URL index",
+    "web.archive.org": "engine/sources/ct.py WAYBACK_URL, engine/sources/archive.py - archived URL index",
+    "api.hackertarget.com": "engine/sources/ct.py HOSTSEARCH, engine/sources/asn.py ASLOOKUP - host search and AS lookup",
+    "api.certspotter.com": "engine/sources/ct.py CERTSPOTTER_URL - certificate transparency (added 24 Dec 2026: the chain read it and the child's guard refused it, which lost the source silently)",
+    "rapiddns.io": "engine/sources/ct.py RAPIDDNS_URL - host index (added 24 Dec 2026, same reason)",
+    "otx.alienvault.com": "engine/sources/archive.py OTX_ENDPOINT - archived URL index (added 24 Dec 2026, same reason)",
+    "ipinfo.io": "engine/sources/asn.py IPINFO_URL - AS lookup (added 24 Dec 2026, same reason)",
+    "stat.ripe.net": "engine/sources/asn.py RIPESTAT_URL - AS lookup (added 24 Dec 2026, same reason)"
+  },
+  "version": 2,
   "hosts": [
     "crt.sh",
     ".crt.sh",
@@ -8,6 +23,11 @@
     ".urlscan.io",
     "index.commoncrawl.org",
     "web.archive.org",
-    "api.hackertarget.com"
+    "api.hackertarget.com",
+    "api.certspotter.com",
+    "rapiddns.io",
+    "otx.alienvault.com",
+    "ipinfo.io",
+    "stat.ripe.net"
   ]
 }

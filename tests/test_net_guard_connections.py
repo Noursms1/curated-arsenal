@@ -69,7 +69,8 @@ def _run(address, scope, name, expected_hosts=None):
     path = os.path.join(runner.work_dir(), name)
     with open(path, "w", encoding="utf-8") as stream:
         stream.write(_script(address))
-    result = runner.run_tool(path, [], timeout=60, scope_hosts=scope,
+    result = runner.run_tool(path, [], timeout=60,
+                             scope_list_name=net_guard.TARGET_LIST, scope_hosts=scope,
                              expected_hosts=expected_hosts)
     assert result["exit_code"] == 0, result["stderr"][:600]
     line = [row for row in result["stdout"].splitlines() if row.startswith("RESULT ")]

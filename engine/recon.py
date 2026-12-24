@@ -259,6 +259,7 @@ def run(
     allow_attested: bool = False,
     session: Optional[Dict[str, Any]] = None,
     headers: Optional[Dict[str, str]] = None,
+    fetcher: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Run the chain and return the report. Never raises for a source failure.
 
@@ -274,6 +275,12 @@ def run(
     read the rules, so the chain does not ask anything on its own account unless
     the caller attests to the run. When it does, the report says the routes were
     asked as an attested run, so a later reader knows the rules were never read.
+
+    `fetcher` is how the chain makes the requests it makes on its own account. It
+    defaults to `engine.sources.http.fetch`. The child passes the declaring one
+    (engine.recon_declare), so every request it makes itself is a host the parent
+    answered for before the request; a caller in-process passes nothing and keeps
+    the plain client.
 
     `session` is the researcher's own test-account session, already opened and
     checked against this program and this host by the caller. It travels to the
@@ -347,7 +354,8 @@ def run(
         page_headers = dict(http.BROWSER_HEADERS, **{"User-Agent": http.BROWSER_USER_AGENT})
         if headers:
             page_headers.update(headers)
-        page = http.fetch(
+        fetch = fetcher or http.fetch
+        page = fetch(
             "https://%s/" % target_host,
             timeout=timeout,
             expect="html",
@@ -355,7 +363,7 @@ def run(
             headers=page_headers,
         )
         if not page.ok:
-            over_http = http.fetch(
+            over_http = fetch(
                 "http://%s/" % target_host,
                 timeout=timeout,
                 expect="html",
@@ -443,7 +451,7 @@ def run(
         }
     elif include_endpoints:
         endpoints_step = endpoints.extract(
-            target_host, timeout=timeout, page=page, session=session
+            target_host, timeout=timeout, page=page, session=session, fetcher=fetcher
         )
         # An API host answers JSON at its root and links to nothing, so there is
         # no page to read and no endpoint to route a check at. The archive is
@@ -554,6 +562,7 @@ def run(
         allow_attested=bool(allow_attested),
         session=session,
         headers=headers,
+        fetcher=fetcher,
     )
     if route_checks.get("state") == "checked":
         endpoints_step["sentence"] = (endpoints_step.get("sentence") or "").strip() + " " + (

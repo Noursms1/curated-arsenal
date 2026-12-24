@@ -429,8 +429,20 @@ def recon_report(
 
 
 def patch_recon_run(monkeypatch, built):
-    """Point engine.recon.run at a built report and return the call log."""
+    """Point the chain at a built report and return the call log.
+
+    Two paths, because the chain has two. A caller in the app's own process goes
+    through engine.recon.run, which is patched first. The routes now run the chain
+    in a child (runner.run_tool with module="engine.recon_child"), so the child's
+    start is intercepted too and answers with the same report on stdout - the
+    report is the child's last line, which is what the route reads. Any other
+    run_tool call falls through to whatever the test patched, so a test that
+    stubs a scan keeps its own stub.
+    """
+    import json as _json
+
     from engine import recon as recon_module
+    from engine import runner as runner_module
 
     calls = {"count": 0}
 
@@ -441,6 +453,21 @@ def patch_recon_run(monkeypatch, built):
         return built
 
     monkeypatch.setattr(recon_module, "run", fake_run)
+    inner = runner_module.run_tool
+
+    def fake_run_tool(script_path=None, args=None, **kwargs):
+        if kwargs.get("module") == "engine.recon_child":
+            calls["count"] += 1
+            calls["module"] = kwargs.get("module")
+            calls["scope_hosts"] = kwargs.get("scope_hosts")
+            calls["scope_list_name"] = kwargs.get("scope_list_name")
+            calls["declarations"] = kwargs.get("declarations")
+            return {"status": "ok", "exit_code": 0,
+                    "stdout": _json.dumps(built) + "\n", "stderr": "",
+                    "duration_ms": 1, "connections": 0, "guard": []}
+        return inner(script_path, args, **kwargs)
+
+    monkeypatch.setattr(runner_module, "run_tool", fake_run_tool)
     return calls
 
 

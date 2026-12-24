@@ -271,7 +271,7 @@ def test_a_run_the_guard_refused_spends_no_scan(shared, monkeypatch):
     client, a = shared["client"], shared["a"]
     monkeypatch.setattr(app_module, "_run_one", lambda *args, **kwargs: {
         "status": "error", "error_code": "tool_failed",
-        "message": "'in-scope.test' is not in this run scope, so the request was not sent",
+        "message": "this application's guard refused 'in-scope.test': this run's target list does not include it, so the request was not sent",
         "stdout": "", "stderr": "", "exit_code": 1, "duration_ms": 1,
         "connections": 1,
         "guard": [{"host": "in-scope.test", "port": 443, "claimed_host": None,

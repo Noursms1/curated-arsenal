@@ -73,7 +73,7 @@ def test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reache
             [],
             timeout=30,
             program_headers={"X-Bug-Bounty": "HackerOne-nour"},
-            scope_hosts=[inside_addr],
+            scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr],
         )
         assert result["exit_code"] == 0, result["stderr"][:400]
         arrived = [row for row in _Recorder.seen if row["host"] == inside_addr]
@@ -86,7 +86,7 @@ def test_the_header_reaches_the_in_scope_host_and_the_other_host_is_never_reache
             [],
             timeout=30,
             program_headers={"X-Bug-Bounty": "HackerOne-nour"},
-            scope_hosts=[inside_addr],
+            scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr],
         )
         assert result["exit_code"] != 0, "the out-of-scope request was allowed"
         assert len(_Recorder.seen) == before, (
@@ -112,7 +112,7 @@ def test_the_out_of_scope_server_does_record_a_request_when_one_is_sent():
             _write_tool(_script(outside_addr), name="control.py"),
             [],
             timeout=30,
-            scope_hosts=[outside_addr],
+            scope_list_name=net_guard.TARGET_LIST, scope_hosts=[outside_addr],
         )
         assert result["exit_code"] == 0, result["stderr"][:400]
         arrived = [row for row in _Recorder.seen if row["host"] == outside_addr]
@@ -136,7 +136,7 @@ def test_a_request_with_no_program_header_arrives_without_it():
             _write_tool(_script(inside_addr), name="plain.py"),
             [],
             timeout=30,
-            scope_hosts=[inside_addr],
+            scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr],
         )
         assert result["exit_code"] == 0, result["stderr"][:400]
         arrived = [row for row in _Recorder.seen if row["host"] == inside_addr]
@@ -155,7 +155,7 @@ def test_no_scope_list_refuses_every_connection():
             _write_tool(_script(inside_addr)),
             [],
             timeout=30,
-            scope_hosts=[],
+            scope_list_name=net_guard.TARGET_LIST, scope_hosts=[],
         )
         assert result["exit_code"] != 0, "a run with no scope list was allowed to connect"
         assert _Recorder.seen == [], (
@@ -173,7 +173,7 @@ def test_a_request_that_claims_another_host_is_refused():
             _write_tool(_script(inside_addr, {"Host": "evil.test"})),
             [],
             timeout=30,
-            scope_hosts=[inside_addr],
+            scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr],
         )
         assert result["exit_code"] != 0, "a request claiming another host was allowed"
         assert _Recorder.seen == [], (
@@ -198,7 +198,7 @@ def test_a_header_value_carrying_a_newline_never_reaches_the_server():
             [],
             timeout=30,
             program_headers={"X-Bug-Bounty": "nour\r\nX-Injected: 1"},
-            scope_hosts=[inside_addr],
+            scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr],
         )
         assert result["exit_code"] != 0, "a header value with a newline was sent"
         assert _Recorder.seen == [], (
@@ -307,7 +307,7 @@ def test_a_name_in_scope_that_resolves_inward_never_reaches_the_server():
             _write_tool(_script("localhost:%s" % port), name="inward.py"),
             [],
             timeout=30,
-            scope_hosts=["localhost:%s" % port],
+            scope_list_name=net_guard.TARGET_LIST, scope_hosts=["localhost:%s" % port],
         )
         assert result["exit_code"] != 0, "a name resolving to loopback was allowed"
         assert _Recorder.seen == [], (
@@ -426,7 +426,7 @@ def test_the_child_reports_the_connections_its_guard_judged():
     inside, inside_addr = _serve()
     try:
         result = runner.run_tool(_write_tool(_script(inside_addr)), [], timeout=30,
-                                 scope_hosts=[inside_addr])
+                                 scope_list_name=net_guard.TARGET_LIST, scope_hosts=[inside_addr])
         assert result["exit_code"] == 0, result["stderr"][:400]
         assert result.get("connections") == 1, result.get("connections")
     finally:

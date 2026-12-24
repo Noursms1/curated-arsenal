@@ -676,7 +676,7 @@ def _json_block_bytes(body: str) -> int:
 
 
 def _read_manifest(body: str, page_url: str, host: str, *, timeout: float = 12,
-                   session: Optional[Dict[str, Any]] = None
+                   session: Optional[Dict[str, Any]] = None, fetch: Any = None
                    ) -> Tuple[str, int, List[Dict[str, Any]]]:
     """Read the page's web app manifest, when it links one.
 
@@ -686,8 +686,9 @@ def _read_manifest(body: str, page_url: str, host: str, *, timeout: float = 12,
     url = manifest_url(body, page_url)
     if not url:
         return states.EMPTY, 0, []
-    answer = http.fetch(url, timeout=timeout, expect="text", retries=0,
-                        max_bytes=256_000, headers=_browser_headers(session))
+    reader = fetch or http.fetch
+    answer = reader(url, timeout=timeout, expect="text", retries=0,
+                    max_bytes=256_000, headers=_browser_headers(session))
     if not answer.ok:
         state = answer.state if answer.state == states.BLOCKED else states.COULD_NOT_ASK
         return state, 0, []
@@ -1005,6 +1006,7 @@ def extract(
     max_script_bytes: int = MAX_SCRIPT_BYTES,
     page: Any = None,
     session: Optional[Dict[str, Any]] = None,
+    fetcher: Any = None,
 ) -> Dict[str, Any]:
     """Fetch the site and its bundles, and pull candidate endpoints out.
 
@@ -1023,6 +1025,7 @@ def extract(
     import time
 
     started = time.monotonic()
+    fetch = fetcher or http.fetch
     host = (host or "").strip().lower().rstrip(".")
     outcomes: List[SourceOutcome] = []
     entries: List[Dict[str, Any]] = []
@@ -1040,7 +1043,7 @@ def extract(
         }
 
     if page is None:
-        page = http.fetch(
+        page = fetch(
             _home_url(host),
             timeout=timeout,
             expect="html",
@@ -1048,7 +1051,7 @@ def extract(
             headers=_browser_headers(session),
         )
         if not page.ok:
-            over_http = http.fetch(
+            over_http = fetch(
                 "http://%s/" % host,
                 timeout=timeout,
                 expect="html",
@@ -1179,7 +1182,7 @@ def extract(
         "%d form(s) on the page" % len(form_entries)))
 
     manifest_state, manifest_bytes, manifest_entries = _read_manifest(
-        page.body, page_url, host, timeout=timeout, session=session)
+        page.body, page_url, host, timeout=timeout, session=session, fetch=fetch)
     entries.extend(manifest_entries)
     coverage.append(_coverage_row(
         "manifest", "the web app manifest", manifest_state, manifest_bytes,
@@ -1208,7 +1211,7 @@ def extract(
         with ThreadPoolExecutor(max_workers=min(6, len(bundles))) as pool:
             futures = {
                 pool.submit(
-                    http.fetch, url, timeout=timeout, expect="text", retries=0,
+                    fetch, url, timeout=timeout, expect="text", retries=0,
                     max_bytes=max_script_bytes, headers=_browser_headers(session),
                 ): url
                 for url in bundles
