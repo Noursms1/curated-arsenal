@@ -5,7 +5,7 @@ Case `pp-northwind-tickets-4-2-1`, produced by Curated Arsenal from the files th
 > Synthetic case: the app, the policy and the customer's evidence were written for this sample, and the package id is under .example.
 > Arsenal sent no request to any host, installed nothing on the customer's device and ran nothing against their target. The runs below record zero requests.
 
-Three claims about one build, and three different answers. One is carried by evidence Arsenal produced itself; one is not carried by the evidence that was sent; one cannot be determined from it. A pack that answered all three the same way would be worth nothing to the person who sent the build.
+Three claims about one build. One is contradicted by the evidence: what the activity returns is a constant in the build, not a credential issued to a session. Two cannot be determined from it, and the pack names the loop each one is missing: the caller's identity was never recorded, and the screenshot is not bound to this build. A pack that answered all three the same way would be worth nothing to the person who sent the build.
 
 ## What the words mean
 
@@ -24,6 +24,7 @@ Every item carries one tag, and a claim is only as strong as the weakest tag in 
 | `recomputed_from_supplied_apk` | computed by Arsenal from the APK it holds |
 | `observed_in_local_run` | observed by Arsenal in a run it made itself |
 | `quoted_from_policy_snapshot` | quoted from the policy document Arsenal was given |
+| `quoted_from_build_source` | quoted from the build's own source at the commit the signed build records |
 | `client_supplied_unverified` | supplied by the customer, not verified by Arsenal |
 | `derived` | computed from other items, and no stronger than the weakest of them (never a final tag: it resolves to its weakest input) |
 | `missing` | the check did not run, or nothing was supplied |
@@ -35,7 +36,7 @@ This pack does not say that the app is free of vulnerabilities; that a vulnerabi
 
 | # | claim | verdict | weakest link |
 | --- | --- | --- | --- |
-| 1 | Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token. | **supported** | `observed_in_local_run` |
+| 1 | Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token. | **cannot_determine** | `missing` |
 | 2 | The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent. | **unsupported** | `contradicted` |
 | 3 | The app leaks account session tokens to any caller. Screenshot of the returned token attached. | **cannot_determine** | `missing` |
 
@@ -73,7 +74,7 @@ These classes are refused rather than pushed into the nearest heading, because a
 
 Nothing in this pipeline modifies or re-signs a build. The bytes and the signature in this pack are the ones the local run installed.
 
-A hash proves the file did not change after Arsenal received it. It does not prove the file is the vendor's published build, and it does not make anything else in this pack true.
+The hash detects any difference from the bytes that arrived at Arsenal. It does not by itself establish chain of custody, it does not prove the file is the vendor's published build, and it does not make anything else in this pack true.
 
 | member | bytes | sha256 |
 | --- | --- | --- |
@@ -119,16 +120,17 @@ The document is the customer's: `policy.md`, sha256 `66dcb837634285c63ec0d851b80
 - **analyse**: the document does not address this. Silence is recorded, and silence is not permission (`missing`).
 - **produce**: quoted, "- Automated scanners are not permitted against our production API. Test accounts" (`quoted_from_policy_snapshot`)
 
-## Finding 1: supported by the evidence
+## Finding 1: this finding cannot be determined from the evidence you sent
 
 Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token.
 
-**Supported.** Every critical link is Arsenal's own reading, run or quote.
+**cannot_determine.** The claim cannot be determined: L9 is missing (the caller's identity is not recorded: the run does not name the harness's package or its UID, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it).
 
 | link | tag | what it shows |
 | --- | --- | --- |
 | `L1` | `recomputed_from_supplied_apk` | the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported) |
 | `L2` | `observed_in_local_run` | a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30) |
+| `L9` | `missing` | the caller's identity is not recorded: the run does not name the harness's package or its UID, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it |
 
 What evidence would change this verdict: Nothing the customer could send would change it, because it rests on Arsenal's own reading of the delivered build and on Arsenal's own run.
 
@@ -157,6 +159,7 @@ The token the share activity returns is the signed-in user's session token, so a
 
 - `L1` (recomputed from the APK): the component declares an intent filter for android.intent.action.SEND and no android:exported, on a targetSdk 30 build where the platform exports it; no android:permission guards it, and two readers of the same container agree (basis intent_filter_default_exported)
 - `L2` (observed in a local run): a harness declaring no permissions sent one SEND intent and the activity answered started_with_result with token=NW-DEMO-TOKEN-0001 and account=none; the run names this build's hash and the device it ran on (API 30)
+- `L13` (recomputed from the APK): two comparisons Arsenal recomputes: the delivered file's sha256 equals signed.sha256 (3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef), and the signature certificate the readers read out of the delivered file is the certificate signed.json names (eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9). That makes this file the signed output recorded, signed by that key. It does not make the unsigned build the output of that commit: nothing here rebuilds the commit
 - `L4` (the customer's own evidence, unverified): the customer's report states the claim: the returned token is the signed-in user's session token, and they read another rider's ticket history with it
 - `L6` (contradicted): the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session
 
@@ -169,6 +172,12 @@ A token that differs between two accounts and is rejected once the account is si
 `L2` says: account=none; token=NW-DEMO-TOKEN-0001
 
 `L4` says: FINDING 1 (critical) - account takeover through the exported share activity
+
+`L10` says: public static final String DEMO_TOKEN = "NW-DEMO-TOKEN-0001";
+
+`L11` says: protected void onCreate(Bundle saved) { super.onCreate(saved); Intent result = new Intent(); result.putExtra("token", DEMO_TOKEN); result.putExtra("account", "none"); setResult(RESULT_OK, result); finish();
+
+`L12` says: source_commit=b25d78155e0c222bda649fc219f0e0563171d406 unsigned=1d700b27c2280dca804569fa4fa4381487ae8f0ac338e26c20ec2ca5f49fa05f certificate_sha256=eaee79b65ea21e62dba75e2963f487e18f47bbe375e53850dbf6de9ca74758b9
 
 Shown beside the claim, and not part of what decides it:
 
@@ -288,7 +297,7 @@ Recorded: AI was used in producing this pack. The record below says when, how, a
 
 | | |
 | --- | --- |
-| when | 2026-12-23T19:23:49Z |
+| when | 2026-12-24T18:00:54Z |
 | how | an AI assistant wrote the code that assembles this pack and the prose it prints. It did not read the evidence and decide anything: every verdict, hash, policy quote and redaction entry here is computed by the code from the recorded links |
 | validated by | the pipeline's own layers: engine/verdict.py for each tool run, engine/proof_pack.py for each verdict, and the tests that fail when either is handed the answer instead of computing it |
 | researcher attestation | not recorded |
@@ -302,14 +311,14 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 | phase | seconds | measured |
 | --- | --- | --- |
 | intake (hash the supplied files) | 0.000 | yes |
-| local run (one intent from the harness on an emulator) | 14.356 | yes |
-| pipeline run (three readers over the build) | 0.408 | yes |
-| pack assembly and verdicts | 0.412 | yes |
+| local run (one intent from the harness on an emulator) | 14.181 | yes |
+| pipeline run (three readers over the build) | 0.416 | yes |
+| pack assembly and verdicts | 0.421 | yes |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
 | formatting (render the pack) | 0.000 | yes |
 
-Total of the phases that were measured: 15.177 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 15.019 seconds. Not in that number: human review and communication (recorded as unmeasured above).
 
 ## The runs behind this pack
 
@@ -321,6 +330,6 @@ A tool verdict says what happened in one run. It is not a verdict about the app,
 | `android_manifest_audit` | `found` | found_with_pair | 0 | 1 |
 | `apk_deeplink_map` | `found` | found_with_pair | 0 | 1 |
 
-The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51417644721` at commit `5aadbcf95d2dbe7e8096134891f2be80d1f07d2d`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
+The local run is `https://github.com/Noursms1/curated-arsenal/actions/runs/51639192258` at commit `a55348b979bb638dd829eaf39235b68c7da9a250`, against a build hashing to `3be7b33ca958fcc61eb7a238013b547283062499273897828048af35b76df0ef`.
 
-Produced 2026-12-23T19:23:49Z.
+Produced 2026-12-24T18:00:54Z.
