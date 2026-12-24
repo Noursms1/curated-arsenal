@@ -544,6 +544,25 @@ failed`). The evidence that they are external: the same three fail on PR #23
 (`a29bfd4`) and PR #22 (`58fdac2`), and no Netlify check runs on the default
 branch at all. The merge commit records the decision.
 
+## A fast-forward to the default branch leaves the gate unrun
+
+The engine answer gate runs on **pull requests**. A branch push is not one, so a
+direct fast-forward to the default branch can satisfy the suite condition and
+silently skip the gate condition - and the next time it will not be documentation,
+and nobody will notice the gate was absent because the suite was green.
+
+**The rule.** On a fast-forward to the default branch, the gate condition is
+satisfied by the pull request it ran on, and the landing commit must state
+explicitly: which PR, which sha the gate ran on, and that the diff between that
+sha and the landing commit is documentation only. If the diff is not
+documentation only, the fast-forward is not available and the change goes through
+a pull request like anything else.
+
+**The worked case, stated the way the rule requires.** `0c59269` landed by
+fast-forward on top of `59ae5ec`. The gate ran on **PR #27** at **`7af8b5c`**. The
+diff `7af8b5c` -> `0c59269` is one file, `skills/engine-answers/refusal-attribution.md`,
+documentation only.
+
 ## How Blackbox #7 was merged, and what the evidence was
 
 Merged into Blackbox's default branch at `fea4f17`. The evidence, stated with
