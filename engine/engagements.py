@@ -690,10 +690,14 @@ class EngagementStore:
             # there was no text at all, the reader's own words say that, and the
             # caller is told the rule could not be checked rather than that a
             # policy was read and was silent.
-            detail = (rules.get("message")
-                      if str(rules.get("reason") or "").startswith("policy_") else None)
+            read_and_silent = str(rules.get("reason") or "").startswith("policy_")
+            detail = rules.get("message") if read_and_silent else None
             raise ScopeDenied(
-                "program_rules_unavailable",
+                # The code says which failure this is. "program_rules_unavailable"
+                # named a different one: the policy was read and it was silent, so
+                # the caller was told the rules were unavailable when they had
+                # just been read. Silence has its own word.
+                "program_policy_silent" if read_and_silent else "program_rules_unavailable",
                 detail
                 or ("This program published no rule text, so whether an automated tool is "
                     "allowed could not be checked. Nothing was run."),
