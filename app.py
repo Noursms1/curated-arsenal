@@ -37,7 +37,7 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
 
-from engine.refusal import PROGRAM_SCOPE
+from engine.refusal import APP_GUARD, PROGRAM_SCOPE
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
                     findings as findings_model, history, identity, pilot as pilot_module,
                     sample_pack as sample_module,
