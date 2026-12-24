@@ -443,3 +443,32 @@ def test_the_target_is_compared_as_a_host_and_the_raw_string_is_kept(tmp_path):
     assert len(rows) == 1
     assert rows[0]["target"] == "example.test"
     assert rows[0]["target_raw"] == "https://example.test/"
+
+
+def test_activity_by_owner_counts_the_programs_and_the_last_run():
+    """The admin's ten-second read: which programs, how many runs, when last.
+
+    Read out of the runs already kept, so nothing new is stored for it.
+    """
+    book = history.History(store=_Store())
+    owner = {"id": "cal_ada", "label": "ada"}
+    for at, program in (("2026-12-18T10:00:00Z", "acme"),
+                        ("2026-12-19T10:00:00Z", "acme"),
+                        ("2026-12-20T10:00:00Z", "beta")):
+        book.append(history.make_run(program=program, target="in-scope.test",
+                                     route="smart_scan", at=at, owner=owner))
+    # A run with no owner belongs to nobody and is counted against nobody.
+    book.append(history.make_run(program="acme", target="in-scope.test",
+                                 route="smart_scan", at="2026-12-21T10:00:00Z"))
+
+    activity = book.activity_by_owner()
+    for key in ("ada", "cal_ada"):
+        assert activity[key]["runs"] == 3
+        assert activity[key]["last_at"] == "2026-12-20T10:00:00Z"
+        assert activity[key]["programs"] == [{"program": "acme", "runs": 2},
+                                             {"program": "beta", "runs": 1}]
+    assert len(activity) == 2
+
+
+def test_activity_by_owner_says_nothing_when_nothing_was_run():
+    assert history.History(store=_Store()).activity_by_owner() == {}

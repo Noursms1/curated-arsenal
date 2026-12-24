@@ -46,8 +46,12 @@ def test_the_home_page_is_the_door_and_nothing_else(client):
     for gone in ("Auto Recon Workflow", "Smart Target Scanner", "Run History",
                  "toolsGrid", "runWorkflow", "runSmartScan", 'id="wfTarget"'):
         assert gone not in page, gone
-    # And the two links that led into the tool product are gone with them.
-    assert 'href="/request-access"' not in page
+    # The panel links that led into the tool product are gone with them, but the
+    # door carries one way in to the tool API: on 24 Dec 2026 Nour's direction was
+    # that /request-access is live and orphaned and costing him customers, so the
+    # landing page names it in the applicant's language.
+    assert 'href="/request-access"' in page
+    assert "Request access to the tools" in page
     assert 'href="/refusals"' not in page
     # One line stands where they were, and it says what the pack does not do.
     assert "documented in the" in page and "repository" in page

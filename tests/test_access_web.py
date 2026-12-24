@@ -28,6 +28,84 @@ def test_the_form_page_is_public(access_client):
     assert b"Request access" in response.data
 
 
+def test_the_form_says_on_the_page_which_fields_it_requires(access_client):
+    page = access_client.get("/request-access").get_data(as_text=True)
+    # Three fields, three visible marks: the applicant should not learn what is
+    # required from the browser's validation bubble.
+    assert page.count('class="access-required"') == 3
+    assert page.count("required") >= 3
+    # The helper asks for the applicant's own words rather than the tool's words.
+    assert "Your own words, not ours" in page
+    assert "which program" in page
+    # And the sentence that says a request is not an approval stays.
+    assert "A request is not an approval" in page
+
+
+def test_the_form_answers_with_a_receipt_and_remembers_it(access_client, access):
+    response = access_client.post("/request-access", data=form_body(),
+                                  headers={"Accept": "text/html"})
+    assert response.status_code == 201
+    page = response.get_data(as_text=True)
+    record = access.list_requests()[0]
+    reference = record["reference"]
+    assert reference in page
+    assert "Request received" in page
+    assert "Pending" in page
+    # What was sent is on the receipt, so it can be checked rather than remembered.
+    assert "ada@example.test" in page
+    assert "Recon on domains I own" in page
+    # The browser is given the request, which is what makes a return visit show it.
+    cookie = response.headers.get("Set-Cookie", "")
+    assert "arsenal_request=" in cookie and "HttpOnly" in cookie
+
+    again = access_client.get("/request-access").get_data(as_text=True)
+    assert reference in again
+    assert "Your access request" in again
+    # No blank form on the return visit: the receipt stands in its place.
+    assert 'id="accessForm"' not in again
+
+
+def test_a_refused_form_comes_back_with_the_reason_and_what_was_typed(access_client):
+    response = access_client.post("/request-access",
+                                  data=form_body(email="not-an-email"),
+                                  headers={"Accept": "text/html"})
+    assert response.status_code == 400
+    page = response.get_data(as_text=True)
+    assert "does not look like an email address" in page
+    assert "Ada Lovelace" in page
+    assert "arsenal_request=" not in response.headers.get("Set-Cookie", "")
+
+
+def test_the_same_address_twice_gets_no_second_receipt(access_client, access):
+    access_client.post("/request-access", data=form_body(), headers={"Accept": "text/html"})
+    second = access_client.post("/request-access", data=form_body(),
+                                headers={"Accept": "text/html"})
+    page = second.get_data(as_text=True)
+    # A receipt for an address that already asked would confirm it had asked.
+    assert "Request received" in page
+    assert access.list_requests()[0]["reference"] not in page
+    assert len(access.list_requests()) == 1
+
+
+def test_the_reference_is_short_and_the_same_one_every_time(access):
+    access.submit_request("Ada", "ada@example.test", "Testing my own domains only.", "aaa")
+    first = access.list_requests()[0]["reference"]
+    assert first == access.list_requests()[0]["reference"]
+    assert first.startswith("AR-") and len(first) == 12
+    assert first.isupper() or first.replace("AR-", "").replace("-", "").isupper()
+    # Two requests cannot share one.
+    access.submit_request("Bob", "bob@example.test", "Testing my own domains only.", "bbb")
+    references = [row["reference"] for row in access.list_requests()]
+    assert len(set(references)) == 2
+
+
+def test_the_receipt_says_what_the_admin_queue_says(access_client, access, admin_headers):
+    access_client.post("/request-access", data=form_body(), headers={"Accept": "text/html"})
+    reference = access.list_requests()[0]["reference"]
+    queue = access_client.get("/api/admin/requests", headers=admin_headers).get_json()
+    assert queue["result"]["requests"][0]["reference"] == reference
+
+
 def test_a_request_is_accepted_without_a_key(access_client, access):
     response = access_client.post("/api/access/request", json=form_body())
     assert response.status_code == 200
@@ -111,6 +189,16 @@ def test_the_admin_page_holds_no_data_or_secret(access_client, admin_headers):
     assert "ada@example.test" not in text
 
 
+def test_the_pilot_date_field_shows_the_format_it_asks_for(access_client):
+    page = access_client.get("/pilot").get_data(as_text=True)
+    # A native date input renders in the browser's locale and takes a saved
+    # birthday from it, while the note under it asked for YYYY-MM-DD.
+    assert 'type="date"' not in page
+    assert 'pattern="\\d{4}-\\d{2}-\\d{2}"' in page
+    assert 'autocomplete="off"' in page
+    assert "YYYY-MM-DD" in page
+
+
 # ---------------------------------------------------------------- admin work
 def test_the_admin_view_lists_requests_and_callers(access_client, admin_headers):
     access_client.post("/api/access/request", json=form_body())
@@ -122,6 +210,40 @@ def test_the_admin_view_lists_requests_and_callers(access_client, admin_headers)
     labels = [row["label"] for row in callers["result"]["callers"]]
     assert "test-caller" in labels
     assert "sha256" not in json.dumps(callers)
+
+
+def test_a_caller_row_carries_the_runs_and_the_programs(access_client, admin_headers,
+                                                        monkeypatch):
+    from engine import history as history_module
+
+    class FakeHistory:
+        def activity_by_owner(self):
+            return {"test-caller": {
+                "runs": 3,
+                "last_at": "2026-12-24T10:00:00Z",
+                "programs": [{"program": "acme", "runs": 2},
+                             {"program": "beta", "runs": 1}],
+            }}
+
+    monkeypatch.setattr(history_module, "History", lambda *args, **kwargs: FakeHistory())
+    callers = access_client.get("/api/admin/callers", headers=admin_headers).get_json()
+    row = next(item for item in callers["result"]["callers"] if item["label"] == "test-caller")
+    assert row["activity"]["runs"] == 3
+    assert row["activity"]["programs"][0] == {"program": "acme", "runs": 2}
+    assert row["activity"]["last_run_at"] == "2026-12-24T10:00:00Z"
+
+
+def test_a_caller_with_no_runs_still_lists(access_client, admin_headers, monkeypatch):
+    from engine import history as history_module
+
+    class EmptyHistory:
+        def activity_by_owner(self):
+            return {}
+
+    monkeypatch.setattr(history_module, "History", lambda *args, **kwargs: EmptyHistory())
+    callers = access_client.get("/api/admin/callers", headers=admin_headers).get_json()
+    row = next(item for item in callers["result"]["callers"] if item["label"] == "test-caller")
+    assert row["activity"] == {"runs": 0, "programs": [], "last_run_at": None}
 
 
 def test_approval_returns_a_key_once_and_the_key_works(access_client, admin_headers):
