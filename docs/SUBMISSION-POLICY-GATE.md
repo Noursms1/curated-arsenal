@@ -109,6 +109,30 @@ A field the bundle does not carry means the report does not carry it. An
 `authorship` of `human_attested` is the author's claim, and the row says so: this
 app cannot verify who wrote a report and never claims it did.
 
+## The two boundaries around a person's answer
+
+**The ask-once confirmation is internal.** It is a question the app puts to the
+person who owns the send decision, about a claim the evidence cannot settle ("the
+analysis, the testing and the words in this report are mine"). It is never a
+question to the program, and no part of it reaches a submission: the program is
+never told a condition was confirmed. Its answer covers the claim it was asked
+about and the policy version read at the time, and `confirmation_valid` expires it
+when either has moved, because an answer to a different question, or to a policy
+that has since been rewritten, is not an answer to this one.
+
+A confirmation covers what nothing could check: unsettled conditions, silent
+policy points, unmet preferences. It never covers a hard requirement the evidence
+failed. A person saying a PoC exists does not make one exist, and the gate keeps
+that row unmet.
+
+**The owner-decision path needs a record.** A hard requirement that the evidence
+failed can still be sent over, and only by the owner, and only with a recorded
+decision reference plus the report the decision covers. `owner_decision` refuses
+to build one without both, and `send_decision` refuses to honour one without them:
+a release with no record is not a decision, it is a way around the gate. The
+decision does not rewrite the evidence either: the row stays unmet in the record,
+and the send says who allowed it and under which reference.
+
 ## Running it
 
 ```

@@ -30,6 +30,13 @@ Against the Dyson report of 24 Dec 2026 the gate returns block: `working_poc` un
 "Have a working POC outlining the security implications for your report." Against Basecamp,
 whose PoC sentence is a conditional, the same report warns instead.
 
+Two boundaries hold around anyone's answer. The ask-once confirmation is internal to the person
+who owns the send: it is never a question to the program, it covers only the claim and the policy
+version it was asked about, and it expires when either changes. It covers what nothing could check
+and never a hard requirement the evidence failed. The owner-decision path needs a recorded decision
+reference and the report it covers; without them the send stays blocked, and a decision to send
+leaves the unmet requirement unmet in the record.
+
 ### Evidence bytes are kept, encrypted, and given an end
 `9e40c06` - on `observation/evidence-store`.
 

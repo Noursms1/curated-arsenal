@@ -88,6 +88,12 @@ DEFAULTS = {
     "authorship_answer": "per_report",
     # A policy read older than the app's own cache window may already be stale.
     "stale_after_seconds": 300,
+    # A confirmation answers one claim about one policy version, and expires when
+    # either changes. It is the person's own answer, kept inside the app.
+    "confirmation_scope": "claim_and_policy_version",
+    # An owner decision releases a block only with a recorded decision reference.
+    # Without one it is a backdoor, so the gate refuses it.
+    "owner_decision_requires_reference": True,
 }
 
 HEADLINES = {
@@ -700,6 +706,191 @@ def build(
     else:
         result["verdict"] = CLEAR
     return result
+
+
+class OwnerDecisionRefused(Exception):
+    """An owner decision that cannot be recorded, with the reason it cannot."""
+
+
+def claim_sha256(claim: str) -> str:
+    return hashlib.sha256(str(claim or "").strip().encode("utf-8", "replace")).hexdigest()
+
+
+def confirmation(
+    condition_id: str,
+    claim: str,
+    policy_sha256: Optional[str],
+    *,
+    answer: str = "acknowledged",
+    asked_at: Optional[str] = None,
+    answered_at: Optional[str] = None,
+) -> Dict[str, Any]:
+    """One answer from the person who owns the send decision, about one claim.
+
+    This is an internal record. It is a question the app asks the person sending
+    the report, never a question to the program: nothing here is ever part of a
+    submission, and a program is never told that a condition was confirmed.
+
+    Its answer covers the claim it was asked about and the policy version that
+    was read at the time. `confirmation_valid` expires it when either has moved,
+    because an answer to a question about a different claim, or about a policy
+    that has since been rewritten, is not an answer to this one.
+    """
+    return {
+        "condition_id": str(condition_id or ""),
+        "claim": str(claim or "").strip(),
+        "claim_sha256": claim_sha256(claim),
+        "policy_sha256": policy_sha256,
+        "answer": str(answer or "").strip().lower(),
+        "asked_at": asked_at,
+        "answered_at": answered_at,
+        "internal": True,
+    }
+
+
+def confirmation_valid(
+    record: Optional[Dict[str, Any]],
+    *,
+    claim: Optional[str] = None,
+    policy_sha256: Optional[str] = None,
+) -> Tuple[bool, str]:
+    """Whether this answer still answers this question. False carries the reason."""
+    if not isinstance(record, dict):
+        return False, "there is no confirmation"
+    answer = str(record.get("answer") or "").lower()
+    if answer == "denied":
+        return False, "the person answered no"
+    if answer not in ("acknowledged", "confirmed", "yes"):
+        return False, "the answer is not a confirmation"
+    if claim is not None and record.get("claim_sha256") != claim_sha256(claim):
+        return False, "the claim changed while the question was open, so the answer expired"
+    if policy_sha256 is not None and record.get("policy_sha256") != policy_sha256:
+        return False, "the policy changed while the question was open, so the answer expired"
+    return True, ""
+
+
+def owner_decision(
+    reference: str,
+    *,
+    report_reference: str,
+    decided_at: Optional[str] = None,
+    decided_by: Optional[str] = None,
+    note: Optional[str] = None,
+) -> Dict[str, Any]:
+    """A recorded decision to send anyway, and the record that makes it one.
+
+    The reference is the point. A release with no recorded decision is not an
+    owner decision, it is a way around the gate, so this refuses to build one and
+    `send_decision` refuses to honour one. A decision also names the report it
+    covers: an approval for one send is not an approval for the next.
+    """
+    if not str(reference or "").strip():
+        raise OwnerDecisionRefused(
+            "an owner decision needs a recorded decision reference; without one it "
+            "is a way around the gate, not a decision")
+    if not str(report_reference or "").strip():
+        raise OwnerDecisionRefused(
+            "an owner decision has to name the report it covers; one approval is not "
+            "a standing permission")
+    return {
+        "reference": str(reference).strip(),
+        "report_reference": str(report_reference).strip(),
+        "decided_at": decided_at,
+        "decided_by": decided_by,
+        "note": note,
+        "internal": True,
+    }
+
+
+def send_decision(
+    result: Dict[str, Any],
+    *,
+    confirmation_record: Optional[Dict[str, Any]] = None,
+    claim: Optional[str] = None,
+    owner_decision_record: Optional[Dict[str, Any]] = None,
+    report_reference: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Whether this report may be sent, and on whose authority.
+
+    "clear" is the policy's own answer. "confirmed" is the person's answer to the
+    claims the evidence could not settle, still within the policy version it was
+    asked about. "owner_override" is a recorded decision to send despite an unmet
+    requirement, and it keeps the requirement unmet in the record. "blocked" is
+    everything else, including an owner decision that carries no reference.
+    """
+    verdict = result.get("verdict")
+    out: Dict[str, Any] = {
+        "send": "blocked",
+        "authority": None,
+        "covered": [],
+        "blocked_by": list(result.get("blocked_by") or []),
+        "reasons": [],
+        "refused": None,
+        "confirmation": None,
+        "owner_decision": None,
+        "internal": True,
+    }
+    if verdict == CLEAR:
+        out.update(send="clear", authority="policy")
+        return out
+
+    covered: List[str] = []
+    if isinstance(confirmation_record, dict):
+        valid, reason = confirmation_valid(
+            confirmation_record,
+            claim=claim,
+            policy_sha256=result.get("policy_sha256"),
+        )
+        out["confirmation"] = {
+            "condition_id": confirmation_record.get("condition_id"),
+            "valid": valid,
+            "reason": reason or None,
+        }
+        if valid:
+            covered = [
+                condition_id
+                for condition_id in (result.get("warned_by") or [])
+                if condition_id not in (result.get("blocked_by") or [])
+            ]
+            out["covered"] = covered
+        else:
+            out["reasons"].append(reason)
+
+    blocked = list(result.get("blocked_by") or [])
+    if not blocked:
+        if covered:
+            out.update(send="confirmed", authority="person")
+        else:
+            out["send"] = "blocked"
+            out["reasons"].append("no confirmation covers what the evidence could not settle")
+        return out
+
+    # A hard requirement the evidence failed is never covered by an answer: the
+    # person can decide to send anyway, and that decision has to be recorded.
+    if isinstance(owner_decision_record, dict):
+        reference = str(owner_decision_record.get("reference") or "").strip()
+        decision_report = str(owner_decision_record.get("report_reference") or "").strip()
+        if not reference:
+            out["refused"] = (
+                "an owner decision without a recorded decision reference is not a "
+                "decision, and the send stays blocked")
+            out["reasons"].append(out["refused"])
+            return out
+        if report_reference and decision_report and decision_report != str(report_reference):
+            out["refused"] = (
+                "this decision names a different report, so it does not cover this send")
+            out["reasons"].append(out["refused"])
+            return out
+        out.update(send="owner_override", authority="owner")
+        out["owner_decision"] = dict(owner_decision_record)
+        return out
+
+    out["reasons"].append(
+        "%s unmet and no recorded owner decision: %s"
+        % (", ".join(blocked), "; ".join(
+            row.get("note") or "" for row in result.get("conditions") or []
+            if row.get("id") in blocked)))
+    return out
 
 
 def verdict_record(result: Dict[str, Any]) -> Dict[str, Any]:

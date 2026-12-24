@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 
+import pytest
+
 from engine import submission_brief as gate
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -237,3 +239,105 @@ def test_the_gate_sends_nothing():
     result = gate.build(policy("dyson"), bundle("dyson-2026-12-24"), handle="dyson")
     assert set(result) >= {"verdict", "conditions", "policy_sha256", "disclaimer"}
     assert "submitted" not in json.dumps(result["defaults"])
+
+
+# Two boundaries: the ask-once confirmation, and the owner decision.
+
+DYSON_CLAIM = "the analysis, the testing and the words in this report are mine"
+
+
+def dyson_blocked():
+    return gate.build(policy("dyson"), bundle("dyson-2026-12-24"), handle="dyson")
+
+
+def test_a_confirmation_covers_the_claim_and_policy_version_it_was_asked_about():
+    result = dyson_blocked()
+    record = gate.confirmation("automation_authorship", DYSON_CLAIM, result["policy_sha256"],
+                               answered_at="2026-12-24T09:30:00+02:00")
+    valid, reason = gate.confirmation_valid(record, claim=DYSON_CLAIM,
+                                            policy_sha256=result["policy_sha256"])
+    assert valid, reason
+
+
+def test_a_confirmation_expires_when_the_claim_changes():
+    result = dyson_blocked()
+    record = gate.confirmation("automation_authorship", DYSON_CLAIM, result["policy_sha256"])
+    valid, reason = gate.confirmation_valid(record, claim=DYSON_CLAIM + " and the tool wrote it",
+                                            policy_sha256=result["policy_sha256"])
+    assert not valid
+    assert "claim changed" in reason
+
+
+def test_a_confirmation_expires_when_the_policy_changes():
+    result = dyson_blocked()
+    record = gate.confirmation("automation_authorship", DYSON_CLAIM, result["policy_sha256"])
+    valid, reason = gate.confirmation_valid(record, claim=DYSON_CLAIM,
+                                            policy_sha256="0" * 64)
+    assert not valid
+    assert "policy changed" in reason
+
+
+def test_a_confirmation_never_releases_a_hard_requirement():
+    result = dyson_blocked()
+    record = gate.confirmation("working_poc", DYSON_CLAIM, result["policy_sha256"])
+    decision = gate.send_decision(result, confirmation_record=record, claim=DYSON_CLAIM)
+    assert decision["send"] == "blocked"
+    assert condition(result, "working_poc")["state"] == gate.UNMET
+
+
+def test_a_confirmation_is_internal_and_never_part_of_the_record():
+    result = dyson_blocked()
+    record = gate.confirmation("automation_authorship", DYSON_CLAIM, result["policy_sha256"])
+    assert record["internal"] is True
+    decision = gate.send_decision(result, confirmation_record=record, claim=DYSON_CLAIM)
+    assert decision["internal"] is True
+    assert "confirmation" not in gate.verdict_record(result)
+
+
+def test_a_confirmation_covers_a_send_that_only_warns():
+    result = gate.build(policy("basecamp"), bundle("dyson-2026-12-24"), handle="basecamp")
+    assert result["verdict"] == gate.WARN and not result["blocked_by"]
+    record = gate.confirmation("working_poc", "no reproduction applies to this report",
+                               result["policy_sha256"])
+    decision = gate.send_decision(result, confirmation_record=record,
+                                  claim="no reproduction applies to this report")
+    assert decision["send"] == "confirmed"
+    assert decision["authority"] == "person"
+    assert decision["covered"], "the person's answer covers the rows nothing could settle"
+
+
+def test_an_owner_decision_without_a_reference_is_refused():
+    with pytest.raises(gate.OwnerDecisionRefused):
+        gate.owner_decision("", report_reference="report-1")
+    result = dyson_blocked()
+    decision = gate.send_decision(
+        result, owner_decision_record={"report_reference": "report-1"}, report_reference="report-1")
+    assert decision["send"] == "blocked"
+    assert "decision reference" in decision["refused"]
+
+
+def test_an_owner_decision_has_to_name_the_report_it_covers():
+    with pytest.raises(gate.OwnerDecisionRefused):
+        gate.owner_decision("DEC-2026-12-24-01", report_reference="")
+
+
+def test_an_owner_decision_releases_a_block_and_keeps_the_requirement_unmet():
+    result = dyson_blocked()
+    record = gate.owner_decision("DEC-2026-12-24-01", report_reference="report-1",
+                                 decided_by="owner", decided_at="2026-12-24T10:00:00+02:00")
+    decision = gate.send_decision(result, owner_decision_record=record,
+                                  report_reference="report-1")
+    assert decision["send"] == "owner_override"
+    assert decision["authority"] == "owner"
+    assert decision["owner_decision"]["reference"] == "DEC-2026-12-24-01"
+    assert condition(result, "working_poc")["state"] == gate.UNMET, (
+        "a decision to send does not change what the evidence answered")
+
+
+def test_an_owner_decision_for_another_report_does_not_apply():
+    result = dyson_blocked()
+    record = gate.owner_decision("DEC-2026-12-24-01", report_reference="report-1")
+    decision = gate.send_decision(result, owner_decision_record=record,
+                                  report_reference="report-2")
+    assert decision["send"] == "blocked"
+    assert "different report" in decision["refused"]
