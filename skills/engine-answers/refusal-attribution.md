@@ -469,6 +469,50 @@ disposition is no longer "accepted as a risk": the red is external to this
 branch, it does not run on the default branch, and the merge goes past it
 deliberately.
 
+## The ledger decomposed, and the two numbers that are still open
+
+**Supplied, before and after, at row level (the reader's own totals):** 21 -> 28,
+of which inside the 703 7 -> 15, in both sets 14 -> 13, union 127 -> 135.
+
+**The sentences that changed, by name.** Seven gained a party, all counted and
+none naming one in their words: "Unknown or revoked API key." (four raise sites,
+one sentence), "This key is %s.", "This key expired on %s.", "Too many pending
+requests from this address.", "This caller is revoked in the committed key file.",
+"That caller is %s. A key is issued to an active caller" (the reissue conflict),
+and `engine/security_lab.py`'s "Not an allow-listed reader".
+
+Three lost one, all in `engine/security.py` and all `not_configured`: "Tool
+execution is disabled on this deployment: no API key store is configured.", the
+same about `config/api_keys.json` holding no active key, and "Scope storage is
+unavailable on this deployment." - the last of which is the one that was in both
+sets before and is in one set now, which is why the intersection fell by one
+while the naming count stayed at 120.
+
+**The limit on that decomposition, stated rather than smoothed.** Seven gained and
+three lost is a net of four over unique sentences, while the reader's totals move
+by seven, because a row is not a unique sentence: 63 sentences are emitted from
+more than one module and each occurrence is a row. So the named list is the set of
+*sentences* that changed; the row arithmetic is the reader's and is quoted from
+it, not reconstructed here.
+
+**What that leaves open, and it is arithmetic, not opinion.** The 703 still
+sums, so setting-plus-state is 703 - 15 - 52 - 142 = **494**. The old split of
+351/139 was built on the site-level pass and cannot stand next to a sentence-level
+row count; the split of 494 between the two is a sentence-level re-classification
+that has not been done. It is named here as open rather than filled with a
+number that would look measured and would not be.
+
+**The 120 is a dictionary count, not a false-positive count.** The column measures
+"contains a word from the party dictionary": 146 matches across 120 rows, 26 rows
+matching two words - `program` 74, `scope` 42, `policy` 10, `permission` 9,
+`authoris` 6, `authoriz` 5. `program` and `scope` carry 116 of the 146 and are the
+two most often used as nouns, so the warning stands beside the number - at least
+one row is a false positive, "Scope storage is unavailable" being the worked case
+- and turning that into a count is a follow-up, not a merge condition.
+
+**Netlify wording, corrected to the tense that is true:** it *will be* merged past
+by decision. The merge has not happened, and the hash is still moving.
+
 ## How Blackbox #7 was merged, and what the evidence was
 
 Merged into Blackbox's default branch at `fea4f17`. The evidence, stated with
