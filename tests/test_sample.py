@@ -147,7 +147,8 @@ def test_the_narrow_cards_show_the_weakest_link_too(client):
              for card in soup.select(".verdict-card")]
     assert len(links) == 3
     assert all("weakest link:" in text for text in links)
-    assert any("observed_in_local_run" in text for text in links)
+    assert any("missing" in text for text in links)
+    assert any("contradicted" in text for text in links)
 
 
 def test_one_rendering_is_hidden_at_a_time():

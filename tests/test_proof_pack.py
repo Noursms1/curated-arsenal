@@ -366,23 +366,37 @@ def test_every_claim_in_the_sample_sits_on_the_side_its_weakest_link_gives_it():
         assert finding["verdict"] == proof_pack.verdict_for_tag(weakest), (
             finding["id"], weakest, finding["verdict"])
     by_id = {finding["id"]: finding for finding in pack["findings"]}
-    assert by_id["C-1"]["tag"] == proof_pack.OBSERVED
-    assert by_id["C-1"]["verdict"] == proof_pack.SUPPORTED
+    assert by_id["C-1"]["tag"] == proof_pack.MISSING
+    assert by_id["C-1"]["verdict"] == proof_pack.CANNOT_DETERMINE
     assert by_id["C-2"]["tag"] == proof_pack.CONTRADICTED
     assert by_id["C-2"]["verdict"] == proof_pack.UNSUPPORTED
     assert by_id["C-3"]["tag"] == proof_pack.MISSING
     assert by_id["C-3"]["verdict"] == proof_pack.CANNOT_DETERMINE
 
 
-def test_the_sample_lands_on_all_three_verdicts():
+def test_the_sample_lands_on_the_verdicts_its_evidence_gives():
+    """The sample is the standard, so it may not demonstrate a verdict it has not earned.
+
+    Claim 1 rested on an exported component and on a run that answered it. Neither
+    records the caller's identity, so "any app can do this" is not carried, and the
+    verdict is cannot_determine with that loop named. A pack that argues against an
+    unsupported claim may not present one of its own.
+    """
     _needs_sample()
     pack = _build(CASE_DIR)
     verdicts = {finding["id"]: finding["verdict"] for finding in pack["findings"]}
-    assert verdicts == {"C-1": proof_pack.SUPPORTED,
+    assert verdicts == {"C-1": proof_pack.CANNOT_DETERMINE,
                         "C-2": proof_pack.UNSUPPORTED,
                         "C-3": proof_pack.CANNOT_DETERMINE}, verdicts
-    assert pack["counts"] == {proof_pack.SUPPORTED: 1, proof_pack.UNSUPPORTED: 1,
-                              proof_pack.CANNOT_DETERMINE: 1}
+    assert pack["counts"] == {proof_pack.SUPPORTED: 0, proof_pack.UNSUPPORTED: 1,
+                              proof_pack.CANNOT_DETERMINE: 2}, pack["counts"]
+    # Every cannot_determine names the link it is missing rather than trailing off.
+    for finding in pack["findings"]:
+        if finding["verdict"] != proof_pack.CANNOT_DETERMINE:
+            continue
+        missing = [item for item in finding["chain"] if item["tag"] == proof_pack.MISSING]
+        assert missing, finding["id"]
+        assert all(item["shows"].strip() for item in missing), finding["id"]
 
 
 def test_every_verdict_rests_on_the_tag_its_chain_weakest_link_carries():
