@@ -32,6 +32,18 @@ ineligible list carries a class id, or is marked UNMAPPED with the reason no
 library class stands for it; a row with neither makes `decide` refuse to pass,
 because silence about a row is the hole.
 
+An empty list is only an answer when there was a list. A program the deployment
+has no profile for has no ineligible list to read, and the filter used to take
+the missing list as an empty one: airtable's policy parsed 40 ineligible lines,
+none carrying a class id, and the run record said "this program's list excludes
+no class" while four findings the program explicitly refuses were reported. A
+list nobody read is now `exclusions_determined: False`, the findings from that
+run are not marked admissible, and the submission gate refuses them. What it
+does not do is decide the product question underneath - whether a run should be
+refused outright when its exclusions cannot be determined, and whether the
+parsed policy lines should be fed in and mapped - so it reports the gap and
+leaves the run itself where it was.
+
 Case 3 is load-bearing rather than an edge: the catalogue declares no output
 classes for any tool (no tool declares such a field), so every tool starts
 there until a declaration is written. See config/tool_output_classes.json.
@@ -110,21 +122,36 @@ def _rejected_rows(ineligible: Sequence[Dict[str, Any]]) -> Dict[str, Dict[str, 
     return rows
 
 
-def coverage(ineligible: Sequence[Dict[str, Any]]) -> Dict[str, int]:
+def coverage(ineligible: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """How much of the program's list the filter can actually use.
 
     `unindexed` is the number that matters: rows the filter cannot read, and
     therefore rows that could hide the very class a tool produces.
+
+    `read` is the other number that matters, and it is the one that was missing. A
+    caller with no list at all passes None, and that is not the same claim as a list
+    that was read and is empty: the first says nothing is known about what the program
+    excludes, the second says it excludes nothing.
     """
+    if ineligible is None:
+        return {"rows": 0, "mapped": 0, "unmapped": 0, "unindexed": 0, "read": False}
     rows = [row for row in (ineligible or []) if isinstance(row, dict)]
     mapped = [row for row in rows if _row_class(row) not in ("", UNMAPPED)]
     unmapped = [row for row in rows if _row_class(row) == UNMAPPED]
     unindexed = [row for row in rows if not _row_class(row)]
     return {"rows": len(rows), "mapped": len(mapped),
-            "unmapped": len(unmapped), "unindexed": len(unindexed)}
+            "unmapped": len(unmapped), "unindexed": len(unindexed), "read": True}
 
 
-def decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
+# What a decision says when no list was read for the program. One sentence, used by the
+# decision, the finding marks and the submission gate, so the three cannot describe the
+# same gap three ways.
+UNREAD_LIST = (
+    "no out-of-scope list was read for this program, so what it excludes is not known: "
+    "an unread list is not an empty one")
+
+
+def decide(tool_id: str, ineligible: Optional[Sequence[Dict[str, Any]]] = None,
            declarations: Optional[Dict[str, Any]] = None,
            override: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What to do with this tool against this program, and why.
@@ -138,10 +165,21 @@ def decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
     those rows is the class this tool produces, so the answer is a question for
     a person rather than a pass. Filtering and partial decisions stand as they
     are: they do not depend on the missing rows.
+
+    `ineligible` is the program's list, or None when no list was read for this
+    program. None is not an empty list: the decision then carries
+    `exclusions_determined: False` and says in words that the exclusions are not
+    known, so the run record cannot read as a clean result. The decision itself
+    stays what the classes say - refusing the run is a separate product question,
+    recorded in the module docstring - but nothing downstream may call that run
+    clean, and `mark_findings` and `submission_gate` both read the flag.
     """
     decision = _decide(tool_id, ineligible, declarations, override)
     cov = coverage(ineligible)
     decision["coverage"] = cov
+    decision["exclusions_determined"] = bool(cov["read"])
+    if not cov["read"]:
+        decision["exclusions_reason"] = UNREAD_LIST
     # A tool that names no class has no class to match an unindexed row against,
     # so a pass stands. The row is still reported in the coverage, where it
     # belongs: it is the program's list that is incomplete, not the tool.
@@ -157,7 +195,20 @@ def decide(tool_id: str, ineligible: Sequence[Dict[str, Any]],
             "quote": None,
             "override": None,
             "coverage": cov,
+            "exclusions_determined": True,
         }
+    if decision["decision"] == PASSES and not cov["read"]:
+        # The classes clear the tool against a list nobody read. The run is not refused
+        # here - refusing it would refuse nearly every program without a profile, which
+        # is a product decision this module does not make - and it stops claiming there
+        # is nothing to be excluded from. The record says both halves: the run went
+        # ahead with its exclusions undetermined, and the submission is refused for
+        # that reason.
+        decision = dict(
+            decision,
+            reason=("%s, so %r is not cleared by it. This run proceeded with its "
+                    "exclusions undetermined, and the submission gate refuses findings "
+                    "from it until they are determined" % (UNREAD_LIST, tool_id)))
     return decision
 
 
@@ -373,11 +424,27 @@ def mark_findings(decision: Optional[Dict[str, Any]],
     A finding with no class id is not admissible under an excluding program: it
     cannot be shown to be outside a class nobody has assigned it to. That is the
     same rule `submission_gate` applies, applied where the run can see it.
+
+    A program whose list was never read marks every finding not admissible, with the
+    reason saying so. That is the other half of the same rule: "no class is excluded"
+    is a fact about a list, and a run with no list has no such fact to report.
     """
     rows = [row for row in (findings or []) if isinstance(row, dict)]
     if not isinstance(decision, dict):
         return findings
     shown = present(decision) or {}
+    if shown.get("exclusions_determined") is False:
+        # No list was read for this program. That is not a program that excludes
+        # nothing: it is a program whose exclusions nobody determined, and a finding
+        # cannot be shown to be outside a list that does not exist in this record.
+        reason = str(shown.get("exclusions_reason") or UNREAD_LIST)
+        for row in rows:
+            row["blocked_classes"] = []
+            row["admissible"] = False
+            row["admissible_reason"] = (
+                "%s, so this finding is not shown to be admissible: the program may "
+                "exclude its class and nothing in this run checked" % reason)
+        return findings
     excluded = [str(name).strip() for name in (shown.get("program_excluded_classes") or [])
                 if str(name).strip()]
     excluded_lower = {name.lower() for name in excluded}
@@ -415,6 +482,17 @@ def submission_gate(decision: Optional[Dict[str, Any]],
     """
     if not isinstance(decision, dict):
         return {"allowed": True, "blocked": [], "reason": None}
+    if decision.get("exclusions_determined") is False:
+        # A submission is the one place an exclusion bites, so a run whose exclusions
+        # were never determined cannot be submitted as it stands. The findings stay in
+        # the record; what stops is sending them to the program.
+        return {
+            "allowed": False,
+            "blocked": [],
+            "reason": ("%s: determine this program's exclusions, or record them in "
+                       "config/program_profiles.json, before submitting findings from "
+                       "this run" % str(decision.get("exclusions_reason") or UNREAD_LIST)),
+        }
     excluded = [str(name) for name in (decision.get("program_excluded_classes")
                                        or decision.get("suppressed") or [])]
     if not excluded:
