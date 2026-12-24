@@ -65,6 +65,7 @@ from . import audit
 from . import contract, limits
 from .keys import hash_key
 from .plans import PlanCatalogue
+from .refusal import APP_GUARD, PARTY_LABELS, require_party
 
 STATUS_PENDING = "pending"
 STATUS_ACTIVE = "active"
@@ -155,12 +156,18 @@ class AccessError(Exception):
         code: str = "invalid_request",
         http_status: int = 400,
         reason: Optional[str] = None,
+        party: Optional[str] = None,
     ):
         super().__init__(message)
         self.message = message
         self.code = code
         self.http_status = http_status
         self.reason = reason
+        # The same rule the route-level denials follow: a code that carries a
+        # party's decision cannot be raised without one, and a refusal whose
+        # raiser knows the party can name it even when the code does not imply it.
+        self.party = require_party(code, party)
+        self.party_label = PARTY_LABELS[self.party] if self.party else None
 
 
 class StateUnavailable(Exception):
@@ -683,14 +690,14 @@ class AccessControl:
         except StateUnreadable as exc:
             raise AccessError(
                 "Access state cannot be read, so no key can be checked. %s%s"
-                % (exc, self._where(payload)),
+                % (exc, self._where(payload)), party=APP_GUARD,
                 code="not_configured",
                 http_status=503,
                 reason="access_state_unreadable",
             )
         except StateUnavailable as exc:
             raise AccessError(
-                "Access state is unavailable, so no key can be checked. %s" % exc,
+                "Access state is unavailable, so no key can be checked. %s" % exc, party=APP_GUARD,
                 code="not_configured",
                 http_status=503,
                 reason="access_state_unavailable",
@@ -732,7 +739,7 @@ class AccessControl:
             self.store.save_doc(state)
         except StateUnavailable as exc:
             raise AccessError(
-                "The change was not saved. %s" % exc,
+                "The change was not saved. %s" % exc, party=APP_GUARD,
                 code="not_configured",
                 http_status=503,
                 reason="access_state_unwritable",
@@ -791,7 +798,7 @@ class AccessControl:
             # Same answer as an unknown key: a revoked key should not be
             # distinguishable from one that never existed.
             raise AccessError(
-                "Unknown or revoked API key.",
+                "Unknown or revoked API key.", party=APP_GUARD,
                 code="unauthorized",
                 http_status=401,
                 reason="key_revoked",
@@ -827,32 +834,32 @@ class AccessControl:
             key_store = self._key_store()
         if key_store is None:
             raise AccessError(
-                "Tool execution is disabled on this deployment: no API key store is configured.",
+                "Tool execution is disabled on this deployment: no API key store is configured.", party=APP_GUARD,
                 code="not_configured",
                 http_status=503,
                 reason="api_key_store_missing",
             )
         if not isinstance(presented, str):
-            raise AccessError("Unknown or revoked API key.", code="unauthorized", http_status=401,
+            raise AccessError("Unknown or revoked API key.", party=APP_GUARD, code="unauthorized", http_status=401,
                               reason="unknown_key")
         candidate = presented.strip()
         if len(candidate) < MIN_KEY_LENGTH:
-            raise AccessError("Unknown or revoked API key.", code="unauthorized", http_status=401,
+            raise AccessError("Unknown or revoked API key.", party=APP_GUARD, code="unauthorized", http_status=401,
                               reason="unknown_key")
         caller = self.resolve(hash_key(candidate))
         if caller is None:
-            raise AccessError("Unknown or revoked API key.", code="unauthorized", http_status=401,
+            raise AccessError("Unknown or revoked API key.", party=APP_GUARD, code="unauthorized", http_status=401,
                               reason="unknown_key")
         if caller.status != STATUS_ACTIVE:
             raise AccessError(
-                "This key is %s." % caller.status,
+                "This key is %s." % caller.status, party=APP_GUARD,
                 code="unauthorized",
                 http_status=403,
                 reason="caller_" + caller.status,
             )
         if caller.expires_at and _is_past(caller.expires_at):
             raise AccessError(
-                "This key expired on %s." % caller.expires_at,
+                "This key expired on %s." % caller.expires_at, party=APP_GUARD,
                 code="unauthorized",
                 http_status=403,
                 reason="caller_expired",
@@ -1011,7 +1018,7 @@ class AccessControl:
         if record.get("status") != STATUS_ACTIVE:
             raise AccessError(
                 "That caller is %s. A key is issued to an active caller: reactivate it first, "
-                "or approve a new request." % record.get("status"),
+                "or approve a new request." % record.get("status"), party=APP_GUARD,
                 http_status=409,
                 reason="caller_" + str(record.get("status")),
             )
@@ -1094,7 +1101,7 @@ class AccessControl:
             if entry["label"] == record["label"] and entry["revoked"]:
                 raise AccessError(
                     "This caller is revoked in the committed key file. Issue a new key "
-                    "with scripts/add_key.py instead of reactivating it.",
+                    "with scripts/add_key.py instead of reactivating it.", party=APP_GUARD,
                     http_status=409,
                     reason="revoked_in_file",
                 )
@@ -1221,7 +1228,7 @@ class AccessControl:
             1 for item in pending if item.get("address_hash") == address_hash
         ) >= MAX_PENDING_PER_ADDRESS:
             raise AccessError(
-                "Too many pending requests from this address.",
+                "Too many pending requests from this address.", party=APP_GUARD,
                 code="rate_limited",
                 http_status=429,
                 reason="too_many_pending_requests",

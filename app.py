@@ -5372,6 +5372,7 @@ def _access_denied(exc: AccessError) -> ApiDenied:
         exc.message,
         exc.http_status,
         {"reason": exc.reason} if exc.reason else None,
+        party=exc.party,
     )
 
 

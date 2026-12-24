@@ -137,3 +137,48 @@ def test_every_party_decision_raised_in_the_engine_names_its_party():
             line = text[: match.start()].count("\n") + 1
             missing.append(f"{path.relative_to(ROOT)}:{line}")
     assert missing == [], "a party decision raised without a party: " + ", ".join(missing)
+
+
+# --- the access layer's own refusals -----------------------------------------
+
+def test_an_access_error_cannot_be_built_without_a_party_for_a_party_code():
+    from engine.access import AccessError
+
+    with pytest.raises(ValueError):
+        AccessError("Unknown or revoked API key.", code="unauthorized", http_status=401)
+
+
+def test_an_access_error_for_a_malformed_request_needs_no_party():
+    from engine.access import AccessError
+
+    exc = AccessError("name is required.", reason="name_required")
+
+    assert exc.party is None
+    assert exc.party_label is None
+
+
+def test_an_access_error_can_name_the_guard_even_when_the_code_does_not_require_it():
+    from engine.access import AccessError
+
+    exc = AccessError("That caller is suspended.", http_status=409,
+                      reason="caller_suspended", party=APP_GUARD)
+
+    assert exc.party == APP_GUARD
+    assert exc.party_label == "this application's guard"
+
+
+def test_every_party_decision_in_the_access_layer_names_its_party():
+    """The same source scan, for AccessError's keyword-code raise sites."""
+    from engine.refusal import PARTY_REQUIRED_CODES
+
+    text = (ROOT / "engine" / "access.py").read_text(encoding="utf-8")
+    missing = []
+    for match in re.finditer(r"AccessError\((?:[^()]|\([^()]*\))*\)", text):
+        body = match.group(0)
+        if not any("'%s'" % code in body or '"%s"' % code in body for code in PARTY_REQUIRED_CODES):
+            continue
+        if "party=" in body:
+            continue
+        line = text[: match.start()].count("\n") + 1
+        missing.append("engine/access.py:%d" % line)
+    assert missing == [], "a party decision raised without a party: " + ", ".join(missing)
