@@ -1462,7 +1462,7 @@ DUMPSYS_COMMANDS = ("dumpsys activity recents",
                     "dumpsys activity")
 
 
-def calling_from_dumpsys(device, component, expect_uid=None, taken_at=None, timeout=90,
+def calling_from_dumpsys(device, component, expect_uid, taken_at=None, timeout=90,
                          commands=DUMPSYS_COMMANDS):
     """ActivityManager's record of who started this activity, if it has one.
 
@@ -1476,7 +1476,8 @@ def calling_from_dumpsys(device, component, expect_uid=None, taken_at=None, time
     The parsed values are bare (`u0a152`), the line they came from is kept verbatim in
     `raw`, and `authoritative` says which of the two a reader should compare against.
     """
-    block = {"source": None, "taken_at": taken_at, "raw": [], "uid": None,
+    block = {"component": component, "expect_uid": expect_uid,
+             "source": None, "taken_at": taken_at, "raw": [], "uid": None,
              "package": None, "mCallingUid": None, "mCallingPackage": None,
              "authoritative": "uid and package (parsed); raw holds the line verbatim",
              "present": False, "unobserved": None, "attempts": [],
@@ -1726,9 +1727,12 @@ def calling_at_send_end(device, component, expect_uid, answered_at, sent_at=None
     """
     if captured and captured.get("source"):
         taken = captured.get("taken_at")
-        if taken is None:
-            return captured
-        if sent_at is None or (sent_at - 0.001 <= taken <= answered_at + 1.0):
+        same_send = (
+            taken is not None and sent_at is not None
+            and sent_at - 0.001 <= taken <= answered_at + 1.0
+            and captured.get("component") == component
+            and str(captured.get("uid")) == str(expect_uid))
+        if same_send:
             return captured
     block = calling_from_dumpsys(device, component, expect_uid=expect_uid,
                                  taken_at=answered_at)

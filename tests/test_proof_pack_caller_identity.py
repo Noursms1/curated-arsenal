@@ -673,7 +673,9 @@ def test_the_fallback_read_asks_for_the_uid_package_manager_gave():
 
 
 def test_the_fallback_keeps_a_read_that_already_answered():
-    captured = {"source": "dumpsys activity activities", "uid": "10168", "present": True}
+    captured = {"source": "dumpsys activity activities", "uid": "10168", "present": True,
+                "component": "com.northwind.tickets/.share.ShareReceiverActivity",
+                "taken_at": 1798157556.5}
 
     class _Unasked:
         def shell(self, command, timeout=None):
@@ -681,7 +683,8 @@ def test_the_fallback_keeps_a_read_that_already_answered():
 
     block = survey.calling_at_send_end(_Unasked(),
                                        "com.northwind.tickets/.share.ShareReceiverActivity",
-                                       "10168", 1798157557.67, captured=captured)
+                                       "10168", 1798157557.67, sent_at=1798157554.99,
+                                       captured=captured)
     assert block is captured
 
 
@@ -817,9 +820,10 @@ def test_a_launcher_record_is_refused_when_no_uid_was_read_at_capture():
 
     # No expected uid is not a wildcard: the launcher's record is not accepted, and the
     # refusal says why rather than becoming "no evidence exists".
-    assert dumpsys_chain["present"] is False
-    assert dumpsys_chain["uid"] is None
-    assert dumpsys_chain["refusal"]["class"] == "no_expected_uid"
+    assert dumpsys_chain["present"] is expected["dumpsys_present"]
+    assert dumpsys_chain["uid"] is expected["dumpsys_uid"]
+    assert dumpsys_chain["refusal"]["class"] == expected["refusal"]
+    assert (chains["disagree"] is not None) is expected["chains_disagree"]
     assert "no uid was expected for this send" in dumpsys_chain["unobserved"]
     assert logcat_chain["uid"] == incident["harness_uid"]
     assert caller["harness_uid"] == incident["harness_uid"]
@@ -869,13 +873,14 @@ def test_the_approved_caller_absence_sentence_is_pinned_verbatim():
     assert chains["dumpsys"]["unobserved"] == APPROVED_SENTENCE
 
 
-def test_the_survey_is_imported_once_in_this_file():
-    """The gate for duplicate imports, because the repository has no F401/F811 check.
+def test_no_duplicate_import_from_lines_in_this_file():
+    """A narrow gate: duplicate `from x import y` statements in this file, and nothing else.
 
-    CI runs pytest and the sample build, not a linter, so nothing else would notice the
-    same import coming back inside a test function - which is how fourteen copies of one
-    line accumulated here and how a hand-reviewed patch ended up carrying a duplicate.
-    This test is the gate: it fails the moment the count goes above one.
+    It does not catch a duplicated plain `import x`, and it does not catch an unused
+    import - so it is not a lint substitute. It exists because CI runs pytest and the
+    sample build and no F401/F811 check, and because fourteen copies of one import line
+    accumulated here and a hand-reviewed patch carried a duplicate. For that one shape,
+    it is the gate: it fails the moment a `from ... import ...` line appears twice.
     """
     import ast
 
@@ -894,3 +899,65 @@ def test_the_survey_is_imported_once_in_this_file():
     module_level = re.findall(r"(?m)^from engine import mobile_intent_survey as survey\b",
                               source)
     assert len(module_level) == 1, module_level
+
+
+def test_an_unknown_component_with_a_known_uid_runs_the_search_and_matches_nothing():
+    """component=None is its own state: the search runs, nothing can match, nothing crashes.
+
+    This is the case the uid-absent gate does not cover: a uid is known, so the read goes
+    ahead, and with no component named no line can match it. The record has to show that
+    the search happened rather than that it was skipped.
+    """
+    class _Recorder:
+        def __init__(self):
+            self.asked = []
+
+        def shell(self, command, timeout=None):
+            self.asked.append(command)
+            return 0, "  * ActivityRecord{abc u0 com.example/.Share t1}\n    mCallingUid=10168\n"
+
+    device = _Recorder()
+    block = survey.calling_from_dumpsys(device, None, expect_uid="10168")
+    assert len(device.asked) == 3
+    assert block["present"] is False
+    assert block["uid"] is None
+    assert "refusal" not in block
+    assert len(block["attempts"]) == 3
+    assert all(not attempt["found"] for attempt in block["attempts"])
+    assert "no ActivityManager record of the caller" in block["unobserved"]
+    assert "uid 10168, from the package manager" in block["unobserved"]
+    assert "None" not in block["unobserved"]
+
+
+def test_a_captured_record_is_reused_only_when_it_is_this_send():
+    """No exception for a missing timestamp, a different component or a different uid."""
+    captured_ok = {"source": "dumpsys activity activities", "uid": "10168",
+                   "component": "com.example/.Share", "taken_at": 100.0, "present": True}
+
+    class _Unasked:
+        def shell(self, command, timeout=None):
+            raise AssertionError("a bound record should have been reused")
+
+    assert survey.calling_at_send_end(_Unasked(), "com.example/.Share", "10168",
+                                      100.5, sent_at=99.0, captured=captured_ok) is captured_ok
+
+    for label, captured in (
+            ("no timestamp", {"source": "dumpsys activity activities", "uid": "10168",
+                              "component": "com.example/.Share", "present": True}),
+            ("another component", dict(captured_ok, component="com.example/.Other")),
+            ("another uid", dict(captured_ok, uid="10167")),
+            ("taken before the send", dict(captured_ok, taken_at=50.0)),
+            ("taken after the answer", dict(captured_ok, taken_at=200.0))):
+        class _Fresh:
+            def __init__(self):
+                self.asked = []
+
+            def shell(self, command, timeout=None):
+                self.asked.append(command)
+                return 0, ""
+        device = _Fresh()
+        block = survey.calling_at_send_end(device, "com.example/.Share", "10168",
+                                          100.5, sent_at=99.0, captured=captured)
+        assert block is not captured, label
+        assert device.asked, label
+        assert block["bound_to"] == {"sent_at": 99.0, "answered_at": 100.5}, label

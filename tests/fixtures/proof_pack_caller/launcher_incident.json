@@ -32,14 +32,15 @@
    "verdict": "cannot_determine"
   },
   "uid_unread_at_capture": {
-   "why": "the package manager had not answered when the record was taken, so there was no uid to expect and the launcher's record was accepted as the receipt",
-   "dumpsys_present": true,
-   "dumpsys_uid": "u0a152",
-   "dumpsys_source": "dumpsys activity recents",
+   "why": "the package manager had not answered when the record was taken, so there was no uid to expect; the read refuses with no_expected_uid rather than accepting the launcher's record, and the pack then refuses the claim for a missing dumpsys chain",
+   "dumpsys_present": false,
+   "dumpsys_uid": null,
+   "dumpsys_source": null,
    "logcat_uid": "10168",
-   "chains_disagree": true,
+   "chains_disagree": false,
    "verdict": "cannot_determine",
-   "reason_names": "3 not a shell, not root, not instrumentation, not the target's UID"
+   "reason_names": "3 not a shell, not root, not instrumentation, not the target's UID",
+   "refusal": "no_expected_uid"
   }
  }
 }
