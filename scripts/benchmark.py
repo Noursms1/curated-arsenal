@@ -42,7 +42,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from engine import controls, runner, run_plan  # noqa: E402
+from engine import controls, net_guard, runner, run_plan  # noqa: E402
 from engine.tool_matrix import rows as _matrix_rows  # noqa: E402
 
 TOOLS_JSON = os.path.join(ROOT, "data", "tools.json")

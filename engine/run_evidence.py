@@ -55,6 +55,12 @@ FAILED_GUARD = "failed_guard"
 
 STATES = (COMPLETED, PAUSED_NEEDS_DECISION, BLOCKED_MISSING_INPUT, FAILED_GUARD)
 
+# The states a resumed run continues on the same attempt. Every other state that is not
+# `completed` ends the attempt, and the rule is written that way round on purpose: a state
+# added later closes its attempt by default, instead of leaving it `measuring` because
+# nobody remembered to add it to a list of terminals.
+RESUMABLE = (BLOCKED_MISSING_INPUT, PAUSED_NEEDS_DECISION)
+
 # The sample state that means "measured nothing": the tool crashed, timed out, could not be
 # started, or produced no report. It is the benchmark's own name for it, repeated here
 # because this module decides what it costs a run, and it decides it on the state the record
@@ -394,7 +400,20 @@ def record_publication_failure(attempt, code, detail, directory=None):
     """
     if not attempt:
         return None
-    updated = dict(attempt)
+    # Two cases, and they are different facts. An attempt that is still open measured and
+    # could not publish: the failure goes on it and its state does not change, because
+    # publishing again is allowed and measuring again is not. An attempt that has already
+    # ended cannot fail to publish at all - a run that stopped cannot retry its publication,
+    # and the stop condition is already the record of why nothing was published - so writing
+    # anything back onto it would either erase the ending or claim a failure that never
+    # happened. The record on disk decides which case this is, not the copy the caller holds,
+    # which may predate the attempt being finished.
+    current = attempt_for(attempt.get("approval_sha256"), attempt.get("plan_sha256"), directory)
+    if current is None:
+        current = attempt
+    if current.get("state") != "measuring":
+        return current
+    updated = dict(current)
     failures = list(updated.get("publication_failures") or [])
     failures.append({"code": code, "detail": detail, "at": _stamp()})
     updated["publication_failures"] = failures
@@ -1413,6 +1432,18 @@ def publish(plan: Dict[str, Any], actual: Dict[str, Any], prepared: str,
     # attempt that already ended does not publish.
     attempt = verify_mandate(plan, mandate, directory) if mandate is not None else None
     if actual.get("state") != COMPLETED:
+        # A run that stops leaves the ledger saying it stopped. Every state but `completed`
+        # ends this attempt, with the condition and its detail, because the attempt is what a
+        # reader opens to see whether anything is still running: an attempt left `measuring`
+        # after a run that cannot be resumed is the state being illegible, which is the one
+        # thing this contract exists to prevent. The resumable states are the exception, named
+        # in RESUMABLE, because a resume continues that attempt rather than starting another.
+        if attempt is not None and actual.get("state") not in RESUMABLE:
+            reason = actual.get("reason") or {}
+            finish_attempt(attempt, "refused",
+                           "%s (%s): %s" % (actual.get("state"), reason.get("code"),
+                                            reason.get("detail")),
+                           directory=directory)
         raise EvidenceError(
             "not_published",
             "this run ended %s (%s), so nothing is published. %s"

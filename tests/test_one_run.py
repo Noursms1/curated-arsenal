@@ -412,3 +412,87 @@ def test_one_guard_code_in_both_lists_is_refused():
     with pytest.raises(run_plan.PlanError) as refused:
         run_plan.validate(document, root=ROOT)
     assert refused.value.code == "guard_rows_duplicated"
+
+
+def test_a_failed_guard_closes_the_attempt_with_its_condition(tmp_path):
+    """A run that stops leaves the ledger saying it stopped.
+
+    The attempt is what a reader opens to see whether anything is still running. After the
+    2026-12-25 run it said `measuring` with no end, because a refused publication raised
+    before the attempt was finished - so the one record that would have said "nothing is
+    running" was the one record left open. The publication is still refused; what changes is
+    that the attempt is closed, with the condition and the detail, against the run.
+    """
+    plan, stored = _approved(tmp_path)
+    mandate = run_evidence.authorise(plan, directory=str(tmp_path))
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        benchmark.publish_run(
+            _results(), stored, path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
+            destination=str(tmp_path / "BENCHMARK.md"), directory=str(tmp_path),
+            evidence_root=str(tmp_path), mandate=mandate,
+            stopped={"code": "sample_incomplete",
+                     "detail": "54 samples ended with no state; the first line was "
+                               "NameError: name 'net_guard' is not defined"})
+    assert refused.value.code == "not_published"
+    attempt = run_evidence.attempt_for(mandate["approval"]["approval_sha256"],
+                                       plan["plan_sha256"], str(tmp_path))
+    assert attempt["state"] == "refused"
+    assert attempt["finished_at"]
+    assert "failed_guard" in attempt["reason"]
+    assert "sample_incomplete" in attempt["reason"]
+    assert "net_guard" in attempt["reason"]
+
+
+def test_a_completed_run_that_cannot_publish_keeps_its_attempt_open(tmp_path):
+    """Measured and not published is a live attempt: the failure is recorded, the state is not.
+
+    Publication is a separate permission from measurement, so a run that measured correctly
+    and could not publish may publish again on the same attempt and may not measure again.
+    The attempt therefore stays open, and the failure is kept against it so the second
+    attempt to publish is a reader's fact rather than a silence. This is the case that had
+    no test while the commit message described it.
+    """
+    plan, stored = _approved(tmp_path)
+    mandate = run_evidence.authorise(plan, directory=str(tmp_path))
+    # The plan copy written beside the record has to be the approved bytes. Put something
+    # else there, and the publication refuses at the step that would have replaced it.
+    copy_path = os.path.join(str(tmp_path), "docs", "runs", plan["plan_sha256"], "plan.json")
+    os.makedirs(os.path.dirname(copy_path), exist_ok=True)
+    with open(copy_path, "w", encoding="utf-8") as handle:
+        handle.write('{"not": "the approved plan"}\n')
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        _publish(tmp_path, stored, mandate)
+    assert refused.value.code == "plan_copy_changed"
+    attempt = run_evidence.attempt_for(mandate["approval"]["approval_sha256"],
+                                       plan["plan_sha256"], str(tmp_path))
+    assert attempt["state"] == "measuring"
+    assert attempt["finished_at"] is None
+    assert [failure["code"] for failure in attempt["publication_failures"]] == [
+        "plan_copy_changed"]
+
+
+def test_a_blocked_run_leaves_its_attempt_open_for_the_resume(tmp_path):
+    """The named exception, walked: a missing input is supplyable, so the attempt is not ended.
+
+    `input_missing` is the stop a person can resolve. Closing the attempt there would spend a
+    claim the resume still needs, so the rule closes every state but the resumable ones and
+    this is the resumable one saying so.
+    """
+    plan, stored = _approved(tmp_path)
+    mandate = run_evidence.authorise(plan, directory=str(tmp_path))
+    with pytest.raises(run_evidence.EvidenceError) as refused:
+        benchmark.publish_run(
+            _results(), stored, path=os.path.join(ROOT, "docs", "BENCHMARK.md"),
+            destination=str(tmp_path / "BENCHMARK.md"), directory=str(tmp_path),
+            evidence_root=str(tmp_path), mandate=mandate,
+            stopped={"code": "input_missing",
+                     "detail": "the fixture for xss_reflected positive was not on disk"})
+    assert refused.value.code == "not_published"
+    attempt = run_evidence.attempt_for(mandate["approval"]["approval_sha256"],
+                                       plan["plan_sha256"], str(tmp_path))
+    assert attempt["state"] == "measuring"
+    assert attempt["finished_at"] is None
+    # The refusal itself is still a fact on the attempt: what did not happen is recorded,
+    # and what did not end stays open. The resume reads both.
+    assert [failure["code"] for failure in attempt["publication_failures"]] == [
+        "not_published"]
