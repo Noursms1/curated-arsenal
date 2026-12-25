@@ -1,0 +1,45 @@
+{
+ "what": "The dry run of 25 Dec 2026, as data. The dumpsys chain came back naming the launcher as the caller of the component, while the log line named the harness. A dry run that happens to find nothing proves the search; this fixture is the same device answering, so the refusal is exercised on purpose rather than waited for.",
+ "source": "run 51691656001, probe.caller_chains.dumpsys = u0a152 / com.google.android.apps.nexuslauncher, probe.log_window.sha256 = 08851540a534a433284c1ca572f8d46b457c69e38c85203957f0ad65a9e11c29",
+ "component": "com.northwind.tickets.share.ShareReceiverActivity",
+ "harness_package": "com.pct.intentharness",
+ "harness_uid": "10168",
+ "target_package": "com.northwind.tickets",
+ "target_uid": "10167",
+ "send_started_at": 1798157554.99,
+ "send_answered_at": 1798157557.67,
+ "logcat_epoch": [
+  "1798157556.144 495 2351 I ActivityTaskManager: START u0 {act=android.intent.action.SEND dat=northwind://share cmp=com.northwind.tickets/.share.ShareReceiverActivity (has extras)} from uid 10168"
+ ],
+ "ps": "PID NAME\n1 init\n424 perfetto\n495 system_server\n503 com.pct.intentharness\n",
+ "packages": "package:com.pct.intentharness uid:10168\npackage:com.northwind.tickets uid:10167\npackage:com.google.android.apps.nexuslauncher uid:u0a152\n",
+ "dumpsys": {
+  "dumpsys activity recents": "  Recent #0: Task{abc #12 type=standard A=10167:com.northwind.tickets}\n    intent={act=android.intent.action.SEND dat=northwind://share cmp=com.northwind.tickets/.share.ShareReceiverActivity (has extras)}\n    mCallingUid=u0a152 mCallingPackage=com.google.android.apps.nexuslauncher\n",
+  "dumpsys activity activities": "",
+  "dumpsys activity": ""
+ },
+ "expected": {
+  "known_uid": {
+   "why": "the send came from a uid the package manager answered for, so the launcher's record cannot be this send's record",
+   "dumpsys_present": false,
+   "dumpsys_uid": null,
+   "dumpsys_source": null,
+   "contradiction_command": "dumpsys activity recents",
+   "contradiction_uid": "u0a152",
+   "contradiction_package": "com.google.android.apps.nexuslauncher",
+   "logcat_uid": "10168",
+   "chains_disagree": false,
+   "verdict": "cannot_determine"
+  },
+  "uid_unread_at_capture": {
+   "why": "the package manager had not answered when the record was taken, so there was no uid to expect and the launcher's record was accepted as the receipt",
+   "dumpsys_present": true,
+   "dumpsys_uid": "u0a152",
+   "dumpsys_source": "dumpsys activity recents",
+   "logcat_uid": "10168",
+   "chains_disagree": true,
+   "verdict": "cannot_determine",
+   "reason_names": "the two chains name different callers"
+  }
+ }
+}

@@ -7,6 +7,7 @@ raw result. A run that recorded none of that cannot carry it, and the verdict
 says which field is missing rather than only that something is.
 """
 
+import json
 import os
 import sys
 
@@ -680,3 +681,148 @@ def test_the_fallback_keeps_a_read_that_already_answered():
                                        "com.northwind.tickets/.share.ShareReceiverActivity",
                                        "10168", 1798157557.67, captured)
     assert block is captured
+
+
+FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures",
+                       "proof_pack_caller", "launcher_incident.json")
+
+
+class _FixtureDevice:
+    """The dry run's device, answering from the fixture instead of from adb.
+
+    `answers_package_manager` models the moment the record was taken: on the dry run
+    the package manager answered, and a device where it has not answered yet is the
+    same fixture with that one answer withheld.
+    """
+
+    def __init__(self, incident):
+        self.incident = incident
+        self.answers_package_manager = True
+        self.asked = []
+
+    def shell(self, command, timeout=None):
+        self.asked.append(command)
+        if "pm list packages -U" in command:
+            return 0, self.incident["packages"] if self.answers_package_manager else ""
+        if "ps -A" in command:
+            return 0, self.incident["ps"]
+        return 0, self.incident["dumpsys"].get(command, "")
+
+
+class _FixtureArgs:
+    target = "com.northwind.tickets"
+    harness_package = "com.pct.intentharness"
+    harness_apk = None
+    apk = None
+    apksigner = None
+
+
+def _incident():
+    return json.load(open(FIXTURE, encoding="utf-8"))
+
+
+def _record_from(incident, caller, chains):
+    """The fixture's run record, carrying every field the nine need except the caller's.
+
+    The certificates are the fixture's, because this fixture is about who the chains
+    name and not about what the APKs are signed with; a gap there would refuse the
+    claim for the wrong reason and hide the one under test.
+    """
+    record = full_record()
+    record["probe"]["component"] = incident["component"]
+    record["probe"]["caller"] = caller
+    record["probe"]["caller_chains"] = chains
+    return record
+
+
+def test_a_launcher_record_is_a_contradiction_and_not_the_caller():
+    """The dry run's own answer: the record names the launcher, and is refused."""
+
+    incident = _incident()
+    device = _FixtureDevice(incident)
+    expected = incident["expected"]["known_uid"]
+
+    lines, window = survey.log_window("\n".join(incident["logcat_epoch"]),
+                                      incident["send_started_at"],
+                                      incident["send_answered_at"])
+    logcat_chain = survey.caller_chain_from_logcat(device, incident["component"],
+                                                   lines, window)
+    dumpsys_chain = survey.calling_from_dumpsys(
+        device, incident["component"], expect_uid=incident["harness_uid"],
+        taken_at=incident["send_answered_at"])
+    chains = survey.chains_with_agreement(logcat_chain, dumpsys_chain)
+    caller = survey.caller_block(device, _FixtureArgs(), {}, chains=chains)
+
+    assert logcat_chain["uid"] == expected["logcat_uid"]
+    assert dumpsys_chain["present"] is expected["dumpsys_present"]
+    assert dumpsys_chain["uid"] is expected["dumpsys_uid"]
+    assert dumpsys_chain["source"] is expected["dumpsys_source"]
+    # The wrong record is kept, with both sides named, rather than dropped.
+    assert len(dumpsys_chain["contradictions"]) == 1
+    contradiction = dumpsys_chain["contradictions"][0]
+    assert contradiction["command"] == expected["contradiction_command"]
+    assert contradiction["uid"] == expected["contradiction_uid"]
+    assert contradiction["package"] == expected["contradiction_package"]
+    assert "mCallingUid=u0a152" in "\n".join(contradiction["raw"])
+    assert (chains["disagree"] is not None) is expected["chains_disagree"]
+
+    # The gap one level down reaches the caller block instead of stopping there.
+    assert caller["unobserved"], caller["unobserved"]
+    assert any("probe.caller_chains.dumpsys" in reason for reason in caller["unobserved"])
+
+    record = _record_from(incident, caller, chains)
+    gaps = proof_pack.caller_gaps(record)
+    assert any("probe.caller_chains.dumpsys.uid" in gap for gap in gaps), gaps
+    verdict = proof_pack.judge(claim(), links_with(record))
+    assert verdict["verdict"] == expected["verdict"], verdict
+
+
+def test_a_launcher_record_is_refused_when_no_uid_was_read_at_capture():
+    """The worse answer, and the one the pack must refuse: two chains, two callers.
+
+    Nothing else in the record is missing. Every field of the nine is present, the
+    caller block carries the harness's uid from PackageManager, and the only thing
+    wrong is that the two chains describe different callers. If that is not enough to
+    refuse the claim, the record can carry a claim about the launcher.
+    """
+
+    incident = _incident()
+    device = _FixtureDevice(incident)
+    expected = incident["expected"]["uid_unread_at_capture"]
+
+    lines, window = survey.log_window("\n".join(incident["logcat_epoch"]),
+                                      incident["send_started_at"],
+                                      incident["send_answered_at"])
+    logcat_chain = survey.caller_chain_from_logcat(device, incident["component"],
+                                                   lines, window)
+    # The moment the record was taken, and the package manager had not answered yet.
+    device.answers_package_manager = False
+    expect_uid = survey.package_uid(device, incident["harness_package"])
+    assert expect_uid is None
+    dumpsys_chain = survey.calling_from_dumpsys(
+        device, incident["component"], expect_uid=expect_uid,
+        taken_at=incident["send_answered_at"])
+    device.answers_package_manager = True
+
+    chains = survey.chains_with_agreement(logcat_chain, dumpsys_chain)
+    caller = survey.caller_block(device, _FixtureArgs(), {}, chains=chains)
+
+    assert dumpsys_chain["present"] is expected["dumpsys_present"]
+    assert dumpsys_chain["uid"] == expected["dumpsys_uid"]
+    assert dumpsys_chain["source"] == expected["dumpsys_source"]
+    assert logcat_chain["uid"] == expected["logcat_uid"]
+    assert caller["harness_uid"] == incident["harness_uid"]
+
+    # Two chains, two callers: recorded as the disagreement it is.
+    assert (chains["disagree"] is not None) is expected["chains_disagree"]
+    assert chains["disagree"]["logcat_uid"] == expected["logcat_uid"]
+    assert chains["disagree"]["dumpsys_uid"] == expected["dumpsys_uid"]
+    assert caller["unobserved"], caller["unobserved"]
+    assert any("probe.caller_chains.disagree" in reason for reason in caller["unobserved"])
+
+    record = _record_from(incident, caller, chains)
+    gaps = proof_pack.caller_gaps(record)
+    assert gaps and gaps[0].startswith(expected["reason_names"]), gaps
+    verdict = proof_pack.judge(claim(), links_with(record))
+    assert verdict["verdict"] == expected["verdict"], verdict
+    assert expected["reason_names"] in verdict["reason"], verdict["reason"]
