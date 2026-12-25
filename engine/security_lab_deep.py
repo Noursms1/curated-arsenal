@@ -72,6 +72,11 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+# The one implementation of "stop it and know that it stopped": the wall-clock kill
+# was fixed once, in the first image's module, and a second copy here would be a
+# second chance to get the creation race wrong.
+from engine.security_lab import _kill as _stop_by_name
+
 IMAGE_ENV = "ARSENAL_SECURITY_LAB_DEEP_IMAGE"
 DEFAULT_IMAGE = "curated-arsenal/security-lab-deep:1"
 
@@ -386,14 +391,18 @@ def image_identity(image_name: Optional[str] = None) -> Optional[str]:
     return value or None
 
 
-def _kill(container: str) -> None:
-    """Stop a container the client walked away from, by name."""
-    for command in (["kill", container], ["rm", "-f", container]):
-        try:
-            subprocess.run([DOCKER] + command, capture_output=True, text=True,
-                           timeout=30, env=_child_env())
-        except (OSError, subprocess.SubprocessError):
-            continue
+def _kill(container: str) -> bool:
+    """Stop a container the client walked away from, and say whether it is gone.
+
+    The race this closes is not specific to this image: a client killed at its wall
+    clock can be answered "no such container" before the daemon has created the
+    container, which then appears and outlives the run. `engine/security_lab.py`
+    already closes it by retrying until the daemon no longer knows the name, with a
+    settle window for a name that has never appeared. This module calls that
+    implementation rather than keeping a second copy of it, so the two images cannot
+    drift apart on the one thing the containment test checks.
+    """
+    return _stop_by_name(container)
 
 
 def _cap(text: str) -> Tuple[str, bool]:
@@ -473,12 +482,15 @@ def run_reader(
         )
     except subprocess.TimeoutExpired:
         container = argv[argv.index("--name") + 1]
-        _kill(container)
-        return refused(
-            "timed_out",
-            "The reader did not finish inside %d seconds and the container was stopped."
-            % timeout_for(reader, timeout),
-        )
+        stopped = _kill(container)
+        detail = ("The reader did not finish inside %d seconds and the container was "
+                  "stopped." % timeout_for(reader, timeout))
+        if not stopped:
+            # Said rather than swallowed: a run that could not confirm the removal
+            # must not read as one that left nothing behind.
+            detail += (" Docker still listed %s after the stop was requested, so this "
+                       "run does not promise that nothing was left behind." % container)
+        return refused("timed_out", detail)
     except OSError as exc:
         return refused("no_container_runtime", "The docker client could not start: %s" % exc)
 

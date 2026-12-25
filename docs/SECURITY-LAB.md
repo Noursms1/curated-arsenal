@@ -85,6 +85,12 @@ in this repository refuses in.
 - **A host without a Docker daemon or the image refuses.** `no_container_runtime`
   and `image_absent` are refusals, not fallbacks: nothing reads the file on the
   host instead.
+- **The stop is confirmed, and said when it cannot be.** A run killed at its wall
+  clock is stopped by name and the kill is retried until the daemon no longer
+  knows the container, because a client killed before the daemon has created the
+  container is answered "no such container" and the container then appears and
+  outlives the run. If the name is still listed when the wait ends, the refusal
+  says so; a timed-out run then does not claim that nothing was left behind.
 
 ## The deep image: the readers a package needs
 

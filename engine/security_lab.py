@@ -324,7 +324,7 @@ def _container_exists(container: str) -> bool:
     return completed.returncode == 0
 
 
-def _kill(container: str, *, deadline_seconds: float = KILL_DEADLINE_SECONDS) -> None:
+def _kill(container: str, *, deadline_seconds: float = KILL_DEADLINE_SECONDS) -> bool:
     """Stop a container the client walked away from.
 
     `docker run --rm` removes the container when the client is still there to
@@ -338,6 +338,9 @@ def _kill(container: str, *, deadline_seconds: float = KILL_DEADLINE_SECONDS) ->
     is retried until the daemon no longer knows the name, and the failures in
     between are expected rather than ignored: a container that is still being
     created is not a container that has been stopped.
+
+    Returns whether the daemon no longer knows the name. False means the caller
+    cannot promise that nothing was left behind, and has to say so.
     """
     started = time.time()
     seen = False
@@ -352,13 +355,16 @@ def _kill(container: str, *, deadline_seconds: float = KILL_DEADLINE_SECONDS) ->
             seen = True
         elif seen:
             # It was there and it is gone: the container has been stopped.
-            return
+            return True
         # A name that has never existed is not proof of anything yet - the
         # daemon may still be creating it - so a short settle window is spent
         # watching for it before the name is given up on.
         allowed = deadline_seconds if seen else KILL_SETTLE_SECONDS
         if time.time() - started >= allowed:
-            return
+            # Never seen, or still listed at the deadline: the caller is told which,
+            # because a run that could not confirm the removal must not read as one
+            # that left nothing behind.
+            return False
         time.sleep(0.2)
 
 
