@@ -831,7 +831,9 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40,
     # start` returns - rather than after the result file has been polled for.
     if capture is not None:
         capture.update(calling_from_dumpsys(
-            device, extras.get("component") or "", taken_at=device.now()))
+            device, extras.get("component") or "",
+            expect_uid=package_uid(device, harness_package),
+            taken_at=device.now()))
     # Two read paths, and the provider is the first because it does not depend on
     # where the file landed: the harness writes an internal copy and an external
     # one, and a device where external storage is not ready yet would otherwise
@@ -1460,63 +1462,97 @@ DUMPSYS_COMMANDS = ("dumpsys activity recents",
                     "dumpsys activity")
 
 
-def calling_from_dumpsys(device, component, taken_at=None, timeout=90,
+def calling_from_dumpsys(device, component, expect_uid=None, taken_at=None, timeout=90,
                          commands=DUMPSYS_COMMANDS):
-    """What ActivityManager records about who started this activity.
+    """ActivityManager's record of who started this activity, if it has one.
 
-    ActivityManager's activity record carries mCallingUid and mCallingPackage: the
-    system's own statement about the UID and package that started it, which is what a
-    claim about another application has to rest on. A finished activity is not in the
-    current stack, so each command that could carry the record is tried in turn and
-    every attempt is recorded with what it said - a reader sees where it was looked for
-    rather than only that nothing was found.
+    A record is this send's record only when it names the component *and* the caller is
+    the uid the send came from. `dumpsys activity recents` carries an entry for the app
+    being launched, and reading that as the receipt of the intent is how a chain comes
+    back `found` naming the launcher. A record whose calling uid is a different one is a
+    contradiction: it is recorded with both sides named, the search continues, and it is
+    never accepted as the answer.
+
+    The parsed values are bare (`u0a152`), the line they came from is kept verbatim in
+    `raw`, and `authoritative` says which of the two a reader should compare against.
     """
     block = {"source": None, "taken_at": taken_at, "raw": [], "uid": None,
              "package": None, "mCallingUid": None, "mCallingPackage": None,
-             "unobserved": None, "attempts": []}
+             "authoritative": "uid and package (parsed); raw holds the line verbatim",
+             "present": False, "unobserved": None, "attempts": [],
+             "contradictions": []}
     short = component.rsplit(".", 1)[-1] if component else ""
     for command in commands:
         rc, out = device.shell(command, timeout=timeout)
         attempt = {"command": command, "found": False, "unobserved": None}
         block["attempts"].append(attempt)
         lines = (out or "").splitlines()
-        start = None
         for index, line in enumerate(lines):
-            if (component and component in line) or (short and short in line):
-                start = index
-                break
-        if start is None:
-            attempt["unobserved"] = "no line naming %s in %s" % (component, command)
-            continue
-        found_uid = found_package = None
-        raw = [lines[start].strip()]
-        for line in lines[start:start + 40]:
-            for key, pattern in (("uid", r"mCallingUid=(\S+)"),
-                                 ("package", r"mCallingPackage=(\S+)")):
-                match = re.search(pattern, line)
-                if not match:
-                    continue
-                if key == "uid" and found_uid is None:
-                    found_uid = match.group(1)
-                    raw.append(line.strip())
-                if key == "package" and found_package is None:
-                    found_package = match.group(1)
-                    raw.append(line.strip())
-        if found_uid and found_package:
+            if not ((component and component in line) or (short and short in line)):
+                continue
+            found_uid = found_package = None
+            raw = [line.strip()]
+            for near in lines[index:index + 40]:
+                uid_match = re.search(r"mCallingUid=(\S+)", near)
+                package_match = re.search(r"mCallingPackage=(\S+)", near)
+                if uid_match and found_uid is None:
+                    found_uid = uid_match.group(1)
+                    raw.append(near.strip())
+                if package_match and found_package is None:
+                    found_package = package_match.group(1)
+                    if near.strip() not in raw:
+                        raw.append(near.strip())
+            if not (found_uid and found_package):
+                attempt["unobserved"] = ("%s names %s but carries %s"
+                                         % (command, component,
+                                            "no mCallingUid" if not found_uid
+                                            else "no mCallingPackage"))
+                continue
+            if expect_uid and found_uid != str(expect_uid):
+                # Not this send: the record names a different caller. Recorded, not used.
+                block["contradictions"].append({
+                    "command": command, "uid": found_uid, "package": found_package,
+                    "raw": raw,
+                    "why": ("the record names %s as the caller, and this send came from "
+                            "uid %s, so it is not the receipt of this intent"
+                            % (found_uid, expect_uid)),
+                })
+                attempt["unobserved"] = ("names %s with calling uid %s, not %s"
+                                         % (component, found_uid, expect_uid))
+                continue
             attempt["found"] = True
             block.update({"source": command, "uid": found_uid, "package": found_package,
-                          "mCallingUid": "mCallingUid=%s" % found_uid,
-                          "mCallingPackage": "mCallingPackage=%s" % found_package,
-                          "raw": raw})
+                          "mCallingUid": found_uid, "mCallingPackage": found_package,
+                          "raw": raw, "present": True})
             return block
-        attempt["unobserved"] = ("%s names %s but carries %s"
-                                 % (command, component,
-                                    "no mCallingUid" if not found_uid else
-                                    "no mCallingPackage"))
-        block["raw"] = raw
-    block["unobserved"] = ("no record naming %s with mCallingUid and mCallingPackage in "
-                           "any of %s" % (component, ", ".join(commands)))
+        if attempt["unobserved"] is None:
+            attempt["unobserved"] = "no line naming %s in %s" % (component, command)
+    block["unobserved"] = ("no record naming %s with the calling uid this send came from "
+                           "(%s) in any of %s"
+                           % (component, expect_uid, ", ".join(commands)))
     return block
+
+
+def chains_with_agreement(logcat_chain, dumpsys_chain):
+    """The two chains, plus what the system says when they name different callers.
+
+    One chain complete and the other complete but naming someone else is not a chain
+    that can carry a claim: it is a contradiction, and it is recorded as one so that no
+    reader - and no rule - has to infer it from two fields sitting side by side.
+    """
+    chains = {"logcat": logcat_chain, "dumpsys": dumpsys_chain, "disagree": None}
+    left = (logcat_chain or {}).get("uid")
+    right = (dumpsys_chain or {}).get("uid")
+    if left and right and str(left) != str(right):
+        chains["disagree"] = {
+            "logcat_uid": left, "dumpsys_uid": right,
+            "logcat_package": (logcat_chain or {}).get("package"),
+            "dumpsys_package": (dumpsys_chain or {}).get("package"),
+            "why": ("the log line names uid %s and ActivityManager's record names uid %s, "
+                    "so the two chains do not describe the same caller and neither "
+                    "stands as the caller" % (left, right)),
+        }
+    return chains
 
 
 def caller_block(device, args, response, chains=None):
@@ -1583,6 +1619,9 @@ def caller_block(device, args, response, chains=None):
         chain = (chains or {}).get(name) or {}
         if chain.get("unobserved"):
             unobserved.append("probe.caller_chains.%s: %s" % (name, chain["unobserved"]))
+    disagreement = (chains or {}).get("disagree")
+    if disagreement:
+        unobserved.append("probe.caller_chains.disagree: %s" % disagreement["why"])
     block["unobserved"] = unobserved
     return block
 
@@ -1711,7 +1750,7 @@ def probe_device(device, args, out_dir):
         # Two chains to the same fact, each with its own presence or absence: the
         # system's log line plus PackageManager, and the system's activity record.
         # A reader can see one complete and the other not without reading prose.
-        "caller_chains": {"logcat": logcat_chain, "dumpsys": calling},
+        "caller_chains": chains_with_agreement(logcat_chain, calling),
     }
     # Who called, and on what: the two blocks a claim about another application
     # rests on. Read here rather than in the pack, because this is where the device

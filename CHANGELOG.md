@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### A dumpsys record that names another caller is a contradiction, not a find
+`240b318` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
+`tests/test_proof_pack_caller_identity.py`, `cases/proof-pack-sample/out/proof-pack.json`.
+
+The dry run answered both questions with the record, and the answer was worse than a gap:
+the dumpsys chain came back `found` naming `u0a152` /
+`com.google.android.apps.nexuslauncher`, the launcher, because `dumpsys activity recents`
+carries an entry for the app being launched and the search stopped at the first record
+naming the component. A `found` that finds the wrong thing is worse than a `not found`,
+because a `not found` says so.
+
+A dumpsys record now counts only when it names the component *and* the caller is the uid
+the send came from. A record naming a different uid is recorded as a contradiction with
+both sides named, the search continues past it, and it is never accepted. `present` is
+required on that chain.
+
+When the two chains name different callers, `probe.caller_chains.disagree` records the
+disagreement with both uids and packages, the caller-level `unobserved` names it, and the
+pack refuses the claim rather than letting either chain stand as the caller.
+
+The parsed values are bare and the line is kept verbatim beside them, with `authoritative`
+saying which to compare against - the earlier version carried the label inside the value,
+the same defect as the certificate digest.
+
+
 ### A caller chain says who vouches for it, and the dumpsys is looked for everywhere
 `55cc459` - `engine/mobile_intent_survey.py`,
 `tests/test_proof_pack_caller_identity.py`,
