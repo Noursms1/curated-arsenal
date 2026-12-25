@@ -66,7 +66,12 @@ CONTROLS: Dict[str, Dict[str, Any]] = {
         "expect": "found",
         "why": "the response reflects whatever Origin it is sent and allows credentials",
     },
-    "ssrf_fetch_probe": {
+        "ssrf_v7": {
+        "path": "/fetch?url=http://127.0.0.1/",
+        "expect": "found",
+        "why": "a URL in the parameter is fetched by the server and its body returned",
+    },
+"ssrf_fetch_probe": {
         "path": "/fetch?url=http://127.0.0.1/",
         "expect": "found",
         "why": "the server fetches the address it is given and returns the page it got",
