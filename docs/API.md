@@ -96,22 +96,108 @@ A refusal never repeats the key and never lists the stored scope.
 
 ## Routes
 
-| route | auth | runs a tool |
+Every route the app registers, with the gate in front of it. The table is
+generated from `app.py` by `scripts/api_routes.py`: `key` is a per-caller Arsenal
+key, `open` is no key with the shared per-address limit, `form` is a public form
+that writes a record and nothing else, `admin` is the admin secret, and `none` is
+a page that runs nothing. "Spends quota" marks the routes the costly-operation
+counter charges. A route added without regenerating this block fails
+`tests/test_api_routes_documented.py`.
+
+<!-- routes:begin -->
+
+| route | gate | spends quota |
 | --- | --- | --- |
-| `GET /` , `GET /tool/<id>` | no | no |
-| `GET /sample` | no | no |
-| `GET /pilot`, `POST /pilot` | no, rate limited per address | no: the form takes no file |
-| `GET /api/admin/pilot` | admin secret | no |
-| `GET /download/<id>` | yes | no |
-| `POST /api/run_tool/<tool_id>` | yes | yes |
-| `POST /api/smart_scan` | yes | yes |
-| `POST /api/workflow/recon` | yes | yes |
-| `POST /api/simulate/<tool_id>` | yes | local only, no network |
-| `GET /api/engagements`, `GET /api/engagements/<program>` | yes | no |
-| `POST /api/chat/<tool_id>`, `POST /api/cve/map`, `POST /api/analyze_chains` | no | no |
-| `GET /api/health`, `GET /api/tools` | no | no |
-| `GET /api/hackerone/programs`, `GET /api/hackerone/programs/<handle>/scope` | yes, plus HackerOne credentials | no |
-| `GET /api/intigriti/programs`, `GET /api/intigriti/programs/<program_id>`, `GET /api/intigriti/activities`, `GET /api/intigriti/check` | yes, plus an Intigriti token | no |
+| `GET /` | none |  |
+| `GET /refusals` | none |  |
+| `GET /sample` | none |  |
+| `GET /workbench` | none |  |
+| `GET /settings` | none |  |
+| `GET /tool/<tool_id>` | none |  |
+| `GET /download/<tool_id>` | key | no |
+| `GET /api/engagements` | key | no |
+| `GET /api/engagements/<program>` | key | no |
+| `GET /api/skills` | open |  |
+| `POST /api/run_tool/<tool_id>` | key | yes |
+| `POST /api/step/reading` | key | no |
+| `POST /api/step/record` | key | no |
+| `POST /api/step/approve` | key | no |
+| `GET /api/steps/doors` | key | no |
+| `GET /api/steps` | key | no |
+| `GET /api/steps/export` | key | no |
+| `POST /api/tool_suggestions` | key | no |
+| `POST /api/workflow/recon` | key | yes |
+| `POST /api/recon` | key | yes |
+| `POST /api/smart_scan` | key | yes |
+| `POST /api/simulate/<tool_id>` | key | yes |
+| `POST /api/chat/<tool_id>` | open |  |
+| `GET /api/whoami` | key | no |
+| `GET /api/hackerone/programs` | key | no |
+| `GET /api/hackerone/programs/<handle>/scope` | key | no |
+| `POST /api/hackerone/check` | key | no |
+| `GET /api/intigriti/programs` | key | no |
+| `GET /api/intigriti/programs/<program_id>` | key | no |
+| `GET /api/intigriti/activities` | key | no |
+| `POST /api/intigriti/submission` | key | no |
+| `GET /api/intigriti/check` | key | no |
+| `GET /api/bugcrowd/engagements` | key | no |
+| `GET /api/bugcrowd/engagements/<engagement_id>` | key | no |
+| `GET /api/bugcrowd/submissions` | key | no |
+| `GET /api/bugcrowd/submissions/<submission_id>` | key | no |
+| `GET /api/bugcrowd/vrt` | open |  |
+| `POST /api/cve/map` | open |  |
+| `POST /api/analyze_chains` | open |  |
+| `GET / POST / DELETE /api/sessions` | key | no |
+| `DELETE /api/sessions/<path:label>` | key | no |
+| `POST /api/artefacts` | key | no |
+| `POST /api/artefacts/<artefact_id>/identity` | key | no |
+| `POST /api/artefacts/<artefact_id>/bind` | key | no |
+| `POST /api/artefacts/<artefact_id>/fetch` | key | no |
+| `GET /api/artefacts/<artefact_id>/content` | open |  |
+| `POST /api/validate/findings` | key | yes |
+| `POST /api/validate/run/<run_id>` | key | yes |
+| `GET /api/history` | key | no |
+| `GET /api/history/target` | key | no |
+| `GET /api/history/run/<run_id>` | key | no |
+| `GET /api/history/run/<run_id>/export` | key | no |
+| `GET /api/health` | open |  |
+| `GET /api/tools` | open |  |
+| `GET /api/counts` | open |  |
+| `GET /request-access` | none |  |
+| `POST /api/access/request` | form |  |
+| `GET /pilot` | none |  |
+| `POST /pilot` | form |  |
+| `GET /api/admin/pilot` | admin |  |
+| `GET /api/admin/pilot/<case_id>/answer` | admin |  |
+| `GET /api/admin/pilot/telegram-chat-id` | admin |  |
+| `POST /api/admin/pilot/<case_id>/notify` | admin |  |
+| `DELETE /api/admin/pilot/<case_id>` | admin |  |
+| `GET /admin` | none |  |
+| `GET /api/admin/session` | admin |  |
+| `GET /api/admin/requests` | admin |  |
+| `GET /api/admin/callers` | admin |  |
+| `POST /api/admin/requests/<request_id>/approve` | admin |  |
+| `POST /api/admin/requests/<request_id>/reject` | admin |  |
+| `POST /api/admin/callers/<caller_id>/plan` | admin |  |
+| `POST /api/admin/callers/<caller_id>/limits` | admin |  |
+| `POST /api/admin/callers/<caller_id>/limits/clear` | admin |  |
+| `GET /api/admin/events` | admin |  |
+| `POST /api/admin/limits/migrate` | admin |  |
+| `POST /api/admin/callers/<caller_id>/reissue` | admin |  |
+| `POST /api/admin/callers/<caller_id>/suspend` | admin |  |
+| `DELETE /api/admin/requests/<request_id>` | admin |  |
+| `DELETE /api/admin/callers/<caller_id>` | admin |  |
+| `GET /api/admin/deletions` | admin |  |
+| `GET /api/admin/history` | admin |  |
+| `GET /api/admin/history/run/<run_id>` | admin |  |
+| `POST /api/admin/history/claim` | admin |  |
+| `GET /api/admin/usage` | admin |  |
+| `POST /api/admin/callers/<caller_id>/reactivate` | admin |  |
+
+85 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
+running `python scripts/api_routes.py --write` fails `tests/test_api_routes_documented.py`.
+
+<!-- routes:end -->
 
 ## Running a tool
 
