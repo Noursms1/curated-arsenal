@@ -195,17 +195,24 @@ def test_a_deployment_without_the_suite_says_not_verifiable_and_not_broken(tmp_p
                 if entry["check"] == missing]
 
 
-def test_the_deployment_the_app_runs_in_reports_no_problems(client, monkeypatch):
-    """What production should say: nothing wrong, and the suite named as absent.
+def test_the_deployment_the_app_runs_in_reports_no_problems_and_its_denominator(client):
+    """What production should say: nothing wrong, and the count that makes that mean something.
 
-    The client runs on a tree that carries the suite, so this pins the payload's
-    shape rather than the deployed tree: both keys are present, `problems` is empty,
-    and `unverifiable` is a list. The deployed case is the test above.
+    `"problems": []` alone reads as "nothing is wrong anywhere", when it can only mean
+    "nothing is wrong in what was checked". So the payload carries the denominator and
+    the reason beside it, and the counts have to add up to the total. This replaced an
+    assertion that `unverifiable` was a list: it is a count now, and the entries it used
+    to hold are under `checks`.
     """
     response = client.get("/api/skills")
     result = response.get_json().get("result", {})
     assert result["problems"] == []
-    assert isinstance(result["unverifiable"], list)
+    assert result["total"] == 8
+    assert result["verified"] + result["unverifiable"] == result["total"]
+    assert result["verified"] == 8, result["reason"]
+    assert result["reason"].strip()
+    assert isinstance(result["checks"]["verified"], list)
+    assert isinstance(result["checks"]["unverifiable"], list)
 
 
 def test_the_playbook_sends_a_hunter_to_the_layer():

@@ -20,6 +20,7 @@ against the registry and the test tree, and reports what it found.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from typing import Any, Dict, List, Optional
@@ -307,3 +308,143 @@ def summary(skills: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any
 def by_tool(tool_id: str, skills: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     skills = load_skills() if skills is None else skills
     return [skill for skill in skills if skill["tool"] == tool_id]
+
+
+# ------------------------------------------------------------------ the report
+#
+# `problems` on its own is a sentence a reader misreads. An empty list reads as
+# "nothing is wrong anywhere", when what it can mean is "nothing is wrong in the
+# part we could check". So the layer is served through one function that cannot
+# produce the list without the denominator beside it, and the denominator carries
+# its own reason.
+
+EVIDENCE_INDEX = os.path.join("data", "evidence_index.json")
+EVIDENCE_FORMAT = "evidence-index/1"
+
+# Every field the served report must carry. A payload missing one is not served.
+REPORT_KEYS = ("total", "verified", "unverifiable", "problems", "reason", "checks")
+
+
+def evidence_index(base_dir: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """The evidence index this deployment shipped, or None when it shipped none.
+
+    None is a fact, not a failure: a tree built without the suite has no index to
+    ship. What is not allowed is reporting the layer as if the index had been read.
+    """
+    path = os.path.join(base_dir or BASE_DIR, EVIDENCE_INDEX)
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("format") != EVIDENCE_FORMAT:
+        return None
+    return data
+
+
+def _read_from_index(skill: Dict[str, Any], entries: Dict[str, Any],
+                     results: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    """This skill's proving test as the index records it, or None if it is not there."""
+    check = (skill.get("example") or {}).get("check") or ""
+    path, _, function = check.partition("::")
+    entry = entries.get(path)
+    if not entry:
+        return None
+    if function and function not in (entry.get("tests") or []):
+        return None
+    return {
+        "skill": skill["name"],
+        "tool": skill["tool"],
+        "check": check,
+        "path": path,
+        "sha256": entry.get("sha256"),
+        "last_result": results.get(check, "not_recorded"),
+    }
+
+
+def _reason(index: Optional[Dict[str, Any]], total: int, verified: int,
+            unread: List[str]) -> str:
+    """One sentence, always present, saying what was read and what that means."""
+    if index is None:
+        return ("no evidence index was shipped with this deployment (%s is absent), so "
+                "none of the %d proving tests could be read here. A proving test that "
+                "was not read is neither a pass nor a problem with the skill: the check "
+                "is made where the suite runs." % (EVIDENCE_INDEX, total))
+    sentence = ("the evidence index this deployment shipped carries %d test files and "
+                "%d tests (suite digest %s), and %d of %d proving tests were found in it"
+                % (index.get("test_files") or 0, index.get("tests") or 0,
+                   (index.get("suite_digest") or "unrecorded")[:12], verified, total))
+    if unread:
+        sentence += (". The other %d were not in it (%s), so they were not read here; "
+                     "that is not a problem with the skill and not a pass."
+                     % (len(unread), ", ".join(sorted(unread))))
+    if not index.get("results"):
+        sentence += (". No run result is carried: the index was built without a JUnit "
+                     "report, so each check reads `not_recorded` rather than as passing.")
+    return sentence
+
+
+def report(skills: Optional[List[Dict[str, Any]]] = None,
+           base_dir: Optional[str] = None,
+           index: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """What `/api/skills` serves: the layer, the denominator, and the reason.
+
+    `problems` is never served alone. Every payload carries the counts it is drawn
+    from and the sentence that says what the counts mean, and the two counts add up
+    to the total or this raises rather than answering.
+    """
+    root = base_dir or BASE_DIR
+    skills = load_skills() if skills is None else skills
+    judged = audit(skills, root)
+    index = evidence_index(root) if index is None else index
+
+    entries = {}
+    results = {}
+    if index:
+        entries = {entry["path"]: entry for entry in index.get("files") or []
+                   if isinstance(entry, dict) and entry.get("path")}
+        results = index.get("results") or {}
+
+    verified: List[Dict[str, Any]] = []
+    unverifiable: List[Dict[str, Any]] = []
+    for skill in skills:
+        found = _read_from_index(skill, entries, results)
+        if found:
+            verified.append(found)
+            continue
+        check = (skill.get("example") or {}).get("check") or ""
+        if index is None:
+            why = ("the tests tree is not part of this deployment and no evidence index "
+                   "was shipped with it, so the proving test cannot be read here. The "
+                   "check is made where the suite runs, not here")
+        else:
+            why = ("the proving test is not in the evidence index this deployment "
+                   "shipped (suite digest %s), so it was not read here"
+                   % (index.get("suite_digest") or "unrecorded")[:12])
+        unverifiable.append({"skill": skill["name"], "tool": skill["tool"],
+                             "check": check, "why": why})
+
+    total = len(skills)
+    if len(verified) + len(unverifiable) != total:
+        raise SkillError("the report does not add up: %d verified + %d unverifiable != %d skills"
+                         % (len(verified), len(unverifiable), total))
+    payload = {
+        "skills": summary(skills),
+        "total": total,
+        "verified": len(verified),
+        "unverifiable": len(unverifiable),
+        "problems": judged["problems"],
+        "reason": _reason(index, total, len(verified),
+                          [entry["check"] for entry in unverifiable]),
+        "checks": {"verified": verified, "unverifiable": unverifiable},
+        "evidence": None if index is None else {
+            "suite_digest": index.get("suite_digest"),
+            "test_files": index.get("test_files"),
+            "tests": index.get("tests"),
+            "results_from": index.get("results_from"),
+        },
+    }
+    missing = [key for key in REPORT_KEYS if key not in payload]
+    if missing:
+        raise SkillError("the report is missing %s: problems is not served without its "
+                         "denominator" % ", ".join(missing))
+    return payload

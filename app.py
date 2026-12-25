@@ -2536,17 +2536,18 @@ def api_skills():
     `tests/`, so a skill's proving test cannot be read here - that is
     `unverifiable`, with the reason, and it is not a problem. A proving test that is
     missing from a tree that does carry the suite is a problem and stays one.
+
+    What the deployment can say instead of "cannot be read" is what the evidence
+    index it shipped records: the test's path, the sha256 of the file it was built
+    from, and the last run result when one was carried. `total`, `verified` and
+    `unverifiable` are always served with `problems`, and `reason` always says what
+    the counts mean, because `"problems": []` alone reads as "nothing is wrong
+    anywhere" when it can only mean "nothing is wrong in what was checked".
     """
     from engine import skills as skill_layer
 
     call = current_call()
-    loaded = skill_layer.load_skills()
-    return call.respond(result={
-        "skills": skill_layer.summary(loaded),
-        "total": len(loaded),
-        "problems": skill_layer.validate(loaded),
-        "unverifiable": skill_layer.unverifiable(loaded),
-    })
+    return call.respond(result=skill_layer.report())
 
 
 @app.route("/api/run_tool/<tool_id>", methods=["POST"])
