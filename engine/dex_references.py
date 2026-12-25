@@ -20,6 +20,7 @@ count, so "we did not follow it" can never be read as "it is not there".
 """
 from __future__ import annotations
 
+import importlib.util
 import io
 import os
 import sys
@@ -27,12 +28,27 @@ import zipfile
 
 # The reader this module builds on. It is the registered tool, imported rather than
 # copied: two DEX readers would drift, and the one the reports quote is this one.
-_TOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                      "data", "scripts")
-if _TOOLS not in sys.path:
-    sys.path.insert(0, _TOOLS)
+#
+# It is loaded by file path and bound to a name of this module's own, because the
+# repository carries two files called dex_code.py: the tool at data/scripts/dex_code.py
+# and a 324-byte shim at scripts/dex_code.py that runs the tool through runpy. Importing
+# the bare name resolves against whatever happens to be ahead on sys.path, and a test
+# session that puts scripts/ first silently got the shim, which has none of the tool's
+# functions. That is a defect in the import, not in the order: a name two files share is
+# an ambiguity, and inserting at position 0 only wins the race until the next insertion.
+_TOOL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          "data", "scripts", "dex_code.py")
 
-import dex_code  # noqa: E402
+
+def _load_tool(path, name="_arsenal_registered_dex_code"):
+    """The registered tool, read from its own file and bound to a private name."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+dex_code = _load_tool(_TOOL_PATH)
 
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 COMPONENT_KINDS = ("activity", "activity-alias", "service", "receiver", "provider")
