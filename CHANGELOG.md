@@ -132,6 +132,19 @@ event is not a dispatch, with `unrequested_by_trigger` in the log and the job su
 so a push trigger that ever comes back stops the job instead of producing evidence
 nobody asked for.
 
+### The tab title names the verdict, not the artifact
+`61e53e6` - `templates/index.html`, `tests/test_door.py`.
+
+The door's headline has named the verdict since the copy change, and the tab title
+still said "Proof packs for one Android build". The tab title is what a browser tab, a
+bookmark, a search result and a shared link preview show, so it was the last place the
+old framing was visible to someone who had not opened the page. It now reads
+"Curated Arsenal | A verdict on Android claim evidence", the owner's wording.
+
+Limit: the tab title only. The on-page headline, the sample page and every other
+string are unchanged, and no test asserted the old title, so nothing else moved with
+it.
+
 
 ## 2026-12-24
 
