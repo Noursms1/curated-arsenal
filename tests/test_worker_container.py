@@ -4,9 +4,8 @@
 This is the end-to-end proof the decision asks for, and it is deliberately the
 whole path rather than a piece of it:
 
-  1. the app is started on a real port, with the worker switch on and no daemon of
-     its own (the seam `engine.availability._which` is what says so, so the app
-     believes it is the Vercel deployment);
+  1. the app is started on a real port with the deployment set to `worker` mode and
+     the worker switch on, so it takes the enqueue route;
   2. a package goes in through the product route - upload, gates, class filter -
      and comes back 202 with a job id, because the app cannot run it;
   3. the worker, in this process, signs a claim over HTTP, fetches the package,
@@ -51,7 +50,7 @@ from worker import worker as worker_module  # noqa: E402
 IMAGE = "curated-arsenal/security-lab-deep:1"
 IMAGE_DIR = os.path.join(ROOT, "docker", "security-lab-deep")
 PLANTED = os.path.join(ROOT, "tests", "fixtures", "apk_surface", "planted.apk")
-SECRET = "worker-e2e-secret"
+SECRET = "worker-e2e-secret-0123456789abcdef"
 
 
 @pytest.fixture(scope="module")
@@ -77,9 +76,11 @@ def deployment(monkeypatch, tmp_path, built_image):
     monkeypatch.setenv("ARSENAL_QUEUE_DIR", str(queue_dir))
     monkeypatch.setenv("ARSENAL_EXECUTION_WORKER", "on")
     monkeypatch.setenv("ARSENAL_SECURITY_LAB_DEEP_IMAGE", built_image)
-    # The app must believe it has no container runtime, or it would run the job
-    # itself and the worker would never be reached.
-    monkeypatch.setattr(availability, "_which", lambda name: None)
+    # The deployment says `worker`, which is the fact that decides the route now.
+    # The app no longer asks the host whether it could run the job itself, so this
+    # test states the mode instead of hiding the daemon from a probe: a mode read
+    # off the machine is what made the same commit pass here and fail on CI.
+    monkeypatch.setenv("EXECUTION_MODE", "worker")
     monkeypatch.setattr(app_module, "_program_policy",
                         lambda scope, allow_attested=False, handle=None, tool_class=None:
                         {"status": "allowed", "decided_by": "rules", "profile": handle})
@@ -122,7 +123,7 @@ def test_a_real_job_runs_through_the_worker_end_to_end(deployment, client, auth)
     assert worker.heartbeat({"host": "e2e"})[0] == 200
     availability.refresh()
     assert availability.available("security_lab_deep") is True
-    assert availability.execution_mode("security_lab_deep") == "worker"
+    assert availability.probe("security_lab_deep")["resolved"] == "worker"
 
     # 1. the app cannot run it and says where it went
     response, package_sha = _post_run(client, auth)
