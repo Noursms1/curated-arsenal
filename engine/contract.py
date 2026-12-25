@@ -50,6 +50,10 @@ SEVERITIES = ("unknown", "info", "low", "medium", "high", "critical")
 # Error codes are a closed enum. Clients may switch on these.
 ERROR_CODES = (
     "invalid_request",
+    # The deployment has not said how a run executes, or said something this build
+    # cannot honour. It is not a refusal by a program or a party: it is the
+    # deployment's own configuration, so it has its own code and its own reason.
+    "execution_mode_unavailable",
     "invalid_target",
     "not_found",
     "unauthorized",

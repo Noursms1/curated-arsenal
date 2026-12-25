@@ -9,6 +9,36 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### How a run executes is configuration, and the probe only reports readiness
+`exec/mode-decision` folded into the worker branch - `engine/execution_mode.py`,
+`engine/availability.py`, `engine/contract.py`, `app.py`, `tests/test_execution_mode.py`,
+`tests/test_availability.py`, `tests/test_worker.py`, `tests/conftest.py`, `docs/WORKER.md`.
+
+The mode was discovered per instance: a docker binary on the host meant the run happened
+inline, a heartbeat meant it was handed to a worker. So the same request could take two
+different routes on two instances of the same deployment, with two different contracts (a
+result, or an acceptance and a wait) and two different kinds of evidence, silently. The mode
+is now read from `EXECUTION_MODE` - `worker` or `local` - and an unset or unknown value is a
+configuration defect that refuses the run instead of being filled in from the host. `auto`
+survives only where the deployment names itself a development environment.
+
+The probe is a readiness check with four grades - a docker binary, a daemon answering, the
+image at its declared reference, and a container that can be created with the network policy
+a run needs. A missing grade resolves to `local_unavailable`, never to `local`: a binary does
+not mean a daemon, and none of them means a run could start. On the worker side the grades are
+a secret that is a secret rather than merely present, the switch, and a fresh heartbeat.
+
+The run record and the queued acceptance both carry the whole decision: required and resolved
+mode, the reason, the probe snapshot with its own timestamps, the instance and build that
+decided, and what executed and where. Two records of the same request from two instances are
+comparable, which is the point.
+
+Limits, stated: the worker path's use of this decision lands with the worker branch, so on
+`main` alone a `worker` deployment refuses with `worker_unavailable_secret` until the channel
+exists; and the parity of the two paths - same image digest, same guard bootstrap, same
+network policy and limits - is not proven by a test yet, so inline and worker evidence are
+still two classes.
+
 ### A job belongs to the caller that made it, and a missing job and another caller's job answer the same
 `3389bd6` - `app.py`, `engine/refusal.py`, `engine/worker_protocol.py`, `tests/test_worker.py`,
 `docs/WORKER.md`.

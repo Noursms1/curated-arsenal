@@ -46,6 +46,27 @@ Jobs enqueued before the owner was recorded have no owner, and no caller id
 matches an empty owner: those jobs are closed to this API rather than readable by
 whoever asks for them.
 
+## How a run's mode is decided
+
+`EXECUTION_MODE` says `worker` or `local`, and it is configuration, not a reading of
+the host. An unset value is a configuration defect and the run is refused with
+`execution_mode_unavailable`; a value this build does not know is refused the same
+way; `auto` is a development mode and is refused where the deployment names itself
+anything else.
+
+The probe no longer chooses the mode. It reports readiness, grade by grade: a docker
+binary, a daemon that answers, the image at the reference the tool declares, and a
+container that can actually be created with the network policy a run needs. A missing
+grade resolves to `local_unavailable` - a routing answer, refused before a package is
+read - and never to `local`. On the worker side the grades are a secret that is a
+secret rather than merely present (32 characters, not a placeholder, not low
+entropy), the switch, and a heartbeat fresher than the window.
+
+The decision travels on the run: required and resolved mode, the reason, the probe
+snapshot with its timestamps, the instance and build that decided, and what executed
+and where. Two records of the same request served by two instances are only
+comparable if they carry that.
+
 ## The channel
 
 `engine/worker_protocol.py`. Every request is signed with HMAC-SHA256 over

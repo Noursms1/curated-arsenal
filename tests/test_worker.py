@@ -26,11 +26,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from engine import availability, job_queue, worker_protocol  # noqa: E402
+from engine import availability, execution_mode as em, job_queue, worker_protocol  # noqa: E402
 
 import app as app_module  # noqa: E402
 
-SECRET = "test-worker-secret"
+SECRET = "0123456789abcdef0123456789abcdef"
 
 
 @pytest.fixture(autouse=True)
@@ -38,6 +38,11 @@ def channel(monkeypatch, tmp_path):
     monkeypatch.setenv(worker_protocol.SECRET_ENV, SECRET)
     monkeypatch.setenv("ARSENAL_QUEUE_DIR", str(tmp_path / "queue"))
     monkeypatch.setenv("ARSENAL_EXECUTION_WORKER", "on")
+    # The mode is configuration now. These tests are about the worker channel, so
+    # the deployment is set to `worker` here rather than inferred from a host that
+    # happens to have no docker - which is what made them pass locally and fail on
+    # a runner that has one.
+    monkeypatch.setenv("EXECUTION_MODE", "worker")
     app_module._QUEUE.clear()
     availability.refresh()
     yield
@@ -167,8 +172,7 @@ def test_a_claim_with_no_work_answers_204(client):
     assert response.status_code == 204
 
 
-def test_the_container_tools_are_unavailable_until_a_worker_answers(client, auth, monkeypatch):
-    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
+def test_the_container_tools_are_unavailable_until_a_worker_answers(client, auth):
     availability.refresh()
     assert availability.available("security_lab") is False
 
@@ -180,11 +184,10 @@ def test_the_container_tools_are_unavailable_until_a_worker_answers(client, auth
     assert response.status_code == 200
     availability.refresh()
     assert availability.available("security_lab") is True
-    assert availability.execution_mode("security_lab") == "worker"
+    assert availability.probe("security_lab")["resolved"] == "worker"
 
 
-def test_a_stale_heartbeat_turns_the_tools_back_off(client, monkeypatch):
-    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
+def test_a_stale_heartbeat_turns_the_tools_back_off(client):
     queue = app_module._queue()
     queue.heartbeat("w1")
     availability.refresh()
@@ -200,7 +203,6 @@ def test_a_stale_heartbeat_turns_the_tools_back_off(client, monkeypatch):
 
 
 def test_the_switch_off_means_no_worker_even_with_a_heartbeat(client, monkeypatch):
-    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
     app_module._queue().heartbeat("w1")
     monkeypatch.setenv("ARSENAL_EXECUTION_WORKER", "off")
     availability.refresh()
@@ -217,11 +219,8 @@ def _enqueue(owner):
 
 
 def test_a_job_belongs_to_the_caller_who_enqueued_it(client, auth, monkeypatch):
-    # The enqueue path is taken only where there is no docker on the host and a
-    # worker has answered. The runner has docker, so the host is pinned here rather
-    # than inherited: a test that depends on what the machine has installed
-    # passes in one place and fails in another.
-    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
+    # The deployment's mode is `worker` from the fixture, so the enqueue path is
+    # the one under test here whatever this machine has installed.
     """The enqueue path records the owner the read compares, not a field nobody sets.
 
     Until 25 Dec the route that reads a job had no ownership check at all, and the job
@@ -255,11 +254,8 @@ def test_a_job_belongs_to_the_caller_who_enqueued_it(client, auth, monkeypatch):
 
 
 def _my_caller_id(client, auth, monkeypatch):
-    # The enqueue path is taken only where there is no docker on the host and a
-    # worker has answered. The runner has docker, so the host is pinned here rather
-    # than inherited: a test that depends on what the machine has installed
-    # passes in one place and fails in another.
-    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
+    # The deployment's mode is `worker` from the fixture, so the enqueue path is
+    # the one under test here whatever this machine has installed.
     """The caller id the app resolves this key to, taken from a real enqueue.
 
     Forced to the enqueue path the same way the tests above are, so the id comes from a
@@ -338,27 +334,41 @@ def test_the_branch_a_run_takes_is_named_both_ways(client, auth, monkeypatch):
                                  "program": "test-program",
                                  "file": (io.BytesIO(b"PK\x03\x04planted"), "p.apk")})
 
-    # No daemon here, and a worker that has answered: the run is handed over.
-    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
+    # The deployment is a worker deployment (the fixture says so) and a worker has
+    # answered: the run is handed over, and the answer says which mode took it.
     app_module._queue().heartbeat("worker-test", {})
     availability.refresh()
-    assert availability.execution_mode("security_lab_deep") == "worker"
+    assert availability.probe("security_lab_deep")["resolved"] == "worker"
     queued = post()
     assert queued.status_code == 202, queued.get_data(as_text=True)
-    assert queued.get_json()["result"]["job_id"]
+    result = queued.get_json()["result"]
+    assert result["job_id"]
+    assert result["execution_mode"] == "worker"
+    assert result["routing"]["required"] == "worker"
+    assert result["routing"]["resolved"] == "worker"
+    assert result["routing"]["executed"]["mode"] == "worker"
+    assert result["routing"]["instance_identity"]["instance"]
 
-    # A daemon on this host: the run happens here, so the answer is a document.
-    monkeypatch.setattr(availability.shutil, "which", lambda name: "/usr/bin/docker")
+    # The deployment is set to `local` and this host passes every grade: the run
+    # happens here, and the document says so rather than leaving a reader to infer
+    # the route from the absence of a job id.
+    monkeypatch.setenv("EXECUTION_MODE", "local")
+    monkeypatch.setattr(em, "_which", lambda name: "/usr/bin/docker")
+    monkeypatch.setattr(em, "_run", lambda argv, timeout=None: {
+        "ok": True, "detail": "sha256:abc", "stdout": "sha256:abc\n", "code": 0})
     availability.refresh()
-    assert availability.execution_mode("security_lab_deep") == "local"
+    assert availability.probe("security_lab_deep")["resolved"] == "local"
     inline = post()
-    # The branch, not a status code: a run that finishes here answers 200 and a run that
-    # fails answers 502, and both are the same branch. Pinning 200 would pin the failure
-    # mode of whatever host this runs on, which is the mistake this test exists to fix.
     body = inline.get_json()
+    result = body.get("result") or {}
     assert inline.status_code != 202, inline.get_data(as_text=True)
-    assert "job_id" not in (body.get("result") or {})
-    assert (body.get("result") or {}).get("run_id"), body
+    assert "job_id" not in result
+    assert result.get("run_id"), body
+    assert result["execution_mode"] == "local", (
+        "the document does not say which mode ran it, so the route has to be inferred")
+    assert result["routing"]["resolved"] == "local"
+    assert result["routing"]["reason"] == "local_ready"
+    assert result["routing"]["executed"]["mode"] == "local"
 
 
 def test_ownership_is_the_caller_id_not_the_label(client, auth, monkeypatch):

@@ -20,13 +20,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from engine import availability  # noqa: E402
+from engine import availability, execution_mode as em  # noqa: E402
 
 import app as app_module  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def fresh():
+def fresh(monkeypatch):
+    """A local deployment, because the mode is configuration and not a discovery.
+
+    The mode used to be read off the host, so these tests could leave it unset and
+    let the machine decide. It is set here so what the file measures is the marker
+    and the refusal, not the runner it happens to run on.
+    """
+    monkeypatch.setenv("EXECUTION_MODE", "local")
+    monkeypatch.delenv("ARSENAL_ENV", raising=False)
     availability.refresh()
     yield
     availability.refresh()
@@ -35,7 +43,17 @@ def fresh():
 @pytest.fixture
 def no_runtime(monkeypatch):
     """A deployment like the published one: no docker client on the PATH."""
-    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
+    monkeypatch.setattr(em, "_which", lambda name: None)
+    availability.refresh()
+    return None
+
+
+@pytest.fixture
+def ready_runtime(monkeypatch):
+    """A host that passes every grade: client, daemon, image, and a container made."""
+    monkeypatch.setattr(em, "_which", lambda name: "/usr/bin/docker")
+    monkeypatch.setattr(em, "_run", lambda argv, timeout=None: {
+        "ok": True, "detail": "sha256:abc", "stdout": "sha256:abc\n", "code": 0})
     availability.refresh()
     return None
 
@@ -73,7 +91,8 @@ def test_with_no_runtime_the_container_tools_are_unavailable(no_runtime):
     for tool_id in availability.declared_tools():
         answer = availability.probe(tool_id)
         assert answer["available"] is False, tool_id
-        assert "container runtime" in answer["reason"], answer
+        assert "cannot execute here" in answer["reason"], answer
+        assert answer["reason_code"] == "local_unavailable_binary", answer
 
 
 def test_a_tool_with_no_declaration_is_available(no_runtime):
@@ -81,19 +100,34 @@ def test_a_tool_with_no_declaration_is_available(no_runtime):
     assert availability.marker("apk_surface") is None
 
 
-def test_a_runtime_present_means_the_deployment_can_run(monkeypatch):
-    """The image is the engine's refusal to make, not availability's.
-
-    A daemon with no image is a run that starts and answers `image_absent`, which a
-    caller acts on by building the image. Answering "unavailable" here would hide a
-    refusal the engine already words better.
-    """
-    monkeypatch.setattr(availability, "_which", lambda name: "/usr/bin/docker")
-    monkeypatch.delenv("ARSENAL_SECURITY_LAB_IMAGE", raising=False)
-    availability.refresh()
+def test_a_host_that_passes_every_grade_is_available(ready_runtime):
     answer = availability.probe("security_lab")
     assert answer["available"] is True
-    assert answer["mode"] == "local"
+    assert answer["resolved"] == "local"
+    assert answer["reason_code"] == "local_ready"
+
+
+def test_a_daemon_with_no_image_is_unavailable_and_names_the_image(monkeypatch):
+    """The image is a grade now, not the engine's refusal to make.
+
+    This reverses what this file used to assert. A daemon with no image used to be
+    "available", on the argument that `image_absent` is a run result a caller can
+    act on. It is not a run result: nothing ran. A deployment that cannot execute
+    says so before the run, and the sentence names the image it is missing.
+    """
+    monkeypatch.setattr(em, "_which", lambda name: "/usr/bin/docker")
+
+    def run(argv, timeout=None):
+        if argv[1] == "version":
+            return {"ok": True, "detail": "24.0.7", "stdout": "24.0.7\n", "code": 0}
+        return {"ok": False, "detail": "No such image", "stdout": "", "code": 1}
+
+    monkeypatch.setattr(em, "_run", run)
+    availability.refresh()
+    answer = availability.probe("security_lab")
+    assert answer["available"] is False
+    assert answer["reason_code"] == "local_unavailable_image"
+    assert "curated-arsenal/security-lab:1" in answer["reason"]
 
 
 def test_the_listing_carries_the_marker(client, auth, no_runtime):
@@ -111,7 +145,7 @@ def test_the_tool_page_says_it_before_a_run(client, auth, no_runtime):
     assert page.status_code == 200
     body = page.get_data(as_text=True)
     assert "Unavailable on this deployment" in body
-    assert "no container runtime" in body
+    assert "cannot execute here" in body
 
 
 def test_the_run_is_refused_before_a_package_is_read(client, auth, no_runtime):
@@ -127,7 +161,8 @@ def test_the_run_is_refused_before_a_package_is_read(client, auth, no_runtime):
     assert response.status_code == 409, response.get_data(as_text=True)
     error = response.get_json()["error"]
     assert error["code"] == "tool_unavailable"
-    assert error["detail"]["reason"] == "tool_unavailable"
+    assert error["detail"]["reason"] == "local_unavailable_binary"
+    assert error["detail"]["missing"] == "binary"
     assert error["detail"]["runtime"] == "container"
 
 

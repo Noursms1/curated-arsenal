@@ -40,6 +40,7 @@ from flask import (Flask, abort, current_app, g, has_app_context, jsonify,
                     send_from_directory)
 
 from engine.refusal import APP_GUARD, PROGRAM_SCOPE
+from engine import execution_mode as execution_mode_model
 from engine import (artefacts, audit, availability as availability_model, binding, contract,
                     tally as tally_module, failures,
                     findings as findings_model, history, identity, pilot as pilot_module,
@@ -2581,20 +2582,37 @@ def api_run_tool(tool_id: str):
     call.tool_id = tool.get("id")
     call.tool_version = registry().version_of(tool)
 
-    # A declared tool this deployment cannot run is refused here, before a package
-    # is read and before the gate is asked: an unavailable tool that starts and
-    # then refuses costs the caller a scan they trusted, and one that reports
-    # nothing because its engine was missing is worse than either.
-    availability = availability_model.probe(tool.get("id"))
-    if not availability.get("available"):
+    # How this run executes is a decision, not a discovery. The deployment says
+    # `worker` or `local`; the probe only reports whether that mode can execute
+    # here and now, grade by grade. So the same request cannot run inline on one
+    # instance and be handed to a worker on another, and a host that has a docker
+    # binary but no daemon, image or container is `local_unavailable` - a routing
+    # answer refused here, before a package is read, rather than a run that starts
+    # and fails in a way that reads like a result.
+    requirement = availability_model.requirement_for(tool.get("id"))
+    resolution = (execution_mode_model.resolve(tool.get("id"), requirement=requirement)
+                  if requirement else execution_mode_model.no_container_required())
+    if resolution["resolved"] is None:
+        raise ApiDenied(
+            "execution_mode_unavailable",
+            "%s cannot run on this deployment: %s"
+            % (tool.get("name") or tool.get("id"), resolution["detail"]),
+            503,
+            {"reason": resolution["reason"], "tool_id": tool.get("id"),
+             "required": resolution["required"],
+             "required_state": resolution["required_state"]},
+        )
+    if resolution["resolved"] == execution_mode_model.LOCAL_UNAVAILABLE:
+        probe = resolution.get("probe") or {}
         raise ApiDenied(
             "tool_unavailable",
             "%s cannot run on this deployment: %s"
-            % (tool.get("name") or tool.get("id"), availability.get("reason")),
+            % (tool.get("name") or tool.get("id"), availability_model._unavailable_sentence(resolution)),
             409,
-            {"reason": "tool_unavailable", "tool_id": tool.get("id"),
-             "runtime": availability.get("runtime"),
-             "detail": availability.get("reason")},
+            {"reason": resolution["reason"], "tool_id": tool.get("id"),
+             "required": resolution["required"], "resolved": resolution["resolved"],
+             "runtime": (requirement or {}).get("runtime"),
+             "missing": probe.get("missing"), "grades": probe.get("grades")},
         )
 
     body = _request_body()
@@ -2733,7 +2751,7 @@ def api_run_tool(tool_id: str):
     # The hosts this run may reach. A run with no targets still passes the list,
     # empty: the guard then refuses every connection rather than reading an
     # absent list as no limit.
-    if availability_model.execution_mode(tool.get("id")) == "worker":
+    if resolution["resolved"] == execution_mode_model.WORKER:
         job = _enqueue_worker_job(tool, argv_template, package, program, call)
         return call.respond(
             status="queued",
@@ -2741,9 +2759,19 @@ def api_run_tool(tool_id: str):
                 "status": "queued",
                 "job_id": job["job_id"],
                 "poll": "/api/jobs/%s" % job["job_id"],
-                "note": ("this deployment has no container runtime: the job was handed to "
-                         "the execution worker and the result is at the poll url when it "
-                         "finishes"),
+                "execution_mode": execution_mode_model.WORKER,
+                # The decision travels with the acceptance: which mode was required,
+                # why it resolved to this one, what the probe saw and when, and which
+                # instance decided. Two records of the same request from two instances
+                # are only comparable if they carry that.
+                "routing": execution_mode_model.routing_record(
+                    resolution, executed_mode=execution_mode_model.WORKER,
+                    executed_port=(job.get("worker_id") or "queued"),
+                    idempotency_key=execution_mode_model.idempotency_key(
+                        call.caller_id, tool.get("id"), argv,
+                        (package or {}).get("sha256"))),
+                "note": ("this deployment runs jobs on an execution worker: the job was "
+                         "handed over and the result is at the poll url when it finishes"),
             },
             http_status=202,
         )
@@ -2848,6 +2876,16 @@ def api_run_tool(tool_id: str):
     # be visible in the target's history, so it keeps a run record like a smart
     # scan does. A run with no target and no findings says nothing about any
     # target: it is counted in the storage report rather than kept.
+    # How the run executed, on the same terms as the queued path: the mode, the
+    # decision behind it, the probe snapshot, the instance and build that decided,
+    # and the port that actually ran it. A record that says only "it ran" cannot be
+    # compared with the same request served by another instance.
+    payload["execution_mode"] = execution_mode_model.LOCAL
+    payload["routing"] = execution_mode_model.routing_record(
+        resolution, executed_mode=execution_mode_model.LOCAL,
+        executed_port=(os.environ.get("PORT") or "app"),
+        idempotency_key=execution_mode_model.idempotency_key(
+            call.caller_id, tool.get("id"), argv, (package or {}).get("sha256")))
     payload["run_id"] = _record_history(
         call, targets[0] if targets else None, "run_tool",
         payload.get("findings") or [],

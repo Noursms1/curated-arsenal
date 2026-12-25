@@ -12,6 +12,28 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+@pytest.fixture(autouse=True)
+def execution_mode_local(monkeypatch):
+    """Every test runs in a local deployment that can execute, unless it says otherwise.
+
+    The mode is configuration now, so a suite that left it unset would be testing
+    the mode defect in every file that runs a tool. This sets the mode and stubs the
+    four readiness grades to a host that passes them; a test that wants another mode
+    or an unready host overrides either with its own monkeypatch, which applies after
+    this fixture.
+    """
+    from engine import availability, execution_mode as em
+
+    monkeypatch.setenv("EXECUTION_MODE", "local")
+    monkeypatch.delenv("ARSENAL_ENV", raising=False)
+    monkeypatch.setattr(em, "_which", lambda name: "/usr/bin/docker")
+    monkeypatch.setattr(em, "_run", lambda argv, timeout=None: {
+        "ok": True, "detail": "sha256:probe", "stdout": "sha256:probe\n", "code": 0})
+    availability.refresh()
+    yield
+    availability.refresh()
+
+
 @pytest.fixture
 def policy_read_named_nothing(monkeypatch):
     """Answer the identification gate the way a run whose policy was read does.
