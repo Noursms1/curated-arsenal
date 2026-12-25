@@ -1,6 +1,6 @@
 # Curated Arsenal
 
-## One build, three claims, three answers
+## One build, three claims, and what each one rests on
 
 **[Read the sample pack](https://pct-nsm.vercel.app/sample)** - one synthetic Android build,
 three claims about it, and the pack Arsenal produced from the files a customer sent.
@@ -19,9 +19,10 @@ Three verdicts, and what each one rests on:
 | `unsupported` | the evidence contradicts the claim |
 | `cannot_determine` | a critical link is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which |
 
-One claim is carried by Arsenal's own reading of the build it was sent and its own run of that
-build. One cannot be determined from what was sent, and the pack names the link that is
-missing. One is contradicted by the evidence - and that is the one this product exists for.
+Two claims cannot be determined from what was sent, and the pack names the link each one is
+missing: the run that answered the exported activity records neither the caller's package nor
+its uid, and the screenshot is not bound to the build. One is contradicted by the evidence -
+and that is the one this product exists for.
 
 ## The claim the evidence does not support
 
