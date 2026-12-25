@@ -35,6 +35,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import sys
 import time
 import zipfile
@@ -127,6 +128,49 @@ def run_tool(tool_id: str, argv, target: str) -> dict:
         "parsed": parsed,
         "findings": rows,
     }
+
+
+def machine():
+    """Where this process is measuring, recorded at measurement time.
+
+    A number is not evidence until it says which machine produced it. `runner` is the
+    workflow's own machine, which is the only one a record from a workflow run can be
+    compared against; anything else is a workstation, named so a reader can see whose.
+    """
+    if os.environ.get("GITHUB_ACTIONS"):
+        return "runner"
+    return "workstation:%s" % socket.gethostname()
+
+
+def record_machine(observation):
+    """Which machine the record the pack describes came from.
+
+    A record whose `source.run` is a workflow run came from a runner. When that cannot
+    be established the answer is `unknown`, and a phase measured anywhere else is then
+    not printed - the safe direction, because an unknown origin matches nothing.
+    """
+    run = ((observation or {}).get("source") or {}).get("run") or ""
+    return "runner" if "/actions/runs/" in run else "unknown"
+
+
+def phases_for_record(phases, origin):
+    """Keep a phase's seconds only when they were measured on the record's machine.
+
+    A timing taken on another machine describes that machine, not the run, and a pack
+    that prints it puts a foreign number inside an evidence artefact. The measurement
+    is not thrown away - `measured_elsewhere_seconds` keeps it and `why` says where it
+    came from - but it is not presented as this run's time and it is not in the total.
+    """
+    for phase in phases:
+        if phase.get("seconds") is None:
+            continue
+        if phase.get("machine") == origin:
+            continue
+        phase["measured_elsewhere_seconds"] = phase.pop("seconds")
+        phase["why"] = ("not measured on the run's machine: this number came from %s and "
+                        "the record came from %s" % (phase.get("machine"), origin))
+        phase["seconds"] = None
+    return phases
 
 
 def _run_block(run: dict, caller_gaps=None) -> dict:
@@ -788,14 +832,20 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
     build_seconds = time.monotonic() - started
     local_seconds = (observation.get("probe_seconds")
                      if isinstance(observation.get("probe_seconds"), (int, float)) else None)
+    here = machine()
+    origin = record_machine(observation)
     phases = [
-        {"phase": "intake (hash the supplied files)", "seconds": intake_seconds},
+        {"phase": "intake (hash the supplied files)", "seconds": intake_seconds,
+         "machine": here},
         {"phase": "local run (one intent from the harness on an emulator)",
          "seconds": local_seconds,
+         # Measured by the record's own run, so it belongs to the record's machine.
+         "machine": origin,
          "why": None if local_seconds is not None else
                 "the run record carries no measured duration"},
-        {"phase": "pipeline run (three readers over the build)", "seconds": pipeline_seconds},
-        {"phase": "pack assembly and verdicts", "seconds": build_seconds},
+        {"phase": "pipeline run (three readers over the build)", "seconds": pipeline_seconds,
+         "machine": here},
+        {"phase": "pack assembly and verdicts", "seconds": build_seconds, "machine": here},
         {"phase": "human review", "seconds": None,
          "why": "no reviewer is attached to this build, so it is not measured rather than "
                 "recorded as zero"},
@@ -803,6 +853,7 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
          "why": "this build does not send the pack anywhere; delivery is the customer's "
                 "channel"},
     ]
+    phases = phases_for_record(phases, origin)
     total = sum(phase["seconds"] for phase in phases if phase.get("seconds") is not None)
 
     pack = proof_pack.pack(
@@ -841,7 +892,7 @@ def build_pack(case_dir: str = CASE_DIR, generated_at: str = None) -> dict:
         detections=detections,
         redaction=redaction,
         ai=ai,
-        time={"phases": phases, "total_seconds": total},
+        time={"phases": phases, "total_seconds": total, "origin": origin},
         gaps=gaps,
         generated_at=generated,
     )
@@ -900,8 +951,11 @@ def write(pack: dict, case_dir: str = CASE_DIR) -> dict:
     # step it is measuring.
     started = time.monotonic()
     proof_pack.render(pack)
-    pack["time"]["phases"].append({"phase": "formatting (render the pack)",
-                                   "seconds": time.monotonic() - started})
+    formatting = phases_for_record(
+        [{"phase": "formatting (render the pack)",
+          "seconds": time.monotonic() - started, "machine": machine()}],
+        (pack.get("time") or {}).get("origin") or "unknown")
+    pack["time"]["phases"].extend(formatting)
     pack["time"]["total_seconds"] = sum(p["seconds"] for p in pack["time"]["phases"]
                                         if p.get("seconds") is not None)
     rendered = proof_pack.render(pack)
@@ -920,8 +974,11 @@ def _render_for_check(pack: dict) -> str:
     copy = json.loads(json.dumps(pack))
     started = time.monotonic()
     proof_pack.render(copy)
-    copy["time"]["phases"].append({"phase": "formatting (render the pack)",
-                                   "seconds": time.monotonic() - started})
+    formatting = phases_for_record(
+        [{"phase": "formatting (render the pack)",
+          "seconds": time.monotonic() - started, "machine": machine()}],
+        (copy.get("time") or {}).get("origin") or "unknown")
+    copy["time"]["phases"].extend(formatting)
     copy["time"]["total_seconds"] = sum(phase["seconds"] for phase in copy["time"]["phases"]
                                         if phase.get("seconds") is not None)
     return proof_pack.render(copy)
