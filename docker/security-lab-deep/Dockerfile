@@ -133,6 +133,12 @@ RUN chmod 0755 /opt/security-lab-deep/dex_surface.py \
     } > /usr/share/security-lab-deep/packages.txt \
  && cat /usr/share/security-lab-deep/packages.txt
 
+# No default command either. The base image's own CMD would run python3, so an
+# image that only omitted ENTRYPOINT would still start something; with an empty
+# CMD, `docker run <image>` has nothing to execute and docker refuses.
+ENTRYPOINT []
+CMD []
+
 LABEL org.opencontainers.image.title="curated-arsenal security_lab deep" \
       org.opencontainers.image.description="The readers an Android package needs - androguard, jadx, apktool - in a container with one read-only input, one bounded tmpfs output and no network." \
       org.opencontainers.image.source="https://github.com/Noursms1/curated-arsenal"

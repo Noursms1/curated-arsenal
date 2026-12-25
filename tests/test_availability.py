@@ -83,11 +83,13 @@ def test_a_tool_with_no_declaration_is_available(no_runtime):
 
 def test_a_runtime_without_the_image_is_still_unavailable(monkeypatch):
     monkeypatch.setattr(availability.shutil, "which", lambda name: "/usr/bin/docker")
-    monkeypatch.delenv("ARSENAL_SECURITY_LAB_IMAGE", raising=False)
+    # The declaration names the image the tool is designed around, so an unset env
+    # var is not an absence of an image - only a missing image is.
+    monkeypatch.setattr(availability, "_image_present", lambda image: False)
     availability.refresh()
     answer = availability.probe("security_lab")
     assert answer["available"] is False
-    assert "names no image" in answer["reason"], answer
+    assert "not on this host" in answer["reason"], answer
 
 
 def test_the_listing_carries_the_marker(client, auth, no_runtime):

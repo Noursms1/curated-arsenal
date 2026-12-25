@@ -1,0 +1,22 @@
+# what this image is made of; compared against docker/security-lab-deep/packages.txt
+ca-certificates 20250419~deb12u2
+libc6 2.36-9+deb12u15
+openjdk-17-jre-headless 17.0.21.1+2-1~deb12u1
+PyYAML==6.0.5
+Pygments==2.21.0
+androguard==4.1.4
+apkInspector==1.4.0
+asn1crypto==1.5.1
+cffi==2.1.1
+click==8.5.1
+colorama==0.4.6
+cryptography==51.0.1
+loguru==0.8.0
+lxml==6.2.1
+mutf8==1.1.0
+networkx==3.7
+pycparser==3.12
+pydot==4.0.1
+pyparsing==3.3.4
+jadx 1.5.7
+apktool 3.0.3

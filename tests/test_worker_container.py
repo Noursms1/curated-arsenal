@@ -48,8 +48,8 @@ from engine import availability, job_queue, worker_protocol  # noqa: E402
 import app as app_module  # noqa: E402
 from worker import worker as worker_module  # noqa: E402
 
-IMAGE = "curated-arsenal/security-lab:1"
-IMAGE_DIR = os.path.join(ROOT, "docker", "security-lab")
+IMAGE = "curated-arsenal/security-lab-deep:test"
+IMAGE_DIR = os.path.join(ROOT, "docker", "security-lab-deep")
 PLANTED = os.path.join(ROOT, "tests", "fixtures", "apk_surface", "planted.apk")
 SECRET = "worker-e2e-secret"
 
@@ -72,7 +72,7 @@ def deployment(monkeypatch, tmp_path, built_image):
     monkeypatch.setenv(worker_protocol.SECRET_ENV, SECRET)
     monkeypatch.setenv("ARSENAL_QUEUE_DIR", str(queue_dir))
     monkeypatch.setenv("ARSENAL_EXECUTION_WORKER", "on")
-    monkeypatch.setenv("ARSENAL_SECURITY_LAB_IMAGE", built_image)
+    monkeypatch.setenv("ARSENAL_SECURITY_LAB_DEEP_IMAGE", built_image)
     # The app must believe it has no container runtime, or it would run the job
     # itself and the worker would never be reached.
     monkeypatch.setattr(availability, "_which", lambda name: None)
@@ -100,11 +100,11 @@ def _post_run(client, auth):
     with open(PLANTED, "rb") as handle:
         blob = handle.read()
     body = {
-        "args": json.dumps(["--reader", "strings", "--file", app_module.PACKAGE_FIELD]),
+        "args": json.dumps(["--reader", "dex_surface", "--apk", app_module.PACKAGE_FIELD, "--json"]),
         "program": PROGRAM,
     }
     body["file"] = (io.BytesIO(blob), "package.apk")
-    response = client.post("/api/run_tool/security_lab", data=body, headers=auth,
+    response = client.post("/api/run_tool/security_lab_deep", data=body, headers=auth,
                            content_type="multipart/form-data")
     return response, hashlib.sha256(blob).hexdigest()
 
@@ -117,8 +117,8 @@ def test_a_real_job_runs_through_the_worker_end_to_end(deployment, client, auth)
     # only while a worker is alive, which is the switch.
     assert worker.heartbeat({"host": "e2e"})[0] == 200
     availability.refresh()
-    assert availability.available("security_lab") is True
-    assert availability.execution_mode("security_lab") == "worker"
+    assert availability.available("security_lab_deep") is True
+    assert availability.execution_mode("security_lab_deep") == "worker"
 
     # 1. the app cannot run it and says where it went
     response, package_sha = _post_run(client, auth)
@@ -145,7 +145,7 @@ def test_a_real_job_runs_through_the_worker_end_to_end(deployment, client, auth)
     assert body is not None and body["state"] == job_queue.DONE, body
     document = body["document"]
     assert document["status"] == "completed", document.get("diagnostics")
-    assert document["tool"] == "security_lab"
+    assert document["tool"] == "security_lab_deep"
     assert body["image_id"], "the record does not carry the image id"
     assert document["worker"]["package"].endswith("package.apk")
     # The worker checked the bytes against the hash the job carried.

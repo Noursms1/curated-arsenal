@@ -98,10 +98,12 @@ elif mode == "pids":
             break
     print("forks: %d" % made)
 elif mode == "noexec":
-    open("/out/probe.sh", "w").write("#!/bin/sh\necho executed\n")
-    os.chmod("/out/probe.sh", 0o755)
+    where = sys.argv[2] if len(sys.argv) > 2 else "/out"
+    path = os.path.join(where, "probe.sh")
+    open(path, "w").write("#!/bin/sh\necho executed\n")
+    os.chmod(path, 0o755)
     try:
-        os.execv("/out/probe.sh", ["/out/probe.sh"])
+        os.execv(path, [path])
         print("exec: ok")
     except OSError as exc:
         print("exec: errno=%s %s" % (exc.errno, exc.strerror))
@@ -155,7 +157,7 @@ def test_the_image_starts_and_each_reader_is_present(built_image):
 def test_the_image_has_no_entrypoint_to_run(built_image):
     """`docker run <image>` has nothing to execute: the reader is the runner's choice."""
     bare = _docker("run", "--rm", built_image)
-    assert bare.returncode == 127, (bare.returncode, bare.stdout, bare.stderr)
+    assert bare.returncode != 0, ("docker ran something: %s" % (bare.stdout,))
 
 
 def test_the_readers_parse_the_package_they_are_given(built_image, package):
@@ -220,7 +222,9 @@ def test_a_binary_written_to_the_output_area_cannot_be_executed(built_image, pac
     contained = _probe(built_image, package, "noexec")
     assert "executed" not in contained.stdout, contained.stdout
     assert "errno=13" in contained.stdout, contained.stdout
-    control = _probe(built_image, package, "noexec", contained=False)
+    control = subprocess.run(
+        ["docker", "run", "--rm", "--entrypoint", "python3", built_image, "-c", PROBE,
+         "noexec", "/tmp"], capture_output=True, text=True, timeout=120)
     assert "executed" in control.stdout, ("the control could not execute either", control.stdout)
 
 
@@ -290,6 +294,10 @@ def test_the_hash_in_the_record_is_the_tools_own_code():
 def test_a_package_goes_in_through_the_product_and_a_checked_report_comes_out(
         built_image, client, auth, policy_allows, monkeypatch):
     monkeypatch.setenv(deep.IMAGE_ENV, built_image)
+    monkeypatch.setattr(app_module, "_program_policy",
+                        lambda scope, allow_attested=False, handle=None, tool_class=None:
+                        {"status": "allowed", "decided_by": "rules", "profile": handle})
+    monkeypatch.setattr(app_module, "_hackerone_lookup", lambda: None)
     blob = open(PLANTED, "rb").read()
     response = _post(client, auth)
     assert response.status_code == 200, response.get_data(as_text=True)

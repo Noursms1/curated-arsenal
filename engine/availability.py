@@ -90,7 +90,12 @@ def _container_answer(requirement: Dict[str, Any]) -> Dict[str, Any]:
         }
     image_env = requirement.get("image_env")
     if image_env:
-        image = os.environ.get(image_env, "").strip()
+        # The environment names the image a deployment built; the declaration
+        # names the one the tool is designed around. Falling back to the
+        # declaration is what keeps a runner with a daemon but no env set from
+        # reading as a deployment that cannot run anything.
+        image = (os.environ.get(image_env, "").strip()
+                 or str(requirement.get("image") or "").strip())
         if not image:
             return {
                 "available": False,
