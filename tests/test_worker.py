@@ -205,3 +205,61 @@ def test_the_switch_off_means_no_worker_even_with_a_heartbeat(client, monkeypatc
     monkeypatch.setenv("ARSENAL_EXECUTION_WORKER", "off")
     availability.refresh()
     assert availability.available("security_lab") is False
+
+
+# ---------------------------------------------------- the job a caller may read
+def _enqueue(owner):
+    """A job in the queue, owned by whoever the caller says."""
+    queue = app_module._queue()
+    return queue.enqueue({"tool_id": "security_lab_deep", "argv": ["--reader", "dex_surface"],
+                          "package_sha256": None, "package_size": None, "program": None,
+                          "owner": owner, "timeout": 900})
+
+
+def test_a_job_belongs_to_the_caller_who_enqueued_it(client, auth, monkeypatch):
+    """The enqueue path records the owner the read compares, not a field nobody sets.
+
+    Until 25 Dec the route that reads a job had no ownership check at all, and the job
+    it read carried `caller` from a field the app never wrote - so the record said
+    nothing and the read asked nothing. This pins the first half: the owner is written.
+    """
+    monkeypatch.setattr(app_module, "_program_policy",
+                        lambda scope, allow_attested=False, handle=None, tool_class=None:
+                        {"status": "allowed", "decided_by": "rules", "profile": handle})
+    monkeypatch.setattr(app_module, "_hackerone_lookup", lambda: None)
+    # The marker needs a worker that has answered, not only the switch: a heartbeat is
+    # what makes the container tool available to enqueue.
+    app_module._queue().heartbeat("worker-test", {})
+    availability.refresh()
+    response = client.post("/api/run_tool/security_lab_deep",
+                           data={"args": json.dumps(["--reader", "dex_surface", "--apk",
+                                                     app_module.PACKAGE_FIELD]),
+                                 "program": "test-program",
+                                 "file": (io.BytesIO(b"PK\x03\x04planted"), "p.apk")},
+                           headers=auth, content_type="multipart/form-data")
+    assert response.status_code == 202, response.get_data(as_text=True)
+    job_id = response.get_json()["result"]["job_id"]
+    job = app_module._queue().get(job_id)
+    assert job["owner"] == {"label": "test-caller", "id": job["owner"]["id"]}, job
+    assert job["owner"]["id"], "the owner carries no caller id, so nothing can be compared"
+
+
+def test_another_callers_job_is_refused_and_says_why(client, auth):
+    """B asks for A's job and gets a refusal that names the reason, not a document."""
+    job = _enqueue({"label": "another-caller", "id": "key-another"})
+    response = client.get("/api/jobs/%s" % job["job_id"], headers=auth)
+    assert response.status_code == 404, response.get_data(as_text=True)
+    body = response.get_json()
+    assert "document" not in json.dumps(body), "the refusal carried the document"
+    assert body["error"]["detail"]["reason"] == "no_job_for_this_caller", body
+
+
+def test_your_own_job_reads_back(client, auth):
+    """The mirror case: a fix that refused everyone would pass the test above."""
+    job = _enqueue({"label": "test-caller", "id": "key-test"})
+    queue = app_module._queue()
+    queue.complete(job["job_id"], {"status": "completed", "findings": []},
+                   image_id="curated-arsenal/security-lab-deep:1")
+    response = client.get("/api/jobs/%s" % job["job_id"], headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert response.get_json()["result"]["document"]["status"] == "completed"

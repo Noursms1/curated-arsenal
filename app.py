@@ -7130,6 +7130,14 @@ def api_job(job_id: str):
     job = _queue().get(job_id)
     if not job:
         raise ApiDenied("not_found", "no such job", 404)
+    # A job carries a run's document, so it is the enqueuing caller's to read. This
+    # route had no such check until 25 Dec: any authenticated caller who named a job
+    # id was handed another caller's document. The refusal names the reason and says
+    # nothing about whether the job exists.
+    if not history.belongs_to({"owner": job.get("owner")},
+                              {"label": call.key_label, "id": call.caller_id}):
+        raise ApiDenied("not_found", "no job of yours has that id", 404,
+                        {"reason": "no_job_for_this_caller"})
     document = job.get("document")
     return call.respond(result={
         "job_id": job_id,
@@ -7149,7 +7157,10 @@ def _enqueue_worker_job(tool, argv_template, package, program, call):
         "package_sha256": (package or {}).get("sha256"),
         "package_size": (package or {}).get("size"),
         "program": program,
-        "caller": call.fields.get("caller") if isinstance(call.fields, dict) else None,
+        # Who the job belongs to, recorded where the read can compare it. The job's
+        # document is a run's findings, so it is the caller's own: the label and the
+        # caller id the access layer resolved, the same pair a kept run carries.
+        "owner": {"label": call.key_label, "id": call.caller_id},
         "timeout": 900,
     })
     if package and package.get("stored_as"):

@@ -351,11 +351,24 @@ PLATFORM_HOSTS = ("api.hackerone.com", "api.intigriti.com", "api.bugcrowd.com",
 # the state store's URL is ARSENAL_STATE_URL, so no program can choose it.
 CONFIGURED_HOSTS = {
     "engine.access": "its URL is ARSENAL_STATE_URL, the deployment's own state store",
-    # The job queue is the same store seen from the other side: the worker claims work
-    # from it and posts results back, and its URL is the deployment's own configuration,
-    # not a target a caller names. It sits beside the tool doors rather than under one,
-    # because a claim is not a run.
-    "engine.job_queue": "its URL is the deployment's own queue store, from configuration",
+}
+
+
+# A configured control door is its own category, and the owner's ruling of 25 Dec is
+# the reason it is not folded into either of the others: a URL from configuration fixes
+# the destination, not the nature of the trust. The queue receives work instructions and
+# execution targets, and the ack and the result send evidence outward - that is a control
+# plane, not internal data read and write. That engine.access classifies the same service
+# as a store, from the app's side, does not settle this side: one service can be a store
+# from one door and a control door from another. The record says three things: the
+# destination is pinned by configuration and not by a caller; tracing covers the claim,
+# the ack and the result; and the reply that comes back is treated as instructions
+# requiring verification, not as trusted data.
+CONFIGURED_CONTROL_DOORS = {
+    "engine.job_queue": (
+        "a configured control door - the destination is pinned by configuration and not "
+        "by a caller; the claim, the ack and the result are traced; and the reply is "
+        "treated as instructions requiring verification, not as trusted data"),
 }
 
 
@@ -391,6 +404,9 @@ def classification(repo: str) -> Dict[str, Any]:
             kind = "below_a_gated_door"
             evidence = ("the chain from app.py passes through %s, which is called after "
                         "the gate" % door)
+        elif row["module"] in CONFIGURED_CONTROL_DOORS:
+            kind = "configured_control_door"
+            evidence = CONFIGURED_CONTROL_DOORS[row["module"]]
         elif platform_only:
             kind = "platform_traffic"
             evidence = (CONFIGURED_HOSTS[row["module"]] if row["module"] in CONFIGURED_HOSTS
@@ -412,9 +428,12 @@ def classification(repo: str) -> Dict[str, Any]:
                           if row["classification"] == "untraced"],
         "platform_traffic": [row["module"] for row in rows
                              if row["classification"] == "platform_traffic"],
+        "configured_control_door": [row["module"] for row in rows
+                                    if row["classification"] == "configured_control_door"],
         "not_reachable": [row["module"] for row in rows
                           if row["classification"] == "not_reachable"],
         "untraced": [row["module"] for row in rows
                      if row["classification"] not in
-                     ("below_a_gated_door", "platform_traffic", "not_reachable")],
+                     ("below_a_gated_door", "platform_traffic", "not_reachable",
+                      "configured_control_door")],
     }

@@ -57,10 +57,11 @@ def test_a_path_outside_the_app_is_named_unverified_not_assumed_shut():
 def test_every_module_that_fetches_in_the_process_is_classified():
     """The layer below the doors: a module that opens a connection itself.
 
-    Four answers, and none of them is silence: below a gated door (the gate is upstream),
+    Five answers, and none of them is silence: below a gated door (the gate is upstream),
     platform traffic (every host it names is the platform's own API or the state store),
-    not reachable (nothing in app.py or engine/ imports it, and that absence is the
-    evidence), or untraced - and untraced fails this test.
+    a configured control door (its destination is pinned by configuration and it carries
+    instructions in and evidence out), not reachable (nothing in app.py or engine/ imports
+    it, and that absence is the evidence), or untraced - and untraced fails this test.
     """
     report = step_doors.classification(ROOT)
     assert report["count"] >= 10, report
@@ -70,7 +71,8 @@ def test_every_module_that_fetches_in_the_process_is_classified():
     for row in report["modules"]:
         assert row["evidence"], row
         assert row["classification"] in ("below_a_gated_door", "platform_traffic",
-                                        "not_reachable", "untraced")
+                                        "not_reachable", "configured_control_door",
+                                        "untraced")
 
 
 def test_the_chain_below_a_door_is_named_not_assumed():
