@@ -188,7 +188,7 @@
    "class": "android_exported_component",
    "verdict": "cannot_determine",
    "tag": "missing",
-   "reason": "the claim cannot be determined: L9 is missing (the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.calling.uid, probe.calling.package); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release))",
+   "reason": "the claim cannot be determined: L9 is missing (the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.caller_chains.dumpsys.uid, probe.caller_chains.dumpsys.package); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release))",
    "chain": [
     {
      "id": "L1",
@@ -211,7 +211,7 @@
      "caller_gaps": [
       "1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid)",
       "2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ)",
-      "3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.calling.uid, probe.calling.package)",
+      "3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.caller_chains.dumpsys.uid, probe.caller_chains.dumpsys.package)",
       "6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission)",
       "7 the Android version and the API level (missing probe.device.api, probe.device.release)"
      ]
@@ -221,7 +221,7 @@
      "kind": "the caller's identity",
      "tag": "missing",
      "declared": "missing",
-     "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.calling.uid, probe.calling.package); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release)",
+     "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.caller_chains.dumpsys.uid, probe.caller_chains.dumpsys.package); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release)",
      "problem": null,
      "run_verdict": null,
      "caller_gaps": null
@@ -277,7 +277,7 @@
      "caller_gaps": [
       "1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid)",
       "2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ)",
-      "3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.calling.uid, probe.calling.package)",
+      "3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.caller_chains.dumpsys.uid, probe.caller_chains.dumpsys.package)",
       "6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission)",
       "7 the Android version and the API level (missing probe.device.api, probe.device.release)"
      ]
@@ -464,7 +464,7 @@
     "caller_gaps": [
      "1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid)",
      "2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ)",
-     "3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.calling.uid, probe.calling.package)",
+     "3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.caller_chains.dumpsys.uid, probe.caller_chains.dumpsys.package)",
      "6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission)",
      "7 the Android version and the API level (missing probe.device.api, probe.device.release)"
     ]
@@ -489,7 +489,7 @@
    "id": "L9",
    "kind": "the caller's identity",
    "tag": "missing",
-   "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.calling.uid, probe.calling.package); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release)",
+   "shows": "the caller's identity is not recorded, so nothing in this pack says the intent came from a different app, under a different UID, outside the target's process, on the Android version the run names. Exported, and a run that answered it, is reachability; it is not proof that any app on the device can do it. Missing: 1 the harness package and the UID it ran as (missing probe.caller.harness_package, probe.caller.harness_uid); 2 a separate application, signed with a different certificate (missing probe.caller.harness_certificate_sha256, probe.caller.target_certificate_sha256, probe.caller.certificates_differ, probe.caller.uids_differ); 3 not a shell, not root, not instrumentation, not the target's UID, as the system reports the caller (missing probe.caller.harness_uid, probe.caller.target_uid, probe.caller.harness_uid_is_application, probe.caller_chains.dumpsys.uid, probe.caller_chains.dumpsys.package); 6 the component's exported state, its enabled state, and whether android:permission guards it (missing probe.enabled, probe.permission); 7 the Android version and the API level (missing probe.device.api, probe.device.release)",
    "source": "the local-run record, which names the device and the build but not the caller",
    "inputs": [],
    "locator": "local-run/observation.json",
@@ -832,7 +832,7 @@
    {
     "phase": "intake (hash the supplied files)",
     "machine": "workstation",
-    "measured_elsewhere_seconds": 0.0001124700000012524,
+    "measured_elsewhere_seconds": 9.281000000171957e-05,
     "why": "not measured on the record's machine",
     "seconds": null
    },
@@ -846,14 +846,14 @@
    {
     "phase": "pipeline run (three readers over the build)",
     "machine": "workstation",
-    "measured_elsewhere_seconds": 0.19181181800000502,
+    "measured_elsewhere_seconds": 0.17985233799999634,
     "why": "not measured on the record's machine",
     "seconds": null
    },
    {
     "phase": "pack assembly and verdicts",
     "machine": "workstation",
-    "measured_elsewhere_seconds": 0.19488330000000076,
+    "measured_elsewhere_seconds": 0.18232172999999818,
     "why": "not measured on the record's machine",
     "seconds": null
    },

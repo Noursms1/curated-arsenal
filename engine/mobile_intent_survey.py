@@ -779,7 +779,8 @@ def stop_harness(device, harness_package, deadline_s=3.0):
     return False
 
 
-def run_harness(device, harness_package, extras, result_file, timeout_s=40):
+def run_harness(device, harness_package, extras, result_file, timeout_s=40,
+                capture=None):
     """Launch the harness once and read back the file it wrote.
 
     The harness does its work on a background thread and finishes when it is
@@ -825,6 +826,12 @@ def run_harness(device, harness_package, extras, result_file, timeout_s=40):
         time.sleep(0.5)
     if "Error:" in out or "does not exist" in out:
         raise HarnessError("harness did not start: %s" % out.strip()[:400])
+    # The activity record can be finished and dropped within a second of the launch,
+    # so the system's own account of who started it is read here - the moment `am
+    # start` returns - rather than after the result file has been polled for.
+    if capture is not None:
+        capture.update(calling_from_dumpsys(
+            device, extras.get("component") or "", taken_at=device.now()))
     # Two read paths, and the provider is the first because it does not depend on
     # where the file landed: the harness writes an internal copy and an external
     # one, and a device where external storage is not ready yet would otherwise
@@ -857,7 +864,7 @@ def list_components(device, harness_package, target):
     return dump
 
 
-def send_intent(device, harness_package, intent, target):
+def send_intent(device, harness_package, intent, target, capture=None):
     extras = {"op": "send", "target": target, "kind": intent["kind"],
               "component": intent["component"]}
     if intent.get("action"):
@@ -867,7 +874,8 @@ def send_intent(device, harness_package, intent, target):
     if intent.get("extras"):
         extras["extras"] = ",".join("%s=%s" % (k, v) for k, v in intent["extras"].items())
     try:
-        return run_harness(device, harness_package, extras, "result.json")
+        return run_harness(device, harness_package, extras, "result.json",
+                           capture=capture)
     except HarnessError as exc:
         # One wedged component is that component's result, not the end of the
         # survey. The record says the harness did not answer, which is different
@@ -1350,6 +1358,55 @@ def activity_start(window_lines, component, window):
     }
 
 
+def package_for_uid(device, uid):
+    """The package PackageManager gives this UID, or None when it gives none.
+
+    `pm list packages -U` prints every package with its UID, so the mapping from a
+    number the system reported to the application it belongs to comes from the system
+    too. Nothing here reads the caller's own claim about itself.
+    """
+    if not uid:
+        return None
+    rc, out = device.shell("pm list packages -U")
+    for line in (out or "").splitlines():
+        if "uid:%s" % uid in line:
+            name = line.split("package:", 1)[-1].split()[0]
+            return name
+    return None
+
+
+def caller_chain_from_logcat(device, component, window_lines, window):
+    """One chain for the caller's identity, out of Android's own two answers.
+
+    ActivityTaskManager's START line names the calling uid, and PackageManager maps
+    that uid to a package. Both are the system's statements, so the chain is complete
+    without the caller saying anything about itself - and when either half is missing
+    the chain says which, rather than leaving a null that reads like a fact.
+    """
+    start = activity_start(window_lines, component, window)
+    chain = {"present": False, "line": None, "uid": None, "package": None,
+             "resolved_by": "pm list packages -U", "searched_for": start["searched_for"],
+             "window": window, "unobserved": None}
+    if not start["found"]:
+        chain["unobserved"] = ("no ActivityTaskManager START line naming %s in the "
+                               "window the send bounds" % component)
+        return chain
+    line = start["lines"][0]
+    chain["line"] = line
+    match = re.search(r"from uid (\d+)", line)
+    if not match:
+        chain["unobserved"] = "the START line names no calling uid"
+        return chain
+    chain["uid"] = match.group(1)
+    chain["package"] = package_for_uid(device, chain["uid"])
+    if not chain["package"]:
+        chain["unobserved"] = ("PackageManager does not map uid %s to a package"
+                               % chain["uid"])
+        return chain
+    chain["present"] = True
+    return chain
+
+
 def capture_delta(sent_at, taken_at):
     """How far the dumpsys capture sat from the send, in seconds.
 
@@ -1362,7 +1419,8 @@ def capture_delta(sent_at, taken_at):
     return round(taken_at - sent_at, 3)
 
 
-def calling_from_dumpsys(device, component, taken_at=None, timeout=90):
+def calling_from_dumpsys(device, component, taken_at=None, timeout=90,
+                         command="dumpsys activity"):
     """What ActivityManager records about who started this activity.
 
     `dumpsys activity activities` carries mCallingUid and mCallingPackage on the
@@ -1371,10 +1429,10 @@ def calling_from_dumpsys(device, component, taken_at=None, timeout=90):
     raw lines are kept beside the parsed values, and a record without them says so
     rather than leaving a null that reads like a fact.
     """
-    block = {"source": "dumpsys activity activities", "taken_at": taken_at,
+    block = {"source": command, "taken_at": taken_at,
              "raw": [], "uid": None, "package": None,
              "mCallingUid": None, "mCallingPackage": None, "unobserved": None}
-    rc, out = device.shell("dumpsys activity activities", timeout=timeout)
+    rc, out = device.shell(command, timeout=timeout)
     short = component.rsplit(".", 1)[-1] if component else ""
     lines = (out or "").splitlines()
     start = None
@@ -1384,8 +1442,7 @@ def calling_from_dumpsys(device, component, taken_at=None, timeout=90):
             block["raw"].append(line.strip())
             break
     if start is None:
-        block["unobserved"] = ("no activity record for %s in dumpsys activity activities"
-                               % component)
+        block["unobserved"] = ("no activity record for %s in %s" % (component, command))
         return block
     for line in lines[start:start + 40]:
         for key, pattern in (("uid", r"mCallingUid=(\S+)"),
@@ -1408,7 +1465,7 @@ def calling_from_dumpsys(device, component, taken_at=None, timeout=90):
     return block
 
 
-def caller_block(device, args, response):
+def caller_block(device, args, response, chains=None):
     """Who sent the intent: the facts, and the fields nobody could read.
 
     The claim this serves is that an unrelated application reached the component, so
@@ -1466,6 +1523,12 @@ def caller_block(device, args, response):
         block["certificates_differ"] = harness_cert != target_cert
     if harness_uid:
         block["harness_uid_is_application"] = harness_uid not in ("0", "1000", "2000")
+    # A gap one level down is a gap here too: an empty list above a populated one
+    # reads as "no gaps", which is the failure this whole record exists to prevent.
+    for name in ("logcat", "dumpsys"):
+        chain = (chains or {}).get(name) or {}
+        if chain.get("unobserved"):
+            unobserved.append("probe.caller_chains.%s: %s" % (name, chain["unobserved"]))
     block["unobserved"] = unobserved
     return block
 
@@ -1528,13 +1591,15 @@ def probe_device(device, args, out_dir):
     device.clear_logs()
     before = device.observe(args.target)
     sent_at = device.now()
-    response = send_intent(device, args.harness_package, intent, args.target)
+    captured = {}
+    response = send_intent(device, args.harness_package, intent, args.target,
+                           capture=captured)
     answered_at = device.now()
-    # Taken here, between the send and anything else: the activity record can be
-    # finished and dropped once the screen moves on, and then the system's own
-    # statement about who started it is gone.
-    calling = calling_from_dumpsys(device, chosen["name"], taken_at=answered_at)
-    calling["capture_delta_seconds"] = capture_delta(sent_at, answered_at)
+    # The dumpsys is taken inside the send, the moment `am start` returns; this is
+    # only the fallback for a path that did not reach it.
+    calling = captured if captured.get("source") else calling_from_dumpsys(
+        device, chosen["name"], taken_at=answered_at)
+    calling["capture_delta_seconds"] = capture_delta(sent_at, calling.get("taken_at"))
     logtext = device.logcat()
     dump = flatten_views(shell_views(device, marker)) if marker else ""
     files = device.shell_text(
@@ -1554,6 +1619,7 @@ def probe_device(device, args, out_dir):
     crashed = bool(after.get("crash_lines")) or (before["alive"] and not after["alive"])
     # The log the record carries is the part the send bounds, not a counted slice.
     window_lines, window = log_window(logtext, sent_at, answered_at)
+    logcat_chain = caller_chain_from_logcat(device, chosen["name"], window_lines, window)
     if len(window_lines) > 2000:
         window["capped_from_lines"] = len(window_lines)
         window_lines = window_lines[-2000:]
@@ -1588,13 +1654,16 @@ def probe_device(device, args, out_dir):
         # of the log I kept".
         "logcat": window_lines,
         "log_window": window,
-        "activity_start": activity_start(window_lines, chosen["name"], window),
-        "calling": calling,
+        # Two chains to the same fact, each with its own presence or absence: the
+        # system's log line plus PackageManager, and the system's activity record.
+        # A reader can see one complete and the other not without reading prose.
+        "caller_chains": {"logcat": logcat_chain, "dumpsys": calling},
     }
     # Who called, and on what: the two blocks a claim about another application
     # rests on. Read here rather than in the pack, because this is where the device
     # and the APKs are.
-    record["caller"] = caller_block(device, args, record.get("response"))
+    record["caller"] = caller_block(device, args, record.get("response"),
+                                    chains=record.get("caller_chains"))
     record["device"] = {
         "api": device.shell_text("getprop ro.build.version.sdk"),
         "release": device.shell_text("getprop ro.build.version.release"),

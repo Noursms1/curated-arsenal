@@ -460,6 +460,7 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
     # record with no caller at all is the common case today, and it is a missing loop
     # rather than a failed run - reachability is real, and it is not this claim.
     caller = ((observation or {}).get("probe") or {}).get("caller") or {}
+    dumpsys = (((observation or {}).get("probe") or {}).get("caller_chains") or {}).get("dumpsys") or {}
     if caller_gaps:
         add(
             id="L9",
@@ -488,9 +489,7 @@ def build_links(runs: dict, truth: dict, redaction: dict, intake: dict,
                       caller.get("target_package"), caller.get("target_uid"),
                       caller.get("harness_certificate_sha256"),
                       caller.get("target_certificate_sha256"),
-                      ((observation or {}).get("probe") or {}).get("calling", {}).get("package"),
-                      ((observation or {}).get("probe") or {}).get("calling", {}).get("uid"),
-                      ((observation or {}).get("probe") or {}).get("calling", {}).get("source"))),
+                      dumpsys.get("package"), dumpsys.get("uid"), dumpsys.get("source"))),
             sha256=apk_sha,
         )
 

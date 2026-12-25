@@ -30,8 +30,11 @@ def full_record():
             # ActivityManager's own record of who started the activity, which is what
             # the caller's identity has to rest on; the harness's self-report sits
             # beside it and is compared, never substituted.
-            "calling": {
-                "source": "dumpsys activity activities",
+            "caller_chains": {"logcat": {"present": True, "uid": "10123",
+                                         "package": "com.pct.intentharness",
+                                         "unobserved": None},
+                              "dumpsys": {
+                "source": "dumpsys activity",
                 "taken_at": 1700000000.25,
                 "raw": ["* ActivityRecord{abc u0 com.example/.share.ShareReceiverActivity t1}",
                         "mCallingUid=10123 mCallingPackage=com.pct.intentharness"],
@@ -40,7 +43,7 @@ def full_record():
                 "uid": "10123",
                 "package": "com.pct.intentharness",
                 "unobserved": None,
-            },
+            }},
             "caller": {
                 "harness_package": "com.pct.intentharness",
                 "harness_uid": "10123",
@@ -257,7 +260,7 @@ class _DumpsysDevice:
         self.out = out
 
     def shell(self, command, timeout=None):
-        assert "dumpsys activity activities" in command
+        assert "dumpsys activity" in command
         return 0, self.out
 
 
@@ -305,10 +308,10 @@ def test_a_self_reported_uid_that_disagrees_with_the_system_is_a_gap():
 
     # And the system's record is required in its own right.
     record = full_record()
-    del record["probe"]["calling"]
+    del record["probe"]["caller_chains"]["dumpsys"]
     gaps = proof_pack.caller_gaps(record)
-    assert any("probe.calling.uid" in gap for gap in gaps), gaps
-    assert any("probe.calling.package" in gap for gap in gaps), gaps
+    assert any("probe.caller_chains.dumpsys.uid" in gap for gap in gaps), gaps
+    assert any("probe.caller_chains.dumpsys.package" in gap for gap in gaps), gaps
 
 
 def test_a_dry_run_is_never_evidence_and_a_failed_attempt_keeps_its_reason():
@@ -360,3 +363,60 @@ def test_the_window_names_the_buffers_it_read_and_the_capture_delta():
 
     assert survey.capture_delta(1700000000.0, 1700000000.75) == 0.75
     assert survey.capture_delta(None, 1700000000.75) is None
+
+
+class _UidDevice:
+    def __init__(self, listing):
+        self.listing = listing
+
+    def shell(self, command, timeout=None):
+        assert "pm list packages -U" in command
+        return 0, self.listing
+
+
+def test_the_logcat_chain_is_complete_without_the_caller_saying_anything():
+    """Android names the calling uid, PackageManager names the package.
+
+    The START line is system_server's, and the uid-to-package mapping is
+    PackageManager's, so this chain never touches what the harness reported about
+    itself. When either half is missing the chain says which half.
+    """
+    from engine import mobile_intent_survey as survey
+
+    listing = "package:com.pct.intentharness uid:10168\npackage:com.example uid:10167\n"
+    log = ("1700000000.900 503 2351 I ActivityTaskManager: START u0 "
+           "{cmp=com.example/.share.ShareReceiverActivity} from uid 10168\n")
+    lines, window = survey.log_window(log, 1700000000.0, 1700000001.0)
+    chain = survey.caller_chain_from_logcat(_UidDevice(listing),
+                                            "com.example.share.ShareReceiverActivity",
+                                            lines, window)
+    assert chain["present"] is True
+    assert chain["uid"] == "10168"
+    assert chain["package"] == "com.pct.intentharness"
+    assert chain["resolved_by"] == "pm list packages -U"
+    assert chain["unobserved"] is None
+
+    empty, window2 = survey.log_window("1700000600.0 1 1 I Other: nothing\n",
+                                       1700000000.0, 1700000001.0)
+    absent = survey.caller_chain_from_logcat(_UidDevice(listing),
+                                             "com.example.share.ShareReceiverActivity",
+                                             empty, window2)
+    assert absent["present"] is False
+    assert "no ActivityTaskManager START line" in absent["unobserved"]
+    assert absent["window"]["buffer_lines"] == 1
+
+
+def test_a_gap_in_a_chain_is_a_gap_in_the_caller_block():
+    """An empty list above a populated one reads as "no gaps", so the gap rises."""
+    from engine import mobile_intent_survey as survey
+
+    class _Dev:
+        def shell(self, command, timeout=None):
+            return 0, "package:com.example uid:10123\npackage:com.pct.intentharness uid:10168\n"
+
+    args = _Args()
+    block = survey.caller_block(_Dev(), args, {}, chains={
+        "logcat": {"present": True, "unobserved": None},
+        "dumpsys": {"unobserved": "no activity record for com.example in dumpsys activity"},
+    })
+    assert any("probe.caller_chains.dumpsys" in reason for reason in block["unobserved"]), block
