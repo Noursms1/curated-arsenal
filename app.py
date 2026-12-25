@@ -7118,7 +7118,9 @@ def api_worker_heartbeat():
 
 
 @app.route("/api/jobs/<job_id>", methods=["GET"])
-@tool_route(engagements, keys, access)
+# Reading a job the worker ran starts no tool, so it holds no costly slot; the
+# decorator has no default for that reason and this route says which it is.
+@tool_route(engagements, keys, access, costly=False)
 def api_job(job_id: str):
     """The caller's view of a job the worker ran: queued, or the document itself."""
     call = current_call()

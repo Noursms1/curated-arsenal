@@ -1,260 +1,260 @@
 {
-  "_comment": "What each tool produces, by class, and what it does. A tool without a row here is a decision waiting to be made, not a tool that passes. Classes are the ids in engine/class_library.py. An action in prohibited_actions is one a program can refuse outright, whatever the tool's output looks like. An action outside that list - read, manual_read, local_file_read - says what the tool does to the world, so a program's ban on an act can be matched without reading the tool.",
-  "prohibited_actions": [
-    "brute_force",
-    "account_creation",
-    "credential_stuffing"
-  ],
-  "tools": {
-    "http_security_header_scanner": {
-      "action": "read",
-      "output_classes": [
-        "missing_security_header",
-        "cors_misconfiguration"
-      ],
-      "why": "it reads a response and reports the headers that are missing or weak, and a CORS header that is wrong is a header too; it names no other class"
-    },
-    "manual_get_under_guard": {
-      "action": "manual_read",
-      "output_classes": [
-        "authorization_two_account"
-      ],
-      "why": "one manual GET per line through requests, under the guard: no nuclei, no urllib, no raw socket, no account creation, no brute force, no redirect followed, no state change. Its result can only be data or a function reached without a session, which is the two-account class; a gateway error, a 3xx or a 404 is a stop and produces no class."
-    },
-    "manual_get_waypoint_edge_check": {
-      "action": "manual_read",
-      "output_classes": [
-        "authorization_two_account"
-      ],
-      "why": "Line C only: the same public path to api.waypoint.myteksi.net and api.internal.waypoint.myteksi.net, identical headers, no session, one pair, no iteration, and no path guessed from the internal host's own name. The question is an edge bypass, and a bypass is not a result: the excluded infrastructure class is where a bypass-only outcome belongs, so it produces no output class and is recorded as a stop. The declared class is the only class a result can take, which is data or a function reached through the bypass."
-    },
-    "apk_surface": {
-      "action": "local_file_read",
-      "output_classes": [
-        "hardcoded_secret",
-        "android_exposed_component",
-        "android_insecure_build",
-        "android_dangerous_permission"
-      ],
-      "why": "it reads one file on disk and sends nothing: no request, no host, no scope entry. What it produces is what the package carries - a credential-shaped literal in a DEX string pool, an exported component, a build flag that lets a debugger or cleartext in, a permission that reaches the person using the app - and it names no other class. A program that rejects one of these has that part of the report suppressed and the rest still reported."
-    },
-    "apk_deeplink_map": {
-      "action": "local_file_read",
-      "output_classes": [
-        "android_exposed_component"
-      ],
-      "why": "it reads one file on disk and sends nothing. What it produces is a declared URI and the component that receives it: an entry point another app can send without a session. The routing keys and values it adds are what that component parses, and they name no class of their own until a proof shows the component answers with data."
-    },
-    "apk_version_diff": {
-      "action": "local_file_read",
-      "output_classes": [
-        "android_exposed_component",
-        "android_insecure_build"
-      ],
-      "why": "it reads two files on disk and sends nothing. A component that became reachable between two builds is the exposed-component class, and an SDK move that changes what an intent filter exports is the insecure-build class. A permission, a native library or a signer change is reported in the delta and names no class on its own, because none of them adds reach."
-    },
-    "surface_map": {
-      "action": "read",
-      "output_classes": [
-        "authorization_two_account"
-      ],
-      "why": "it sends GET, HEAD and OPTIONS to paths on an in-scope host and records what came back with nobody signed in: whether the body carried data, how many records, and which fields look like identifiers or personal attributes. Data reached with no session on a path that takes an identifier is the missing-authorization class, and the two-account control is what proves it, so a row from this tool is a lead and the report says so. It names no other class: a shell, a 401, a 404, or an answer indistinguishable from the control path produces no class, and the row records which of those it was."
-    },
-    "intigriti_scope_manifest": {
-      "action": "local_file_read",
-      "output_classes": [],
-      "emits_no_findings": true,
-      "why": "it reads one saved Intigriti program record and prints an inventory of the program's assets, tiers and rules of engagement. It names no vulnerability class: an asset, a tier and a rate are not findings, and a program's out-of-scope list has nothing to reject in a list of what the program itself published. It sends nothing and reaches none of the program's hosts."
-    },
-    "intigriti_submission": {
-      "action": "local_file_read",
-      "output_classes": [],
-      "emits_no_findings": true,
-      "why": "it reads a finding, a saved program record and a code-of-conduct attestation, and prints the submission draft in Intigriti's fields, or the reasons it cannot be one. It names no class of its own: the finding it is given already holds its class, and this tool neither detects nor confirms anything. It sends nothing and submits nothing."
-    },
-    "bugcrowd_scope_manifest": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "output_classes": [],
-      "why": "it reads three saved records - an engagement, its scope and its brief - and writes the inventory a run is planned against. It sends nothing and contacts nothing, and an inventory of a program's targets is not a finding, so there is nothing for a program's ineligible list to reject."
-    },
-    "bugcrowd_submission": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "output_classes": [],
-      "why": "it reads a finding, an inventory and an attestation and writes a submission draft in Bugcrowd's own fields, with the VRT entry the finding maps to. A draft is not a finding and it is not sent anywhere, so there is nothing here for an ineligible list to reject; the refusal a draft carries is about the platform's form, not about a class the program bans."
-    },
-    "dex_code": {
-      "action": "local_file_read",
-      "output_classes": [
-        "hardcoded_secret"
-      ],
-      "why": "it reads one file on disk and sends nothing. What it produces that is a class of its own is a credential compiled into the app and the method that loads it; the API inventory beside it - a process started, a class loaded at run time, a reflection call - names a family a review starts from and not a finding, because whether it is reachable with data an attacker controls is a proof this tool does not make."
-    },
-    "xss_reflected": {
-      "action": "read",
-      "output_classes": [
-        "cross_site_scripting"
-      ],
-      "why": "sends one payload per request and reads the response that comes back: what it produces is the scripting class when the payload returns unencoded, and nothing when the application filters or encodes it. A reflected echo is the class, not a demonstration of impact, which the exploitation half of the record still has to show"
-    },
-    "xss_stored": {
-      "action": "read",
-      "output_classes": [
-        "cross_site_scripting"
-      ],
-      "why": "submits one payload through a form and re-reads the page that serves it: what it produces is the scripting class when the payload comes back from the application's own storage, and nothing when it does not"
-    },
-    "sql_injection_error_based_time_based_boo": {
-      "action": "read",
-      "output_classes": [
-        "sql_injection"
-      ],
-      "why": "sends one quote in a parameter and compares the response against a noise baseline over repeated requests: it produces the injection class when the difference is stable, and an error message alone is information disclosure rather than this class"
-    },
-    "target_secret_exposure": {
-      "action": "read",
-      "output_classes": [
-        "hardcoded_secret"
-      ],
-      "why": "reads a page and the bundles it serves for a credential-shaped value, with provenance for each value: it produces the credential class for a secret of the program's own, and a third-party key is a different thing the library does not name"
-    },
-    "open_redirect_advanced_30_bypass_payload": {
-      "action": "read",
-      "output_classes": [
-        "open_redirect"
-      ],
-      "why": "asks one redirect parameter for another host and reads the Location header: it names the redirect class and no other, and an unchanged Location produces no class at all"
-    },
-    "gql_assessor": {
-      "action": "read",
-      "output_classes": [
-        "graphql_introspection_exposed"
-      ],
-      "why": "asks an endpoint for its schema with one introspection query: it produces the introspection class when the schema comes back, and the schema on its own is a lead rather than an impact"
-    },
-    "ssrf_fetch_probe": {
-      "action": "read",
-      "output_classes": [
-        "server_side_request_forgery"
-      ],
-      "why": "points one URL parameter at an address the server was not given and reads whether it fetched it: it produces the fetch class, and a blind callback alone leaves the exploitation half unproven"
-    },
-    "jwt_decoder": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "decodes a token's header and payload and checks a signature when a secret is supplied: the output is the token's own contents, and it claims nothing about them"
-    },
-    "elf_surface": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "lists an Android native binary's exported symbols, imports and strings: the output is the binary's surface, not a claim about it"
-    },
-    "macho_surface": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "lists an iOS binary's classes, selectors, dylibs and strings: the output is the binary's surface, not a claim about it"
-    },
-    "security_lab": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "runs six read-only readers over one file and records what each returned: the output is what the file contains, with no finding attached to it"
-    },
-    "bundle_extract": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "recovers the endpoints a compiled JavaScript bundle reaches, with the reference chain and byte offset for each: an inventory of calls, not a claim that any of them is wrong"
-    },
-    "sourcemap_recover": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "recovers a bundle's original sources from the map it ships, after checking the map against itself: the output is the sources, and it names no weakness"
-    },
-    "string_table_decode": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "recovers an obfuscated bundle's string table and the decoder that indexes it: the output is the strings and the rotation, not a finding about them"
-    },
-    "binding_map": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "recovers the binding sites a compiled front-end bundle reads, with a code location for each: a map of where values come from, not a claim about them"
-    },
-    "password_hash_identifier_hashcat_hash_mo": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "identifies a hash's format and names the matching Hashcat mode: the output is the identification, and the tool never claims the hash is weak"
-    },
-    "password_strength_analyzer": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "scores one password with zxcvbn and entropy: the output is the score, about a value the caller supplied rather than about the program"
-    },
-    "cidr_subnet_calculator": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "does subnet arithmetic on a range the caller gives it: the output is the arithmetic"
-    },
-    "url_extractor": {
-      "action": "local_file_read",
-      "emits_no_findings": true,
-      "why": "pulls URLs out of a file or stdin: the output is the list"
-    },
-    "tcp_connect_scanner": {
-      "action": "read",
-      "emits_no_findings": true,
-      "why": "connects to a list of ports on one host and records which accepted: the output is which ports answered, with no severity and no claim that an open port is a vulnerability"
-    },
-    "ip_geolocation_lookup": {
-      "action": "read",
-      "emits_no_findings": true,
-      "why": "looks up one IP's geolocation on a public API: the output is the record the API returned"
-    },
-    "gas_price_analyzer": {
-      "action": "read",
-      "emits_no_findings": true,
-      "why": "reads current gas prices from a public API: the output is the price, about the chain rather than about a program"
-    },
-    "is_contract_checker": {
-      "action": "read",
-      "emits_no_findings": true,
-      "why": "asks a public JSON-RPC endpoint whether an address holds contract code: the output is yes or no"
-    },
-    "crtsh": {
-      "action": "read",
-      "emits_no_findings": true,
-      "why": "pulls subdomains for a domain from certificate transparency logs: the output is the names, and a name that appears there is not a finding"
-    },
-    "subdomain_archive_fetcher": {
-      "action": "read",
-      "emits_no_findings": true,
-      "why": "lists a domain's historical URLs from the Wayback CDX API and extracts the hosts: the output is the list"
-    },
-    "subenum1": {
-      "action": "read",
-      "emits_no_findings": true,
-      "why": "enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan: the output is the names, gathered from public sources"
-    },
-    "passive_enum": {
-      "action": "read",
-      "emits_no_findings": true,
-      "why": "classifies a wildcard's hosts from certificate transparency, DNS and one request to each host's root: the output is the classification of hosts that exist, not a claim about any of them"
-    },
-    "scope_read": {
-      "action": "read",
-      "emits_no_findings": true,
-      "why": "reads a program's saved scope pages and policy text and writes one JSON artefact: the output is the program's own words, which is the opposite of a finding"
-    },
-    "security_lab_deep": {
-      "action": "local_file_read",
-      "output_classes": [
-        "hardcoded_secret",
-        "android_exposed_component",
-        "android_insecure_build",
-        "android_dangerous_permission"
-      ],
-      "why": "it reads one file on disk inside a closed container and sends nothing. What it produces is what the package carries: a credential-shaped literal in a DEX string pool, a component the manifest exports without a permission, a build flag that lets a debugger or a backup in, a permission that reaches the person using the app. The behaviour summary a decompile returns is a lead in `results`, not a finding, because a construct in a class is not a verdict until someone follows the value into it."
-    }
+ "_comment": "What each tool produces, by class, and what it does. A tool without a row here is a decision waiting to be made, not a tool that passes. Classes are the ids in engine/class_library.py. An action in prohibited_actions is one a program can refuse outright, whatever the tool's output looks like. An action outside that list - read, manual_read, local_file_read - says what the tool does to the world, so a program's ban on an act can be matched without reading the tool.",
+ "prohibited_actions": [
+  "brute_force",
+  "account_creation",
+  "credential_stuffing"
+ ],
+ "tools": {
+  "http_security_header_scanner": {
+   "action": "read",
+   "output_classes": [
+    "missing_security_header",
+    "cors_misconfiguration"
+   ],
+   "why": "it reads a response and reports the headers that are missing or weak, and a CORS header that is wrong is a header too; it names no other class"
   },
-  "version": 1
+  "manual_get_under_guard": {
+   "action": "manual_read",
+   "output_classes": [
+    "authorization_two_account"
+   ],
+   "why": "one manual GET per line through requests, under the guard: no nuclei, no urllib, no raw socket, no account creation, no brute force, no redirect followed, no state change. Its result can only be data or a function reached without a session, which is the two-account class; a gateway error, a 3xx or a 404 is a stop and produces no class."
+  },
+  "manual_get_waypoint_edge_check": {
+   "action": "manual_read",
+   "output_classes": [
+    "authorization_two_account"
+   ],
+   "why": "Line C only: the same public path to api.waypoint.myteksi.net and api.internal.waypoint.myteksi.net, identical headers, no session, one pair, no iteration, and no path guessed from the internal host's own name. The question is an edge bypass, and a bypass is not a result: the excluded infrastructure class is where a bypass-only outcome belongs, so it produces no output class and is recorded as a stop. The declared class is the only class a result can take, which is data or a function reached through the bypass."
+  },
+  "apk_surface": {
+   "action": "local_file_read",
+   "output_classes": [
+    "hardcoded_secret",
+    "android_exposed_component",
+    "android_insecure_build",
+    "android_dangerous_permission"
+   ],
+   "why": "it reads one file on disk and sends nothing: no request, no host, no scope entry. What it produces is what the package carries - a credential-shaped literal in a DEX string pool, an exported component, a build flag that lets a debugger or cleartext in, a permission that reaches the person using the app - and it names no other class. A program that rejects one of these has that part of the report suppressed and the rest still reported."
+  },
+  "apk_deeplink_map": {
+   "action": "local_file_read",
+   "output_classes": [
+    "android_exposed_component"
+   ],
+   "why": "it reads one file on disk and sends nothing. What it produces is a declared URI and the component that receives it: an entry point another app can send without a session. The routing keys and values it adds are what that component parses, and they name no class of their own until a proof shows the component answers with data."
+  },
+  "apk_version_diff": {
+   "action": "local_file_read",
+   "output_classes": [
+    "android_exposed_component",
+    "android_insecure_build"
+   ],
+   "why": "it reads two files on disk and sends nothing. A component that became reachable between two builds is the exposed-component class, and an SDK move that changes what an intent filter exports is the insecure-build class. A permission, a native library or a signer change is reported in the delta and names no class on its own, because none of them adds reach."
+  },
+  "surface_map": {
+   "action": "read",
+   "output_classes": [
+    "authorization_two_account"
+   ],
+   "why": "it sends GET, HEAD and OPTIONS to paths on an in-scope host and records what came back with nobody signed in: whether the body carried data, how many records, and which fields look like identifiers or personal attributes. Data reached with no session on a path that takes an identifier is the missing-authorization class, and the two-account control is what proves it, so a row from this tool is a lead and the report says so. It names no other class: a shell, a 401, a 404, or an answer indistinguishable from the control path produces no class, and the row records which of those it was."
+  },
+  "intigriti_scope_manifest": {
+   "action": "local_file_read",
+   "output_classes": [],
+   "emits_no_findings": true,
+   "why": "it reads one saved Intigriti program record and prints an inventory of the program's assets, tiers and rules of engagement. It names no vulnerability class: an asset, a tier and a rate are not findings, and a program's out-of-scope list has nothing to reject in a list of what the program itself published. It sends nothing and reaches none of the program's hosts."
+  },
+  "intigriti_submission": {
+   "action": "local_file_read",
+   "output_classes": [],
+   "emits_no_findings": true,
+   "why": "it reads a finding, a saved program record and a code-of-conduct attestation, and prints the submission draft in Intigriti's fields, or the reasons it cannot be one. It names no class of its own: the finding it is given already holds its class, and this tool neither detects nor confirms anything. It sends nothing and submits nothing."
+  },
+  "bugcrowd_scope_manifest": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "output_classes": [],
+   "why": "it reads three saved records - an engagement, its scope and its brief - and writes the inventory a run is planned against. It sends nothing and contacts nothing, and an inventory of a program's targets is not a finding, so there is nothing for a program's ineligible list to reject."
+  },
+  "bugcrowd_submission": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "output_classes": [],
+   "why": "it reads a finding, an inventory and an attestation and writes a submission draft in Bugcrowd's own fields, with the VRT entry the finding maps to. A draft is not a finding and it is not sent anywhere, so there is nothing here for an ineligible list to reject; the refusal a draft carries is about the platform's form, not about a class the program bans."
+  },
+  "dex_code": {
+   "action": "local_file_read",
+   "output_classes": [
+    "hardcoded_secret"
+   ],
+   "why": "it reads one file on disk and sends nothing. What it produces that is a class of its own is a credential compiled into the app and the method that loads it; the API inventory beside it - a process started, a class loaded at run time, a reflection call - names a family a review starts from and not a finding, because whether it is reachable with data an attacker controls is a proof this tool does not make."
+  },
+  "xss_reflected": {
+   "action": "read",
+   "output_classes": [
+    "cross_site_scripting"
+   ],
+   "why": "sends one payload per request and reads the response that comes back: what it produces is the scripting class when the payload returns unencoded, and nothing when the application filters or encodes it. A reflected echo is the class, not a demonstration of impact, which the exploitation half of the record still has to show"
+  },
+  "xss_stored": {
+   "action": "read",
+   "output_classes": [
+    "cross_site_scripting"
+   ],
+   "why": "submits one payload through a form and re-reads the page that serves it: what it produces is the scripting class when the payload comes back from the application's own storage, and nothing when it does not"
+  },
+  "sql_injection_error_based_time_based_boo": {
+   "action": "read",
+   "output_classes": [
+    "sql_injection"
+   ],
+   "why": "sends one quote in a parameter and compares the response against a noise baseline over repeated requests: it produces the injection class when the difference is stable, and an error message alone is information disclosure rather than this class"
+  },
+  "target_secret_exposure": {
+   "action": "read",
+   "output_classes": [
+    "hardcoded_secret"
+   ],
+   "why": "reads a page and the bundles it serves for a credential-shaped value, with provenance for each value: it produces the credential class for a secret of the program's own, and a third-party key is a different thing the library does not name"
+  },
+  "open_redirect_advanced_30_bypass_payload": {
+   "action": "read",
+   "output_classes": [
+    "open_redirect"
+   ],
+   "why": "asks one redirect parameter for another host and reads the Location header: it names the redirect class and no other, and an unchanged Location produces no class at all"
+  },
+  "gql_assessor": {
+   "action": "read",
+   "output_classes": [
+    "graphql_introspection_exposed"
+   ],
+   "why": "asks an endpoint for its schema with one introspection query: it produces the introspection class when the schema comes back, and the schema on its own is a lead rather than an impact"
+  },
+  "ssrf_fetch_probe": {
+   "action": "read",
+   "output_classes": [
+    "server_side_request_forgery"
+   ],
+   "why": "points one URL parameter at an address the server was not given and reads whether it fetched it: it produces the fetch class, and a blind callback alone leaves the exploitation half unproven"
+  },
+  "jwt_decoder": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "decodes a token's header and payload and checks a signature when a secret is supplied: the output is the token's own contents, and it claims nothing about them"
+  },
+  "elf_surface": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "lists an Android native binary's exported symbols, imports and strings: the output is the binary's surface, not a claim about it"
+  },
+  "macho_surface": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "lists an iOS binary's classes, selectors, dylibs and strings: the output is the binary's surface, not a claim about it"
+  },
+  "security_lab": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "runs six read-only readers over one file and records what each returned: the output is what the file contains, with no finding attached to it"
+  },
+  "bundle_extract": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "recovers the endpoints a compiled JavaScript bundle reaches, with the reference chain and byte offset for each: an inventory of calls, not a claim that any of them is wrong"
+  },
+  "sourcemap_recover": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "recovers a bundle's original sources from the map it ships, after checking the map against itself: the output is the sources, and it names no weakness"
+  },
+  "string_table_decode": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "recovers an obfuscated bundle's string table and the decoder that indexes it: the output is the strings and the rotation, not a finding about them"
+  },
+  "binding_map": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "recovers the binding sites a compiled front-end bundle reads, with a code location for each: a map of where values come from, not a claim about them"
+  },
+  "password_hash_identifier_hashcat_hash_mo": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "identifies a hash's format and names the matching Hashcat mode: the output is the identification, and the tool never claims the hash is weak"
+  },
+  "password_strength_analyzer": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "scores one password with zxcvbn and entropy: the output is the score, about a value the caller supplied rather than about the program"
+  },
+  "cidr_subnet_calculator": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "does subnet arithmetic on a range the caller gives it: the output is the arithmetic"
+  },
+  "url_extractor": {
+   "action": "local_file_read",
+   "emits_no_findings": true,
+   "why": "pulls URLs out of a file or stdin: the output is the list"
+  },
+  "tcp_connect_scanner": {
+   "action": "read",
+   "emits_no_findings": true,
+   "why": "connects to a list of ports on one host and records which accepted: the output is which ports answered, with no severity and no claim that an open port is a vulnerability"
+  },
+  "ip_geolocation_lookup": {
+   "action": "read",
+   "emits_no_findings": true,
+   "why": "looks up one IP's geolocation on a public API: the output is the record the API returned"
+  },
+  "gas_price_analyzer": {
+   "action": "read",
+   "emits_no_findings": true,
+   "why": "reads current gas prices from a public API: the output is the price, about the chain rather than about a program"
+  },
+  "is_contract_checker": {
+   "action": "read",
+   "emits_no_findings": true,
+   "why": "asks a public JSON-RPC endpoint whether an address holds contract code: the output is yes or no"
+  },
+  "crtsh": {
+   "action": "read",
+   "emits_no_findings": true,
+   "why": "pulls subdomains for a domain from certificate transparency logs: the output is the names, and a name that appears there is not a finding"
+  },
+  "subdomain_archive_fetcher": {
+   "action": "read",
+   "emits_no_findings": true,
+   "why": "lists a domain's historical URLs from the Wayback CDX API and extracts the hosts: the output is the list"
+  },
+  "subenum1": {
+   "action": "read",
+   "emits_no_findings": true,
+   "why": "enumerates subdomains from Wayback, crt.sh, HackerTarget, OTX and URLScan: the output is the names, gathered from public sources"
+  },
+  "passive_enum": {
+   "action": "read",
+   "emits_no_findings": true,
+   "why": "classifies a wildcard's hosts from certificate transparency, DNS and one request to each host's root: the output is the classification of hosts that exist, not a claim about any of them"
+  },
+  "scope_read": {
+   "action": "read",
+   "emits_no_findings": true,
+   "why": "reads a program's saved scope pages and policy text and writes one JSON artefact: the output is the program's own words, which is the opposite of a finding"
+  },
+  "security_lab_deep": {
+   "action": "local_file_read",
+   "output_classes": [
+    "hardcoded_secret",
+    "android_exposed_component",
+    "android_insecure_build",
+    "android_dangerous_permission"
+   ],
+   "why": "it reads one file on disk inside a closed container and sends nothing. What it produces is what the package carries: a credential-shaped literal in a DEX string pool, a component the manifest exports without a permission, a build flag that lets a debugger or a backup in, a permission that reaches the person using the app. The behaviour summary a decompile returns is a lead in `results`, not a finding, because a construct in a class is not a verdict until someone follows the value into it."
+  }
+ },
+ "version": 1
 }

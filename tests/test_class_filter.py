@@ -185,6 +185,21 @@ def test_every_declaration_names_a_known_class_or_no_finding_at_all():
     assert set(package_row["output_classes"]) <= known
 
 
+def test_a_tool_that_emits_no_findings_passes_and_security_lab_is_declared_that_way():
+    """A reading is decided, not undecided: the declaration is the tool's own.
+
+    Kept from the branch that first declared `security_lab` a reading, asserted against
+    the key main already reads - `emits_no_findings` - because one claim with two
+    spellings drifts the first time somebody edits one of them.
+    """
+    declarations = class_filter.load_declarations()
+    row = declarations["tools"]["security_lab"]
+    assert row["emits_no_findings"] is True
+    assert not row.get("output_classes")
+    assert row.get("why")
+    assert class_filter.decide("security_lab", [])["decision"] == class_filter.PASSES
+
+
 def test_a_record_that_says_suppressed_is_read_as_excluded_classes_with_a_warning():
     """The old key claimed something the pipeline never did, and history is not rewritten.
 
