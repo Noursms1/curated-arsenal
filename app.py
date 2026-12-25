@@ -35,9 +35,9 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional
 
-from flask import (Flask, abort, current_app, g, has_app_context, render_template,
-                    request, send_file,
-                   send_from_directory)
+from flask import (Flask, abort, current_app, g, has_app_context, jsonify,
+                    render_template, request, send_file,
+                    send_from_directory)
 
 from engine.refusal import APP_GUARD, PROGRAM_SCOPE
 from engine import (artefacts, audit, availability as availability_model, binding, contract,
@@ -2585,6 +2585,10 @@ def api_run_tool(tool_id: str):
         argv = runner.validate_argv(body.get("args", []))
     except runner.ArgError as exc:
         raise ApiDenied("invalid_request", str(exc), 400)
+    # The argv as the caller sent it, with the package placeholder still in it:
+    # the worker substitutes its own copy's path, because the path this host
+    # handed the tool is meaningless on the machine that runs it.
+    argv_template = list(argv)
 
     targets = _targets_in(argv)
     declared = _declared_entry(body)
@@ -2711,6 +2715,21 @@ def api_run_tool(tool_id: str):
     # The hosts this run may reach. A run with no targets still passes the list,
     # empty: the guard then refuses every connection rather than reading an
     # absent list as no limit.
+    if availability_model.execution_mode(tool.get("id")) == "worker":
+        job = _enqueue_worker_job(tool, argv_template, package, program, call)
+        return call.respond(
+            status="queued",
+            result={
+                "status": "queued",
+                "job_id": job["job_id"],
+                "poll": "/api/jobs/%s" % job["job_id"],
+                "note": ("this deployment has no container runtime: the job was handed to "
+                         "the execution worker and the result is at the poll url when it "
+                         "finishes"),
+            },
+            http_status=202,
+        )
+
     # From here a tool starts: the scan this call spent is for a run, not for a
     # request that a gate in front of it refused.
     call.run_started = True
@@ -6947,6 +6966,21 @@ def _wants_json() -> bool:
     return request.path.startswith("/api/")
 
 
+@app.errorhandler(ApiDenied)
+def _api_denied(exc):
+    """A refusal from a route that is not a tool route - the worker channel.
+
+    The tool routes turn a refusal into the envelope themselves, through the
+    call object. The worker's routes have no call: they are not the caller's
+    requests. So the same error shape is built here, once, rather than each
+    route inventing its own.
+    """
+    payload = contract.error(exc.code, exc.message, exc.detail or None)
+    body = {"error": payload}
+    return app.response_class(json.dumps(body), status=exc.http_status,
+                              mimetype="application/json")
+
+
 @app.errorhandler(404)
 def handle_404(_error):
     if _wants_json():
@@ -6973,6 +7007,149 @@ def handle_500(_error):
     if _wants_json():
         return _api_error(500, "internal_error", "The server hit an unexpected error.")
     return "Internal server error", 500
+
+
+# ---------------------------------------------------------------------------
+# The execution worker's channel
+#
+# These routes are not the caller's: they are the worker's, authenticated by a
+# signature over the request rather than by an Arsenal key, because a worker is
+# not a person and has no key. They are the only way work enters the machine that
+# holds the daemon, and the only way a result comes back. Nothing here listens;
+# the worker calls, the app answers.
+# ---------------------------------------------------------------------------
+_QUEUE = {}
+
+
+def _queue():
+    from engine import job_queue
+    if "queue" not in _QUEUE:
+        _QUEUE["queue"] = job_queue.from_environment()
+    return _QUEUE["queue"]
+
+
+def _worker_channel(method: str) -> Dict[str, Any]:
+    """Verify the signed channel or refuse, before anything is read or written."""
+    from engine import worker_protocol
+    body = request.get_data() or b""
+    accepted, info = worker_protocol.verify(
+        method, request.path, dict(request.headers), body,
+        seen_nonce=_queue().seen_nonce)
+    if not accepted:
+        raise ApiDenied(
+            "unauthorized",
+            "the worker channel refused this request: %s" % info.get("detail"),
+            401, {"reason": info.get("reason")})
+    return {"info": info, "body": body}
+
+
+def _worker_json(raw: bytes) -> Dict[str, Any]:
+    try:
+        payload = json.loads(raw.decode("utf-8") or "{}")
+    except ValueError:
+        raise ApiDenied("invalid_request", "the worker sent no JSON body", 400)
+    if not isinstance(payload, dict):
+        raise ApiDenied("invalid_request", "the worker sent a non-object body", 400)
+    return payload
+
+
+@app.route("/api/worker/claim", methods=["POST"])
+def api_worker_claim():
+    channel = _worker_channel("POST")
+    worker_id = (channel["info"].get("worker_id") or "worker").strip()[:120]
+    job = _queue().claim(worker_id)
+    if not job:
+        return ("", 204)
+    # The package is not in the answer: the worker fetches it by job id, so a
+    # 66 MB artefact never sits in a JSON body.
+    return jsonify({
+        "job_id": job["job_id"], "tool_id": job.get("tool_id"),
+        "reader": job.get("reader"), "argv": job.get("argv") or [],
+        "package_sha256": job.get("package_sha256"),
+        "package_size": job.get("package_size"),
+        "program": job.get("program"), "timeout": job.get("timeout"),
+    })
+
+
+@app.route("/api/worker/package/<job_id>", methods=["GET"])
+def api_worker_package(job_id: str):
+    _worker_channel("GET")
+    path = _queue().package_path(job_id)
+    if not path:
+        raise ApiDenied("not_found", "no package for that job", 404)
+    with open(path, "rb") as handle:
+        data = handle.read()
+    return app.response_class(data, mimetype="application/octet-stream")
+
+
+@app.route("/api/worker/complete", methods=["POST"])
+def api_worker_complete():
+    channel = _worker_channel("POST")
+    payload = _worker_json(channel["body"])
+    job_id = str(payload.get("job_id") or "")
+    document = payload.get("document")
+    if not job_id or not isinstance(document, dict):
+        raise ApiDenied("invalid_request", "job_id and document are required", 400)
+    job = _queue().complete(job_id, document, image_id=payload.get("image_id"))
+    if job is None:
+        raise ApiDenied("not_found", "no such job", 404)
+    return jsonify({"job_id": job_id, "state": job.get("state")})
+
+
+@app.route("/api/worker/fail", methods=["POST"])
+def api_worker_fail():
+    channel = _worker_channel("POST")
+    payload = _worker_json(channel["body"])
+    job = _queue().fail(str(payload.get("job_id") or ""),
+                        str(payload.get("reason") or "worker_error"),
+                        str(payload.get("detail") or ""))
+    if job is None:
+        raise ApiDenied("not_found", "no such job", 404)
+    return jsonify({"job_id": job.get("job_id"), "state": job.get("state")})
+
+
+@app.route("/api/worker/heartbeat", methods=["POST"])
+def api_worker_heartbeat():
+    channel = _worker_channel("POST")
+    payload = _worker_json(channel["body"])
+    worker_id = str(payload.get("worker_id") or channel["info"].get("worker_id") or "worker")
+    _queue().heartbeat(worker_id, payload.get("info") or {})
+    return jsonify({"worker_id": worker_id, "seen": True})
+
+
+@app.route("/api/jobs/<job_id>", methods=["GET"])
+@tool_route(engagements, keys, access)
+def api_job(job_id: str):
+    """The caller's view of a job the worker ran: queued, or the document itself."""
+    call = current_call()
+    job = _queue().get(job_id)
+    if not job:
+        raise ApiDenied("not_found", "no such job", 404)
+    document = job.get("document")
+    return call.respond(result={
+        "job_id": job_id,
+        "state": job.get("state"),
+        "image_id": job.get("image_id"),
+        "failure": job.get("failure"),
+        "document": document,
+    })
+
+
+def _enqueue_worker_job(tool, argv_template, package, program, call):
+    """Put the job where the worker can claim it, and say where to look for it."""
+    queue = _queue()
+    job = queue.enqueue({
+        "tool_id": tool.get("id"),
+        "argv": list(argv_template),
+        "package_sha256": (package or {}).get("sha256"),
+        "package_size": (package or {}).get("size"),
+        "program": program,
+        "caller": call.fields.get("caller") if isinstance(call.fields, dict) else None,
+        "timeout": 900,
+    })
+    if package and package.get("path"):
+        queue.store_package_from_path(job["job_id"], package["path"])
+    return job
 
 
 if __name__ == "__main__":

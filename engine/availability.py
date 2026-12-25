@@ -64,15 +64,29 @@ def requirement_for(tool_id: Optional[str], path: Optional[str] = None) -> Optio
     return declared_tools(path).get(str(tool_id))
 
 
+def _which(name: str) -> Optional[str]:
+    """Where a client is, if it is. A seam: the tests replace it, nothing else does."""
+    return shutil.which(name)
+
+
 def _container_answer(requirement: Dict[str, Any]) -> Dict[str, Any]:
-    """Whether this deployment can run a container tool, and the sentence if not."""
-    client = shutil.which(DOCKER)
+    """Whether this deployment can run a container tool, and the sentence if not.
+
+    Two ways to be able to run one: a daemon on this host with the image present,
+    or a worker that has said it is alive. The worker is asked through the queue's
+    heartbeat, which is the switch he asked for - not a flag someone sets, but a
+    machine answering.
+    """
+    client = _which(DOCKER)
     if client is None:
+        if worker_ready():
+            return {"available": True, "reason": None, "mode": "worker"}
         return {
             "available": False,
             "reason": ("this deployment has no container runtime: the tool's readers run "
-                       "inside a Docker container and there is no daemon here to run one. "
-                       "The run would refuse at start, so it is not offered."),
+                       "inside a Docker container, there is no daemon here to run one, and "
+                       "no execution worker has answered. The run would refuse at start, "
+                       "so it is not offered."),
         }
     image_env = requirement.get("image_env")
     if image_env:
@@ -109,10 +123,40 @@ def _image_present(image: str) -> Optional[bool]:
     return None
 
 
+WORKER_SWITCH_ENV = "ARSENAL_EXECUTION_WORKER"
+
+
+def worker_ready() -> bool:
+    """Whether an execution worker has answered recently.
+
+    The switch is the machine's own heartbeat, not a flag: `ARSENAL_EXECUTION_WORKER`
+    must be on for the app to consider a worker at all, and the heartbeat must be
+    fresh for it to believe one is there. A worker that dies stops counting within
+    the heartbeat window, and the container tools go back to unavailable on their
+    own.
+    """
+    if (os.environ.get(WORKER_SWITCH_ENV) or "").strip().lower() not in ("on", "1", "true"):
+        return False
+    try:
+        from engine import job_queue
+        state = job_queue.from_environment().worker_state()
+    except Exception:  # noqa: BLE001 - a queue that cannot be read is not a live worker
+        return False
+    return bool(state and state.get("fresh"))
+
+
+def execution_mode(tool_id: Optional[str]) -> Optional[str]:
+    """How this tool would run here: 'local', 'worker', or None when it cannot."""
+    answer = probe(tool_id)
+    if not answer.get("available"):
+        return None
+    return answer.get("mode") or "local"
+
+
 def _answer(tool_id: str, requirement: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     if not requirement:
         return {"available": True, "declared": False, "requirement": None,
-                "runtime": None, "reason": None}
+                "runtime": None, "reason": None, "mode": "local"}
     runtime = str(requirement.get("runtime") or "").strip()
     if runtime not in RUNTIMES:
         return {"available": False, "declared": True, "requirement": requirement,
@@ -125,7 +169,8 @@ def _answer(tool_id: str, requirement: Optional[Dict[str, Any]]) -> Dict[str, An
         verdict = {"available": False, "reason": "unhandled runtime %r" % runtime}
     return {"available": bool(verdict["available"]), "declared": True,
             "requirement": requirement, "runtime": runtime,
-            "reason": verdict.get("reason")}
+            "reason": verdict.get("reason"),
+            "mode": verdict.get("mode") or ("local" if verdict["available"] else None)}
 
 
 def probe(tool_id: Optional[str] = None, *, refresh: bool = False) -> Dict[str, Any]:

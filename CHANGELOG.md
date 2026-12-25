@@ -36,6 +36,48 @@ paths are still tree-relative while `--plan-dir` may point outside the tree, so 
 plan, record and attempt files register as `write_outside_permitted` even though the tree is
 untouched. That last one is unchanged here and needs its own decision.
 
+### Execution moved off the public app: a worker that pulls work over a signed channel
+`WORKER_SHA` - `engine/worker_protocol.py`, `engine/job_queue.py`, `worker/worker.py`,
+`engine/availability.py`, `engine/contract.py`, `app.py`, `config/tool_requirements.json`,
+`tests/test_worker.py`, `tests/test_worker_container.py`.
+
+A tool that is declared and cannot run is an incomplete declaration, and until now
+`security_lab` and `security_lab_deep` were exactly that: marked unavailable because
+the public app has no daemon. This adds the machine that does have one, and moves
+the work to it.
+
+The app enqueues a job - tool, reader, argv, package hash, program - and answers
+202 with a job id and a poll url. The worker opens no port and listens on nothing:
+it signs a claim, the app answers, and the package is fetched by job id so a 66 MB
+artefact never sits in a queue. The worker checks the bytes against the hash the
+job carries before running them, runs the same command the app would have run
+locally (the tool's own script, the tool's own engine, so the container boundary is
+unchanged), and posts the document and the image id back, signed.
+
+The channel is HMAC-SHA256 over method, path, timestamp, nonce and body hash. A
+signature for `claim` does not work on `complete`, a body altered in flight is
+refused, a request older than five minutes is refused, and a replayed nonce is
+refused by the queue's own store. A deployment without `ARSENAL_WORKER_SECRET` has
+no channel at all.
+
+The switch is the worker's heartbeat, not a flag: `engine/availability.py` offers
+the container tools only while `ARSENAL_EXECUTION_WORKER` is on and a worker has
+answered inside the window. A worker that dies turns the tools back off on its
+own, which is what makes the marker honest in both directions.
+
+Every run stays ephemeral and capped: the container is `--rm`, has no network, a
+read-only root, a bounded `noexec` tmpfs, dropped capabilities and the tool's own
+memory and pid limits; the job's package is written to a per-job directory and
+removed whatever the ending. The worker's own egress is logged to
+`ARSENAL_EGRESS_LOG` and routed through `ARSENAL_EGRESS_PROXY` when it is set.
+
+`tests/test_worker_container.py` proves it end to end against the real image: app
+with no daemon, upload through the product route, 202, worker claims over HTTP,
+container runs, document and image id land, and the caller's poll shows them.
+
+## 2026-12-22
+
+
 ### A second container: the readers an Android package needs, and the questions it refuses
 `SECURITY_LAB_DEEP_SHA` - `docker/security-lab-deep/`, `engine/security_lab_deep.py`,
 `data/scripts/security_lab_deep.py`, `config/program_rules.json`,
