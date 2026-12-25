@@ -15,30 +15,40 @@ default 40. A probe that multiplies - a payload set times a parameter set - is w
 check into 138 requests and 77 seconds and blew the smoke budget, so a tool that needs more says why
 before it runs rather than finding out in production.
 
+<!-- families:begin -->
+
 | family | tools | green | measured | read |
 | --- | --- | --- | --- | --- |
-| apk_analysis | 2 | 2 | 2 | 2 |
-| binary_analysis | 3 | 2 | 2 | 3 |
-| bundle_analysis | 3 | 3 | 3 | 3 |
-| chain | 8 | 7 | 7 | 8 |
-| dns_recon | 8 | 6 | 6 | 6 |
-| malware | 6 | 5 | 5 | 6 |
+| chain | 8 | 7 | 7 | 7 |
+| dns_recon | 8 | 6 | 7 | 8 |
+| web_surface | 7 | 1 | 1 | 7 |
+| malware | 6 | 5 | 6 | 6 |
 | network | 6 | 6 | 6 | 6 |
-| auth_jwt | 5 | 5 | 5 | 5 |
-| headers_cors | 5 | 5 | 5 | 5 |
 | recon_web | 6 | 6 | 6 | 6 |
-| tls_crypto | 5 | 5 | 5 | 5 |
-| osint | 4 | 2 | 2 | 3 |
-| secrets | 4 | 4 | 4 | 4 |
-| cloud | 3 | 1 | 1 | 1 |
+| apk_analysis | 5 | 5 | 5 | 5 |
+| auth_jwt | 5 | 5 | 5 | 5 |
+| headers_cors | 5 | 5 | 5 | 4 |
+| secrets | 5 | 5 | 5 | 5 |
+| binary_analysis | 4 | 3 | 4 | 4 |
+| osint | 4 | 2 | 2 | 2 |
+| tls_crypto | 4 | 4 | 4 | 4 |
+| bundle_analysis | 3 | 3 | 3 | 3 |
+| cloud | 3 | 1 | 1 | 3 |
 | access_control | 2 | 2 | 2 | 2 |
+| code_analysis | 2 | 1 | 1 | 2 |
 | encoding | 2 | 2 | 2 | 2 |
 | graphql | 2 | 2 | 2 | 2 |
 | ssrf | 2 | 2 | 2 | 2 |
-| xss | 2 | 2 | 2 | 1 |
+| xss | 2 | 2 | 2 | 0 |
 | other | 1 | 1 | 1 | 1 |
 | redirect | 1 | 1 | 1 | 0 |
 | sqli | 1 | 1 | 1 | 0 |
+| **total** | **94** | **78** | **81** | **86** |
+
+24 families over 94 live tools, generated from the rows below and
+`data/tool_families.json` by `scripts/tool_matrix.py`.
+
+<!-- families:end -->
 
 ## Every tool
 

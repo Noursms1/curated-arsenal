@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "what_this_is": "The control family each live tool belongs to, and the registry function_groups each family draws from. The family is a control family - one control is built per family - and function_group is the registry's taxonomy; they are not the same list, which is why this mapping is data rather than a rename.",
+  "tools": {
+    "access_control": "access_control",
+    "advanced_domain_scanner_v2": "recon_web",
+    "advanced_scanner": "recon_web",
+    "android_manifest_audit": "malware",
+    "api_key_leak_v5": "secrets",
+    "apk_deeplink_map": "apk_analysis",
+    "apk_provenance": "apk_analysis",
+    "apk_surface": "apk_analysis",
+    "apk_version_diff": "apk_analysis",
+    "asn_ip_range_mapper_given_domain_find_al": "dns_recon",
+    "azure_blob_v100": "cloud",
+    "binding_map": "code_analysis",
+    "bugcrowd_scope_manifest": "web_surface",
+    "bugcrowd_submission": "web_surface",
+    "bundle_extract": "bundle_analysis",
+    "bypass_403": "recon_web",
+    "cidr_subnet_calculator": "dns_recon",
+    "cloud_assets_v66": "cloud",
+    "cloud_metadata_ssrf_tester_aws_gcp_azure": "ssrf",
+    "cookie_security_analyzer": "headers_cors",
+    "cors_misconfig_probe": "headers_cors",
+    "crtsh": "dns_recon",
+    "csrf_tester_token_presence_token_validat": "auth_jwt",
+    "dex_code": "apk_analysis",
+    "dns_axfr_tester": "dns_recon",
+    "dns_records_enumerator_a_aaaa_mx_txt_ns": "dns_recon",
+    "elf_surface": "binary_analysis",
+    "email_breach": "osint",
+    "erc20_allowance_checker": "chain",
+    "erc20_allowance_reader": "chain",
+    "file_signature_verifier": "malware",
+    "gas_price_analyzer": "chain",
+    "github_secret_scanner_search_org_repos_f": "secrets",
+    "gql_assessor": "graphql",
+    "graphql_security_scanner_introspection_f": "graphql",
+    "hardcoded_keys": "secrets",
+    "http_methods_tester": "headers_cors",
+    "http_security_header_scanner": "headers_cors",
+    "idor_test": "access_control",
+    "integer_overflow_v62": "chain",
+    "intigriti_scope_manifest": "web_surface",
+    "intigriti_submission": "web_surface",
+    "ios_app_plist_audit": "malware",
+    "ip_geolocation_lookup": "osint",
+    "ipv6_http_range_scanner": "network",
+    "ipv6_range_port_scanner": "network",
+    "is_contract_checker": "chain",
+    "jwt_decoder": "auth_jwt",
+    "jwt_forge": "auth_jwt",
+    "jwt_tester": "auth_jwt",
+    "leak_monitor_v2": "secrets",
+    "macho_surface": "binary_analysis",
+    "macro_extraction_v533": "malware",
+    "malware_analyzer": "malware",
+    "multi_decoder_v2": "encoding",
+    "nuclei_scan": "recon_web",
+    "oauth_2_0_misconfig_tester_redirect_uri": "auth_jwt",
+    "open_redirect_advanced_30_bypass_payload": "redirect",
+    "passive_enum": "web_surface",
+    "password_hash_identifier_hashcat_hash_mo": "tls_crypto",
+    "password_strength_analyzer": "tls_crypto",
+    "pe_file_analyzer_imports_exports_section": "network",
+    "port_scanner_v41_final": "network",
+    "rea_adapter": "binary_analysis",
+    "rest_api_fuzzer_endpoint_discovery_metho": "recon_web",
+    "s3_buckets_v84": "cloud",
+    "scope_read": "web_surface",
+    "security_lab": "binary_analysis",
+    "smart_contract_scanner_reentrancy_intege": "chain",
+    "snmp_community_tester": "network",
+    "social_media_osint_username_enumeration": "osint",
+    "source_tree_audit": "other",
+    "sourcemap_recover": "bundle_analysis",
+    "sql_injection_error_based_time_based_boo": "sqli",
+    "ssrf_fetch_probe": "ssrf",
+    "string_table_decode": "bundle_analysis",
+    "subdomain_archive_fetcher": "dns_recon",
+    "subdomain_takeover_dangling_cname_s3_her": "dns_recon",
+    "subenum1": "dns_recon",
+    "surface_map": "web_surface",
+    "taint_flow": "code_analysis",
+    "target_secret_exposure": "secrets",
+    "tcp_connect_scanner": "network",
+    "tls_ssl_analyzer_cert_chain_cipher_suite": "tls_crypto",
+    "url_extractor": "encoding",
+    "wallet_activity_tracker_transactions_tok": "chain",
+    "wallet_address_validator": "chain",
+    "wayback_machine_url_extractor_js_files_f": "osint",
+    "weak_crypto_detector_md5_sha1_des_usage": "tls_crypto",
+    "websecscanner": "headers_cors",
+    "wprecon": "recon_web",
+    "xss_reflected": "xss",
+    "xss_stored": "xss",
+    "yara_rule_tester_validate_rules_against": "malware"
+  },
+  "families": {
+    "access_control": {
+      "function_groups": [
+        "smart_contract_security",
+        "web_injection_testing"
+      ]
+    },
+    "apk_analysis": {
+      "function_groups": [
+        "apk_analysis"
+      ]
+    },
+    "auth_jwt": {
+      "function_groups": [
+        "api_security",
+        "web_injection_testing"
+      ]
+    },
+    "binary_analysis": {
+      "function_groups": [
+        "binary_analysis"
+      ]
+    },
+    "bundle_analysis": {
+      "function_groups": [
+        "bundle_analysis"
+      ]
+    },
+    "chain": {
+      "function_groups": [
+        "smart_contract_security"
+      ]
+    },
+    "cloud": {
+      "function_groups": [
+        "cloud_security"
+      ]
+    },
+    "code_analysis": {
+      "function_groups": [
+        "code_analysis"
+      ]
+    },
+    "dns_recon": {
+      "function_groups": [
+        "cloud_security",
+        "dns_reconnaissance",
+        "subdomain_enumeration"
+      ]
+    },
+    "encoding": {
+      "function_groups": [
+        "encoding_utilities"
+      ]
+    },
+    "graphql": {
+      "function_groups": [
+        "api_security"
+      ]
+    },
+    "headers_cors": {
+      "function_groups": [
+        "web_scanning"
+      ]
+    },
+    "malware": {
+      "function_groups": [
+        "build_audit",
+        "malware_analysis"
+      ]
+    },
+    "network": {
+      "function_groups": [
+        "malware_analysis",
+        "network_discovery",
+        "web_scanning"
+      ]
+    },
+    "osint": {
+      "function_groups": [
+        "osint"
+      ]
+    },
+    "other": {
+      "function_groups": [
+        "build_audit"
+      ]
+    },
+    "recon_web": {
+      "function_groups": [
+        "web_injection_testing",
+        "web_scanning"
+      ]
+    },
+    "redirect": {
+      "function_groups": [
+        "web_injection_testing"
+      ]
+    },
+    "secrets": {
+      "function_groups": [
+        "api_security",
+        "crypto_tls",
+        "osint"
+      ]
+    },
+    "sqli": {
+      "function_groups": [
+        "web_injection_testing"
+      ]
+    },
+    "ssrf": {
+      "function_groups": [
+        "cloud_security",
+        "web_injection_testing"
+      ]
+    },
+    "tls_crypto": {
+      "function_groups": [
+        "crypto_tls"
+      ]
+    },
+    "web_surface": {
+      "function_groups": [
+        "web_surface"
+      ]
+    },
+    "xss": {
+      "function_groups": [
+        "web_injection_testing"
+      ]
+    }
+  }
+}
