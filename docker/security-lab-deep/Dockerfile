@@ -67,7 +67,12 @@ RUN apt-get update \
 # The Python set, by version and hash. `--require-hashes` installs exactly this
 # list and refuses anything the file does not name.
 COPY requirements-deep.txt /tmp/requirements-deep.txt
-RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements-deep.txt \
+# `--no-deps` is the trim, stated where it happens: androguard declares ipython,
+# dataset and their trees for its interactive shell, and this image does not
+# install them. Without the flag, `--require-hashes` refuses the build because a
+# declared dependency is not in the hashed list - the resolver asking for packages
+# the reader does not use.
+RUN pip install --no-cache-dir --no-deps --require-hashes -r /tmp/requirements-deep.txt \
  && rm -f /tmp/requirements-deep.txt
 
 # jadx and apktool, each checked against the sha256 it was pinned by before it is
