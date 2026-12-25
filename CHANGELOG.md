@@ -7,6 +7,32 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+## 2026-12-26
+
+### The push route is written down, and the credential it names is a token rather than the key it was called
+`8786ecd` - `docs/PUSH-ROUTE.md`.
+
+The owner deleted the wide credential this repository was pushed with, and the credential
+that replaced it was handed over as an SSH key. It is not one: the stored value is a
+fine-grained personal access token beginning `github_pat_`, with no `PRIVATE KEY` header,
+so the SSH form of the remote and a deploy key have no part in this route and an identity
+file is not needed.
+
+`docs/PUSH-ROUTE.md` gives a fresh agent the steps - materialise the vault entry, point
+git at an askpass shim, push over HTTPS - and then the reads that establish the
+credential's scope, because the obvious ones do not. This repository is public, so a
+successful `git ls-remote` with the token returns exactly what it returns with no
+credential at all, and a public repository of the same account answering `200` proves
+nothing either. What does: a dry-run push accepted here with the probe ref verified absent
+afterwards, the same probe refused by `Noursms1/Blackbox` with `403`, and a private
+repository outside the selection answering `403` where the unauthenticated request cannot
+read it at all. A fine-grained token reports its own scope on no response, and a
+repository's `permissions` block reports the user's role rather than the token's grant.
+
+No credential value appears in the document, and the rule that a permission is never
+tested with a write is kept: `push --dry-run` sends no update, and checking that it
+created no ref is part of using it.
+
 ## 2026-12-25
 
 ### A run that stops closes its attempt, and a refused publication says which run it was
