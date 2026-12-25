@@ -35,6 +35,79 @@ publication failure, so an attempt that never reached publication carries none; 
 paths are still tree-relative while `--plan-dir` may point outside the tree, so a run's own
 plan, record and attempt files register as `write_outside_permitted` even though the tree is
 untouched. That last one is unchanged here and needs its own decision.
+### The plan binds the subject it measures, not only the instrument that measures it
+`e7b7ed7` - `engine/run_plan.py`, `engine/run_evidence.py`, `scripts/benchmark.py`,
+`scripts/run_plan.py`, `docs/RUN-PLAN.md`, `docs/REFUSED-PLANS.md`.
+
+The eight code paths a plan bound were the instrument - planner, guard, runner, controls,
+matrix - and not one of them is a tool. So a later commit could edit a measured tool, re-seal
+the registry's `code_sha256`, leave those eight paths and the fixtures alone, and run under an
+approval that named bytes nobody had seen, with CI green because the registry agreed with
+itself. The plan now carries `instrument_sha256` over a manifest stored beside it: one entry
+per registry tool with id, path and the sha256 of the script's bytes as they are when the
+manifest is built - never the value the registry records, because a re-seal would make that
+agree with the edit - plus the registry hash and the local modules and data files the scripts
+import or name. `verify_instrument()` checks it before the work in `authorise()` and again
+after it, and refuses with `instrument_changed` naming the tool, the path and both hashes; a
+plan without it is refused as `instrument_missing`. `environment_changed` is a declared stop
+condition now, so the plan names twenty-two rows rather than twenty. The hash covers content
+only: the timestamp moved beside the plan, and a stored plan loads back to its own hash.
+
+Limits, stated: the manifest hashes the bytes it is built from, so a tool that reads something
+the manifest does not name - a file fetched at runtime, a model, a remote list - is bound by
+its script and not by what it reads. `docs/REFUSED-PLANS.md` lists the sixteen plans this
+tree's loader refuses, each with its commit and its reason: they were generated, approved and
+used under the rules in force at their commits, and their review record is not re-verifiable
+here, so a reader holding a copy checks the document at the commit beside its hash. And
+`plan_version` is not a rule-set identifier; `docs/RUN-PLAN.md` says what follows for the next
+plan, and that choice is made before the next plan is generated, not in this change.
+
+### A control is judged by the field it fills, not by a string in its output
+`eddd9df` - `engine/controls.py`, `engine/run_plan.py`, `engine/run_evidence.py`,
+`scripts/benchmark.py`, `data/scripts/gql_assessor.py`, `data/tools.json`,
+`docs/capability-map.json`.
+
+A control judged by "the marker appears somewhere in the output" passed when the tool echoed
+or summarised its input, because every string a tool reports about a file is a substring of
+that file: `url_extractor`'s marker was one of the two URLs in its own fixture, so a tool that
+printed the file back would have passed, and `taint_flow` was judged on the word
+`sql_injection`, which can appear in a log line or another finding. One judgement now lives in
+`controls.judge`, called by both the control and the benchmark so they cannot disagree about
+what passing means, and it takes four kinds of evidence, none of them a substring: a finding
+that binds the rule to a source, a sink and a sentinel that exists nowhere but the tainted
+element; a reported finding; the exact values the tool returned, so an echo of the input is not
+enough; or the marker inside the field the tool fills. `url_extractor` is judged on an exact
+set of three URLs, `taint_flow` on a finding binding `sentinel_7f3a4c`, `multi_decoder_v2` on
+the marker inside its `decoded` field. Every control now has a negative side - 25 positives,
+29 negative samples, 25 of 25 two-sided, where before 13 tools were two-sided, 8 one-sided and
+73 had no control - and a twin is a sample, so the plan and the record account for it instead
+of it running unaccounted for. A negative fixture gets its own directory, because a tool that
+scans the folder it is given would otherwise read the positive fixture beside it, and the
+clean host answers 404 to every method because a GraphQL probe is a POST. `gql_assessor` no
+longer reports any `data` response as a schema: the schema is the answer and anything else is
+the refusal.
+
+Limits, stated: the counts in `docs/capability-map.json` are edited by hand, because the
+generator needs `src/App.tsx`, which lives in a separate project and is not in this
+repository; `tests/test_capability_map.py` is the lock that catches the drift, not a generator
+that recomputes it. The controls that changed are the sampled ones: 25 of 25 sampled tools are
+now two-sided, and a tool outside that sample is not measured by this change.
+
+### The pilot form can store a request on the Redis deployment
+`f2a5bb2` - `engine/pilot.py`, `tests/test_pilot_redis_book.py`.
+
+On the Redis deployment the pilot book called `base.command`, which that store does not have:
+every read and every write raised `AttributeError`, the book turned it into `BookError`, and
+the route answered `503 pilot_unreadable`. The pilot form could not store a request at all on
+that deployment and the admin list could not read one. The book now calls `_command`, the
+method the store actually has. It survived because nothing in the suite ever built a Redis
+book - the file book is what the tests exercised - and `tests/test_pilot_redis_book.py` now
+drives a store with `_command` and no `command` through put, get, ids, list, count, update and
+delete, including that a deleted request does not come back through a lingering index entry and
+that a store failure is still a `BookError` rather than a crash.
+
+Limits, stated: this changes the Redis book only. The file book the suite already exercised is
+untouched, and no deployment shape other than those two is tested here.
 
 ### A dumpsys record that names another caller is a contradiction, not a find
 `240b318` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
