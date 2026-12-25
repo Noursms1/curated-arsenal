@@ -9,6 +9,23 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### A dry run is readable without a download
+`75a0b80` - `.github/workflows/proof-pack-sample.yml`.
+
+The dry run's facts lived only in the run artifact, and an artifact needs a token to
+download. A dry run nobody can read proves nothing, which defeats the reason it runs
+before anything counts. Two steps are added.
+
+"Print the record's fields, path and value" walks the record and prints every leaf as
+`path = value`, verbatim, with no subset chosen in advance, to the job log and the step
+summary. A field the capture should have written and did not is then visible as an
+absence at a path, which is the finding worth more than the fields that are present.
+
+"Publish the dry run's record to its own branch" runs only when the mode is dry_run and
+commits the record whole and unedited to `proof-pack-dry-run`, never to the evidence
+branch, so a dry run cannot contaminate the counted evidence and the bytes a reader
+gets are the bytes the run wrote.
+
 ### The evidence run starts only when someone asks for it
 `dccf6be` - `.github/workflows/proof-pack-sample.yml`.
 
