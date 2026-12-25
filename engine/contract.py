@@ -35,10 +35,14 @@ SCAN_ID_PREFIX = "scan_"
 
 # Status values are a closed enum.
 STATUS_OK = "ok"
+# A run that has been handed to the execution worker and has not finished: it is
+# not `ok` (nothing ran yet) and not an error (nothing went wrong). A caller polls
+# the job url, so the envelope has to be able to say what it is.
+STATUS_QUEUED = "queued"
 STATUS_ERROR = "error"
 STATUS_DENIED = "denied"
 STATUS_TIMEOUT = "timeout"
-STATUSES = (STATUS_OK, STATUS_ERROR, STATUS_DENIED, STATUS_TIMEOUT)
+STATUSES = (STATUS_OK, STATUS_QUEUED, STATUS_ERROR, STATUS_DENIED, STATUS_TIMEOUT)
 
 # Canonical severity enum, ordered from least to most severe.
 SEVERITIES = ("unknown", "info", "low", "medium", "high", "critical")

@@ -72,8 +72,8 @@ def _which(name: str) -> Optional[str]:
 def _container_answer(requirement: Dict[str, Any]) -> Dict[str, Any]:
     """Whether this deployment can run a container tool, and the sentence if not.
 
-    Two ways to be able to run one: a daemon on this host with the image present,
-    or a worker that has said it is alive. The worker is asked through the queue's
+    Two ways to be able to run one: a daemon on this host, or a worker that has
+    said it is alive. The worker is asked through the queue's
     heartbeat, which is the switch he asked for - not a flag someone sets, but a
     machine answering.
     """
@@ -88,27 +88,11 @@ def _container_answer(requirement: Dict[str, Any]) -> Dict[str, Any]:
                        "no execution worker has answered. The run would refuse at start, "
                        "so it is not offered."),
         }
-    image_env = requirement.get("image_env")
-    if image_env:
-        # The environment names the image a deployment built; the declaration
-        # names the one the tool is designed around. Falling back to the
-        # declaration is what keeps a runner with a daemon but no env set from
-        # reading as a deployment that cannot run anything.
-        image = (os.environ.get(image_env, "").strip()
-                 or str(requirement.get("image") or "").strip())
-        if not image:
-            return {
-                "available": False,
-                "reason": ("a container runtime is present but %s names no image, so the "
-                           "tool has nothing to run in." % image_env),
-            }
-        inspected = _image_present(image)
-        if inspected is False:
-            return {
-                "available": False,
-                "reason": ("the image %s is not on this host and a run never pulls one, so "
-                           "the tool has nothing to run in." % image),
-            }
+    # The image is not asked about here. A daemon with no image is a run that
+    # starts and refuses with `image_absent`, which is a result a caller can act
+    # on - "pull or build the image" - and it belongs to the engine that knows
+    # which image the tool names. What this answers is whether the deployment can
+    # run a container at all.
     return {"available": True, "reason": None}
 
 

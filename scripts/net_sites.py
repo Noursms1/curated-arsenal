@@ -37,6 +37,9 @@ LISTED = {
     "engine/validation.py": "re-issues a finding's request, under the headers",
     "engine/authorization.py": "the owner/other probes, under the same headers",
     "engine/access.py": "the platform API client",
+    # The worker queue's Redis backend speaks to the state store, not to a program
+    # host: it carries a job id and a tool name, never a target.
+    "engine/job_queue.py": "the state store the queue lives in, not a program host",
     "engine/hackerone_api.py": "the platform API client, not a program host",
     "engine/intigriti_api.py": "the platform API client, not a program host",
     "engine/bugcrowd_api.py": "the platform API client, not a program host",

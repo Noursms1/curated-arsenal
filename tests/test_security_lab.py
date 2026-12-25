@@ -31,6 +31,25 @@ READER_NAMES = ["identify", "strings", "headers", "sections", "symbols", "disass
 BINARIES = {"/usr/bin/identify", "/usr/bin/strings", "/usr/bin/readelf", "/usr/bin/objdump"}
 
 
+@pytest.fixture(autouse=True)
+def _this_host_can_run_containers(monkeypatch):
+    """These tests are about the gate and the command, not about this host.
+
+    Whether the machine running them has a daemon is a deployment fact, and
+    `engine/availability.py` answers it before the route is reached. Pinning it
+    here keeps the file about what it tests; the availability answer itself has its
+    own tests in tests/test_availability.py.
+    """
+    from engine import availability
+
+    monkeypatch.setattr(
+        availability, "probe",
+        lambda tool_id=None, refresh=False: {"available": True, "declared": True,
+                                            "runtime": "container", "mode": "local",
+                                            "reason": None})
+    yield
+
+
 @pytest.fixture
 def sample(tmp_path):
     path = tmp_path / "sample.bin"

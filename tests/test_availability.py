@@ -81,15 +81,19 @@ def test_a_tool_with_no_declaration_is_available(no_runtime):
     assert availability.marker("apk_surface") is None
 
 
-def test_a_runtime_without_the_image_is_still_unavailable(monkeypatch):
-    monkeypatch.setattr(availability.shutil, "which", lambda name: "/usr/bin/docker")
-    # The declaration names the image the tool is designed around, so an unset env
-    # var is not an absence of an image - only a missing image is.
-    monkeypatch.setattr(availability, "_image_present", lambda image: False)
+def test_a_runtime_present_means_the_deployment_can_run(monkeypatch):
+    """The image is the engine's refusal to make, not availability's.
+
+    A daemon with no image is a run that starts and answers `image_absent`, which a
+    caller acts on by building the image. Answering "unavailable" here would hide a
+    refusal the engine already words better.
+    """
+    monkeypatch.setattr(availability, "_which", lambda name: "/usr/bin/docker")
+    monkeypatch.delenv("ARSENAL_SECURITY_LAB_IMAGE", raising=False)
     availability.refresh()
     answer = availability.probe("security_lab")
-    assert answer["available"] is False
-    assert "not on this host" in answer["reason"], answer
+    assert answer["available"] is True
+    assert answer["mode"] == "local"
 
 
 def test_the_listing_carries_the_marker(client, auth, no_runtime):
