@@ -7229,10 +7229,16 @@ def api_job(job_id: str):
     """The caller's view of a job the worker ran: queued, or the document itself."""
     call = current_call()
     job = _queue().get(job_id)
-    # One answer for a job that does not exist and a job that is not yours. Two
-    # answers would be an oracle: a caller comparing them learns whether somebody
-    # else's job id is real, which is the leak this check exists to close.
-    if not job or not _job_is_the_callers(job, call):
+    # One answer for a job that does not exist and a job that is not yours, and the
+    # same work behind both: the ownership comparison runs whether or not there is a
+    # record to compare, so a missing job is compared against nothing and matches
+    # nobody. Answering "missing" without comparing would leave the response time as
+    # a channel that says whether an id is real - the same leak as answering
+    # differently, only quieter. The store lookup itself is not equalised (a miss and
+    # a hit cost what they cost), so what is held here is the comparison, not the
+    # nanosecond.
+    owner_matches = _job_is_the_callers(job, call)
+    if job is None or not owner_matches:
         raise ApiDenied("not_found", "no such job", 404)
     document = job.get("document")
     return call.respond(result={

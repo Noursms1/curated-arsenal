@@ -278,17 +278,36 @@ def _my_caller_id(client, auth, monkeypatch):
     return job["owner"]["id"]
 
 
-def test_a_missing_job_and_another_callers_job_answer_identically(client, auth):
+def test_a_missing_job_and_another_callers_job_answer_identically(client, auth, monkeypatch):
     """The refusal must not be an oracle, so the two answers are compared, not checked.
 
     Two tests that each pass say nothing about whether the answers differ: only the
     comparison does. A job that does not exist and a job that exists and belongs to
-    somebody else have to be the same status and the same body, byte for byte.
+    somebody else have to be the same status, the same headers and the same body,
+    byte for byte. Timing is outside what this can guarantee - a store lookup that
+    misses and one that hits cost what they cost - so what is held here is the
+    answer and the work behind it, not the nanosecond.
     """
     theirs = _enqueue({"id": "key-another", "label": "another-caller"})
+    # The comparison has to run in both cases: a job that does not exist is compared
+    # against nothing rather than answered early, so the two responses take the same
+    # path. This counts the calls, because "the same answer" on its own does not say
+    # the same work happened.
+    calls = []
+    real = app_module._job_is_the_callers
+
+    def counting(job, call):
+        calls.append(job)
+        return real(job, call)
+
+    monkeypatch.setattr(app_module, "_job_is_the_callers", counting)
     missing = client.get("/api/jobs/does-not-exist-at-all", headers=auth)
     other = client.get("/api/jobs/%s" % theirs["job_id"], headers=auth)
+    assert len(calls) == 2, "the missing job was answered without comparing an owner"
+    assert calls[0] is None and calls[1] is not None
     assert missing.status_code == other.status_code == 404
+    assert dict(missing.headers) == dict(other.headers), (
+        "the two answers carry different headers, which is a channel of its own")
 
     # The envelope carries the request's own identity - a scan id and three timestamps -
     # which differ for any two requests and say nothing about the job. Everything else
