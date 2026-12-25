@@ -309,7 +309,11 @@ def read(policy_read: Any, one_step: Dict[str, Any],
         source = ((item or {}).get("quotes") or [{}])[0].get("source") or (item or {}).get("source")
         state = (item or {}).get("state")
         reason = (reading or {}).get("reason") or REASONS[verdict]
-        if verdict == VERDICT_NOT_STATED and value == "manual":
+        if verdict == VERDICT_NOT_STATED and (reading or {}).get("truncated"):
+            # The policy was cut, so what it does not say here may be in the part nobody
+            # read: its own reason, not plain silence.
+            reason_code = "policy_truncated"
+        elif verdict == VERDICT_NOT_STATED and value == "manual":
             reason_code = "clause_does_not_address_automation"
         elif verdict == VERDICT_NOT_STATED:
             reason_code = "policy_silent"
@@ -749,6 +753,9 @@ def ledger_entry(reading: Dict[str, Any]) -> Dict[str, Any]:
             "read_at": policy.get("read_at"),
             "source": policy.get("source"),
             "reader": policy.get("reader"),
+            # A record of a read that was cut has to say it was cut: a condition past the cut
+            # is otherwise indistinguishable from a condition the program never wrote.
+            "policy_truncated": policy.get("truncated", policy.get("policy_truncated")),
         },
     }
 

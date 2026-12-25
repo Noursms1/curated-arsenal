@@ -3167,7 +3167,8 @@ def _policy_gate_or_deny(
     _policy_versions(body, program)
     policy_gate = _program_policy(scope_for_rules, allow_attested, program, tool_class)
     status = (policy_gate or {}).get("status")
-    if status != "allowed" and not (status == "unknown" and allow_attested):
+    cut = (policy_gate or {}).get("reason") == "policy_truncated"
+    if cut or (status != "allowed" and not (status == "unknown" and allow_attested)):
         raise ApiDenied(
             "scope_denied",
             (policy_gate or {}).get("message")
@@ -3175,7 +3176,7 @@ def _policy_gate_or_deny(
                "is refused rather than assumed.",
             403,
             {
-                "reason": "policy_%s" % (status or "unknown"),
+                "reason": "policy_truncated" if cut else "policy_%s" % (status or "unknown"),
                 "decided_by": (policy_gate or {}).get("decided_by"),
                 "profile": (policy_gate or {}).get("profile"),
                 # The sentence that refused the run, quoted, so the refusal can
@@ -3254,6 +3255,7 @@ def _program_policy(scope: Any, allow_attested: bool = False,
     source = (scope_profile or profile) if isinstance(scope_profile or profile, dict) else {}
     return {
         "status": verdict.get("status"),
+        "reason": verdict.get("reason"),
         "message": verdict.get("message"),
         "sentence": sentence,
         "requirement": requirement,
@@ -3338,13 +3340,19 @@ def _policy_read_for(scope: Any, program: Optional[str], *,
         if isinstance(entry, dict) and (entry.get("id") or entry.get("created_at")):
             newest = entry
             break
-    key = "%s|%s|%s|%s|%s|%s" % (
+    # Scope reads without a cap omit this flag; a supplied cut must survive the
+    # trip into the reader and must not share a cache entry with a complete read.
+    truncated = getattr(scope, "policy_truncated", False) is True
+    profile_cut = policy_read.profile_truncation(profile)
+    key = "%s|%s|%s|%s|%s|%s|%s|%s" % (
         handle or "",
         program_automation.policy_hash(text) if text else "-",
         "attested" if allow_attested else "read",
         "profile" if profile is not None else "-",
         str(newest.get("id") or "-"),
         str(newest.get("created_at") or "-"),
+        truncated,
+        profile_cut,
     )
     reads = _policy_reads()
     if key not in reads:
@@ -3357,12 +3365,13 @@ def _policy_read_for(scope: Any, program: Optional[str], *,
                 instructions=getattr(scope, "instructions", None) if scope is not None else None,
                 profile=profile,
                 allow_attested=allow_attested,
-                versions=versions,
+                versions=versions, truncated=truncated,
                 source=str(getattr(scope, "policy_source", "") or "") or None,
             )
         else:
             reads[key] = policy_read.from_scope(
                 scope, handle, allow_attested=allow_attested, versions=versions,
+                truncated=truncated,
                 source=str(getattr(scope, "policy_source", "") or "") or None,
             )
     return reads[key]
@@ -3436,16 +3445,24 @@ def _panel_for_step(*, reader: Any, call: Any, program: Optional[str],
 
     # 1. the program's policy: which version, when it was created, and whether the
     #    reading this step stands on was taken now or comes from an earlier read.
+    truncated = snapshot.get("truncated")
+    cut_note = "The policy was cut at the reader's character cap." if truncated is True else None
     if card.get("status") == "ok":
+        # For a cut read, `chars` is the count read, not the published length.
         inputs["policy"] = step_state.live(
-            dict(version_value, chars=snapshot.get("chars")),
+            dict(version_value, chars=snapshot.get("chars"), truncated=truncated),
             snapshot.get("source") or "the program record read for this request",
-            at=snapshot.get("read_at"))
+            at=snapshot.get("read_at"),
+            note=f"{cut_note} The character count is what was read." if cut_note else None)
     elif card.get("status") == "profile_only":
+        # Without explicit provenance, a cached profile does not prove completeness.
+        cached_note = ("Whether the cached policy read reached the character cap is unknown."
+                       if truncated is None else cut_note)
+        note = " ".join(filter(None, (card.get("message"), cached_note)))
         inputs["policy"] = step_state.cached(
-            version_value, "the profile this program's policy was read into",
-            profile_at or snapshot.get("read_at") or "unknown",
-            note=card.get("message"))
+            dict(version_value, truncated=truncated),
+            "the profile this program's policy was read into",
+            profile_at or snapshot.get("read_at") or "unknown", note=note)
     else:
         inputs["policy"] = step_state.unknown(
             card.get("message") or "the policy could not be read")

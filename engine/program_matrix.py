@@ -823,6 +823,9 @@ def state_of(reading: Optional[Dict[str, Any]]) -> str:
     value = reading.get("value")
     if value == "restricted":
         return STATE_FORBIDS
+    if reading.get("truncated"):
+        # A visible condition cannot settle a run when the rest was not read.
+        return STATE_COULD_NOT_TELL
     if reading.get("rate_condition"):
         # A cap is a condition, whether it arrived on a permission sentence or on its own.
         return STATE_LIMITS

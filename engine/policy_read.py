@@ -125,6 +125,13 @@ def _hash(text: Optional[str]) -> Optional[str]:
     return program_automation.policy_hash(text)
 
 
+def profile_truncation(profile: Optional[Dict[str, Any]]) -> Optional[bool]:
+    """Only an explicit boolean from the cached read settles its truncation."""
+    source = (profile or {}).get("source")
+    value = source.get("truncated") if isinstance(source, dict) else None
+    return value if isinstance(value, bool) else None
+
+
 class PolicyRead:
     """One program's policy, parsed once, answering for that program only."""
 
@@ -156,7 +163,10 @@ class PolicyRead:
         self.patterns = patterns
         self.rules = rules
         self.read_ok = bool(read_ok)
-        self.truncated = bool(truncated)
+        # Empty live text says nothing about whether the cached policy was complete.
+        self.truncated: Optional[bool] = (
+            True if truncated else False if (text or "").strip() else profile_truncation(profile)
+        )
         self.allow_attested = bool(allow_attested)
         self._verdicts: Dict[str, Dict[str, Any]] = {}
         self._readings: Dict[str, Dict[str, Any]] = {}
@@ -206,7 +216,7 @@ class PolicyRead:
         """The keyword verdict for one class of tool, computed once per class."""
         key = str(tool_class or program_rules.CLASS_AUTOMATED)
         if key not in self._verdicts:
-            self._verdicts[key] = program_rules.check(
+            self._verdicts[key] = self._cut(program_rules.check(
                 self.text,
                 self.instructions,
                 key,
@@ -214,8 +224,31 @@ class PolicyRead:
                 profile=self.profile,
                 handle=self.program,
                 allow_attested=self.allow_attested,
-            )
+            ))
         return self._verdicts[key]
+
+    def _cut(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        """A cut policy cannot clear a run, even under conditions found in the prefix.
+
+        Check the gate status, not the automation reading's value: a `restricted`
+        reading attached to a `blocked` verdict is prohibitory and still stands.
+        """
+        status = result.get("status")
+        if not self.truncated or status not in ("allowed", "restricted"):
+            return result
+        reading = dict(result.get("automation_reading") or {})
+        if status == "restricted":
+            finding = "The part that was read stated conditions for the run"
+        elif reading.get("permission_quote"):
+            finding = "The part that was read explicitly permits the run"
+        else:
+            finding = "The part that was read indicated that the run could be allowed"
+        message = (f"{finding}, but it cannot clear the run because the rest of the "
+                   "policy was not read: the text reached the reader's character cap.")
+        reading.update(value="unstated", state=program_matrix.STATE_COULD_NOT_TELL,
+                       truncated=True, reason=message)
+        return dict(result, status="unknown", reason="policy_truncated", message=message,
+                    automation_reading=reading)
 
     def reading(self, tool_class: str = program_rules.CLASS_AUTOMATED) -> Dict[str, Any]:
         """The automation reading for one class: restricted, manual, allowed or unstated."""
