@@ -23,6 +23,28 @@ caller bundle and also waits on the record, which is `legacy_unclassified` and c
 caller block; C-3 is refused for a link nobody supplied, not for the caller. The table says
 each of those per claim, so the pack cannot be read as all-or-nothing.
 
+### Manifest entry points, followed into the DEX to a stated depth
+`engine/dex_references.py`, `tests/test_dex_references.py`.
+
+A manifest says a component is exported; it does not say what that component reaches. This
+reads the DEX the container already ships, through the same reader the credential report
+uses, and answers two questions without decompiling: which methods name a class, and what
+an entry point reaches when calls are followed only through classes this reading holds code
+for.
+
+On the corpus in this repository: the planted fixture's exported activity reaches a WebView
+bridge at one hop and its service reaches `Runtime.exec`, `MessageDigest` and OkHttp; the
+clean fixture carries no code at all, so its entry points are reported as not in this
+reading rather than as absent; and the proof pack's own sample resolves its exported
+activity by descriptor and reaches no family, with every call it makes named as a boundary
+because the owner is not a class this reading holds.
+
+The report carries its limits beside the findings: a cross-reference is not a call; virtual
+dispatch is attributed to the owner the DEX names; reflection is a family and a boundary,
+not an absence; methods with no code and native methods stop a path; paths stop at a stated
+depth with the unexplored frontier counted; the DEX files read are named; and no
+client-supplied hook trace is read or quoted, so nothing here can present one as observed
+behaviour.
 
 ### The survey table takes its subject from the probe record
 `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`. Not yet on `main`,
@@ -44,6 +66,8 @@ nobody read. The marker line counts the marker a probe sends instead of counting
 records.
 
 The survey table is unchanged.
+
+## 2026-12-25
 
 ### A run that stops closes its attempt, and a refused publication says which run it was
 `a84146e`, `3843c04` - `engine/run_evidence.py`, `scripts/benchmark.py`, `docs/RUN-PLAN.md`,
@@ -71,6 +95,33 @@ publication failure, so an attempt that never reached publication carries none; 
 paths are still tree-relative while `--plan-dir` may point outside the tree, so a run's own
 plan, record and attempt files register as `write_outside_permitted` even though the tree is
 untouched. That last one is unchanged here and needs its own decision.
+
+### The caller-absence sentence names the uid, the machine that read it, and the reason first
+Supersedes `ccf416d8` and `e6faff9`; neither applies alone.
+`6fb4bfe` - `engine/mobile_intent_survey.py`, `tests/test_proof_pack_caller_identity.py`.
+
+A record whose dumpsys chain is absent said `no record naming <component> with the
+calling uid this send came from (None) in any of ...` - `None`, on a device whose log
+line two fields away says `10168`, and with no indication of which read produced the
+number. One renderer now builds that sentence, called where the block is built and again
+where the log line's uid is known, so it reads `(uid 10168, from the logcat chain)`. A
+number says which machine produced it.
+
+It also leads with the informative result: the command that named the component but
+carried no `mCallingUid` is the reason the chain is absent, so a reader meets that first
+and the commands that never saw the component follow after `also`. `attempts[]` is
+unchanged.
+
+Two absences are no longer filled with something that reads like a fact. With no
+component named, the sentence and each attempt now say no component was named rather
+than naming `None`. And a uid PackageManager gave is never replaced by `a uid no chain
+recorded` when the log line carries none.
+
+The fallback read at the end of the send carried the same defect in a worse place: it
+asked ActivityManager without a uid, so when the send-time read came back empty the
+launcher's record was accepted as this send's record - which is the dry run of 25 Dec
+2026, where the chain came back naming `u0a152`. Both reads now go through
+`calling_at_send_end`, given the uid PackageManager gives the harness, read once per run.
 
 ### A dumpsys record that names another caller is a contradiction, not a find
 `240b318` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
@@ -195,7 +246,6 @@ event is not a dispatch, with `unrequested_by_trigger` in the log and the job su
 so a push trigger that ever comes back stops the job instead of producing evidence
 nobody asked for.
 
-## 2026-12-25
 
 ## 2026-12-24
 
