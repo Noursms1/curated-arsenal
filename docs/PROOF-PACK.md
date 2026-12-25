@@ -38,6 +38,7 @@ Every item in the pack carries one tag:
 | `recomputed_from_supplied_apk` | Arsenal computed it from the APK it holds |
 | `observed_in_local_run` | Arsenal observed it by running the app itself |
 | `quoted_from_policy_snapshot` | quoted from the policy document it was given |
+| `quoted_from_build_source` | quoted from the build's own source at the commit the signed build records; weaker than a policy quote, because the pack does not hash that source |
 | `client_supplied_unverified` | the customer gave it; Arsenal did not verify it |
 | `derived` | computed from other items, and no stronger than the weakest of them |
 | `missing` | the check did not run, or nothing was supplied |
@@ -128,11 +129,11 @@ falls on its own.
 ## The sample case
 
 `cases/proof-pack-sample/` is one synthetic app, one policy and three claims that
-land on the three verdicts:
+land on two of the three verdicts:
 
 | claim | what it says | verdict | why |
 | --- | --- | --- | --- |
-| C-1 | any app can start the exported share activity and it answers with a token | `supported` | the export state is Arsenal's own reading of the delivered copy, and the answer was observed in Arsenal's own run on an emulator |
+| C-1 | any app can start the exported share activity and it answers with a token | `cannot_determine` | the export state is Arsenal's own reading and the answer was observed in its own run, but the run records neither the caller's package nor its uid, so "any app can do this" is not carried; the pack names the missing link as L9 |
 | C-2 | the token is the signed-in user's session token, so any app can take over an account | `unsupported` | the run that received the token carried no account and was answered anyway, and the value is a string literal compiled into the build, so it is not issued per user |
 | C-3 | the app leaks session tokens, screenshot attached | `cannot_determine` | the screenshot is the customer's and unverified, and nothing ties it to this build: no raw intent, no hash, no version |
 

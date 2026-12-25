@@ -7,7 +7,7 @@ three claims about it, and the pack Arsenal produced from the files a customer s
 
 | claim, in the customer's words | verdict | what decides it |
 | --- | --- | --- |
-| Any app on the device can start the exported share activity, and it answers with a token. | `supported` | the export state is Arsenal's own reading of the delivered build, and the answer was observed in Arsenal's own run of it |
+| Any app on the device can start the exported share activity, and it answers with a token. | `cannot_determine` | the component is exported and Arsenal's own run was answered, but neither the run nor its record names the caller's package or uid, so nothing here says a different app can do it |
 | The token is the signed-in user's session token, so any app can take over an account with one intent. | `unsupported` | the run that received the token carried no account and was answered anyway, and the value is a string literal compiled into the build |
 | The app leaks account session tokens. Screenshot of the returned token attached. | `cannot_determine` | the screenshot is the customer's and unverified, and nothing ties it to this build: no raw intent, no hash, no version |
 

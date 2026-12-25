@@ -135,6 +135,62 @@ nobody asked for.
 
 ## 2026-12-24
 
+### The sample's first claim is not carried, and the page carries the owner's own terms
+`e861591` - `engine/proof_pack.py`, `scripts/build_proof_pack_sample.py`,
+`cases/proof-pack-sample/out/proof-pack.md`, `templates/sample.html`,
+`templates/pilot.html`, `docs/ACCEPTANCE-NOTE.md`, `tests/test_proof_pack.py`,
+`tests/test_sample.py`.
+
+The sample marked its first claim `supported` because the component is exported and
+Arsenal's own run was answered. Neither the run nor its record names the caller: the
+record carries the device, the build hash and the returned extras, and no harness
+package and no uid. Exported, and a run that answered, is reachability; it is not
+proof that a different app can do it. The claim is now `cannot_determine`, with that
+loop named in the pack as L9, and the pack says what is absent rather than what a
+later run might show.
+
+The second claim stays `unsupported` and now shows the four loops it rests on: where
+the static final field sits, the `onCreate` path that puts it in the result with
+`account` set to the literal `none`, the `signed.json` record binding the delivered
+file to a commit, and the two comparisons recomputed to check it - the file hash
+against `signed.sha256` and the signature certificate against the one `signed.json`
+names. That last item also states what it does not reach: nothing here rebuilds the
+commit.
+
+`quoted_from_build_source` is a new tag for the build's own source at the commit the
+signed build records. It sits below `quoted_from_policy_snapshot`, and no chain
+reaches `supported` on it.
+
+The pack's sentence about hashes said a hash proves the file did not change after
+Arsenal received it. It detects any difference from the bytes that arrived; chain of
+custody is a different fact and the pack does not establish it.
+
+The page carries the owner's fee, claim-boundary and customer-file text verbatim, and
+`docs/ACCEPTANCE-NOTE.md` is the fixed acceptance note, one per case, versioned, whose
+hash goes into the receipt and the pack.
+
+Limit: the probe still records no caller, so claim 1 cannot return to `supported`
+from this evidence. The retention and AI-processing sentences on the page describe a
+process the application does not implement yet: nothing deletes a customer file,
+because no code path stores one, and the pack names no AI service.
+
+### The door leads with a verdict on the evidence, and says what the sample now shows
+`baadd9f` - `templates/index.html`, `tests/test_door.py`.
+
+The headline named the artifact: "A proof pack for one Android build". It names what
+is sold instead: a verdict on the evidence for an Android claim, before it goes to a
+client or a program. Under it, the first thing a buyer reads is what they receive -
+one verdict per claim, and the loop that settled it or narrowed it - and the 499 EUR
+line stays where it was, reading as detail. The title's measure moves from 20ch to
+30ch, because the new headline broke into four short lines half the width of the body
+text at 1280.
+
+The paragraph about the sample said three different answers, one of them supported.
+It now says one is contradicted and two cannot be determined, each for a reason the
+pack names.
+
+Limit: copy and one CSS measure. No form, storage, alert or deletion change.
+
 ### The caller's identity comes from Android, and the capture is bounded, named and counted
 `32ba51d` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
 `scripts/build_proof_pack_sample.py`, `scripts/proof_pack_sample_run.sh`,
@@ -326,6 +382,22 @@ that one run. There is still no control run, and the loop still does not check
 the observation against the class it claims.
 
 ## 2026-12-23
+
+### The pilot book calls the store the way the store is written
+`aae46b6` - `engine/pilot.py`, `tests/test_pilot_redis_book.py`.
+
+On the Redis deployment `book_from_env()` wraps `RedisRestStateStore` in
+`RedisBook`, and `RedisBook` called `base.command`, which that store does not have:
+it speaks through `_command`. Every write and every read raised `AttributeError`,
+the book turned it into `BookError`, and the route answered 503 `pilot_unreadable`.
+The pilot form could not store a request at all on the deployment, and the admin list
+could not read one.
+
+One line, plus the test the suite never had: nothing built a `RedisBook` before, so
+only the file book was ever exercised.
+
+Limit: proven against a double with the store's real surface, not against a live
+Redis. The first request on the deployment is what closes it.
 
 ### Extraction reads every source the page carries, and says what it did not read
 - on `main` by merge from `fix/extraction-reads-every-source`.
