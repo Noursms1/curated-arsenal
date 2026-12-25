@@ -100,8 +100,14 @@ class Refusal(Exception):
         self.http_status = http_status
 
     @property
-    def party_label(self) -> str:
-        return PARTY_LABELS[self.party]
+    def party_label(self) -> Optional[str]:
+        """The party in words, or None when nobody decided.
+
+        A refusal with no party is not a party's decision - a deployment with no
+        channel secret set has failed to be configured, and no one refused anything -
+        so this returns None rather than raising on a key that is not there.
+        """
+        return PARTY_LABELS.get(self.party)
 
     def as_dict(self) -> Dict[str, Any]:
         payload = {

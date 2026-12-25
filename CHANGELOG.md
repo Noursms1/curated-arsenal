@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### A job belongs to the caller that made it, and a missing job and another caller's job answer the same
+`3389bd6` - `app.py`, `engine/refusal.py`, `engine/worker_protocol.py`, `tests/test_worker.py`,
+`docs/WORKER.md`.
+
+Reading a job back answered a job that does not exist differently from a job that belongs to
+another caller, so the endpoint told a caller which ids exist. Both now answer `404`, `not_found`,
+`no such job`, and one test compares the two responses against each other instead of testing each
+case separately; the comparison drops the four fields the envelope gives each request its own
+identity with and requires the rest to be identical.
+
+A job now records its owner's id and, for display only, its label, and ownership is compared on
+the id alone - two keys with the same label do not share jobs. Jobs enqueued before the owner was
+recorded have no owner and are closed to every caller rather than readable by whoever asks.
+
+A worker channel with no secret used to be reported as a refusal with a reason code a caller could
+also trigger. It is now a startup fact: the app says it at import, `/api/health` carries a
+`worker_channel` block saying whether the channel is configured and what the worker routes will
+answer, and those routes answer `503` `not_configured` until a secret is set. Rendering a refusal
+with no party no longer raises, so a consumer that has no party to name still reports the refusal.
+
 ### A run that stops closes its attempt, and a refused publication says which run it was
 `a84146e`, `3843c04` - `engine/run_evidence.py`, `scripts/benchmark.py`, `docs/RUN-PLAN.md`,
 `tests/test_one_run.py`, `tests/test_benchmark_runner_call.py`.

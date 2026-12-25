@@ -30,6 +30,22 @@ caller ──GET /api/jobs/<job_id>──▶ app
 The worker opens no port. It is not reachable from the internet, because it
 answers nothing: it calls the app, the app does not call it.
 
+### Reading a job back
+
+A job belongs to the caller that enqueued it. The job records the caller id and,
+for display only, its label; `GET /api/jobs/<id>` compares the id, so two keys
+that share a label do not see each other's jobs and a renamed key keeps its own.
+
+A job that is missing and a job that belongs to someone else answer the same
+thing: `404`, code `not_found`, message `no such job`, no detail. Anything else
+would let a caller learn that an id exists without being allowed to read it, and
+the test that holds this compares the two responses to each other rather than
+testing each case on its own.
+
+Jobs enqueued before the owner was recorded have no owner, and no caller id
+matches an empty owner: those jobs are closed to this API rather than readable by
+whoever asks for them.
+
 ## The channel
 
 `engine/worker_protocol.py`. Every request is signed with HMAC-SHA256 over
@@ -123,6 +139,12 @@ The images must already be on the worker's host. A run never pulls one.
 - **The Redis backend has only been exercised through its own interface.** The
   file backend is what CI runs; the REST backend is the same protocol as
   `engine/access.py`, but it has not been pointed at a real Upstash from a worker.
+- **A channel with no secret is a startup fact, not a request's discovery.** When
+  the secret is unset or blank, the app says so at import and in `/api/health`
+  (a `worker_channel` block naming whether it is configured, what the worker
+  routes will answer, and why), and every `/api/worker/*` route answers `503`
+  `not_configured` with `worker_channel_unconfigured`. A caller cannot produce
+  that reason code by sending a bad request.
 - **One shared secret, not per-worker identity.** Every worker presents the same
   secret; the channel says "a worker", not which one. Revoking one worker means
   rotating the secret for all of them.

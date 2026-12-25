@@ -211,6 +211,24 @@ def registry() -> Registry:
 
 
 app = Flask(__name__)
+
+
+def _say_what_the_worker_channel_will_do() -> None:
+    """A missing channel secret is a startup fact, not something a request discovers.
+
+    Said once, at import, next to the health check that says the same thing on demand:
+    a deployment that cannot verify a worker request should not find that out from the
+    first claim.
+    """
+    from engine import worker_protocol
+    if not worker_protocol.configured():
+        app.logger.warning(
+            "worker channel: %s is not set, so every /api/worker/* route answers 503 "
+            "not_configured and no job can be claimed or completed until it is",
+            worker_protocol.SECRET_ENV)
+
+
+_say_what_the_worker_channel_will_do()
 app.config.setdefault("JSON_SORT_KEYS", False)
 # The platform's own body ceiling stays a little above the cap intake enforces,
 # so an upload just over the cap is refused by our check, with a record and a
@@ -6316,8 +6334,22 @@ def api_health():
             "access": access().summary(),
             "registry": registry().stats(),
             "tool_timeout_seconds": runner.timeout_seconds(),
+            "worker_channel": _worker_channel_state(),
         }
     )
+
+
+def _worker_channel_state() -> Dict[str, Any]:
+    """What a worker route will do, said before anyone calls one."""
+    from engine import worker_protocol
+    configured = worker_protocol.configured()
+    return {
+        "configured": configured,
+        "routes": "open" if configured else "closed",
+        "says": ("a signed channel verifies worker requests" if configured else
+                 "no signed-channel secret is set: every /api/worker/* route answers 503 "
+                 "not_configured, and no job can be claimed or completed until it is"),
+    }
 
 
 @app.route("/api/tools")
@@ -7031,6 +7063,15 @@ def _queue():
 def _worker_channel(method: str) -> Dict[str, Any]:
     """Verify the signed channel or refuse, before anything is read or written."""
     from engine import worker_protocol
+    if not worker_protocol.configured():
+        # Not a refusal a caller can cause: the deployment has no secret, so no worker
+        # request can be verified and the routes are closed. The health check says the
+        # same thing before anyone calls them.
+        raise ApiDenied(
+            "not_configured",
+            "this deployment has no signed-channel secret set, so the worker routes are "
+            "closed and no job can be claimed or completed",
+            503, {"reason": "worker_channel_unconfigured"})
     body = request.get_data() or b""
     accepted, info = worker_protocol.verify(
         method, request.path, dict(request.headers), body,
@@ -7044,7 +7085,7 @@ def _worker_channel(method: str) -> Dict[str, Any]:
             # is the app guard: no program's scope and no target list decided this. A
             # channel with no secret configured is not a party's decision at all, so it
             # names none - the same rule engine/refusal.py applies to not_configured.
-            party=None if info.get("reason") == "not_configured" else APP_GUARD)
+            party=APP_GUARD)
     return {"info": info, "body": body}
 
 
@@ -7122,6 +7163,26 @@ def api_worker_heartbeat():
     return jsonify({"worker_id": worker_id, "seen": True})
 
 
+def _job_is_the_callers(job: Dict[str, Any], call: Any) -> bool:
+    """Whether this caller may read this job, matched on the caller id alone.
+
+    The label is display; the caller id is identity. Matching on the pair would lock a
+    caller out of their own job the moment a key is rotated or a label renamed, which is
+    the opposite of what an ownership check is for.
+
+    A job enqueued before owners were recorded carries none, and it is closed to every
+    caller rather than readable by accident: the alternative is a check that finds
+    nothing to compare and lets the document through. Those jobs are minutes old - the
+    queue holds work for one run - so closing them costs nothing real.
+    """
+    owner = (job or {}).get("owner") or {}
+    owner_id = str(owner.get("id") or "").strip()
+    caller_id = str(getattr(call, "caller_id", "") or "").strip()
+    if not owner_id or not caller_id:
+        return False
+    return owner_id == caller_id
+
+
 @app.route("/api/jobs/<job_id>", methods=["GET"])
 # Reading a job the worker ran starts no tool, so it holds no costly slot; the
 # decorator has no default for that reason and this route says which it is.
@@ -7130,16 +7191,11 @@ def api_job(job_id: str):
     """The caller's view of a job the worker ran: queued, or the document itself."""
     call = current_call()
     job = _queue().get(job_id)
-    if not job:
+    # One answer for a job that does not exist and a job that is not yours. Two
+    # answers would be an oracle: a caller comparing them learns whether somebody
+    # else's job id is real, which is the leak this check exists to close.
+    if not job or not _job_is_the_callers(job, call):
         raise ApiDenied("not_found", "no such job", 404)
-    # A job carries a run's document, so it is the enqueuing caller's to read. This
-    # route had no such check until 25 Dec: any authenticated caller who named a job
-    # id was handed another caller's document. The refusal names the reason and says
-    # nothing about whether the job exists.
-    if not history.belongs_to({"owner": job.get("owner")},
-                              {"label": call.key_label, "id": call.caller_id}):
-        raise ApiDenied("not_found", "no job of yours has that id", 404,
-                        {"reason": "no_job_for_this_caller"})
     document = job.get("document")
     return call.respond(result={
         "job_id": job_id,
@@ -7162,7 +7218,9 @@ def _enqueue_worker_job(tool, argv_template, package, program, call):
         # Who the job belongs to, recorded where the read can compare it. The job's
         # document is a run's findings, so it is the caller's own: the label and the
         # caller id the access layer resolved, the same pair a kept run carries.
-        "owner": {"label": call.key_label, "id": call.caller_id},
+        # The id is identity and the label is display: the read matches on the id, so a
+        # rotated key or a renamed label does not lock a caller out of their own job.
+        "owner": {"id": call.caller_id, "label": call.key_label},
         "timeout": 900,
     })
     if package and package.get("stored_as"):

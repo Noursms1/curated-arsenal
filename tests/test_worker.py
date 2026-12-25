@@ -244,19 +244,83 @@ def test_a_job_belongs_to_the_caller_who_enqueued_it(client, auth, monkeypatch):
     assert job["owner"]["id"], "the owner carries no caller id, so nothing can be compared"
 
 
-def test_another_callers_job_is_refused_and_says_why(client, auth):
-    """B asks for A's job and gets a refusal that names the reason, not a document."""
-    job = _enqueue({"label": "another-caller", "id": "key-another"})
+def _my_caller_id(client, auth, monkeypatch):
+    """The caller id the app resolves this key to, taken from a real enqueue."""
+    monkeypatch.setattr(app_module, "_program_policy",
+                        lambda scope, allow_attested=False, handle=None, tool_class=None:
+                        {"status": "allowed", "decided_by": "rules", "profile": handle})
+    monkeypatch.setattr(app_module, "_hackerone_lookup", lambda: None)
+    app_module._queue().heartbeat("worker-test", {})
+    availability.refresh()
+    response = client.post("/api/run_tool/security_lab_deep",
+                           data={"args": json.dumps(["--reader", "dex_surface", "--apk",
+                                                     app_module.PACKAGE_FIELD]),
+                                 "program": "test-program",
+                                 "file": (io.BytesIO(b"PK\x03\x04planted"), "p.apk")},
+                           headers=auth, content_type="multipart/form-data")
+    assert response.status_code == 202, response.get_data(as_text=True)
+    job = app_module._queue().get(response.get_json()["result"]["job_id"])
+    return job["owner"]["id"]
+
+
+def test_a_missing_job_and_another_callers_job_answer_identically(client, auth):
+    """The refusal must not be an oracle, so the two answers are compared, not checked.
+
+    Two tests that each pass say nothing about whether the answers differ: only the
+    comparison does. A job that does not exist and a job that exists and belongs to
+    somebody else have to be the same status and the same body, byte for byte.
+    """
+    theirs = _enqueue({"id": "key-another", "label": "another-caller"})
+    missing = client.get("/api/jobs/does-not-exist-at-all", headers=auth)
+    other = client.get("/api/jobs/%s" % theirs["job_id"], headers=auth)
+    assert missing.status_code == other.status_code == 404
+
+    # The envelope carries the request's own identity - a scan id and three timestamps -
+    # which differ for any two requests and say nothing about the job. Everything else
+    # has to match exactly, so the comparison is on the answer rather than on the clock.
+    def answer(response):
+        body = dict(response.get_json())
+        for field in ("scan_id", "started_at", "finished_at", "duration_ms"):
+            body.pop(field, None)
+        return body
+
+    assert answer(missing) == answer(other), (
+        "the two refusals differ, so comparing them tells a caller the job exists: %r vs %r"
+        % (answer(missing), answer(other)))
+    assert "document" not in json.dumps(other.get_json())
+
+
+def test_a_job_with_no_recorded_owner_is_closed_to_every_caller(client, auth):
+    """A job from before owners were recorded is not readable by accident."""
+    job = _enqueue(None)
     response = client.get("/api/jobs/%s" % job["job_id"], headers=auth)
     assert response.status_code == 404, response.get_data(as_text=True)
-    body = response.get_json()
-    assert "document" not in json.dumps(body), "the refusal carried the document"
-    assert body["error"]["detail"]["reason"] == "no_job_for_this_caller", body
 
 
-def test_your_own_job_reads_back(client, auth):
+def test_ownership_is_the_caller_id_not_the_label(client, auth, monkeypatch):
+    """A rotated key or a renamed label must not lock a caller out of their own job."""
+    queue = app_module._queue()
+    mine = _enqueue({"id": _my_caller_id(client, auth, monkeypatch),
+                     "label": "a-label-that-changed"})
+    queue.complete(mine["job_id"], {"status": "completed"}, image_id=None)
+    response = client.get("/api/jobs/%s" % mine["job_id"], headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+
+
+def test_the_worker_routes_are_closed_when_no_secret_is_configured(client, auth, monkeypatch):
+    """A configuration defect shows before anyone calls a worker route."""
+    monkeypatch.delenv(worker_protocol.SECRET_ENV, raising=False)
+    health = client.get("/api/health").get_json()["result"]["worker_channel"]
+    assert health["configured"] is False and health["routes"] == "closed", health
+    assert "503" in health["says"]
+    response = client.post("/api/worker/claim", data=b"{}")
+    assert response.status_code == 503, response.get_data(as_text=True)
+    assert response.get_json()["error"]["code"] == "not_configured"
+
+
+def test_your_own_job_reads_back(client, auth, monkeypatch):
     """The mirror case: a fix that refused everyone would pass the test above."""
-    job = _enqueue({"label": "test-caller", "id": "key-test"})
+    job = _enqueue({"id": _my_caller_id(client, auth, monkeypatch), "label": "test-caller"})
     queue = app_module._queue()
     queue.complete(job["job_id"], {"status": "completed", "findings": []},
                    image_id="curated-arsenal/security-lab-deep:1")

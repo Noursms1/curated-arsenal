@@ -95,6 +95,17 @@ def headers(method: str, path: str, body: bytes, *, worker_id: str = "",
     }
 
 
+def configured() -> bool:
+    """Whether this deployment has a signed-channel secret at all.
+
+    A deployment with none cannot verify a single worker request, so its worker routes
+    are closed - and that is a configuration defect that belongs at startup and in the
+    health check, not something each request discovers for itself and reports as a
+    refusal a caller could have caused.
+    """
+    return bool(os.environ.get(SECRET_ENV, "").strip())
+
+
 def verify(method: str, path: str, headers_map: Dict[str, str], body: bytes,
            *, key: Optional[str] = None, now: Optional[int] = None,
            seen_nonce: Optional[Any] = None) -> Tuple[bool, Dict[str, Any]]:
