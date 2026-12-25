@@ -832,3 +832,65 @@ def test_a_launcher_record_is_refused_when_no_uid_was_read_at_capture():
     verdict = proof_pack.judge(claim(), links_with(record))
     assert verdict["verdict"] == expected["verdict"], verdict
     assert expected["reason_names"] in verdict["reason"], verdict["reason"]
+
+
+APPROVED_SENTENCE = (
+    "no record naming com.northwind.tickets.share.ShareReceiverActivity carried the "
+    "calling uid this send came from (uid 10168, from the logcat chain): dumpsys activity "
+    "names com.northwind.tickets.share.ShareReceiverActivity but carries no mCallingUid; "
+    "also no line naming com.northwind.tickets.share.ShareReceiverActivity in dumpsys "
+    "activity recents; no line naming "
+    "com.northwind.tickets.share.ShareReceiverActivity in dumpsys activity activities")
+
+
+def test_the_approved_caller_absence_sentence_is_pinned_verbatim():
+    """The wording a reviewer approved, character for character.
+
+    A golden string, not a set of substring checks: the sentence names the uid the send
+    came from and the chain that read it, leads with the command that named the component
+    but carried no mCallingUid, and puts the two commands that never saw the component
+    after "also". A future change to any of that has to fail here and be argued for,
+    rather than pass a review that only reads the diff.
+    """
+    component = "com.northwind.tickets.share.ShareReceiverActivity"
+    logcat_chain = {"present": True, "uid": "10168", "package": "com.pct.intentharness"}
+    dumpsys_chain = {
+        "present": False, "uid": None, "package": None, "unobserved": None,
+        "attempts": [
+            {"command": "dumpsys activity recents", "found": False,
+             "unobserved": "no line naming %s in dumpsys activity recents" % component},
+            {"command": "dumpsys activity activities", "found": False,
+             "unobserved": "no line naming %s in dumpsys activity activities" % component},
+            {"command": "dumpsys activity", "found": False,
+             "unobserved": "dumpsys activity names %s but carries no mCallingUid" % component},
+        ],
+    }
+    chains = survey.chains_with_agreement(logcat_chain, dumpsys_chain, component=component)
+    assert chains["dumpsys"]["unobserved"] == APPROVED_SENTENCE
+
+
+def test_the_survey_is_imported_once_in_this_file():
+    """The gate for duplicate imports, because the repository has no F401/F811 check.
+
+    CI runs pytest and the sample build, not a linter, so nothing else would notice the
+    same import coming back inside a test function - which is how fourteen copies of one
+    line accumulated here and how a hand-reviewed patch ended up carrying a duplicate.
+    This test is the gate: it fails the moment the count goes above one.
+    """
+    import ast
+
+    source = open(os.path.abspath(__file__), encoding="utf-8").read()
+    tree = ast.parse(source)
+    counts = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            names = ", ".join(alias.name for alias in node.names)
+            key = "%s: %s" % (node.module, names)
+            counts[key] = counts.get(key, 0) + 1
+    duplicates = {key: count for key, count in counts.items() if count > 1}
+    assert duplicates == {}, duplicates
+    import re
+
+    module_level = re.findall(r"(?m)^from engine import mobile_intent_survey as survey\b",
+                              source)
+    assert len(module_level) == 1, module_level
