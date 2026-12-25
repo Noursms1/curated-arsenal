@@ -13,6 +13,15 @@
         <p>{{ tool.description }}</p>
     </header>
 
+    {% if availability %}
+    <div class="unavailable-note" style="margin: 12px 0; padding: 12px 16px; border: 1px solid #ff7b72; border-radius: 6px; background: rgba(255,123,114,0.08);">
+        <p style="margin: 0 0 6px;"><strong>{{ availability.label }}.</strong> This tool needs a
+        {{ availability.runtime or "runtime" }} this deployment does not have, so it is not offered here
+        and a run is refused before it starts.</p>
+        <p style="margin: 0; font-size: 0.9em;">{{ availability.reason }}</p>
+    </div>
+    {% endif %}
+
     {% if tool.deprecated and tool.replaced_by %}
     <div class="h1-alias-note" style="margin: 12px 0; padding: 12px 16px; border: 1px solid #ffa657; border-radius: 6px;">
         <p style="margin: 0 0 6px;"><strong>This id was retired.</strong> It is kept so an old link still works, and

@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional
 
 from flask import Flask, abort, current_app, render_template, request, send_file, send_from_directory
 
-from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
+from engine import (artefacts, audit, availability as availability_model, binding, contract, tally as tally_module, failures,
                     findings as findings_model, history, identity, pipeline, program_profiles,
                     program_rules, recon, refusals as refusals_module, runner, scan_planner,
                     sessions, validation, container, verdict as verdict_model)
@@ -1385,6 +1385,9 @@ def tool_detail(tool_id: str):
         tool=tool,
         review=review_content,
         tool_version=registry().version_of(tool),
+        # What this deployment can actually run, so the page says so before a
+        # caller spends a run finding out.
+        availability=availability_model.marker(tool.get("id")),
     )
 
 
@@ -1464,6 +1467,22 @@ def api_run_tool(tool_id: str):
         raise ApiDenied("tool_not_found", "Tool not found.", 404, {"tool_id": tool_id})
     call.tool_id = tool.get("id")
     call.tool_version = registry().version_of(tool)
+
+    # A declared tool this deployment cannot run is refused here, before a package
+    # is read and before the gate is asked: an unavailable tool that starts and
+    # then refuses costs the caller a scan they trusted, and one that reports
+    # nothing because its engine was missing is worse than either.
+    availability = availability_model.probe(tool.get("id"))
+    if not availability.get("available"):
+        raise ApiDenied(
+            "tool_unavailable",
+            "%s cannot run on this deployment: %s"
+            % (tool.get("name") or tool.get("id"), availability.get("reason")),
+            409,
+            {"reason": "tool_unavailable", "tool_id": tool.get("id"),
+             "runtime": availability.get("runtime"),
+             "detail": availability.get("reason")},
+        )
 
     body = _request_body()
     package: Optional[Dict[str, Any]] = None
@@ -3652,6 +3671,10 @@ def api_tools():
             "deprecated": bool(tool.get("deprecated")),
             "replaced_by": tool.get("replaced_by"),
             "merge_status": tool.get("merge_status"),
+            # A tool this deployment cannot run says so here, where a client builds
+            # its list, rather than at the moment a run is asked for.
+            "available": availability_model.probe(tool.get("id")).get("available"),
+            "unavailable_reason": (availability_model.marker(tool.get("id")) or {}).get("reason"),
         }
         for tool in tools
     ]

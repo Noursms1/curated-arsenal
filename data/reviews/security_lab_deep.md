@@ -1,5 +1,7 @@
 # security_lab_deep
 
+Reads one Android package with the tools a package needs, inside a container built for them: androguard for the manifest as Android reads it (every component, whether it is exported, the permission that guards it and the filters it answers), the DEX tables and the credential-shaped literals with the DEX they sit in; apktool for the decoded manifest, the resource table and the config files; jadx for what the code does with what it receives.
+
 **What it is.** One Android package read by the tools a package needs, inside a
 container built for them: androguard for the manifest as Android reads it and the
 DEX tables, apktool for the decoded resources, jadx for what the code does with
