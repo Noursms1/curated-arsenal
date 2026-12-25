@@ -9,6 +9,21 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## Unreleased
 
+### Which claims reach a verdict on this tree, and what each blocked one waits on
+`scripts/claim_scope.py`, `tests/test_claim_scope.py`.
+
+One command prints the table the scope decision needs: every claim in the sample, its
+verdict from the same `proof_pack.judge` the pack calls, and - for a claim that cannot
+reach a verdict - what it waits on, by name: the caller bundle with the missing fields by
+path, the record when the committed one carries no caller block, or a link nobody supplied.
+
+On the tree as it stands: C-2 reaches a verdict (`unsupported`) while carrying the same
+five caller gaps as C-1, because its chain does not need the caller; C-1 is refused for the
+caller bundle and also waits on the record, which is `legacy_unclassified` and carries no
+caller block; C-3 is refused for a link nobody supplied, not for the caller. The table says
+each of those per claim, so the pack cannot be read as all-or-nothing.
+
+
 ### The survey table takes its subject from the probe record
 `engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`. Not yet on `main`,
 and no commit is named because the commit that carries this entry is the change itself.
