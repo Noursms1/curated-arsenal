@@ -9,6 +9,25 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### A caller chain says who vouches for it, and the dumpsys is looked for everywhere
+`55cc459` - `engine/mobile_intent_survey.py`,
+`tests/test_proof_pack_caller_identity.py`,
+`cases/proof-pack-sample/out/proof-pack.json`.
+
+A log line's tag is a string any process can write, so "ActivityTaskManager" on its own is
+a claim by its writer. `probe.caller_chains.logcat` now records the writer's pid and tid
+from the line, resolves that pid against `ps -A -o PID,NAME`, and records the process by
+name; the chain is present only when the writer is system_server, and when it is not, the
+chain says which process wrote the line and that the line is a claim.
+
+A finished activity leaves the current stack, so one dumpsys finding nothing proved only
+that the stack did not have it. `dumpsys activity recents`, `dumpsys activity activities`
+and `dumpsys activity` are each tried, every attempt is recorded with what it said, and the
+first that carries both mCallingUid and mCallingPackage supplies the chain, with the
+command named in the record. A dumpsys that finds nothing in any of them is written down as
+the finding it is.
+
+
 ### Two caller chains, each saying whether it is present, and a dumpsys taken at the send
 `9373a2d` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
 `scripts/build_proof_pack_sample.py`, `tests/test_proof_pack_caller_identity.py`,
