@@ -289,7 +289,8 @@ def test_the_system_record_of_the_caller_is_parsed_or_named_absent():
     missing = survey.calling_from_dumpsys(_DumpsysDevice("  * nothing\n"),
                                           "com.example.share.ShareReceiverActivity")
     assert missing["uid"] is None and missing["package"] is None
-    assert "no activity record" in missing["unobserved"]
+    assert "in any of" in missing["unobserved"]
+    assert len(missing["attempts"]) == 3
 
 
 def test_a_self_reported_uid_that_disagrees_with_the_system_is_a_gap():
@@ -366,12 +367,16 @@ def test_the_window_names_the_buffers_it_read_and_the_capture_delta():
 
 
 class _UidDevice:
-    def __init__(self, listing):
+    def __init__(self, listing, ps=""):
         self.listing = listing
+        self.ps = ps
 
     def shell(self, command, timeout=None):
-        assert "pm list packages -U" in command
-        return 0, self.listing
+        if "pm list packages -U" in command:
+            return 0, self.listing
+        if "ps -A" in command:
+            return 0, self.ps
+        raise AssertionError("unexpected command: %s" % command)
 
 
 def test_the_logcat_chain_is_complete_without_the_caller_saying_anything():
@@ -384,16 +389,22 @@ def test_the_logcat_chain_is_complete_without_the_caller_saying_anything():
     from engine import mobile_intent_survey as survey
 
     listing = "package:com.pct.intentharness uid:10168\npackage:com.example uid:10167\n"
-    log = ("1700000000.900 503 2351 I ActivityTaskManager: START u0 "
+    ps = "PID NAME\n1 init\n495 system_server\n503 com.pct.intentharness\n"
+    log = ("1700000000.900 495 2351 I ActivityTaskManager: START u0 "
            "{cmp=com.example/.share.ShareReceiverActivity} from uid 10168\n")
     lines, window = survey.log_window(log, 1700000000.0, 1700000001.0)
-    chain = survey.caller_chain_from_logcat(_UidDevice(listing),
+    chain = survey.caller_chain_from_logcat(_UidDevice(listing, ps),
                                             "com.example.share.ShareReceiverActivity",
                                             lines, window)
     assert chain["present"] is True
     assert chain["uid"] == "10168"
     assert chain["package"] == "com.pct.intentharness"
     assert chain["resolved_by"] == "pm list packages -U"
+    # The writer, resolved against the system rather than trusted from the tag.
+    assert chain["writer_pid"] == "495"
+    assert chain["writer_tid"] == "2351"
+    assert chain["writer_process"] == "system_server"
+    assert chain["writer_is_system"] is True
     assert chain["unobserved"] is None
 
     empty, window2 = survey.log_window("1700000600.0 1 1 I Other: nothing\n",
@@ -420,3 +431,59 @@ def test_a_gap_in_a_chain_is_a_gap_in_the_caller_block():
         "dumpsys": {"unobserved": "no activity record for com.example in dumpsys activity"},
     })
     assert any("probe.caller_chains.dumpsys" in reason for reason in block["unobserved"]), block
+
+
+def test_a_line_written_by_something_other_than_system_server_is_not_proof():
+    """Any process can write a log line with any tag; the writer is what decides."""
+    from engine import mobile_intent_survey as survey
+
+    listing = "package:com.pct.intentharness uid:10168\npackage:com.example uid:10167\n"
+    ps = "PID NAME\n1 init\n495 system_server\n424 perfetto\n"
+    log = ("1700000000.900 424 2351 I ActivityTaskManager: START u0 "
+           "{cmp=com.example/.share.ShareReceiverActivity} from uid 10168\n")
+    lines, window = survey.log_window(log, 1700000000.0, 1700000001.0)
+    chain = survey.caller_chain_from_logcat(_UidDevice(listing, ps),
+                                            "com.example.share.ShareReceiverActivity",
+                                            lines, window)
+    assert chain["writer_process"] == "perfetto"
+    assert chain["writer_is_system"] is False
+    assert chain["present"] is False
+    assert "not by system_server" in chain["unobserved"]
+    assert "424" in chain["unobserved"]
+
+
+class _DumpsysSequence:
+    def __init__(self, outs):
+        self.outs = outs
+        self.seen = []
+
+    def shell(self, command, timeout=None):
+        self.seen.append(command)
+        return 0, self.outs.get(command, "")
+
+
+def test_every_dumpsys_command_is_tried_and_each_attempt_is_recorded():
+    """A finished activity leaves the stack, so each place it could be is recorded."""
+    from engine import mobile_intent_survey as survey
+
+    recents = ("  Recent #0: Task{abc}\n    intent={act=android.intent.action.SEND "
+               "cmp=com.example/.share.ShareReceiverActivity}\n")
+    activities = ("  * ActivityRecord{abc u0 com.example/.share.ShareReceiverActivity t1}\n"
+                  "    mCallingUid=10168 mCallingPackage=com.pct.intentharness\n")
+    device = _DumpsysSequence({"dumpsys activity recents": recents,
+                               "dumpsys activity activities": activities})
+    block = survey.calling_from_dumpsys(device, "com.example.share.ShareReceiverActivity",
+                                        taken_at=1.5)
+    assert device.seen == ["dumpsys activity recents", "dumpsys activity activities"]
+    assert block["source"] == "dumpsys activity activities"
+    assert block["uid"] == "10168" and block["package"] == "com.pct.intentharness"
+    assert block["mCallingUid"] == "mCallingUid=10168"
+    attempts = block["attempts"]
+    assert attempts[0]["command"] == "dumpsys activity recents" and not attempts[0]["found"]
+    assert "no mCallingUid" in attempts[0]["unobserved"]
+    assert attempts[1]["found"] is True
+
+    empty = survey.calling_from_dumpsys(_DumpsysSequence({}),
+                                        "com.example.share.ShareReceiverActivity")
+    assert empty["uid"] is None and len(empty["attempts"]) == 3
+    assert "in any of" in empty["unobserved"]

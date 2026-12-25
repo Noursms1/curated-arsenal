@@ -1375,6 +1375,24 @@ def package_for_uid(device, uid):
     return None
 
 
+def process_name(device, pid):
+    """What the system says this pid is, by name, or None when it will not say.
+
+    A log line's tag is a string any process can write. What makes a line the
+    platform's own is the process that wrote it, so the pid the line carries is
+    resolved against `ps` rather than trusted from the tag.
+    """
+    if not pid:
+        return None
+    for command in ("ps -A -o PID,NAME", "ps -A"):
+        rc, out = device.shell(command)
+        for line in (out or "").splitlines():
+            fields = line.split()
+            if len(fields) >= 2 and fields[0].strip() == str(pid):
+                return fields[-1].strip()
+    return None
+
+
 def caller_chain_from_logcat(device, component, window_lines, window):
     """One chain for the caller's identity, out of Android's own two answers.
 
@@ -1399,9 +1417,23 @@ def caller_chain_from_logcat(device, component, window_lines, window):
         return chain
     chain["uid"] = match.group(1)
     chain["package"] = package_for_uid(device, chain["uid"])
+    # Who wrote the line: the epoch format is "ts pid tid level tag: body", so the
+    # second and third fields are the writer's process and thread.
+    fields = line.split()
+    chain["writer_pid"] = fields[1] if len(fields) > 1 else None
+    chain["writer_tid"] = fields[2] if len(fields) > 2 else None
+    chain["writer_process"] = process_name(device, chain["writer_pid"])
+    chain["writer_is_system"] = chain["writer_process"] == "system_server"
     if not chain["package"]:
         chain["unobserved"] = ("PackageManager does not map uid %s to a package"
                                % chain["uid"])
+        return chain
+    if not chain["writer_is_system"]:
+        chain["unobserved"] = ("the START line was written by %s (pid %s), not by "
+                               "system_server, so the line is a claim by its writer and "
+                               "not the platform's statement"
+                               % (chain["writer_process"] or "an unresolved process",
+                                  chain["writer_pid"]))
         return chain
     chain["present"] = True
     return chain
@@ -1419,49 +1451,71 @@ def capture_delta(sent_at, taken_at):
     return round(taken_at - sent_at, 3)
 
 
+# The commands that can carry the activity record, tried in this order: the recent
+# list is cheap and keeps finished activities, the stack shows what is current, and the
+# full dump is the last resort. Each attempt is recorded, so a reader sees where it was
+# looked for and what each place said.
+DUMPSYS_COMMANDS = ("dumpsys activity recents",
+                    "dumpsys activity activities",
+                    "dumpsys activity")
+
+
 def calling_from_dumpsys(device, component, taken_at=None, timeout=90,
-                         command="dumpsys activity"):
+                         commands=DUMPSYS_COMMANDS):
     """What ActivityManager records about who started this activity.
 
-    `dumpsys activity activities` carries mCallingUid and mCallingPackage on the
-    activity record: the system's own statement about the UID and package that
-    started it, which is what a claim about another application has to rest on. The
-    raw lines are kept beside the parsed values, and a record without them says so
-    rather than leaving a null that reads like a fact.
+    ActivityManager's activity record carries mCallingUid and mCallingPackage: the
+    system's own statement about the UID and package that started it, which is what a
+    claim about another application has to rest on. A finished activity is not in the
+    current stack, so each command that could carry the record is tried in turn and
+    every attempt is recorded with what it said - a reader sees where it was looked for
+    rather than only that nothing was found.
     """
-    block = {"source": command, "taken_at": taken_at,
-             "raw": [], "uid": None, "package": None,
-             "mCallingUid": None, "mCallingPackage": None, "unobserved": None}
-    rc, out = device.shell(command, timeout=timeout)
+    block = {"source": None, "taken_at": taken_at, "raw": [], "uid": None,
+             "package": None, "mCallingUid": None, "mCallingPackage": None,
+             "unobserved": None, "attempts": []}
     short = component.rsplit(".", 1)[-1] if component else ""
-    lines = (out or "").splitlines()
-    start = None
-    for index, line in enumerate(lines):
-        if (component and component in line) or (short and short in line):
-            start = index
-            block["raw"].append(line.strip())
-            break
-    if start is None:
-        block["unobserved"] = ("no activity record for %s in %s" % (component, command))
-        return block
-    for line in lines[start:start + 40]:
-        for key, pattern in (("uid", r"mCallingUid=(\S+)"),
-                             ("package", r"mCallingPackage=(\S+)")):
-            match = re.search(pattern, line)
-            if match and block[key] is None:
-                block[key] = match.group(1)
-                # The assignment as the system printed it, kept beside the value:
-                # "mCallingUid=10168" is evidence, "10168" alone is a number.
-                block["mCallingUid" if key == "uid" else "mCallingPackage"] = match.group(0)
-                if line.strip() not in block["raw"]:
-                    block["raw"].append(line.strip())
-    if block["uid"] is None or block["package"] is None:
-        block["unobserved"] = ("the activity record carried no %s, so the system did not "
-                               "say who started it"
-                               % " and no ".join(name for name, key in
-                                                 (("mCallingUid", "uid"),
-                                                  ("mCallingPackage", "package"))
-                                                 if block[key] is None))
+    for command in commands:
+        rc, out = device.shell(command, timeout=timeout)
+        attempt = {"command": command, "found": False, "unobserved": None}
+        block["attempts"].append(attempt)
+        lines = (out or "").splitlines()
+        start = None
+        for index, line in enumerate(lines):
+            if (component and component in line) or (short and short in line):
+                start = index
+                break
+        if start is None:
+            attempt["unobserved"] = "no line naming %s in %s" % (component, command)
+            continue
+        found_uid = found_package = None
+        raw = [lines[start].strip()]
+        for line in lines[start:start + 40]:
+            for key, pattern in (("uid", r"mCallingUid=(\S+)"),
+                                 ("package", r"mCallingPackage=(\S+)")):
+                match = re.search(pattern, line)
+                if not match:
+                    continue
+                if key == "uid" and found_uid is None:
+                    found_uid = match.group(1)
+                    raw.append(line.strip())
+                if key == "package" and found_package is None:
+                    found_package = match.group(1)
+                    raw.append(line.strip())
+        if found_uid and found_package:
+            attempt["found"] = True
+            block.update({"source": command, "uid": found_uid, "package": found_package,
+                          "mCallingUid": "mCallingUid=%s" % found_uid,
+                          "mCallingPackage": "mCallingPackage=%s" % found_package,
+                          "raw": raw})
+            return block
+        attempt["unobserved"] = ("%s names %s but carries %s"
+                                 % (command, component,
+                                    "no mCallingUid" if not found_uid else
+                                    "no mCallingPackage"))
+        block["raw"] = raw
+    block["unobserved"] = ("no record naming %s with mCallingUid and mCallingPackage in "
+                           "any of %s" % (component, ", ".join(commands)))
     return block
 
 

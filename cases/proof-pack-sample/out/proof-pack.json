@@ -832,7 +832,7 @@
    {
     "phase": "intake (hash the supplied files)",
     "machine": "workstation",
-    "measured_elsewhere_seconds": 9.281000000171957e-05,
+    "measured_elsewhere_seconds": 0.00015690000000034843,
     "why": "not measured on the record's machine",
     "seconds": null
    },
@@ -846,14 +846,14 @@
    {
     "phase": "pipeline run (three readers over the build)",
     "machine": "workstation",
-    "measured_elsewhere_seconds": 0.17985233799999634,
+    "measured_elsewhere_seconds": 0.2288240359999989,
     "why": "not measured on the record's machine",
     "seconds": null
    },
    {
     "phase": "pack assembly and verdicts",
     "machine": "workstation",
-    "measured_elsewhere_seconds": 0.18232172999999818,
+    "measured_elsewhere_seconds": 0.2318399179999986,
     "why": "not measured on the record's machine",
     "seconds": null
    },
