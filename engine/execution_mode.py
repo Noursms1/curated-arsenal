@@ -30,7 +30,6 @@ import hashlib
 import json
 import os
 import shutil
-import socket
 import subprocess
 import threading
 import time
@@ -463,6 +462,14 @@ def no_container_required() -> Dict[str, Any]:
     }
 
 
+def _nodename() -> Optional[str]:
+    """The kernel's hostname, without opening anything."""
+    try:
+        return os.uname().nodename or None
+    except AttributeError:  # pragma: no cover - non-POSIX
+        return None
+
+
 def instance_identity(environ: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Which instance made the decision, and which build it was running.
 
@@ -471,8 +478,11 @@ def instance_identity(environ: Optional[Dict[str, str]] = None) -> Dict[str, Any
     """
     env = os.environ if environ is None else environ
     return {
+        # No socket here, on purpose: this module names the instance, it does not
+        # reach for one, and the tree's rule is that a module opening a connection
+        # is a decided site. The hostname comes from the environment or the kernel.
         "instance": (env.get("VERCEL_DEPLOYMENT_ID") or env.get("HOSTNAME")
-                     or socket.gethostname() or "unknown"),
+                     or _nodename() or "unknown"),
         "build": (env.get("ARSENAL_BUILD") or env.get("VERCEL_GIT_COMMIT_SHA") or "unknown"),
         "environment": (env.get(ENVIRONMENT_ENV) or "unknown"),
         "pid": os.getpid(),
