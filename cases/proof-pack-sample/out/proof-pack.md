@@ -310,15 +310,15 @@ Measured, so a price can be set from cost rather than guessed. This pack sets no
 
 | phase | seconds | measured |
 | --- | --- | --- |
-| intake (hash the supplied files) | 0.360 | yes |
+| intake (hash the supplied files) | not measured | not measured on the record's machine |
 | local run (one intent from the harness on an emulator) | 11.640 | yes |
-| pipeline run (three readers over the build) | 2.035 | yes |
-| pack assembly and verdicts | 3.256 | yes |
+| pipeline run (three readers over the build) | not measured | not measured on the record's machine |
+| pack assembly and verdicts | not measured | not measured on the record's machine |
 | human review | not measured | no reviewer is attached to this build, so it is not measured rather than recorded as zero |
 | communication | not measured | this build does not send the pack anywhere; delivery is the customer's channel |
-| formatting (render the pack) | 0.000 | yes |
+| formatting (render the pack) | not measured | not measured on the record's machine |
 
-Total of the phases that were measured: 17.291 seconds. Not in that number: human review and communication (recorded as unmeasured above).
+Total of the phases that were measured: 11.640 seconds. Not in that number: intake (hash the supplied files) and pipeline run (three readers over the build) and pack assembly and verdicts and human review and communication and formatting (render the pack) (recorded as unmeasured above).
 
 ## The runs behind this pack
 
