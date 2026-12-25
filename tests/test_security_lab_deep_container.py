@@ -45,6 +45,7 @@ IMAGE = "curated-arsenal/security-lab-deep:1"
 DOCKERFILE_DIR = os.path.join(ROOT, "docker", "security-lab-deep")
 PACKAGES_FILE = os.path.join(DOCKERFILE_DIR, "packages.txt")
 PLANTED = os.path.join(ROOT, "tests", "fixtures", "apk_surface", "planted.apk")
+CLEAN = os.path.join(ROOT, "tests", "fixtures", "apk_surface", "clean.apk")
 
 PROBE = r'''
 import os, socket, sys
@@ -239,6 +240,33 @@ def test_a_run_past_the_wall_clock_is_stopped_and_leaves_no_container(built_imag
     assert document["refusal"]["class"] == "timed_out"
     left = _docker("ps", "-a", "--filter", "name=arsenal-deep-", "--format", "{{.Names}}")
     assert left.stdout.strip() == "", "the container outlived its wall clock: %s" % left.stdout
+
+
+def test_a_package_with_nothing_planted_reports_no_finding(
+        built_image, client, auth, policy_allows, monkeypatch):
+    """The other side of the same control, in the same image.
+
+    The planted package must produce a finding and this one must not, and both have to
+    happen here rather than on the host: a control whose tool cannot run without a
+    container is proven two-sided by the image job, and the twins test reads this file
+    to check that both sides are named. A host-side twin would refuse with
+    no_container_runtime and assert nothing about the tool.
+    """
+    monkeypatch.setenv(deep.IMAGE_ENV, built_image)
+    monkeypatch.setattr(app_module, "_program_policy",
+                        lambda scope, allow_attested=False, handle=None, tool_class=None:
+                        {"status": "allowed", "decided_by": "rules", "profile": handle})
+    monkeypatch.setattr(app_module, "_hackerone_lookup", lambda: None)
+    blob = open(CLEAN, "rb").read()
+    response = _post(client, auth, blob=blob)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    body = response.get_json()["result"]
+
+    assert body["package"]["sha256"] == hashlib.sha256(blob).hexdigest()
+    assert body["findings"] == [], (
+        "a package with nothing planted produced findings: %r" % body["findings"])
+    assert body["run_id"], "the run was not kept"
+    assert body["parsed"]["results"]["container"]["network"] == "none"
 
 
 def test_the_image_manifest_is_the_one_in_the_repository(built_image):

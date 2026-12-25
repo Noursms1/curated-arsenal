@@ -62,11 +62,50 @@ def test_every_twin_belongs_to_a_check_that_has_a_positive_control():
         )
 
 
+REQUIREMENTS = os.path.join(ROOT, "config", "tool_requirements.json")
+
+# A control whose tool cannot run without a container cannot have a host-side twin:
+# the twin would refuse with no_container_runtime, and a test that accepted that
+# refusal would pass on a tool that never worked. So the rule is a category, not an
+# exemption by name - a container tool is proven two-sided in the image job, and the
+# two sides are named here. Remove either name and this test goes red.
+IMAGE_JOB_PROOFS = {
+    "security_lab_deep": (
+        "tests/test_security_lab_deep_container.py",
+        "test_a_package_goes_in_through_the_product_and_a_checked_report_comes_out",
+        "test_a_package_with_nothing_planted_reports_no_finding",
+    ),
+}
+
+
+def _container_tools():
+    """The tools the deployment needs a container for, from their own declaration."""
+    data = json.load(open(REQUIREMENTS, encoding="utf-8"))
+    return {tool_id for tool_id, row in (data.get("tools") or {}).items()
+            if (row or {}).get("runtime") == "container"}
+
+
 def test_every_positive_control_now_has_a_twin():
     """A positive control with no twin measures half of what it could."""
+    container = _container_tools()
     missing = [tool_id for tool_id in controls.CONTROLS
-               if not controls.negatives_for(tool_id)]
+               if not controls.negatives_for(tool_id)
+               and not (tool_id in container and tool_id in IMAGE_JOB_PROOFS)]
     assert missing == [], missing
+
+
+def test_a_container_control_names_both_of_its_sides_in_the_image_job():
+    """The two sides exist, and they exist where the tool can run."""
+    container = _container_tools()
+    for tool_id, (path, positive, negative) in IMAGE_JOB_PROOFS.items():
+        assert tool_id in container, (
+            "%s is proven in the image job but is not declared as needing a container"
+            % tool_id)
+        text = open(os.path.join(ROOT, path), encoding="utf-8").read()
+        assert ("def %s(" % positive) in text, (
+            "%s: the firing side is not in %s any more" % (tool_id, path))
+        assert ("def %s(" % negative) in text, (
+            "%s: the silent side is not in %s any more" % (tool_id, path))
 
 
 def test_the_former_one_sided_checks_now_have_two_sides():
