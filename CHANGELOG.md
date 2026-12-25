@@ -9,6 +9,33 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### `/api/skills` carries the denominator, and the deployment says which tests it read
+`9d28d05` - `scripts/build_evidence_index.py`, `data/evidence_index.json`,
+`engine/skills.py`, `app.py`, `docs/REVERSE-ENGINEERING.md`, `tests/test_skills_evidence.py`,
+`tests/test_re_skills.py`.
+
+The endpoint answered `"problems": []` beside entries saying a proving test could not
+be read here, because the app ships without `tests/`. A reader takes the first as
+"nothing is wrong" and the second as "nothing proves this", and both are stronger
+than the truth.
+
+The tree that has the suite now writes an evidence index and the deployment carries
+it: per test file its path, the sha256 of the bytes it was built from and the name of
+every test in it, and per test a result only when a JUnit report was supplied. The
+file is deterministic - no clock, no commit sha - so `--check` is an exact comparison
+and a stale index fails in the suite rather than drifting.
+
+Every payload now carries `total`, `verified`, `unverifiable`, `problems`, a `reason`
+and the per-skill `checks`, and the counts must add up to the total or the report
+raises instead of answering. With the index shipped, 8 of 8 proving tests are read,
+each with its path, its file hash and `last_result`.
+
+Limit: `verified` means the index names the test and the hash of the file it was
+built from, not that the test passed. With no JUnit report every check reads
+`not_recorded`, which is not a pass. And the index describes the tests tree as it was
+when generated: editing a test without regenerating it fails `--check`, it does not
+update the record.
+
 ### A dumpsys record that names another caller is a contradiction, not a find
 `240b318` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
 `tests/test_proof_pack_caller_identity.py`, `cases/proof-pack-sample/out/proof-pack.json`.

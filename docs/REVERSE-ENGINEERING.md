@@ -8,10 +8,28 @@ and `tests/test_re_skills.py` refuses a skill whose tool, command or proving tes
 has drifted.
 
 One distinction the endpoint keeps: the app is deployed without `tests/`, so a
-proving test cannot be read there. That is reported as `unverifiable`, with the
-reason, and it is not a problem - a check this deployment cannot make is not a
-fault in the layer. A proving test missing from a tree that does carry the suite is
-a problem and stays one, which is what CI and the suite see.
+proving test cannot be read there. A check this deployment cannot make is not a
+fault in the layer, and a proving test missing from a tree that does carry the suite
+is a problem and stays one, which is what CI and the suite see.
+
+What the deployment can say instead of "cannot be read" is what it shipped: the
+evidence index in `data/evidence_index.json`, written by
+`scripts/build_evidence_index.py` from the tree that has the suite. Per test file it
+carries the path, the sha256 of the bytes it was built from and the name of every
+test in it; per test it carries a result only when a JUnit report was handed to the
+script. `/api/skills` serves that beside the layer, and it cannot answer with
+`problems` alone: every payload carries `total`, `verified`, `unverifiable`,
+`problems`, a `reason` saying what the counts mean, and the per-skill `checks`.
+`"problems": []` on its own reads as "nothing is wrong anywhere", when it can only
+mean "nothing is wrong in what was checked".
+
+**What `verified` does not mean.** It means the index names the proving test and the
+sha256 of the file it was built from. It does not mean the test passed: a result is
+present only when a run produced one, and with no JUnit report every check reads
+`not_recorded`, which is not a pass and is named in `reason`. The index also
+describes the tests tree at the moment it was generated - `build_evidence_index.py
+--check` fails when a test has been edited without regenerating it, and that check
+runs in the suite, so the index cannot drift quietly.
 
 The rule the whole layer is built on is the one the signing work cost us: a copied
 artifact proves nothing. A fingerprint pulled out of a decompiled bundle is a
