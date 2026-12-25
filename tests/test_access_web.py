@@ -221,8 +221,9 @@ def test_a_rejection_is_recorded(access_client, admin_headers):
     assert rejected.get_json()["result"]["request"]["status"] == "rejected"
 
 
-def test_health_reports_the_access_layer_without_callers(access_client):
+def test_health_reports_the_access_layer_as_counts_without_callers(access_client):
     payload = access_client.get("/api/health").get_json()["result"]
-    assert payload["access"]["state_store"] == "file"
-    assert [plan["id"] for plan in payload["access"]["plans"]["plans"]] == ["free", "pro", "team"]
+    # Counts of requests by state, and nothing that names the store, a caller or a plan.
+    assert set(payload["access"]) == {"access_requests"}
+    assert set(payload["access"]["access_requests"]) == {"pending", "approved", "rejected"}
     assert "ada@example.test" not in json.dumps(payload)

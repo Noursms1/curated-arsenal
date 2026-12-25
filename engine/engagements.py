@@ -448,6 +448,15 @@ class EngagementStore:
             "programs": [engagement.program for engagement in engagements],
         }
 
+    def counts(self) -> Dict[str, Any]:
+        """Counts only, for the public health endpoint: no program handle.
+
+        A program handle and a program's URL name who the owner works with. That
+        is not a count, and the public endpoint publishes counts.
+        """
+        engagements = self.list()
+        return {"engagement_count": len(engagements), "configured": bool(engagements)}
+
     # -- authorisation ---------------------------------------------------
     def authorize(
         self,

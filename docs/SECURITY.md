@@ -32,7 +32,11 @@ rate limit. This is what replaced that, and what it still does not do.
 
 Denials say what happened, not what would have been allowed: no key echo, no
 allowlist listing, no program enumeration. `GET /api/health` reports counts
-only.
+only - key counts, engagement counts and access requests by state - and the keys
+it may answer with are the closed list in `HEALTH_CONFIG_KEYS`. It did not hold
+to that between 15 and 26 December 2026, when it published the active keys'
+labels and the engagement program handles; what went out and what was done about
+it is in [the disclosure record](DISCLOSURE-2026-12-26-HEALTH.md).
 
 ## Keys
 

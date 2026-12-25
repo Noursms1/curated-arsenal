@@ -894,16 +894,36 @@ def admin_route():
     return decorator
 
 
+#: The only keys `/api/health` may answer with. `tests/test_health_counts_only.py`
+#: asserts the response carries exactly these and nothing else, so a field added
+#: here is a decision rather than a side effect of calling a summary method.
+HEALTH_CONFIG_KEYS = (
+    "auth_configured",
+    "api_keys",
+    "rate_limit_per_minute",
+    "costly",
+    "engagements",
+)
+
+
 def public_config_summary(store: EngagementStore, key_store: KeyStore) -> Dict[str, Any]:
-    """What /api/health may say: no key, no hash, no scope values."""
+    """What /api/health may say: counts, and nothing that names a key or a program.
+
+    This used to return `key_store.summary()` and `store.summary()` under a
+    docstring promising "no key, no hash, no scope values". The summaries carried
+    the active keys' labels and the engagement program handles and URLs, so the
+    docstring was wrong and the endpoint published them to anyone who asked. The
+    admin surface keeps the labels, where an operator acts on them; the public
+    endpoint answers counts.
+    """
     return {
         "auth_configured": bool(key_store.active_keys),
-        "api_keys": key_store.summary(),
+        "api_keys": key_store.counts(),
         "rate_limit_per_minute": global_limit(),
         "costly": {
             "daily_quota": costly_quota(),
             "max_concurrency": costly_concurrency(),
             "lease_seconds": lease_seconds(),
         },
-        "engagements": store.summary(),
+        "engagements": store.counts(),
     }

@@ -1484,12 +1484,22 @@ class AccessControl:
 
     # ------------------------------------------------------------ reporting
     def summary(self) -> Dict[str, Any]:
-        """What /api/health may say about access: no caller, no hash, no email."""
+        """What /api/health may say about access: counts of requests, and nothing else.
+
+        It used to name the state store and the plans. The store is operational
+        detail about this deployment, and a plan list is a product page, neither
+        of which is a count about access. What an operator needs from a public
+        health check is whether requests are piling up.
+        """
+        counts = {"pending": 0, "approved": 0, "rejected": 0}
         try:
-            kind = self.store.kind
+            for request in self.list_requests():
+                status = str(request.get("status") or "").lower()
+                if status in counts:
+                    counts[status] += 1
         except Exception:  # noqa: BLE001 - a broken store must not break health
-            kind = "unavailable"
-        return {"state_store": kind, "plans": self.plans.summary()}
+            return {"access_requests": None}
+        return {"access_requests": counts}
 
 
 def _is_past(value: Any, now=None) -> bool:

@@ -141,6 +141,23 @@ class KeyStore:
             "load_error": self._error,
         }
 
+    def counts(self) -> Dict[str, Any]:
+        """Counts only, for the public health endpoint: no label, no hash.
+
+        `summary()` is for the admin surface, where a label is the thing the
+        operator acts on. The public endpoint is not that surface: a label is a
+        name the owner gave a key, and a name is not a count.
+        """
+        keys = self.keys
+        active = self.active_keys
+        return {
+            "configured": bool(active),
+            "key_count": len(keys),
+            "active_count": len(active),
+            "revoked_count": len(keys) - len(active),
+            "load_error": self._error,
+        }
+
     def lookup(self, presented: str) -> Optional[str]:
         """Return the label for a presented key, or None."""
         if not isinstance(presented, str):

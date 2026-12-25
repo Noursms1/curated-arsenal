@@ -343,11 +343,14 @@ def test_health_reports_configuration_without_secrets(client):
     payload = assert_envelope(response, "ok")
     config = payload["result"]["config"]
     assert config["auth_configured"] is True
-    assert config["api_keys"]["labels"] == ["test-caller"]
+    assert config["api_keys"]["active_count"] == 1
     assert config["engagements"]["engagement_count"] == 1
     body = response.get_data(as_text=True)
     assert TEST_KEY not in body
     assert SCOPE_HOST not in body
+    # The label is a name the owner gave the key, and the public endpoint does
+    # not publish names: tests/test_health_counts_only.py holds the whole shape.
+    assert "test-caller" not in body
     from engine.keys import hash_key
 
     assert hash_key(TEST_KEY) not in body
