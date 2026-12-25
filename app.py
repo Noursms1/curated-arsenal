@@ -7041,8 +7041,10 @@ def _worker_channel(method: str) -> Dict[str, Any]:
             "the worker channel refused this request: %s" % info.get("detail"),
             401, {"reason": info.get("reason")},
             # The signature is this application's own check, so the party that refused
-            # is the app guard: no program's scope and no target list decided this.
-            party=APP_GUARD)
+            # is the app guard: no program's scope and no target list decided this. A
+            # channel with no secret configured is not a party's decision at all, so it
+            # names none - the same rule engine/refusal.py applies to not_configured.
+            party=None if info.get("reason") == "not_configured" else APP_GUARD)
     return {"info": info, "body": body}
 
 
