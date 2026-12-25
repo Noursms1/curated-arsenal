@@ -27,7 +27,7 @@ the tree does not back, and a number that arrives tomorrow cannot come in as
 | computed | 69 |
 | decision | 0 |
 | quote | 0 |
-| none | 276 |
+| none | 278 |
 
 A record can carry two numbers - a vector and a score - so this column counts
 numbers, not records.
@@ -36,7 +36,7 @@ numbers, not records.
 
 Where it shows: the radar chart on every tool page (templates/tool_detail.html).
 
-170 records carry a vector, in 20 distinct values; the largest single value covers
+171 records carry a vector, in 21 distinct values; the largest single value covers
 143 of them.
 
 What would make any of these legitimate: a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page.
@@ -63,14 +63,15 @@ What would make any of these legitimate: a measurement - a control per tool fami
 | Accuracy 8 / Coverage 8 / Ease of Use 7 / Speed 8 / Stealth 10 | 1 | none |
 | Accuracy 8 / Coverage 8 / Ease of Use 8 / Speed 7 / Stealth 10 | 1 | none |
 | Accuracy 9 / Coverage 7 / Ease of Use 8 / Speed 8 / Stealth 10 | 1 | none |
+| Accuracy 9 / Coverage 9 / Ease of Use 6 / Speed 4 / Stealth 9 | 1 | none |
 
 ## The inventory: the confidence score
 
-Where it shows: nowhere on a page, and it does not order the tool listing: that list is in registry order. The only place the score acts is app.py's _group_canonical, which picks the canonical tool in a group by it. The workbench says so above its tool list..
+Where it shows: the order of the tool listing (app.py sorts by it).
 
-175 records carry a score. 69 of them sit at the review-file default, which is
+176 records carry a score. 69 of them sit at the review-file default, which is
 `computed` from a fact in the tree (90 when `data/reviews/<id>.md` exists, 50 when
-it does not) and is not a measurement of the tool. The other 106 state a value that
+it does not) and is not a measurement of the tool. The other 107 state a value that
 formula does not produce, in 8 distinct values:
 
 What would make any of these legitimate: a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it.
@@ -81,10 +82,10 @@ What would make any of these legitimate: a measurement of confidence, or a recor
 | 95 | 37 | none |
 | 80 | 12 | none |
 | 84 | 3 | none |
+| 75 | 2 | none |
 | 82 | 2 | none |
 | 85 | 2 | none |
 | 50 | 1 | none |
-| 75 | 1 | none |
 
 ## The registry rule: what it refuses, and what it does not
 

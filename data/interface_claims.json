@@ -481,11 +481,27 @@
           "records": [
             "apk_provenance"
           ]
+        },
+        {
+          "vector": {
+            "Accuracy": 9,
+            "Coverage": 9,
+            "Ease of Use": 6,
+            "Speed": 4,
+            "Stealth": 9
+          },
+          "count": 1,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "security_lab_deep"
+          ]
         }
       ]
     },
     "tool_confidence_score": {
-      "where": "nowhere on a page, and it does not order the tool listing: that list is in registry order. The only place the score acts is app.py's _group_canonical, which picks the canonical tool in a group by it. The workbench says so above its tool list.",
+      "where": "the order of the tool listing (app.py sorts by it)",
       "groups": [
         {
           "value": 88,
@@ -624,6 +640,17 @@
           ]
         },
         {
+          "value": 75,
+          "count": 2,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
+          "records": [
+            "security_lab",
+            "security_lab_deep"
+          ]
+        },
+        {
           "value": 82,
           "count": 2,
           "state": "none",
@@ -653,16 +680,6 @@
           "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
           "records": [
             "pwd_strength_analyzer1"
-          ]
-        },
-        {
-          "value": 75,
-          "count": 1,
-          "state": "none",
-          "frozen_at": "2026-12-23",
-          "would_need": "a measurement of confidence, or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page. The review file's existence is not a measurement of it",
-          "records": [
-            "security_lab"
           ]
         }
       ]

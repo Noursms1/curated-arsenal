@@ -3,15 +3,15 @@
     "classes": 16,
     "leads": 16
   },
-  "commit": "24bcc6f",
+  "commit": "b0eae91",
   "fixtures": {
     "negatives": 29,
-    "oneSided": 0,
-    "positives": 25,
-    "samples": 54,
+    "oneSided": 2,
+    "positives": 27,
+    "samples": 56,
     "twoSided": 25
   },
-  "generated_at": "2026-12-23",
+  "generated_at": "2026-12-25",
   "live_ids": [
     "access_control",
     "advanced_domain_scanner_v2",
@@ -81,6 +81,7 @@
     "s3_buckets_v84",
     "scope_read",
     "security_lab",
+    "security_lab_deep",
     "smart_contract_scanner_reentrancy_intege",
     "snmp_community_tester",
     "social_media_osint_username_enumeration",
@@ -117,7 +118,7 @@
       "Code review": 2,
       "Crypto": 8,
       "General": 2,
-      "Malware": 14,
+      "Malware": 15,
       "Network": 5,
       "OSINT": 5,
       "Recon": 20,
@@ -125,8 +126,8 @@
       "Web": 15
     },
     "groups": 18,
-    "ids": 175,
-    "live": 94,
+    "ids": 176,
+    "live": 95,
     "retired": 81
   },
   "retired_ids": [

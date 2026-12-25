@@ -61,7 +61,7 @@ def _with_new_record(**fields):
 def test_the_committed_tree_passes_the_register():
     violations, totals = register_module.check_register(REGISTER, TOOLS)
     assert violations == [], violations
-    assert totals["records"] == 175
+    assert totals["records"] == 176
 
 
 def test_every_script_in_the_directory_is_recorded_and_carries_its_header():
@@ -80,13 +80,13 @@ def test_the_document_is_the_one_the_register_generates():
 def test_the_counts_are_the_ones_the_registry_gives():
     """The numbers the document states are recomputed here, including the 143."""
     _violations, totals = register_module.check_register(REGISTER, TOOLS)
-    assert totals["with_metrics"] == 170
-    assert totals["vectors"] == 20
+    assert totals["with_metrics"] == 171
+    assert totals["vectors"] == 21
     assert totals["largest_vector"] == 143
     assert totals["declared_scores"] == 8
     assert totals["default_scores"] == 69
     assert totals["by_state"]["computed"] == 69
-    assert totals["by_state"]["none"] == 170 + 106
+    assert totals["by_state"]["none"] == 171 + 107
     assert totals["by_state"]["decision"] == 0
     assert totals["by_state"]["quote"] == 0
 
@@ -300,7 +300,7 @@ def test_a_manifest_entry_with_no_script_is_refused(tmp_path):
 # --------------------------------------------------------------------------
 def test_the_command_passes_the_committed_tree(capsys):
     assert register_module.main([]) == 0
-    assert "170 carrying a metrics vector" in capsys.readouterr().out
+    assert "171 carrying a metrics vector" in capsys.readouterr().out
 
 
 def test_the_command_exits_one_when_a_record_gains_an_unregistered_number(tmp_path, capsys):
@@ -329,7 +329,7 @@ def _run_register(*args):
 def test_the_command_the_workflow_runs_passes_the_committed_tree():
     completed = _run_register()
     assert completed.returncode == 0, completed.stderr
-    assert "170 carrying a metrics vector" in completed.stdout
+    assert "171 carrying a metrics vector" in completed.stdout
 
 
 def test_the_build_fails_when_a_new_number_arrives_without_provenance(tmp_path):
