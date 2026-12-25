@@ -635,9 +635,10 @@ def test_the_receipt_lands_where_the_plan_says_it_does(tmp_path):
 def test_the_plan_declares_the_fixture_files_the_run_writes(monkeypatch):
     """Every fixture the run writes, declared before the run rather than after.
 
-    Four inline fixtures (two positive, two twins) and twelve copied ones, counted from
-    the control table rather than typed: the number is the fixture set, and the fixture
-    set is what a run measures.
+    Four inline fixtures (two positive, two twins) and thirteen copied ones, counted
+    from the control table rather than typed: the number is the fixture set, and the
+    fixture set is what a run measures. The thirteenth is the deep reader's planted
+    package, which is a file rather than inline text.
     """
     from engine import controls
 
@@ -654,8 +655,8 @@ def test_the_plan_declares_the_fixture_files_the_run_writes(monkeypatch):
                                      and isinstance(spec.get("fixture"), str))
     assert declared["copied"] == sum(1 for spec in fixtures
                                      if isinstance(spec, dict) and "fixture_path" in spec)
-    assert declared["inline"] == 4 and declared["copied"] == 12
-    assert declared["count"] == 16 and declared["deleted"] is True
+    assert declared["inline"] == 4 and declared["copied"] == 13
+    assert declared["count"] == 17 and declared["deleted"] is True
     assert declared["path"] == tempfile.gettempdir()
     assert "record" in declared["recorded"]
 

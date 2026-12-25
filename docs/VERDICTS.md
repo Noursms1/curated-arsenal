@@ -102,7 +102,7 @@ middle verdict cannot be claimed by a run that will not say what it examined.
 
 ## The honest state of the catalogue
 
-94 live ids sit in the registry. 67 of their scripts call the counter and 27 never
+95 live ids sit in the registry. 68 of their scripts call the counter and 27 never
 do. Of the 63, the ones that read a local file or reach the network over sockets
 rather than HTTP count zero or only part of their traffic, so a run from them
 that found nothing reads `not-checked` today. That is the correct answer, and it

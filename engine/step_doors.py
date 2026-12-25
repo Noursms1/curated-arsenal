@@ -351,6 +351,11 @@ PLATFORM_HOSTS = ("api.hackerone.com", "api.intigriti.com", "api.bugcrowd.com",
 # the state store's URL is ARSENAL_STATE_URL, so no program can choose it.
 CONFIGURED_HOSTS = {
     "engine.access": "its URL is ARSENAL_STATE_URL, the deployment's own state store",
+    # The job queue is the same store seen from the other side: the worker claims work
+    # from it and posts results back, and its URL is the deployment's own configuration,
+    # not a target a caller names. It sits beside the tool doors rather than under one,
+    # because a claim is not a run.
+    "engine.job_queue": "its URL is the deployment's own queue store, from configuration",
 }
 
 
