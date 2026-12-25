@@ -1890,6 +1890,90 @@ def probe_device(device, args, out_dir):
     return record, 0
 
 
+def is_probe_report(report):
+    """Whether this record says it came from a probe run.
+
+    The record states its own type. Inferring it from which keys are present put the probe
+    whose caller could not be read - the one case this work exists for - back on the
+    survey table.
+    """
+    return (report or {}).get("record_type") == "probe"
+
+
+NOT_MEASURED_IN_PROBE = "not measured in probe mode"
+
+
+def probe_table_rows(report):
+    """The survey table's rows for a probe run, each value from where the probe wrote it.
+
+    A probe does not measure a declared surface: it addresses one named component and
+    records what came back. A cell it did not measure says so in words, because a None
+    in a table is read as a fact about the app rather than as a value nobody read.
+    """
+    caller = report.get("caller") or {}
+    component = report.get("component") or ""
+    package = caller.get("target_package") or (
+        component.split("/")[0] if "/" in component else None)
+    device = report.get("device") or {}
+    outcome = report.get("outcome")
+    if outcome in ("started", "started_with_result", "bound", "bound_no_callback",
+                   "sent", "queried"):
+        reachable = "yes (outcome: %s)" % outcome
+    elif outcome:
+        reachable = "no (outcome: %s)" % outcome
+    else:
+        reachable = NOT_MEASURED_IN_PROBE
+    exported = report.get("exported")
+    if exported is True:
+        exported_cell = ("the component the probe addressed is exported; declared "
+                         "total %s" % NOT_MEASURED_IN_PROBE)
+    elif exported is False:
+        exported_cell = ("the component the probe addressed is not exported; declared "
+                         "total %s" % NOT_MEASURED_IN_PROBE)
+    else:
+        exported_cell = NOT_MEASURED_IN_PROBE
+    # What the record carries, and only what it does not carry is named as unmeasured.
+    device_cell = "api %s / %s" % (device.get("api") or NOT_MEASURED_IN_PROBE,
+                                   device.get("release") or NOT_MEASURED_IN_PROBE)
+    if device.get("fingerprint"):
+        device_cell += ", fingerprint `%s`" % device["fingerprint"]
+    carried = []
+    if device.get("abi"):
+        carried.append("abi %s" % device["abi"])
+    if device.get("qemu") not in (None, ""):
+        carried.append("ro.kernel.qemu=%s" % device["qemu"])
+    if carried:
+        device_cell += ", " + ", ".join(carried)
+    absent = [name for name, value in (("abi", device.get("abi")),
+                                       ("ro.kernel.qemu", device.get("qemu")))
+              if value in (None, "")]
+    if absent:
+        device_cell += " (%s %s)" % (" and ".join(absent), NOT_MEASURED_IN_PROBE)
+    network = report.get("network") or {}
+    if network.get("mode"):
+        if "verified" in network:
+            egress = "yes" if network.get("verified") else "NO"
+        else:
+            egress = NOT_MEASURED_IN_PROBE
+        network_cell = "mode `%s`, egress blocked: %s" % (network["mode"], egress)
+    else:
+        network_cell = NOT_MEASURED_IN_PROBE
+    return [
+        ("component", "`%s`" % (component or "not named by the probe")),
+        ("package", "`%s` (versionCode %s)"
+         % (package or "not named by the probe", NOT_MEASURED_IN_PROBE)),
+        ("device", device_cell),
+        ("network", network_cell),
+        ("exported components", exported_cell),
+        # One component, when one was named. With no component the probe surveyed
+        # nothing, and a constant 1 would claim a survey that did not happen.
+        ("surveyed", "1 (the component the probe addressed)" if component
+         else NOT_MEASURED_IN_PROBE),
+        ("reachable", reachable),
+        ("refused", NOT_MEASURED_IN_PROBE),
+    ]
+
+
 def render_markdown(report):
     if report.get("op") == "observer_probe":
         lines = ["### Observer probe: does the shell see an extra-only marker?", ""]
@@ -1910,8 +1994,16 @@ def render_markdown(report):
                 lines.append("%s: %s" % (hit.get("where"), hit.get("evidence")))
             lines.append("```")
         return "\n".join(lines)
+    probe = is_probe_report(report)
     lines = []
-    lines.append("### Exported surface survey: `%s`" % report.get("target"))
+    if probe:
+        # The probe record has no `target`: it names the component it addressed, and
+        # that is the subject of this page. A page that says `None` here is describing
+        # a survey that did not run.
+        lines.append("### Exported surface survey (probe mode): `%s`"
+                     % report.get("component"))
+    else:
+        lines.append("### Exported surface survey: `%s`" % report.get("target"))
     lines.append("")
     if report.get("refusal"):
         lines.append("**Refused: `%s`** - %s" % (
@@ -1920,20 +2012,24 @@ def render_markdown(report):
     network = report.get("network") or {}
     lines.append("| fact | value |")
     lines.append("| --- | --- |")
-    lines.append("| package | `%s` %s (versionCode %s) |" % (
-        report.get("target"), (report.get("package") or {}).get("versionName", "?"),
-        (report.get("package") or {}).get("versionCode", "?")))
-    lines.append("| device | api %s / %s, %s, ro.kernel.qemu=%s |" % (
-        (report.get("device") or {}).get("api"), (report.get("device") or {}).get("release"),
-        (report.get("device") or {}).get("abi"), (report.get("device") or {}).get("qemu")))
-    lines.append("| network | mode `%s`, egress blocked: %s |" % (
-        network.get("mode"), "yes" if network.get("verified") else "NO"))
-    lines.append("| exported components | %s of %s declared |" % (
-        report.get("exported_components"), report.get("declared_components")))
-    lines.append("| surveyed | %s |" % report.get("surveyed"))
-    summary = report.get("summary") or {}
-    lines.append("| reachable | %s |" % summary.get("reachable"))
-    lines.append("| refused | %s |" % summary.get("refused"))
+    if probe:
+        for fact, value in probe_table_rows(report):
+            lines.append("| %s | %s |" % (fact, value))
+    else:
+        lines.append("| package | `%s` %s (versionCode %s) |" % (
+            report.get("target"), (report.get("package") or {}).get("versionName", "?"),
+            (report.get("package") or {}).get("versionCode", "?")))
+        lines.append("| device | api %s / %s, %s, ro.kernel.qemu=%s |" % (
+            (report.get("device") or {}).get("api"), (report.get("device") or {}).get("release"),
+            (report.get("device") or {}).get("abi"), (report.get("device") or {}).get("qemu")))
+        lines.append("| network | mode `%s`, egress blocked: %s |" % (
+            network.get("mode"), "yes" if network.get("verified") else "NO"))
+        lines.append("| exported components | %s of %s declared |" % (
+            report.get("exported_components"), report.get("declared_components")))
+        lines.append("| surveyed | %s |" % report.get("surveyed"))
+        summary = report.get("summary") or {}
+        lines.append("| reachable | %s |" % summary.get("reachable"))
+        lines.append("| refused | %s |" % summary.get("refused"))
     if report.get("stopped_on_crash"):
         lines.append("| **stopped on crash** | `%s` (the crash-only class is closed here) |"
                      % report["stopped_on_crash"])
@@ -1955,8 +2051,18 @@ def render_markdown(report):
     lines.append("")
     lines.append("### Marker evidence")
     lines.append("")
-    lines.append("markers sent: %s, came back out: %s, clean negatives: %s"
-                 % (len(marked), len(flowed), len(marked) - len(flowed)))
+    if probe:
+        # A probe sends one marker, if any, and records whether it came back. Counting
+        # `records` here said "markers sent: 0" on a run that sent one.
+        sent = 1 if report.get("marker") else 0
+        hit_lines = report.get("marker_hits") or []
+        came_back = ("yes (%d hit line%s)" % (len(hit_lines), "" if len(hit_lines) == 1 else "s")
+                     if hit_lines else "no")
+        lines.append("markers sent: %s, came back out: %s, clean negatives: %s"
+                     % (sent, came_back, 0 if hit_lines else sent))
+    else:
+        lines.append("markers sent: %s, came back out: %s, clean negatives: %s"
+                     % (len(marked), len(flowed), len(marked) - len(flowed)))
     lines.append("")
     for record in flowed:
         lines.append("- `%s` (%s) marker `%s`" % (

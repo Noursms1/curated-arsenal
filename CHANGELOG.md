@@ -7,7 +7,28 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
-## 2026-12-25
+## Unreleased
+
+### The survey table takes its subject from the probe record
+`engine/mobile_intent_survey.py`, `tests/test_mobile_intent_survey.py`. Not yet on `main`,
+and no commit is named because the commit that carries this entry is the change itself.
+
+On run 51666544653 the page above the evidence read `package None (versionCode ?)`,
+`device api 30 / 11, None, ro.kernel.qemu=None`, `exported components None of None
+declared`, `surveyed None`, `reachable None`, `markers sent: 0` - while the same run's
+record carried `outcome started_with_result` and a component that answered. The
+table was written for a survey record and read keys a probe record does not have, so a
+run that did something looked like a run that did nothing.
+
+In probe mode the table now takes its values from where the probe wrote them: the
+component it addressed, the target package from the caller block, the device from
+`device`, the exported state of that one component, and the outcome that says the
+component answered. A cell the probe did not measure says `not measured in probe mode` in
+words, because `None` in a table reads as a fact about the app rather than as a value
+nobody read. The marker line counts the marker a probe sends instead of counting survey
+records.
+
+The survey table is unchanged.
 
 ### A run that stops closes its attempt, and a refused publication says which run it was
 `a84146e`, `3843c04` - `engine/run_evidence.py`, `scripts/benchmark.py`, `docs/RUN-PLAN.md`,
@@ -159,6 +180,7 @@ event is not a dispatch, with `unrequested_by_trigger` in the log and the job su
 so a push trigger that ever comes back stops the job instead of producing evidence
 nobody asked for.
 
+## 2026-12-25
 
 ## 2026-12-24
 

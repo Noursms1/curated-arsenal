@@ -365,3 +365,125 @@ def test_the_harness_echoing_its_own_intent_is_not_a_flow():
     hits = survey.find_marker(marker, {"outcome": "started"}, echo + "\n" + carried + "\n", "", [])
     assert len(hits) == 1, "only the line that is not the harness's own echo counts"
     assert "GrabCore" in hits[0]["evidence"]
+
+
+def _probe_record(**overrides):
+    """A probe record, in the shape probe_device writes, with the fields a run had."""
+    record = {
+        "record_type": "probe",
+        "kind": "dry_run",
+        "component": "com.northwind.tickets.share.ShareReceiverActivity",
+        "exported": True,
+        "enabled": True,
+        "permission": None,
+        "intent": {"action": "android.intent.action.SEND"},
+        "outcome": "started_with_result",
+        "detail": "the activity returned a result",
+        "response": {"result_code": 1},
+        "marker": "pct-abc123",
+        "marker_hits": [],
+        "clean_negative": True,
+        "network": {"mode": "loopback", "verified": True},
+        "caller": {"target_package": "com.northwind.tickets", "target_uid": "10167"},
+        "device": {"api": "30", "release": "11", "fingerprint": "emulator/x/y:11/RSR1/1:userdebug/test-keys"},
+    }
+    record.update(overrides)
+    return record
+
+
+def test_a_probe_run_renders_its_own_subject_instead_of_none():
+    """The page a reader meets the evidence on has to agree with the record.
+
+    The survey table was written for a survey: on a probe record every key it read was
+    absent, so a run that started the component and got a result printed
+    `None (versionCode ?)`, `exported components None of None declared`, `surveyed None`
+    and `markers sent: 0`.
+    """
+    markdown = survey.render_markdown(_probe_record())
+    assert "None" not in markdown, markdown
+    assert "com.northwind.tickets" in markdown
+    assert "com.northwind.tickets.share.ShareReceiverActivity" in markdown
+    assert "api 30 / 11" in markdown
+    assert "emulator/x/y:11/RSR1/1:userdebug/test-keys" in markdown
+    assert "the component the probe addressed is exported" in markdown
+    assert "yes (outcome: started_with_result)" in markdown
+    assert "markers sent: 1, came back out: no, clean negatives: 1" in markdown
+
+
+def test_a_probe_cell_nobody_measured_says_so_in_words():
+    markdown = survey.render_markdown(_probe_record(marker=None, outcome=None,
+                                                    marker_hits=[]))
+    assert "None" not in markdown, markdown
+    assert "not measured in probe mode" in markdown
+    assert "versionCode not measured in probe mode" in markdown
+    assert "markers sent: 0, came back out: no, clean negatives: 0" in markdown
+
+
+def test_a_survey_run_still_renders_the_survey_table():
+    """The probe path must not swallow the survey's own table."""
+    report = {
+        "target": "com.example",
+        "package": {"versionName": "1.2", "versionCode": "12"},
+        "device": {"api": "30", "release": "11", "abi": "arm64-v8a", "qemu": "1"},
+        "network": {"mode": "loopback", "verified": True},
+        "exported_components": 4,
+        "declared_components": 9,
+        "surveyed": 4,
+        "summary": {"reachable": 2, "refused": 1},
+        "records": [],
+    }
+    markdown = survey.render_markdown(report)
+    assert "### Exported surface survey: `com.example`" in markdown
+    assert "| exported components | 4 of 9 declared |" in markdown
+    assert "| surveyed | 4 |" in markdown
+    assert "| reachable | 2 |" in markdown
+
+
+def test_a_probe_page_names_every_field_it_did_not_measure():
+    """Absence of a measurement is not a verdict, and it is not a None either.
+
+    A record that carries no network block, or a network block with no `verified`, used
+    to print `mode None` and `egress blocked: NO` - the second of which is a claim about
+    the run that nobody made. Each absent optional field says so in words.
+    """
+    for label, overrides in (
+            ("no network block at all", {"network": None}),
+            ("no mode", {"network": {"verified": True}}),
+            ("no verification", {"network": {"mode": "loopback"}}),
+            ("no device block", {"device": {}}),
+            ("no caller block", {"caller": {}})):
+        markdown = survey.render_markdown(_probe_record(**overrides))
+        assert "None" not in markdown, (label, markdown)
+        assert "egress blocked: NO" not in markdown, label
+        assert "not measured in probe mode" in markdown, label
+
+
+def test_a_marker_seen_twice_is_one_marker_that_came_back():
+    """One marker sent, came back once, with the hit lines beside it as detail."""
+    record = _probe_record(marker_hits=[
+        {"where": "logcat", "evidence": "pct-abc123"},
+        {"where": "response", "evidence": "pct-abc123"},
+    ])
+    markdown = survey.render_markdown(record)
+    assert "markers sent: 1, came back out: yes (2 hit lines), clean negatives: 0" in markdown
+
+
+def test_the_device_cell_reports_what_the_record_carries():
+    """abi and qemu are named as unmeasured only when the record does not carry them."""
+    with_extras = _probe_record(device={"api": "30", "release": "11",
+                                        "fingerprint": "emulator/x/y",
+                                        "abi": "arm64-v8a", "qemu": "1"})
+    markdown = survey.render_markdown(with_extras)
+    assert "abi arm64-v8a" in markdown
+    assert "ro.kernel.qemu=1" in markdown
+    assert "not measured in probe mode" not in markdown.split("| device |")[1].split("|")[0]
+
+    without = survey.render_markdown(_probe_record())
+    device_cell = without.split("| device |")[1].split("|")[0]
+    assert "abi and ro.kernel.qemu not measured in probe mode" in device_cell
+
+
+def test_surveyed_is_not_a_constant_when_no_component_was_named():
+    markdown = survey.render_markdown(_probe_record(component=""))
+    assert "| surveyed | not measured in probe mode |" in markdown
+    assert "None" not in markdown
