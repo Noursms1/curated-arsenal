@@ -9,6 +9,28 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### A phase's seconds print only when the record carries them
+`e528298` - `scripts/build_proof_pack_sample.py`,
+`tests/test_proof_pack_phase_provenance.py`,
+`cases/proof-pack-sample/out/proof-pack.json`, `cases/proof-pack-sample/out/proof-pack.md`.
+
+The committed pack carried three phase timings measured on a workstation inside a document
+about a run on a runner, and `--check` ignores timings, so nothing would have caught it.
+
+Every phase now records `machine` at measurement time - `runner` under the workflow,
+`workstation` otherwise - and a phase prints its seconds only when the number came from the
+record and the record came from the machine the phase is attributed to. Everything else
+keeps its measurement as `measured_elsewhere_seconds`, says only "not measured on the
+record's machine", and stays out of the total, which names what was excluded.
+
+The hostname does not appear in the artefact at all: printing it made the committed pack
+reproducible only on the machine that produced it, which CI's rebuild on a runner proved. A
+render that varies by builder is a transcript, not a render. The name also comes from the
+environment or the kernel rather than a socket, so the builder runs in a sandbox without a
+connection site to declare. The local run's duration still prints, because the record
+carries it.
+
+
 ### A dry run is readable without a download
 `75a0b80` - `.github/workflows/proof-pack-sample.yml`.
 
