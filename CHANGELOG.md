@@ -9,6 +9,28 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### Two caller chains, each saying whether it is present, and a dumpsys taken at the send
+`9373a2d` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
+`scripts/build_proof_pack_sample.py`, `tests/test_proof_pack_caller_identity.py`,
+`cases/proof-pack-sample/out/proof-pack.json`, `cases/proof-pack-sample/out/proof-pack.md`.
+
+The first dry run showed three things. The dumpsys ran after the result file had been
+polled for, 2.68 s from the send, by which time the activity record for an activity that
+finishes immediately was gone; it is now read the moment `am start` returns, and the
+command is widened from `dumpsys activity activities` to `dumpsys activity`.
+`probe.caller.unobserved` read `[]` while `probe.calling.unobserved` held the real gap, so
+a gap in a chain now rises into the caller-level list with its path. And the two routes to
+the caller's identity are now separate: `probe.caller_chains.logcat` is the
+ActivityTaskManager START line plus PackageManager's mapping of the uid it names, with no
+self-report in it, and `probe.caller_chains.dumpsys` is ActivityManager's record of the
+receipt. Each says whether it is present and why not when it is not.
+
+The `activity_start` block is folded into the logcat chain rather than kept beside it,
+because it duplicated the window under two names. Item 3 of the nine still requires the
+dumpsys chain; whether the logcat chain should satisfy the claim on its own is a decision
+for the owner of the ruling, not for this change.
+
+
 ### A phase's seconds print only when the record carries them
 `e528298` - `scripts/build_proof_pack_sample.py`,
 `tests/test_proof_pack_phase_provenance.py`,
