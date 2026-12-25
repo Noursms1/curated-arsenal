@@ -1481,6 +1481,19 @@ def calling_from_dumpsys(device, component, expect_uid=None, taken_at=None, time
              "authoritative": "uid and package (parsed); raw holds the line verbatim",
              "present": False, "unobserved": None, "attempts": [],
              "contradictions": []}
+    if not expect_uid:
+        for command in commands:
+            rc, out = device.shell(command, timeout=timeout)
+            block["attempts"].append({
+                "command": command, "found": False,
+                "unobserved": ("no uid was expected for this send, so a record naming any "
+                               "caller could not be told from this one")})
+        block["refusal"] = {
+            "class": "no_expected_uid",
+            "detail": ("the uid this send came from was not read, so no dumpsys record can "
+                       "be accepted as its record")}
+        block["unobserved"] = describe_dumpsys_absence(block, component, None)
+        return block
     short = component.rsplit(".", 1)[-1] if component else ""
     for command in commands:
         rc, out = device.shell(command, timeout=timeout)
@@ -1553,6 +1566,10 @@ def describe_dumpsys_absence(block, component, uid, uid_source=None):
 
     It names the component only when the component is known. "no record naming None"
     names a component that does not exist, which is worse than saying none was named.
+
+    A read that had no expected uid leads with that, because it is the reason no record
+    could be accepted: the absence of the uid this send came from is a refusal, not a
+    wildcard, and the sentence has to say so where a reader meets it.
     """
     attempts = (block or {}).get("attempts") or []
     informative = None
@@ -1561,7 +1578,8 @@ def describe_dumpsys_absence(block, component, uid, uid_source=None):
         text = attempt.get("unobserved")
         if not text:
             continue
-        if "carries no mCallingUid" in text or "carries no mCallingPackage" in text:
+        if ("carries no mCallingUid" in text or "carries no mCallingPackage" in text
+                or "no uid was expected for this send" in text):
             if informative is None:
                 informative = text
             else:
@@ -1695,7 +1713,8 @@ def caller_block(device, args, response, chains=None):
     return block
 
 
-def calling_at_send_end(device, component, harness_uid, taken_at, captured=None):
+def calling_at_send_end(device, component, expect_uid, answered_at, sent_at=None,
+                        captured=None):
     """ActivityManager's record, read with the uid PackageManager gives the harness.
 
     The fallback is not a second, weaker read. The send-time read is given the
@@ -1706,9 +1725,16 @@ def calling_at_send_end(device, component, harness_uid, taken_at, captured=None)
     25 Dec 2026, where the chain came back naming u0a152.
     """
     if captured and captured.get("source"):
-        return captured
-    return calling_from_dumpsys(device, component, expect_uid=harness_uid,
-                                taken_at=taken_at)
+        taken = captured.get("taken_at")
+        if taken is None:
+            return captured
+        if sent_at is None or (sent_at - 0.001 <= taken <= answered_at + 1.0):
+            return captured
+    block = calling_from_dumpsys(device, component, expect_uid=expect_uid,
+                                 taken_at=answered_at)
+    block["taken_at"] = answered_at
+    block["bound_to"] = {"sent_at": sent_at, "answered_at": answered_at}
+    return block
 
 
 def probe_device(device, args, out_dir):
@@ -1779,7 +1805,7 @@ def probe_device(device, args, out_dir):
     # send and the fallback, so the two cannot disagree about who the send came from.
     harness_uid = package_uid(device, args.harness_package)
     calling = calling_at_send_end(device, chosen["name"], harness_uid, answered_at,
-                                  captured)
+                                  sent_at, captured)
     calling["capture_delta_seconds"] = capture_delta(sent_at, calling.get("taken_at"))
     logtext = device.logcat()
     dump = flatten_views(shell_views(device, marker)) if marker else ""
@@ -1806,6 +1832,8 @@ def probe_device(device, args, out_dir):
         window_lines = window_lines[-2000:]
         window["lines_kept"] = len(window_lines)
     record = {
+        # What this record is, stated rather than inferred.
+        "record_type": "probe",
         # What this capture is: a dry run proves the capture can see, the counted run
         # is the evidence. The pack takes the counted run and leaves a dry run out.
         "kind": "dry_run" if getattr(args, "dry_run", False) else "evidence",

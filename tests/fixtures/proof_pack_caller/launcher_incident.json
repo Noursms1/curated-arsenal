@@ -39,7 +39,7 @@
    "logcat_uid": "10168",
    "chains_disagree": true,
    "verdict": "cannot_determine",
-   "reason_names": "the two chains name different callers"
+   "reason_names": "3 not a shell, not root, not instrumentation, not the target's UID"
   }
  }
 }

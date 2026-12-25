@@ -274,7 +274,7 @@ def test_the_system_record_of_the_caller_is_parsed_or_named_absent():
     )
     block = survey.calling_from_dumpsys(_DumpsysDevice(dumpsys),
                                         "com.example.share.ShareReceiverActivity",
-                                        taken_at=1700000000.25)
+                                        expect_uid="10123", taken_at=1700000000.25)
     assert block["uid"] == "10123"
     assert block["package"] == "com.pct.intentharness"
     # The assignment as the system printed it, beside the parsed value.
@@ -287,7 +287,8 @@ def test_the_system_record_of_the_caller_is_parsed_or_named_absent():
     assert block["unobserved"] is None
 
     missing = survey.calling_from_dumpsys(_DumpsysDevice("  * nothing\n"),
-                                          "com.example.share.ShareReceiverActivity")
+                                          "com.example.share.ShareReceiverActivity",
+                                          expect_uid="10168")
     assert missing["uid"] is None and missing["package"] is None
     assert "carried the calling uid this send came from" in missing["unobserved"]
     assert len(missing["attempts"]) == 3
@@ -468,7 +469,7 @@ def test_every_dumpsys_command_is_tried_and_each_attempt_is_recorded():
     device = _DumpsysSequence({"dumpsys activity recents": recents,
                                "dumpsys activity activities": activities})
     block = survey.calling_from_dumpsys(device, "com.example.share.ShareReceiverActivity",
-                                        taken_at=1.5)
+                                        expect_uid="10168", taken_at=1.5)
     assert device.seen == ["dumpsys activity recents", "dumpsys activity activities"]
     assert block["source"] == "dumpsys activity activities"
     assert block["uid"] == "10168" and block["package"] == "com.pct.intentharness"
@@ -479,7 +480,8 @@ def test_every_dumpsys_command_is_tried_and_each_attempt_is_recorded():
     assert attempts[1]["found"] is True
 
     empty = survey.calling_from_dumpsys(_DumpsysSequence({}),
-                                        "com.example.share.ShareReceiverActivity")
+                                        "com.example.share.ShareReceiverActivity",
+                                        expect_uid="10168")
     assert empty["uid"] is None and len(empty["attempts"]) == 3
     assert "carried the calling uid this send came from" in empty["unobserved"]
 
@@ -679,7 +681,7 @@ def test_the_fallback_keeps_a_read_that_already_answered():
 
     block = survey.calling_at_send_end(_Unasked(),
                                        "com.northwind.tickets/.share.ShareReceiverActivity",
-                                       "10168", 1798157557.67, captured)
+                                       "10168", 1798157557.67, captured=captured)
     assert block is captured
 
 
@@ -730,7 +732,13 @@ def _record_from(incident, caller, chains):
     """
     record = full_record()
     record["probe"]["component"] = incident["component"]
+    certificates = {key: record["probe"]["caller"][key] for key in
+                    ("harness_certificate_sha256", "target_certificate_sha256",
+                     "certificates_differ", "uids_differ")}
     record["probe"]["caller"] = caller
+    # The fixture is about who the chains name; the certificates are the sample's, so a
+    # gap there cannot be the reason the claim is refused.
+    record["probe"]["caller"].update(certificates)
     record["probe"]["caller_chains"] = chains
     return record
 
@@ -807,22 +815,20 @@ def test_a_launcher_record_is_refused_when_no_uid_was_read_at_capture():
     chains = survey.chains_with_agreement(logcat_chain, dumpsys_chain)
     caller = survey.caller_block(device, _FixtureArgs(), {}, chains=chains)
 
-    assert dumpsys_chain["present"] is expected["dumpsys_present"]
-    assert dumpsys_chain["uid"] == expected["dumpsys_uid"]
-    assert dumpsys_chain["source"] == expected["dumpsys_source"]
-    assert logcat_chain["uid"] == expected["logcat_uid"]
+    # No expected uid is not a wildcard: the launcher's record is not accepted, and the
+    # refusal says why rather than becoming "no evidence exists".
+    assert dumpsys_chain["present"] is False
+    assert dumpsys_chain["uid"] is None
+    assert dumpsys_chain["refusal"]["class"] == "no_expected_uid"
+    assert "no uid was expected for this send" in dumpsys_chain["unobserved"]
+    assert logcat_chain["uid"] == incident["harness_uid"]
     assert caller["harness_uid"] == incident["harness_uid"]
-
-    # Two chains, two callers: recorded as the disagreement it is.
-    assert (chains["disagree"] is not None) is expected["chains_disagree"]
-    assert chains["disagree"]["logcat_uid"] == expected["logcat_uid"]
-    assert chains["disagree"]["dumpsys_uid"] == expected["dumpsys_uid"]
     assert caller["unobserved"], caller["unobserved"]
-    assert any("probe.caller_chains.disagree" in reason for reason in caller["unobserved"])
+    assert any("probe.caller_chains.dumpsys" in reason for reason in caller["unobserved"])
 
     record = _record_from(incident, caller, chains)
     gaps = proof_pack.caller_gaps(record)
-    assert gaps and gaps[0].startswith(expected["reason_names"]), gaps
+    assert gaps and any(gap.startswith(expected["reason_names"]) for gap in gaps), gaps
     verdict = proof_pack.judge(claim(), links_with(record))
     assert verdict["verdict"] == expected["verdict"], verdict
     assert expected["reason_names"] in verdict["reason"], verdict["reason"]
