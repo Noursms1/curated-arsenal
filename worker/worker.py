@@ -136,9 +136,11 @@ class Worker:
         if not os.path.isfile(script):
             return None, {"reason": "tool_file_missing", "detail": script}
         # The app sent the argv with its own placeholder still in it; this host's
-        # copy of the package is what the tool is given.
-        argv = [package_path if str(part) == "@package" else str(part)
-                for part in (job.get("argv") or [])]
+        # copy of the package is what the tool is given, and the command is the
+        # tool's own script run by this interpreter.
+        argv = [sys.executable, script] + [
+            package_path if str(part) == "@package" else str(part)
+            for part in (job.get("argv") or [])]
         env = {key: value for key, value in os.environ.items()
                if key.startswith("ARSENAL_") or key in ("PATH", "HOME", "LANG")}
         env["PYTHONPATH"] = _ROOT
