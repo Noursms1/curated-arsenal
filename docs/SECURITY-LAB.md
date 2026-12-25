@@ -1,11 +1,12 @@
-# The security lab: one file, six readers, one container
+# The security lab: one file, six readers, one container - and a second image for packages
 
-`engine/security_lab.py` is the only place in this repository that starts a
-container. It exists because a parser is the part of a reader an attacker gets to
-feed: `strings`, `readelf`, `objdump` and ImageMagick's `identify` all read a file
-whose contents nobody vouched for, and a bug in one of them is reached by the file
-it is reading. The boundary around them is the answer to that, and it is built to
-be shown rather than described.
+`engine/security_lab.py` and `engine/security_lab_deep.py` are the only places in
+this repository that start a container. They exist because a parser is the part of
+a reader an attacker gets to feed: `strings`, `readelf`, `objdump` and ImageMagick's
+`identify` all read a file whose contents nobody vouched for, and a bug in one of
+them is reached by the file it is reading. A DEX analyser and a decompiler are the
+same problem with a larger surface. The boundary around them is the answer to that,
+and it is built to be shown rather than described.
 
 - The allow-list is six names: `identify`, `strings`, `headers`, `sections`,
   `symbols`, `disassemble`. The binary, its path and its arguments come from a
@@ -84,3 +85,54 @@ in this repository refuses in.
 - **A host without a Docker daemon or the image refuses.** `no_container_runtime`
   and `image_absent` are refusals, not fallbacks: nothing reads the file on the
   host instead.
+
+## The deep image: the readers a package needs
+
+`engine/security_lab_deep.py` and `docker/security-lab-deep/` are the second
+boundary, for Android packages. It is a second image and not a bigger first one,
+because a Python package and two JVM programs bring interpreters that execute
+arbitrary input - a different risk from a binary that reads bytes - and a proven
+property weakened to admit a new tool is worse than a second boundary.
+
+- **What is in it.** androguard 4.1.4 for the manifest as Android reads it (every
+  component, whether it is exported, the permission that guards it, the filters it
+  answers), the DEX tables and the certificate the package carries; apktool 3.0.3
+  for the decoded manifest, the resource table and the config files; jadx 1.5.7 for
+  what the code does with what it receives. Base image pinned by digest, the Python
+  set pinned by version and hash in `requirements-deep.txt`, jadx and apktool
+  pinned by the sha256 of the archive they were downloaded as, and the versions the
+  build resolved recorded in `packages.txt` and compared by a test.
+- **What it refuses by name.** `signature_verify` (apksigner - a certificate that
+  is carried is not a signature that verifies), `resources_resolved` (aapt2),
+  `native_surface` (the first image's readers over extracted `lib/*.so`),
+  `intent_taint` (a dataflow engine), `secrets_scan` (yara over every archive
+  member). A report that is short because a tool was missing must not read like one
+  that is short because there was nothing to find.
+- **The boundary.** The package is one read-only bind mount; `/out` is the one
+  writable path, a tmpfs of 512 MB mounted `noexec`, `nosuid`, `nodev`, so a
+  decompiler can write a tree and nothing it writes can be run; no network, a
+  read-only root, `cap_drop ALL`, `no-new-privileges`, 4 GB of memory, 512 pids,
+  `--pull never`, and a wall clock per reader clamped at 900 seconds.
+- **Why those caps.** Measured, not chosen: androguard parsed the 7 DEX of a 66 MB
+  package in 18 s at about 890 MB peak, and jadx reached 27% of 15,848 classes in
+  100 s at about 1.5 GB. The first image's 256 MB and 60 s would have refused every
+  deep read as a timeout, and the refusal would have looked like a finding about
+  the file.
+- **What is proven, and where.** `tests/test_security_lab_deep_container.py`, in
+  the CI job `security_lab deep image`: the image is built, the readers parse a
+  real package, and each containment property is attempted with an uncontained
+  control beside it. The probes run through the interpreter, not as a compiled
+  binary, because that is what is new here: arbitrary code execution inside the
+  container is the realistic worst case, and a script written to the output tmpfs
+  cannot be executed. The image has no entrypoint and an empty CMD, so
+  `docker run <image>` has nothing to run.
+- **Limits.** A literal is attributed to the DEX it sits in, not to the class that
+  holds it (`owner_resolved: false`): resolving the owner means walking every
+  class's code items, which is minutes of work for a line of context. The
+  decompiled tree never leaves the container - the summary carries counts, digests
+  and evidence lines, and the tmpfs dies with it. A package whose manifest
+  androguard's `APK` refuses is still read for its components from the archive
+  directly, and the stage that failed says so. Native libraries are not read here.
+- **Where it runs.** Not on the public app: like the first image it needs a host
+  with a daemon, which is the execution worker (`docs/WORKER.md`). Until a worker
+  is deployed, both container tools answer `tool_unavailable` in the product.

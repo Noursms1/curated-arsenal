@@ -154,6 +154,21 @@ of reporting a clean target.
 The same discipline is what a pack is made of: a verdict that cannot name the link it rests
 on is not printed, and `cannot_determine` is a verdict rather than a gap.
 
+  Two tools now have that surface. `security_lab` runs six read-only readers in a
+  container per run - one read-only bind mount, no network, a read-only root,
+  every capability dropped, no new privileges, a memory limit, a pids limit and a
+  wall clock - and `security_lab_deep` reads an Android package with androguard,
+  jadx and apktool in a second image built for them: one read-only mount, a bounded
+  `noexec` tmpfs for the decompiled tree, no network, 4 GB, 512 pids and a per-reader
+  wall clock. Both need a host with a Docker daemon and their image on it, which the
+  public app does not have: execution runs on a separate worker that pulls work over
+  a signed channel, and until a worker is deployed both tools answer
+  `tool_unavailable` in the product, before a run rather than during one.
+  `docs/SECURITY-LAB.md` says what is proven and what is not, and `docs/WORKER.md`
+  says where the daemon lives and what the channel carries. Everything else in the
+  catalogue still runs as described above: the boundary is those readers' own, not
+  the catalogue's.
+
 ## License
 
 MIT, copyright (c) 2026 Nour Omar. The full text is in [LICENSE](LICENSE).

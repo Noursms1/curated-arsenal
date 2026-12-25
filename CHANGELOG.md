@@ -79,7 +79,7 @@ container runs, document and image id land, and the caller's poll shows them.
 
 
 ### A second container: the readers an Android package needs, and the questions it refuses
-`SECURITY_LAB_DEEP_SHA` - `docker/security-lab-deep/`, `engine/security_lab_deep.py`,
+`c7874ff` - `docker/security-lab-deep/`, `engine/security_lab_deep.py`,
 `data/scripts/security_lab_deep.py`, `config/program_rules.json`,
 `config/tool_output_classes.json`, `data/tools.json`, `data/tool_tests.json`,
 `data/tool_verification.json`, `engine/controls.py`, `data/reviews/security_lab_deep.md`,
