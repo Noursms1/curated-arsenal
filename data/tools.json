@@ -728,52 +728,6 @@
       "version": "1.0.0"
     },
     {
-      "id": "security_lab_deep",
-      "name": "Security Lab Deep",
-      "category": "Malware",
-      "description": "Reads one Android package with the tools a package needs, inside a container built for them: androguard for the manifest as Android reads it (every component, whether it is exported, the permission that guards it and the filters it answers), the DEX tables and the credential-shaped literals with the DEX they sit in; apktool for the decoded manifest, the resource table and the config files; jadx for what the code does with what it receives. The package is one read-only mount, /out is a bounded tmpfs mounted noexec, the network is off, the root is read-only, every capability is dropped, and the caps are 4 GB and 512 pids with a per-reader wall clock clamped at 900 s. Limits, declared: a question the image cannot answer is refused by name - apksigner for a verified signature, aapt2 for resolved resources, yara for secrets outside a DEX, a dataflow engine for whether an exported component is exploitable, the first image's ELF readers for native libraries - so a report that is short because a tool was missing does not read like one that is short because there was nothing to find; a decompiled construct is a lead in `results`, never a finding; and a container runtime and a pre-built image are required, with no fallback to reading on the host.",
-      "language": "Python",
-      "file_path": "data/scripts/security_lab_deep.py",
-      "review_path": "data/reviews/security_lab_deep.md",
-      "usage": "python security_lab_deep.py --reader dex_surface --apk ./package.apk [--json]",
-      "tags": [
-        "Malware",
-        "Python",
-        "reverse-engineering",
-        "android",
-        "container",
-        "isolation",
-        "androguard",
-        "jadx",
-        "apktool"
-      ],
-      "author": "hunt agent (curated-arsenal)",
-      "confidence_score": 75,
-      "created_at": "2026-10-24",
-      "family": null,
-      "version_order": 0,
-      "is_manual": false,
-      "version": "1.0.0",
-      "function_group": "apk_analysis",
-      "deprecated": false,
-      "replaced_by": null,
-      "merge_status": "canonical",
-      "metrics": {
-        "Accuracy": 9,
-        "Coverage": 9,
-        "Ease of Use": 6,
-        "Speed": 4,
-        "Stealth": 9
-      },
-      "code_sha256": "f5dfe5c525a97aa0dd0d0ee3c019fc379e8491b3dacb4911fce4c4a46c01d9ad",
-      "verification": {
-        "checked": "2026-12-22",
-        "method": "the container probes and the product run in tests/test_security_lab_deep_container.py",
-        "status": "untested",
-        "evidence": "built and tripped in the CI job 'security_lab deep image': each containment property is attempted with an uncontained control beside it - a write outside the mount, a connection attempt, a capability, an allocation past the memory cap, a fork loop past the pids cap, a run past the wall clock, execution of a binary written to the output area - and the tool is then run through the product route, from the registry through the gate and the class filter to the run record's hash. scripts/verify_tools.py cannot build an image, so the catalogue records it untested there."
-      }
-    },
-    {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
       "code_sha256": "54d0aa83471024a3ffb0ba03b75fe202fc88db2eaecf13edb5dc66e14e72cb02",
@@ -859,6 +813,52 @@
         "status": "works"
       },
       "version": "1.0.0"
+    },
+    {
+      "id": "security_lab_deep",
+      "name": "Security Lab Deep",
+      "category": "Malware",
+      "description": "Reads one Android package with the tools a package needs, inside a container built for them: androguard for the manifest as Android reads it (every component, whether it is exported, the permission that guards it and the filters it answers), the DEX tables and the credential-shaped literals with the DEX they sit in; apktool for the decoded manifest, the resource table and the config files; jadx for what the code does with what it receives. The package is one read-only mount, /out is a bounded tmpfs mounted noexec, the network is off, the root is read-only, every capability is dropped, and the caps are 4 GB and 512 pids with a per-reader wall clock clamped at 900 s. Limits, declared: a question the image cannot answer is refused by name - apksigner for a verified signature, aapt2 for resolved resources, yara for secrets outside a DEX, a dataflow engine for whether an exported component is exploitable, the first image's ELF readers for native libraries - so a report that is short because a tool was missing does not read like one that is short because there was nothing to find; a decompiled construct is a lead in `results`, never a finding; and a container runtime and a pre-built image are required, with no fallback to reading on the host.",
+      "language": "Python",
+      "file_path": "data/scripts/security_lab_deep.py",
+      "review_path": "data/reviews/security_lab_deep.md",
+      "usage": "python security_lab_deep.py --reader dex_surface --apk ./package.apk [--json]",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "android",
+        "container",
+        "isolation",
+        "androguard",
+        "jadx",
+        "apktool"
+      ],
+      "author": "hunt agent (curated-arsenal)",
+      "confidence_score": 75,
+      "created_at": "2026-10-24",
+      "family": null,
+      "version_order": 0,
+      "is_manual": false,
+      "version": "1.0.0",
+      "function_group": "apk_analysis",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 9,
+        "Coverage": 9,
+        "Ease of Use": 6,
+        "Speed": 4,
+        "Stealth": 9
+      },
+      "code_sha256": "f5dfe5c525a97aa0dd0d0ee3c019fc379e8491b3dacb4911fce4c4a46c01d9ad",
+      "verification": {
+        "checked": "2026-12-22",
+        "method": "the container probes and the product run in tests/test_security_lab_deep_container.py",
+        "status": "untested",
+        "evidence": "built and tripped in the CI job 'security_lab deep image': each containment property is attempted with an uncontained control beside it - a write outside the mount, a connection attempt, a capability, an allocation past the memory cap, a fork loop past the pids cap, a run past the wall clock, execution of a binary written to the output area - and the tool is then run through the product route, from the registry through the gate and the class filter to the run record's hash. scripts/verify_tools.py cannot build an image, so the catalogue records it untested there."
+      }
     },
     {
       "author": "hunt agent (curated-arsenal)",
