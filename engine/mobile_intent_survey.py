@@ -1526,23 +1526,92 @@ def calling_from_dumpsys(device, component, expect_uid=None, taken_at=None, time
                           "raw": raw, "present": True})
             return block
         if attempt["unobserved"] is None:
-            attempt["unobserved"] = "no line naming %s in %s" % (component, command)
-    block["unobserved"] = ("no record naming %s with the calling uid this send came from "
-                           "(%s) in any of %s"
-                           % (component, expect_uid, ", ".join(commands)))
+            # With no component named there is nothing to have looked for, and
+            # "no line naming None" would name a component that does not exist.
+            attempt["unobserved"] = (
+                "no line naming %s in %s" % (component, command) if component
+                else "no line naming the component in %s" % command)
+    if block["uid"] is None:
+        # Written only over a block that found nothing: a uid the system gave is a
+        # fact, and a sentence about its absence would replace it with a nothing that
+        # reads like one.
+        block["unobserved"] = describe_dumpsys_absence(
+            block, component, expect_uid,
+            uid_source="the package manager" if expect_uid else None)
     return block
 
 
-def chains_with_agreement(logcat_chain, dumpsys_chain):
+def describe_dumpsys_absence(block, component, uid, uid_source=None):
+    """The sentence a reader meets when no dumpsys record carried this send's caller.
+
+    Three things it has to get right. It names the uid the send came from - the one the
+    logcat chain carries - because rendering `None` there tells a reader nothing about
+    what was being looked for; it names which machine read that uid, because a number
+    inside a sentence about dumpsys is otherwise read as a dumpsys reading; and it leads
+    with the informative result, because a command that named the component but carried
+    no calling uid says more than commands that never saw the component at all.
+
+    It names the component only when the component is known. "no record naming None"
+    names a component that does not exist, which is worse than saying none was named.
+    """
+    attempts = (block or {}).get("attempts") or []
+    informative = None
+    supporting = []
+    for attempt in attempts:
+        text = attempt.get("unobserved")
+        if not text:
+            continue
+        if "carries no mCallingUid" in text or "carries no mCallingPackage" in text:
+            if informative is None:
+                informative = text
+            else:
+                supporting.append(text)
+        else:
+            supporting.append(text)
+    subject = ("no record naming %s" % component if component
+               else "no ActivityManager record of the caller")
+    if uid and uid_source:
+        who = "uid %s, from %s" % (uid, uid_source)
+    elif uid:
+        who = "uid %s" % uid
+    else:
+        who = "a uid no chain recorded"
+    sentence = "%s carried the calling uid this send came from (%s)" % (subject, who)
+    if informative:
+        sentence += ": %s" % informative
+    else:
+        sentence += " in any command tried"
+    if supporting:
+        sentence += "; also " + "; ".join(supporting)
+    return sentence
+
+
+def chains_with_agreement(logcat_chain, dumpsys_chain, component=None, known_uid=None):
     """The two chains, plus what the system says when they name different callers.
 
     One chain complete and the other complete but naming someone else is not a chain
     that can carry a claim: it is a contradiction, and it is recorded as one so that no
     reader - and no rule - has to infer it from two fields sitting side by side.
+
+    An absent dumpsys chain is re-rendered here, where the log line's uid is known, so
+    the sentence carries the uid this send came from instead of the uid read before the
+    launch - which is empty on a device where that read comes back empty. When the log
+    line carries no uid, the one PackageManager gave before the launch stands in: a uid
+    that was known is not unknown for want of a log line.
     """
     chains = {"logcat": logcat_chain, "dumpsys": dumpsys_chain, "disagree": None}
     left = (logcat_chain or {}).get("uid")
     right = (dumpsys_chain or {}).get("uid")
+    if dumpsys_chain is not None and not dumpsys_chain.get("present"):
+        uid = left or known_uid
+        if left:
+            source = "the logcat chain"
+        elif known_uid:
+            source = "the package manager"
+        else:
+            source = None
+        dumpsys_chain["unobserved"] = describe_dumpsys_absence(
+            dumpsys_chain, component, uid, uid_source=source)
     if left and right and str(left) != str(right):
         chains["disagree"] = {
             "logcat_uid": left, "dumpsys_uid": right,
@@ -1626,6 +1695,22 @@ def caller_block(device, args, response, chains=None):
     return block
 
 
+def calling_at_send_end(device, component, harness_uid, taken_at, captured=None):
+    """ActivityManager's record, read with the uid PackageManager gives the harness.
+
+    The fallback is not a second, weaker read. The send-time read is given the
+    harness's uid so that a record naming another caller is a contradiction; when that
+    read comes back empty and the record is taken again here, the same uid is passed,
+    because a uid that was known at launch is not unknown a moment later. Without it the
+    launcher's record is accepted as this send's record - which is the dry run of
+    25 Dec 2026, where the chain came back naming u0a152.
+    """
+    if captured and captured.get("source"):
+        return captured
+    return calling_from_dumpsys(device, component, expect_uid=harness_uid,
+                                taken_at=taken_at)
+
+
 def probe_device(device, args, out_dir):
     """One named component and one caller-specified intent, captured in full."""
     os.makedirs(out_dir, exist_ok=True)
@@ -1690,8 +1775,11 @@ def probe_device(device, args, out_dir):
     answered_at = device.now()
     # The dumpsys is taken inside the send, the moment `am start` returns; this is
     # only the fallback for a path that did not reach it.
-    calling = captured if captured.get("source") else calling_from_dumpsys(
-        device, chosen["name"], taken_at=answered_at)
+    # One read of PackageManager's answer, used by both caller reads: the one inside the
+    # send and the fallback, so the two cannot disagree about who the send came from.
+    harness_uid = package_uid(device, args.harness_package)
+    calling = calling_at_send_end(device, chosen["name"], harness_uid, answered_at,
+                                  captured)
     calling["capture_delta_seconds"] = capture_delta(sent_at, calling.get("taken_at"))
     logtext = device.logcat()
     dump = flatten_views(shell_views(device, marker)) if marker else ""
@@ -1750,7 +1838,9 @@ def probe_device(device, args, out_dir):
         # Two chains to the same fact, each with its own presence or absence: the
         # system's log line plus PackageManager, and the system's activity record.
         # A reader can see one complete and the other not without reading prose.
-        "caller_chains": chains_with_agreement(logcat_chain, calling),
+        "caller_chains": chains_with_agreement(logcat_chain, calling,
+                                               component=chosen["name"],
+                                               known_uid=harness_uid),
     }
     # Who called, and on what: the two blocks a claim about another application
     # rests on. Read here rather than in the pack, because this is where the device

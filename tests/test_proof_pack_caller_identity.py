@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
                                 "engine"))
 
 import proof_pack  # noqa: E402
+from engine import mobile_intent_survey as survey  # noqa: E402
 
 
 def full_record():
@@ -139,7 +140,6 @@ def test_the_certificate_reader_says_which_binary_it_could_not_run():
     recorded two null digests, because the path was left to PATH. The reason is what
     makes that visible instead of looking like a build with no certificate.
     """
-    from engine import mobile_intent_survey as survey
 
     tool, why = survey.resolve_apksigner("/nonexistent/build-tools/apksigner")
     assert tool is None
@@ -182,7 +182,6 @@ def test_a_run_with_a_named_apksigner_records_all_nine(tmp_path):
     a working certificate reader and a device that answers, leaves none of the nine
     out, so the next real run has somewhere to land.
     """
-    from engine import mobile_intent_survey as survey
 
     tool = tmp_path / "apksigner"
     # The double prints what apksigner actually prints, label and signer number
@@ -225,7 +224,6 @@ def test_the_start_line_is_searched_in_a_window_the_send_bounds():
     window is bounded by the device's clock around the send, carries a hash of what it
     held and its place in the buffer, and an empty result still carries all of that.
     """
-    from engine import mobile_intent_survey as survey
 
     log = (
         "1700000000.100  434  500 I ActivityManager: Start proc 10168:com.pct.intentharness\n"
@@ -266,7 +264,6 @@ class _DumpsysDevice:
 
 def test_the_system_record_of_the_caller_is_parsed_or_named_absent():
     """mCallingUid and mCallingPackage come from ActivityManager, raw lines beside them."""
-    from engine import mobile_intent_survey as survey
 
     dumpsys = (
         "  * Task{1a2b3c #123 type=standard A=10124:com.example}\n"
@@ -291,7 +288,7 @@ def test_the_system_record_of_the_caller_is_parsed_or_named_absent():
     missing = survey.calling_from_dumpsys(_DumpsysDevice("  * nothing\n"),
                                           "com.example.share.ShareReceiverActivity")
     assert missing["uid"] is None and missing["package"] is None
-    assert "in any of" in missing["unobserved"]
+    assert "carried the calling uid this send came from" in missing["unobserved"]
     assert len(missing["attempts"]) == 3
 
 
@@ -357,7 +354,6 @@ def test_a_dry_run_is_never_evidence_and_a_failed_attempt_keeps_its_reason():
 
 def test_the_window_names_the_buffers_it_read_and_the_capture_delta():
     """A window that cannot say which buffers it read cannot be checked."""
-    from engine import mobile_intent_survey as survey
 
     log = "1700000000.500  1 1 I ActivityTaskManager: START u0 {cmp=com.example/.A} from uid 10123\n"
     _, window = survey.log_window(log, 1700000000.0, 1700000001.0)
@@ -388,7 +384,6 @@ def test_the_logcat_chain_is_complete_without_the_caller_saying_anything():
     PackageManager's, so this chain never touches what the harness reported about
     itself. When either half is missing the chain says which half.
     """
-    from engine import mobile_intent_survey as survey
 
     listing = "package:com.pct.intentharness uid:10168\npackage:com.example uid:10167\n"
     ps = "PID NAME\n1 init\n495 system_server\n503 com.pct.intentharness\n"
@@ -421,7 +416,6 @@ def test_the_logcat_chain_is_complete_without_the_caller_saying_anything():
 
 def test_a_gap_in_a_chain_is_a_gap_in_the_caller_block():
     """An empty list above a populated one reads as "no gaps", so the gap rises."""
-    from engine import mobile_intent_survey as survey
 
     class _Dev:
         def shell(self, command, timeout=None):
@@ -437,7 +431,6 @@ def test_a_gap_in_a_chain_is_a_gap_in_the_caller_block():
 
 def test_a_line_written_by_something_other_than_system_server_is_not_proof():
     """Any process can write a log line with any tag; the writer is what decides."""
-    from engine import mobile_intent_survey as survey
 
     listing = "package:com.pct.intentharness uid:10168\npackage:com.example uid:10167\n"
     ps = "PID NAME\n1 init\n495 system_server\n424 perfetto\n"
@@ -466,7 +459,6 @@ class _DumpsysSequence:
 
 def test_every_dumpsys_command_is_tried_and_each_attempt_is_recorded():
     """A finished activity leaves the stack, so each place it could be is recorded."""
-    from engine import mobile_intent_survey as survey
 
     recents = ("  Recent #0: Task{abc}\n    intent={act=android.intent.action.SEND "
                "cmp=com.example/.share.ShareReceiverActivity}\n")
@@ -488,7 +480,7 @@ def test_every_dumpsys_command_is_tried_and_each_attempt_is_recorded():
     empty = survey.calling_from_dumpsys(_DumpsysSequence({}),
                                         "com.example.share.ShareReceiverActivity")
     assert empty["uid"] is None and len(empty["attempts"]) == 3
-    assert "in any of" in empty["unobserved"]
+    assert "carried the calling uid this send came from" in empty["unobserved"]
 
 
 class _LauncherDumpsys:
@@ -517,7 +509,6 @@ def test_a_record_naming_another_caller_is_a_contradiction_not_a_find():
     it as the receipt of the intent is how a chain came back naming the launcher. The
     record must match the component *and* the uid the send came from.
     """
-    from engine import mobile_intent_survey as survey
 
     device = _LauncherDumpsys()
     block = survey.calling_from_dumpsys(device, "com.example.share.ShareReceiverActivity",
@@ -537,7 +528,6 @@ def test_a_record_naming_another_caller_is_a_contradiction_not_a_find():
 
 def test_two_chains_naming_different_callers_are_a_finding_and_a_gap():
     """A disagreement is the finding, and neither chain stands as the caller."""
-    from engine import mobile_intent_survey as survey
 
     chains = survey.chains_with_agreement(
         {"present": True, "uid": "10168", "package": "com.pct.intentharness"},
@@ -562,7 +552,6 @@ def test_two_chains_naming_different_callers_are_a_finding_and_a_gap():
 
 
 def test_a_dumpsys_that_finds_nothing_says_which_uid_it_wanted():
-    from engine import mobile_intent_survey as survey
 
     class _Empty:
         def shell(self, command, timeout=None):
@@ -573,3 +562,121 @@ def test_a_dumpsys_that_finds_nothing_says_which_uid_it_wanted():
     assert block["present"] is False
     assert "10168" in block["unobserved"]
     assert len(block["attempts"]) == 3
+
+
+def test_the_absence_sentence_names_the_uid_the_log_line_carries_and_leads_with_the_reason():
+    """Two things the sentence a reader meets first has to do.
+
+    It names the uid this send came from - the one the log line carries - so the record
+    never reads "(None)" where it says 10168 two fields away. And it leads with the
+    command that named the component but carried no calling uid, because that is the
+    reason the chain is absent; commands that never saw the component are detail.
+    """
+    component = "com.northwind.tickets.share.ShareReceiverActivity"
+    logcat_chain = {"present": True, "uid": "10168", "package": "com.pct.intentharness"}
+    dumpsys_chain = {
+        "present": False, "uid": None, "package": None, "unobserved": None,
+        "attempts": [
+            {"command": "dumpsys activity recents", "found": False,
+             "unobserved": "no line naming %s in dumpsys activity recents" % component},
+            {"command": "dumpsys activity activities", "found": False,
+             "unobserved": "no line naming %s in dumpsys activity activities" % component},
+            {"command": "dumpsys activity", "found": False,
+             "unobserved": "dumpsys activity names %s but carries no mCallingUid" % component},
+        ],
+    }
+    chains = survey.chains_with_agreement(logcat_chain, dumpsys_chain, component=component)
+    sentence = chains["dumpsys"]["unobserved"]
+    assert "10168" in sentence
+    assert "from the logcat chain" in sentence
+    assert "None" not in sentence
+    assert sentence.index("carries no mCallingUid") < sentence.index("no line naming")
+    assert chains["disagree"] is None
+
+
+def test_a_read_with_no_component_names_no_component():
+    """An unknown component is a gap, and the sentence says so without inventing one."""
+    class _Empty:
+        def shell(self, command, timeout=None):
+            return 0, ""
+
+    block = survey.calling_from_dumpsys(_Empty(), None, expect_uid=None)
+    assert block["present"] is False
+    assert "None" not in block["unobserved"]
+    assert "no ActivityManager record of the caller" in block["unobserved"]
+    assert "naming None" not in block["unobserved"]
+    assert "a uid no chain recorded" in block["unobserved"]
+
+
+def test_a_known_uid_is_not_erased_by_a_read_that_found_nothing():
+    """PackageManager's uid stays in the sentence instead of being replaced by an absence."""
+    class _Empty:
+        def shell(self, command, timeout=None):
+            return 0, "  no records\n"
+
+    block = survey.calling_from_dumpsys(_Empty(), "com.example/.share.ShareReceiverActivity",
+                                        expect_uid="10168")
+    assert block["present"] is False
+    assert "uid 10168, from the package manager" in block["unobserved"]
+    assert "a uid no chain recorded" not in block["unobserved"]
+
+
+def test_a_uid_package_manager_gave_survives_a_log_line_that_carries_none():
+    """The re-render must not replace a known uid with "a uid no chain recorded"."""
+    dumpsys_chain = {"present": False, "uid": None, "package": None, "unobserved": None,
+                     "attempts": [{"command": "dumpsys activity", "found": False,
+                                   "unobserved": "no line naming com.example/.Share"}]}
+    chains = survey.chains_with_agreement({"present": False, "uid": None},
+                                          dumpsys_chain,
+                                          component="com.example/.Share",
+                                          known_uid="10168")
+    assert "uid 10168, from the package manager" in chains["dumpsys"]["unobserved"]
+    assert "a uid no chain recorded" not in chains["dumpsys"]["unobserved"]
+
+
+LAUNCHER_RECENTS = (
+    "  Recent #0: Task{abc #12 type=standard A=10167:com.northwind.tickets}\n"
+    "    intent={act=android.intent.action.SEND cmp=com.northwind.tickets/.share.ShareReceiverActivity}\n"
+    "    mCallingUid=u0a152 mCallingPackage=com.google.android.apps.nexuslauncher\n"
+)
+
+
+class _LauncherDevice:
+    """A device whose only record of the component names the launcher."""
+
+    def shell(self, command, timeout=None):
+        if "pm list packages -U" in command:
+            return 0, ("package:com.pct.intentharness uid:10168\n"
+                       "package:com.google.android.apps.nexuslauncher uid:u0a152\n")
+        if command == "dumpsys activity recents":
+            return 0, LAUNCHER_RECENTS
+        return 0, ""
+
+
+def test_the_fallback_read_asks_for_the_uid_package_manager_gave():
+    """The read taken when the send-time read came back empty is not a weaker read.
+
+    Without the uid, the launcher's record is accepted as this send's record and the
+    chain names the launcher - which is the dry run of 25 Dec 2026.
+    """
+    block = survey.calling_at_send_end(_LauncherDevice(),
+                                       "com.northwind.tickets/.share.ShareReceiverActivity",
+                                       "10168", 1798157557.67)
+    assert block["present"] is False
+    assert block["uid"] is None
+    assert len(block["contradictions"]) == 1
+    assert block["contradictions"][0]["uid"] == "u0a152"
+    assert "uid 10168, from the package manager" in block["unobserved"]
+
+
+def test_the_fallback_keeps_a_read_that_already_answered():
+    captured = {"source": "dumpsys activity activities", "uid": "10168", "present": True}
+
+    class _Unasked:
+        def shell(self, command, timeout=None):
+            raise AssertionError("the fallback read should not have run")
+
+    block = survey.calling_at_send_end(_Unasked(),
+                                       "com.northwind.tickets/.share.ShareReceiverActivity",
+                                       "10168", 1798157557.67, captured)
+    assert block is captured
