@@ -301,7 +301,7 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
                         # measured: publishing again is allowed, measuring again is not.
                         run_evidence.record_publication_failure(
                             (mandate or {}).get("attempt"), "plan_copy_changed", detail,
-                            directory=directory)
+                            directory=directory, run_state=actual.get("state"))
                         raise run_evidence.EvidenceError("plan_copy_changed", detail)
             os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
             with open(target, "w", encoding="utf-8") as handle:
@@ -314,7 +314,8 @@ def publish_run(results, plan_path, path=REPORT, destination=None, timeout=45, r
     except run_evidence.EvidenceError as exc:
         if exc.code in run_evidence.PUBLICATION_ONLY_CODES:
             run_evidence.record_publication_failure((mandate or {}).get("attempt"), exc.code,
-                                                    exc.detail, directory=directory)
+                                                    exc.detail, directory=directory,
+                                                    run_state=actual.get("state"))
         raise
     return {"plan": plan, "approval": (mandate or {}).get("approval") or {}, "actual": actual,
             "written": receipt}

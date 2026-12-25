@@ -391,12 +391,17 @@ def finish_attempt(attempt: Optional[Dict[str, Any]], outcome: str, reason: Opti
     return updated
 
 
-def record_publication_failure(attempt, code, detail, directory=None):
+def record_publication_failure(attempt, code, detail, directory=None, run_state=None):
     """Record a publication that did not happen, and leave the attempt measured.
 
     Publication is a separate permission from measurement. A run that measured and could not
     publish may publish again on the same attempt; it may not measure again. The failure is
     kept, so a second attempt to publish is a reader's fact and not a silence.
+
+    `run_state` is the state of the run that could not publish, kept on the failure so a
+    reader can tell a blocked run waiting for an input from a run that failed a guard
+    without looking up a code table: both can carry `not_published` here, and they are not
+    the same fact.
     """
     if not attempt:
         return None
@@ -415,7 +420,8 @@ def record_publication_failure(attempt, code, detail, directory=None):
         return current
     updated = dict(current)
     failures = list(updated.get("publication_failures") or [])
-    failures.append({"code": code, "detail": detail, "at": _stamp()})
+    failures.append({"code": code, "detail": detail, "at": _stamp(),
+                     "run_state": run_state})
     updated["publication_failures"] = failures
     _write_attempt(updated, directory)
     return updated

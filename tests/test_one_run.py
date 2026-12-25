@@ -496,3 +496,6 @@ def test_a_blocked_run_leaves_its_attempt_open_for_the_resume(tmp_path):
     # and what did not end stays open. The resume reads both.
     assert [failure["code"] for failure in attempt["publication_failures"]] == [
         "not_published"]
+    # And a reader can tell this open attempt from a failed one without the code table:
+    # the failure names the run state it was refused for.
+    assert attempt["publication_failures"][0]["run_state"] == "blocked_missing_input"

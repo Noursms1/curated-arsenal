@@ -169,7 +169,13 @@ moment `authorise()` succeeds, the attempt is recorded in the plan's ledger
 attempt ends with a state and a reason: `published`, `refused` (with the code that refused
 it), `blocked` (an input that had not arrived) or `cancelled`. A second measurement against
 a spent approval is refused as `approval_used`, and the refusal names the attempt that spent
-it. The reason is the owner's: if a claim could be handed back and the approval used again,
+it. An attempt that is still open has measured and not yet published, and reads as one of
+two different things: it is **waiting** when the run is blocked on an input that can still
+arrive or paused on a decision, so the same attempt resumes, and its publication was refused
+only because there was nothing to publish yet; it is **failed** when the run ended on a guard,
+and then the attempt is closed with the stop condition rather than left open. Every
+publication failure carries the state of the run that could not publish (`run_state`), so a
+reader sees which of the two an open attempt is without consulting the list of codes. The reason is the owner's: if a claim could be handed back and the approval used again,
 a measurement could be repeated until a result looked good and only the last one published.
 
 **G6a.** Giving a claim back is an audited act, not a refund, and its condition is not a stop
