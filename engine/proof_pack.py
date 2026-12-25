@@ -242,7 +242,8 @@ CALLER_REQUIREMENTS = (
      "as the system reports the caller",
      (("probe.caller.harness_uid", False), ("probe.caller.target_uid", False),
       ("probe.caller.harness_uid_is_application", False),
-      ("probe.calling.uid", False), ("probe.calling.package", False))),
+      ("probe.caller_chains.dumpsys.uid", False),
+      ("probe.caller_chains.dumpsys.package", False))),
     ("4 the raw intent that was sent", (("probe.intent", False),)),
     ("5 the component it addressed", (("probe.component", False),)),
     ("6 the component's exported state, its enabled state, and whether "
