@@ -7039,7 +7039,10 @@ def _worker_channel(method: str) -> Dict[str, Any]:
         raise ApiDenied(
             "unauthorized",
             "the worker channel refused this request: %s" % info.get("detail"),
-            401, {"reason": info.get("reason")})
+            401, {"reason": info.get("reason")},
+            # The signature is this application's own check, so the party that refused
+            # is the app guard: no program's scope and no target list decided this.
+            party=APP_GUARD)
     return {"info": info, "body": body}
 
 
