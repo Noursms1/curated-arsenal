@@ -831,20 +831,30 @@
   "phases": [
    {
     "phase": "intake (hash the supplied files)",
-    "seconds": 0.3602757870000062
+    "machine": "workstation:modal",
+    "measured_elsewhere_seconds": 9.79399999891939e-05,
+    "why": "not measured on the run's machine: this number came from workstation:modal and the record came from runner",
+    "seconds": null
    },
    {
     "phase": "local run (one intent from the harness on an emulator)",
     "seconds": 11.64,
+    "machine": "runner",
     "why": null
    },
    {
     "phase": "pipeline run (three readers over the build)",
-    "seconds": 2.034721705999999
+    "machine": "workstation:modal",
+    "measured_elsewhere_seconds": 0.20118233400000918,
+    "why": "not measured on the run's machine: this number came from workstation:modal and the record came from runner",
+    "seconds": null
    },
    {
     "phase": "pack assembly and verdicts",
-    "seconds": 3.2559914039999995
+    "machine": "workstation:modal",
+    "measured_elsewhere_seconds": 0.20388661600000546,
+    "why": "not measured on the run's machine: this number came from workstation:modal and the record came from runner",
+    "seconds": null
    },
    {
     "phase": "human review",
@@ -857,7 +867,8 @@
     "why": "this build does not send the pack anywhere; delivery is the customer's channel"
    }
   ],
-  "total_seconds": 17.290988897000005
+  "total_seconds": 11.64,
+  "origin": "runner"
  },
  "gaps": [
   {

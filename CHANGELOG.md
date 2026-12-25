@@ -9,6 +9,24 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### A phase's seconds print only on the machine that produced the record
+`9d6901e` - `scripts/build_proof_pack_sample.py`,
+`tests/test_proof_pack_phase_provenance.py`,
+`cases/proof-pack-sample/out/proof-pack.json`, `cases/proof-pack-sample/out/proof-pack.md`.
+
+The committed pack carried three phase timings measured on a workstation inside a document
+about a run on a runner, and `--check` ignores timings, so nothing would have caught it.
+Every phase now records `machine` at measurement time - `runner` under the workflow,
+`workstation:<hostname>` otherwise - and the record's own origin is read from its
+`source.run`. A phase prints its seconds only when the two match; otherwise the number is
+kept as `measured_elsewhere_seconds`, `why` says which machine it came from, and it is out
+of the total, which names what was excluded. The local run's duration survives because the
+record carries it and the run measured it.
+
+Rebuilt on a workstation the committed pack now prints that one timing and no other, which
+is the rule working: the runner's build of the pack is where the rest come from.
+
+
 ### A dry run is readable without a download
 `75a0b80` - `.github/workflows/proof-pack-sample.yml`.
 
