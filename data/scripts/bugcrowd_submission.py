@@ -57,7 +57,7 @@ _contract.count_reads()
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from engine import bugcrowd_conduct, bugcrowd_report  # noqa: E402
+from engine import bugcrowd_calibration, bugcrowd_conduct, bugcrowd_report  # noqa: E402
 
 TOOL = "bugcrowd_submission"
 VERSION = "1.0.0"
@@ -154,10 +154,16 @@ def main(argv=None):
         return 2
 
     composed = [bugcrowd_report.compose(item, inventory, conduct=conduct) for item in findings]
-    volume = bugcrowd_conduct.volume_verdict(
+    # The per-run cap and the program's own count, together: the cap resets when a run
+    # starts and the count does not, so a batch that fits the cap can still cross the
+    # program's limit. The program handle comes from the engagement the drafts are
+    # reported against, so the ledger read is the one that belongs to this program.
+    volume = bugcrowd_calibration.run_verdict(
         [{"finding_id": item.get("title") or index, "attestation": conduct.get("answers")}
          for index, item in enumerate(findings)],
         config=bugcrowd_conduct.load(),
+        program=str((inventory.get("engagement") or {}).get("program")
+                    or (inventory.get("engagement") or {}).get("code") or "").strip() or None,
     )
     blocking = [problem for result in composed for problem in result["problems"] if problem.get("blocking")]
     warnings = [problem for result in composed for problem in result["problems"] if not problem.get("blocking")]
@@ -188,6 +194,7 @@ def main(argv=None):
             "vrt": [result["vrt"] for result in composed],
             "target_match": [result["target_match"] for result in composed],
             "volume": volume,
+            "calibration": volume.get("calibration"),
         },
         diagnostics=[],
         extra={

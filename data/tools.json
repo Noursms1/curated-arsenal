@@ -6679,7 +6679,7 @@
       "id": "bugcrowd_submission",
       "name": "Bugcrowd Submission",
       "category": "Recon",
-      "code_sha256": "cfd1c06450d5d1ff122f796c242f7f4ac0bbd2075f7eea0dd5abf2e74497ea92",
+      "code_sha256": "f9ed7542c158dbc164f7c250bf4102b62147fb161b776a8c177c397c6b1981b8",
       "description": "Writes a finding as a Bugcrowd submission draft, with the Vulnerability Rating Taxonomy entry it maps to and the priority that entry carries. Refuses what the platform's own form and terms would refuse: an out-of-scope or unlisted target, a finding the taxonomy does not describe, a class the engagement excludes, no proof of concept, a proof of concept hosted publicly, an over-length description, or an unattested report.",
       "language": "Python",
       "file_path": "data/scripts/bugcrowd_submission.py",

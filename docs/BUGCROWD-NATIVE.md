@@ -103,6 +103,49 @@ the Standard Disclosure Terms say the brief supersedes them. A brief that is
 silent leaves the platform's conditional posture: running is not forbidden, and an
 unvalidated report is rejected.
 
+## 2b. The counter that does not reset
+
+The published enforcement number is ten consecutive invalid reports before an account is
+reviewed. That is a penalty threshold, not a budget to spend, so the limit this build
+enforces is **three**, and the three are not three per run: the count belongs to the
+**program**, and it does not reset when a new run starts. A cap that resets with the run is
+a formal cap.
+
+What enters the counter is the submission that came back **unconfirmed** or **invalid**. A
+correct finding does not enter it, and an accepted one does not either: the counter counts
+the researcher's calibration being wrong, not the researcher's work. Accepted outcomes are
+still recorded, so a reader can see that a report went out and came back clean, and so the
+count is not a number that only ever grows for reasons nobody can check.
+
+What clears it is a **documented review**: a named person, a note saying what the
+calibration got wrong, and the submission ids that were reviewed. The review is appended,
+not the ledger emptied, so "the count is back to zero" is a fact with a name and a date
+against it. Anything recorded before the last review stops counting; anything after it
+counts.
+
+Where it lives: `engine/bugcrowd_calibration.py`, one ledger per program under
+`data/calibration/` (gitignored: runtime records, not configuration), or the directory
+`ARSENAL_CALIBRATION_DIR` names.
+
+How it reaches a run, and what a run says about it:
+
+* `pipeline.gate_for()` puts the counter on the gate as
+  `gate["bugcrowd"]["calibration"]`: the program, the count, the limit with its note, the
+  entries that count, the entries that do not and why, and the last review. A program at
+  the limit blocks the gate with `bugcrowd_calibration_review_required` and the review it
+  needs named, rather than refusing later and silently.
+* `bugcrowd_submission.py` checks a batch through `run_verdict()`, which applies the
+  per-run cap first and the program's count second. A batch that fits the cap can still
+  cross the limit, and when it would, the run **stops and names the review** instead of
+  quietly dropping reports.
+* The refusal carries the arithmetic: what the program stands at, what this run would take
+  it to, and the limit.
+
+Two things it does not do, said plainly: it does not submit anything (this build drafts,
+because the Hacker API's create-submission endpoint is documented as coming soon), and it
+does not decide whether a report was valid. It records an outcome a person reported, and it
+refuses the next run that would cross the limit.
+
 ## 3. The shape: the VRT, not a score
 
 `engine/bugcrowd_vrt.py` reads the taxonomy vendored at `data/vrt/` (v1.19.1,

@@ -36,7 +36,7 @@ from engine import controls as controls_model
 from engine import authorization as authorization_class
 from engine import marked_data as marked_data_class
 from engine import intigriti_conduct
-from engine import bugcrowd_conduct
+from engine import bugcrowd_calibration, bugcrowd_conduct
 from engine import bugcrowd_runtime
 from engine import program_profiles
 from engine import surface, runner
@@ -337,6 +337,28 @@ def gate_for(profile: Optional[Dict[str, Any]],
         # triggers the runner reads. Carried on the gate so a caller sees the
         # stop condition before the first request rather than after it.
         gate["bugcrowd"] = bugcrowd_conduct.stop_conditions(profile=profile)
+        # The count that does not reset, carried on the gate so the run record says what
+        # the program stands at and which submissions put it there. A per-run cap that
+        # resets is a formal cap: this one is the program's, and a run that would take it
+        # past the limit stops here with the review it needs named.
+        program_handle = str(handle or (profile or {}).get("program") or "").strip()
+        calibration = (bugcrowd_calibration.counter(program_handle) if program_handle else None)
+        gate["bugcrowd"]["calibration"] = calibration
+        if calibration and calibration["state"] == "review_required":
+            gate["bugcrowd"]["calibration_stop"] = {
+                "reason": bugcrowd_calibration.REASON_REVIEW_REQUIRED,
+                "message": ("program %s stands at %d of %d invalid or unconfirmed submissions, "
+                            "and the count does not reset when a run starts. No further report "
+                            "goes toward submission until a documented review is recorded: a "
+                            "named person, a note on what the calibration got wrong, and the "
+                            "submission ids that were reviewed"
+                            % (calibration["program"], calibration["count"],
+                               calibration["limit"])),
+            }
+            if gate["status"] != "blocked":
+                gate.update(status="blocked",
+                            reason=bugcrowd_calibration.REASON_REVIEW_REQUIRED,
+                            message=gate["bugcrowd"]["calibration_stop"]["message"])
         if brief is not None:
             gate["brief_rule"] = {
                 "reason": brief.get("reason"),

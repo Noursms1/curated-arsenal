@@ -9,6 +9,30 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### A Bugcrowd calibration counter that stops at three and clears only on a named review
+`a104ad0` - `engine/bugcrowd_calibration.py`, `engine/pipeline.py`,
+`data/scripts/bugcrowd_submission.py`, `data/tools.json`, `docs/BUGCROWD-NATIVE.md`.
+
+Bugcrowd publishes ten consecutive invalid reports as the point where an account is
+reviewed. That is a penalty threshold, not a budget, so this build stops the work at three
+instead of spending the published number. The count belongs to the program: it does not
+reset when a new run starts, because a cap that resets with a run is a formal cap and nothing
+more. The submissions that enter it are the one that came back unconfirmed and the one
+returned invalid; a correct finding does not enter it, and neither does an accepted one,
+because what is being counted is the researcher's calibration, not their work. Accepted
+outcomes are recorded anyway, so a reader of the ledger can see that a report was submitted
+and came back clean, and a count that only grows with no visible reason is a count nobody can
+check. A documented review is the only thing that clears it: a named person, a note saying
+what changed, and the submission ids reviewed, appended rather than the ledger being emptied,
+so "the count went back to zero" carries a name and a date. Anything before the last review
+stops counting; anything after it counts.
+
+Limits, stated: it reads no account, so it never sees a submission list and never confirms an
+outcome on its own - it records what a person reported; `fetch_submissions` stays unused on
+this path, so nothing here fetches the platform's list of what was submitted; it does not
+decide whether a report is valid and it submits nothing; and a run that would cross the limit
+is refused with the review it needs named, rather than being allowed with a warning.
+
 ### A dumpsys record that names another caller is a contradiction, not a find
 `240b318` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
 `tests/test_proof_pack_caller_identity.py`, `cases/proof-pack-sample/out/proof-pack.json`.
