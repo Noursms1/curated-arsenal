@@ -9,6 +9,33 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-25
 
+### A run that stops closes its attempt, and a refused publication says which run it was
+`a84146e`, `3843c04` - `engine/run_evidence.py`, `scripts/benchmark.py`, `docs/RUN-PLAN.md`,
+`tests/test_one_run.py`, `tests/test_benchmark_runner_call.py`.
+
+`scripts/benchmark.py` read `net_guard.PLAN_LIST` without importing `net_guard`, so every
+sample of the 2026-12-25 measurement raised `NameError` and the run stopped having measured
+nothing. The suite was green on that commit because no test walked the line; a test now does,
+with a recording runner in place of the real one: the scope list the caller names arrives at
+the runner, and the fallback resolves to `net_guard.PLAN_LIST`.
+
+A run that stopped also left its attempt `measuring` with no end, because the refused
+publication raised before anything closed it. Every state but `completed` now closes its
+attempt with the stop condition and the detail, and the states a resume continues on the same
+attempt - `blocked_missing_input`, `paused_needs_decision` - are the named exception. A
+publication failure is recorded on an attempt that is still open and leaves it open; an
+attempt that has already ended is not written to at all. Each publication failure also
+carries the state of the run that could not publish (`run_state`), so an open attempt reads
+as a run waiting for an input rather than as a run that failed, without consulting the list
+of codes.
+
+Limits, stated: the close happens at the publication step, so a process killed before it
+reaches that step still leaves its attempt `measuring`; `run_state` is written only on a
+publication failure, so an attempt that never reached publication carries none; and permitted
+paths are still tree-relative while `--plan-dir` may point outside the tree, so a run's own
+plan, record and attempt files register as `write_outside_permitted` even though the tree is
+untouched. That last one is unchanged here and needs its own decision.
+
 ### A dumpsys record that names another caller is a contradiction, not a find
 `240b318` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
 `tests/test_proof_pack_caller_identity.py`, `cases/proof-pack-sample/out/proof-pack.json`.
