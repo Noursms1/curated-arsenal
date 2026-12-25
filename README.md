@@ -5,11 +5,17 @@
 **[Read the sample pack](https://pct-nsm.vercel.app/sample)** - one synthetic Android build,
 three claims about it, and the pack Arsenal produced from the files a customer sent.
 
-| claim, in the customer's words | verdict | what decides it |
+<!-- sample-table:begin -->
+
+| claim, in the pack's words | verdict | weakest link |
 | --- | --- | --- |
-| Any app on the device can start the exported share activity, and it answers with a token. | `supported` | the export state is Arsenal's own reading of the delivered build, and the answer was observed in Arsenal's own run of it |
-| The token is the signed-in user's session token, so any app can take over an account with one intent. | `unsupported` | the run that received the token carried no account and was answered anyway, and the value is a string literal compiled into the build |
-| The app leaks account session tokens. Screenshot of the returned token attached. | `cannot_determine` | the screenshot is the customer's and unverified, and nothing ties it to this build: no raw intent, no hash, no version |
+| Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token. | `cannot_determine` | `missing` |
+| The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent. | `unsupported` | `contradicted` |
+| The app leaks account session tokens to any caller. Screenshot of the returned token attached. | `cannot_determine` | `missing` |
+
+Counts from the pack: 0 supported, 1 unsupported, 2 cannot_determine.
+
+<!-- sample-table:end -->
 
 Three verdicts, and what each one rests on:
 
@@ -18,10 +24,6 @@ Three verdicts, and what each one rests on:
 | `supported` | every critical link is Arsenal's own reading, run or quote |
 | `unsupported` | the evidence contradicts the claim |
 | `cannot_determine` | a critical link is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which |
-
-One claim is carried by Arsenal's own reading of the build it was sent and its own run of that
-build. One cannot be determined from what was sent, and the pack names the link that is
-missing. One is contradicted by the evidence - and that is the one this product exists for.
 
 ## The claim the evidence does not support
 
