@@ -31,6 +31,10 @@ data/reports/*.html
 # Never committed: it holds runtime records, not configuration.
 data/access/
 
+# The Bugcrowd calibration counter: which submissions came back invalid or unconfirmed,
+# on which program, and the reviews that cleared them. Runtime records, not configuration.
+data/calibration/
+
 # audit scratch: captures, static passes and the generators that made the report
 .audit/
 .venv/
