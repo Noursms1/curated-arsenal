@@ -1,5 +1,12 @@
 # Benchmark: precision and recall on the controls
 
+**This table is about tool controls, and a control number is not a claim number.** The rows below
+measure whether a tool's output carries the evidence its own fixture asks for. They do not measure
+whether a claim reached `supported`, `unsupported` or `cannot_determine`, and no number here is a
+verdict rate: the verdict model lives in `engine/proof_pack.py` and no published number has been
+computed from it. Read `90.5%` as the controls doing what the controls are built to do, and read the
+claim numbers when a run has produced them, under `docs/PUBLICATION-FORMAT.md`.
+
 | field | value |
 | --- | --- |
 | project | `curated-arsenal` |

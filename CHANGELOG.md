@@ -35,6 +35,38 @@ publication failure, so an attempt that never reached publication carries none; 
 paths are still tree-relative while `--plan-dir` may point outside the tree, so a run's own
 plan, record and attempt files register as `write_outside_permitted` even though the tree is
 untouched. That last one is unchanged here and needs its own decision.
+### The publication format is three numbers, a median and a receipt-refusal rate, and a control number is not a claim number
+`PENDING` - `docs/PUBLICATION-FORMAT.md`, `docs/BENCHMARK.md`.
+
+A published number is now declared as three facts published together or not at all - the share of
+claims that reached a verdict, the accuracy over the claims that reached a verdict, and the median
+time from a complete package being received to the pack being issued - plus a fourth that is
+always published with them: the receipt-refusal rate, the share of claims received that were
+refused at issuance and produced no pack, with its own denominator and its cause split into
+claim-side and ours. Each is printed with its numerator and denominator, and the median with its
+count, minimum and maximum. Accuracy alone hides `cannot_determine`; a resolution rate alone
+rewards recklessness; a median with no spread hides the one claim that took a week; and a refusal
+counted as a verdict would hide a receipt the product could not complete.
+
+The finding the document carries is about the number published today: `docs/BENCHMARK.md` reports
+precision and recall on the tool controls, so its `90.5%` is a statement about controls and not
+about verdicts. A reader who takes it as a verdict rate is reading it as something it is not, and
+the table now says so at the top.
+
+The first version measures C-1 and C-2 together, both defined in `docs/PROOF-PACK.md`, and the
+report prints the per-claim rows beside the four aggregates so a weak claim cannot hide behind a
+strong one. C-3 is out of scope for this version, and for a named reason rather than a class: the
+pack's own record says link L8 is missing - no raw intent, no build hash and no version tied to the
+screenshot - so it enters neither the resolution nor the accuracy denominator, and the caller bundle
+does not move it. Every excluded claim names its missing link, the evidence that would settle it and
+who supplies it.
+
+Limits, stated: this is a declaration and not a measurement. The plan schema, the report template,
+the `claim_time_unrecorded` refusal with its side, the median computed from recorded deltas and the
+receipt-refusal rate with its own denominator do not exist yet, and until they do no number under
+this format may be published. The first version is measured after the caller bundle lands on the
+tree it measures; if that work's CI is red, the decision about what to measure is reviewed rather
+than the weaker single-claim number published by default.
 
 ### A dumpsys record that names another caller is a contradiction, not a find
 `240b318` - `engine/mobile_intent_survey.py`, `engine/proof_pack.py`,
