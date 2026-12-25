@@ -308,7 +308,16 @@ def test_a_package_goes_in_through_the_product_and_a_checked_report_comes_out(
     assert body["class_filter"]["decision"] in (class_filter.PASSES, class_filter.PARTIAL)
     assert body["run_id"], "the run was not kept"
     assert "no request sent" in body["evidence_source"]
-    assert body["results"]["container"]["network"] == "none"
+    # The tool's own document reaches the product under "parsed": the payload's
+    # top level is the product's envelope, and the container's rules are a field
+    # of the tool's report, not of the envelope. Reading them there is the point
+    # of this test - the flags have to survive the run, the parse and the
+    # envelope, not only exist in the tool's source.
+    container_flags = body["parsed"]["results"]["container"]
+    assert container_flags["network"] == "none"
+    assert container_flags["root_filesystem"] == "read-only"
+    assert container_flags["no_new_privileges"] is True
+    assert container_flags["pull"] == "never"
 
     kept = history.History().run(body["run_id"])
     assert kept is not None
