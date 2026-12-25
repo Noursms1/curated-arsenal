@@ -217,11 +217,21 @@ def _enqueue(owner):
 
 
 def test_a_job_belongs_to_the_caller_who_enqueued_it(client, auth, monkeypatch):
+    # The enqueue path is taken only where there is no docker on the host and a
+    # worker has answered. The runner has docker, so the host is pinned here rather
+    # than inherited: a test that depends on what the machine has installed
+    # passes in one place and fails in another.
+    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
     """The enqueue path records the owner the read compares, not a field nobody sets.
 
     Until 25 Dec the route that reads a job had no ownership check at all, and the job
     it read carried `caller` from a field the app never wrote - so the record said
     nothing and the read asked nothing. This pins the first half: the owner is written.
+
+    The host is forced, not inherited: the enqueue path is taken only where there is no
+    docker binary and a worker has answered, so on a machine with docker installed the
+    same code runs inline and this test would be measuring the machine. It passed on a
+    box without docker and failed on CI for exactly that reason.
     """
     monkeypatch.setattr(app_module, "_program_policy",
                         lambda scope, allow_attested=False, handle=None, tool_class=None:
@@ -245,7 +255,16 @@ def test_a_job_belongs_to_the_caller_who_enqueued_it(client, auth, monkeypatch):
 
 
 def _my_caller_id(client, auth, monkeypatch):
-    """The caller id the app resolves this key to, taken from a real enqueue."""
+    # The enqueue path is taken only where there is no docker on the host and a
+    # worker has answered. The runner has docker, so the host is pinned here rather
+    # than inherited: a test that depends on what the machine has installed
+    # passes in one place and fails in another.
+    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
+    """The caller id the app resolves this key to, taken from a real enqueue.
+
+    Forced to the enqueue path the same way the tests above are, so the id comes from a
+    job whatever this host has installed.
+    """
     monkeypatch.setattr(app_module, "_program_policy",
                         lambda scope, allow_attested=False, handle=None, tool_class=None:
                         {"status": "allowed", "decided_by": "rules", "profile": handle})
@@ -295,6 +314,51 @@ def test_a_job_with_no_recorded_owner_is_closed_to_every_caller(client, auth):
     job = _enqueue(None)
     response = client.get("/api/jobs/%s" % job["job_id"], headers=auth)
     assert response.status_code == 404, response.get_data(as_text=True)
+
+
+def test_the_branch_a_run_takes_is_named_both_ways(client, auth, monkeypatch):
+    """Enqueued where a worker can run it, inline where a daemon can: both answers named.
+
+    `execution_mode` reads the host - a docker binary, a fresh worker heartbeat - so the
+    same request takes a different path depending on where it lands. Forcing each side
+    and asserting the answer is what keeps the other branch from going quietly
+    unreachable: a change that made every deployment inline, or every one enqueued,
+    fails here rather than on whichever machine happens to be missing docker.
+    """
+    monkeypatch.setattr(app_module, "_program_policy",
+                        lambda scope, allow_attested=False, handle=None, tool_class=None:
+                        {"status": "allowed", "decided_by": "rules", "profile": handle})
+    monkeypatch.setattr(app_module, "_hackerone_lookup", lambda: None)
+    def post():
+        # A fresh body per request: the multipart reader closes the stream it is given.
+        return client.post("/api/run_tool/security_lab_deep", headers=auth,
+                           content_type="multipart/form-data",
+                           data={"args": json.dumps(["--reader", "dex_surface", "--apk",
+                                                     app_module.PACKAGE_FIELD]),
+                                 "program": "test-program",
+                                 "file": (io.BytesIO(b"PK\x03\x04planted"), "p.apk")})
+
+    # No daemon here, and a worker that has answered: the run is handed over.
+    monkeypatch.setattr(availability.shutil, "which", lambda name: None)
+    app_module._queue().heartbeat("worker-test", {})
+    availability.refresh()
+    assert availability.execution_mode("security_lab_deep") == "worker"
+    queued = post()
+    assert queued.status_code == 202, queued.get_data(as_text=True)
+    assert queued.get_json()["result"]["job_id"]
+
+    # A daemon on this host: the run happens here, so the answer is a document.
+    monkeypatch.setattr(availability.shutil, "which", lambda name: "/usr/bin/docker")
+    availability.refresh()
+    assert availability.execution_mode("security_lab_deep") == "local"
+    inline = post()
+    # The branch, not a status code: a run that finishes here answers 200 and a run that
+    # fails answers 502, and both are the same branch. Pinning 200 would pin the failure
+    # mode of whatever host this runs on, which is the mistake this test exists to fix.
+    body = inline.get_json()
+    assert inline.status_code != 202, inline.get_data(as_text=True)
+    assert "job_id" not in (body.get("result") or {})
+    assert (body.get("result") or {}).get("run_id"), body
 
 
 def test_ownership_is_the_caller_id_not_the_label(client, auth, monkeypatch):
