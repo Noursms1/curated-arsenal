@@ -72,6 +72,10 @@ ERROR_CODES = (
     "concurrency_limited",
     "tool_not_found",
     "tool_file_missing",
+    # A declared tool this deployment cannot run at all - it needs a runtime the
+    # deployment does not have. Different from tool_failed, which means it ran and
+    # broke: this one never started, and retrying will not change that.
+    "tool_unavailable",
     "tool_timeout",
     "tool_failed",
     "dependency_missing",

@@ -1,0 +1,18 @@
+{
+ "version": 1,
+ "_comment": "What a tool needs to run, declared next to the tool rather than discovered at run time. A tool listed here is marked unavailable in the product when this deployment cannot meet the requirement, and the run is refused before it starts. A tool with no row needs nothing beyond the app itself. Read by engine/availability.py; the answer for a container tool is whether a docker client is on this host and the image it names is present.",
+ "tools": {
+  "security_lab": {
+   "runtime": "container",
+   "image_env": "ARSENAL_SECURITY_LAB_IMAGE",
+   "image": "curated-arsenal/security-lab:1",
+   "why": "its six readers (strings, readelf, objdump, identify) run inside a Docker container whose boundary is the point of the tool: one read-only mount, no network, no capabilities. On a host without a daemon there is nothing to run them in, and running them on the host instead would be the boundary gone."
+  },
+  "security_lab_deep": {
+   "runtime": "container",
+   "image_env": "ARSENAL_SECURITY_LAB_DEEP_IMAGE",
+   "image": "curated-arsenal/security-lab-deep:1",
+   "why": "androguard, jadx and apktool run inside the deep container, with a bounded tmpfs for the decompiled tree and no network. Without a daemon the package cannot be read at all, and the public app has no daemon."
+  }
+ }
+}
