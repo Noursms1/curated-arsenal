@@ -48,7 +48,7 @@ from engine import availability, job_queue, worker_protocol  # noqa: E402
 import app as app_module  # noqa: E402
 from worker import worker as worker_module  # noqa: E402
 
-IMAGE = "curated-arsenal/security-lab-deep:test"
+IMAGE = "curated-arsenal/security-lab-deep:1"
 IMAGE_DIR = os.path.join(ROOT, "docker", "security-lab-deep")
 PLANTED = os.path.join(ROOT, "tests", "fixtures", "apk_surface", "planted.apk")
 SECRET = "worker-e2e-secret"
@@ -62,6 +62,10 @@ def built_image():
     built = subprocess.run(["docker", "build", "--tag", IMAGE, IMAGE_DIR],
                            capture_output=True, text=True, timeout=1800)
     assert built.returncode == 0, built.stderr[-3000:]
+    # The tool's child process gets a scrubbed environment (engine/runner.py copies a
+    # fixed set of names), so an image tag in the parent's env never reaches it. The
+    # image is built under the name the tool defaults to, which is also what a
+    # deployment does.
     return IMAGE
 
 

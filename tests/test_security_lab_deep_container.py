@@ -41,7 +41,7 @@ from engine import class_filter, history, program_rules, security_lab_deep as de
 
 import app as app_module  # noqa: E402
 
-IMAGE = "curated-arsenal/security-lab-deep:test"
+IMAGE = "curated-arsenal/security-lab-deep:1"
 DOCKERFILE_DIR = os.path.join(ROOT, "docker", "security-lab-deep")
 PACKAGES_FILE = os.path.join(DOCKERFILE_DIR, "packages.txt")
 PLANTED = os.path.join(ROOT, "tests", "fixtures", "apk_surface", "planted.apk")

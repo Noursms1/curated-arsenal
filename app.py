@@ -7149,8 +7149,11 @@ def _enqueue_worker_job(tool, argv_template, package, program, call):
         "caller": call.fields.get("caller") if isinstance(call.fields, dict) else None,
         "timeout": 900,
     })
-    if package and package.get("path"):
-        queue.store_package_from_path(job["job_id"], package["path"])
+    if package and package.get("stored_as"):
+        # The upload's own key, resolved against the runner's work directory: the
+        # package dict carries where the file was stored, not a host path.
+        queue.store_package_from_path(
+            job["job_id"], os.path.join(runner.work_dir(), package["stored_as"]))
     return job
 
 

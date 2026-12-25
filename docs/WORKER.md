@@ -136,3 +136,4 @@ The images must already be on the worker's host. A run never pulls one.
 - **The worker's own egress is not isolated**, only logged and optionally proxied.
   The isolation the design promises is the container's, and the container has no
   network at all.
+- **The image must carry the tool's default tag.** The runner hands the tool a scrubbed environment (a fixed set of names), so an `ARSENAL_SECURITY_LAB_IMAGE` set in the worker's own environment does not reach the child. Build the image as `curated-arsenal/security-lab:1` and `curated-arsenal/security-lab-deep:1`, which is what the declaration in `config/tool_requirements.json` names.
