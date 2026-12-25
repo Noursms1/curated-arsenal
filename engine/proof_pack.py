@@ -313,6 +313,9 @@ def record_kind_problem(record: Dict[str, Any]) -> Optional[str]:
 def caller_gaps(record: Dict[str, Any]) -> List[str]:
     """Which of the nine this run does not record, named the way a reader needs them."""
     gaps = []
+    chains = ((record or {}).get("probe") or {}).get("caller_chains") or {}
+    if chains.get("disagree"):
+        gaps.append("the two chains name different callers: %s" % chains["disagree"]["why"])
     caller = ((record or {}).get("probe") or {}).get("caller") or {}
     if caller.get("harness_uid_agrees") is False:
         gaps.append("the UID the harness reported about itself (%s) is not the UID "

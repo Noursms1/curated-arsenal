@@ -280,8 +280,10 @@ def test_the_system_record_of_the_caller_is_parsed_or_named_absent():
     assert block["uid"] == "10123"
     assert block["package"] == "com.pct.intentharness"
     # The assignment as the system printed it, beside the parsed value.
-    assert block["mCallingUid"] == "mCallingUid=10123"
-    assert block["mCallingPackage"] == "mCallingPackage=com.pct.intentharness"
+    # Bare values, with the line kept verbatim in raw and the authority named.
+    assert block["mCallingUid"] == "10123"
+    assert block["mCallingPackage"] == "com.pct.intentharness"
+    assert "raw holds the line verbatim" in block["authoritative"]
     assert block["taken_at"] == 1700000000.25
     assert any("mCallingUid" in line for line in block["raw"])
     assert block["unobserved"] is None
@@ -477,7 +479,7 @@ def test_every_dumpsys_command_is_tried_and_each_attempt_is_recorded():
     assert device.seen == ["dumpsys activity recents", "dumpsys activity activities"]
     assert block["source"] == "dumpsys activity activities"
     assert block["uid"] == "10168" and block["package"] == "com.pct.intentharness"
-    assert block["mCallingUid"] == "mCallingUid=10168"
+    assert block["mCallingUid"] == "10168"
     attempts = block["attempts"]
     assert attempts[0]["command"] == "dumpsys activity recents" and not attempts[0]["found"]
     assert "no mCallingUid" in attempts[0]["unobserved"]
@@ -487,3 +489,87 @@ def test_every_dumpsys_command_is_tried_and_each_attempt_is_recorded():
                                         "com.example.share.ShareReceiverActivity")
     assert empty["uid"] is None and len(empty["attempts"]) == 3
     assert "in any of" in empty["unobserved"]
+
+
+class _LauncherDumpsys:
+    """The shape that fooled it: recents names the app, with the launcher as caller."""
+
+    def __init__(self):
+        self.seen = []
+
+    def shell(self, command, timeout=None):
+        self.seen.append(command)
+        if command == "dumpsys activity recents":
+            return 0, ("  Recent #0: Task{abc}\n"
+                       "    intent={act=android.intent.action.SEND "
+                       "cmp=com.example/.share.ShareReceiverActivity}\n"
+                       "    mCallingUid=u0a152 mCallingPackage=com.google.android.apps.nexuslauncher\n")
+        if command == "dumpsys activity activities":
+            return 0, ("  * ActivityRecord{abc u0 com.example/.share.ShareReceiverActivity t1}\n"
+                       "    mCallingUid=10168 mCallingPackage=com.pct.intentharness\n")
+        return 0, ""
+
+
+def test_a_record_naming_another_caller_is_a_contradiction_not_a_find():
+    """A `found` that finds the wrong thing is worse than a `not found`.
+
+    `dumpsys activity recents` carries an entry for the app being launched, and reading
+    it as the receipt of the intent is how a chain came back naming the launcher. The
+    record must match the component *and* the uid the send came from.
+    """
+    from engine import mobile_intent_survey as survey
+
+    device = _LauncherDumpsys()
+    block = survey.calling_from_dumpsys(device, "com.example.share.ShareReceiverActivity",
+                                        expect_uid="10168")
+    assert block["present"] is True
+    assert block["uid"] == "10168" and block["package"] == "com.pct.intentharness"
+    assert block["source"] == "dumpsys activity activities"
+    assert len(block["contradictions"]) == 1
+    contradiction = block["contradictions"][0]
+    assert contradiction["uid"] == "u0a152"
+    assert contradiction["package"] == "com.google.android.apps.nexuslauncher"
+    assert "not the receipt of this intent" in contradiction["why"]
+    # The value is bare and the line is kept verbatim beside it.
+    assert block["mCallingUid"] == "10168"
+    assert any("mCallingUid=10168" in line for line in block["raw"])
+
+
+def test_two_chains_naming_different_callers_are_a_finding_and_a_gap():
+    """A disagreement is the finding, and neither chain stands as the caller."""
+    from engine import mobile_intent_survey as survey
+
+    chains = survey.chains_with_agreement(
+        {"present": True, "uid": "10168", "package": "com.pct.intentharness"},
+        {"present": True, "uid": "u0a152",
+         "package": "com.google.android.apps.nexuslauncher"})
+    disagreement = chains["disagree"]
+    assert disagreement["logcat_uid"] == "10168"
+    assert disagreement["dumpsys_uid"] == "u0a152"
+    assert "neither stands as the caller" in disagreement["why"]
+
+    class _Dev:
+        def shell(self, command, timeout=None):
+            return 0, "package:com.example uid:10167\n"
+
+    block = survey.caller_block(_Dev(), _Args(), {}, chains=chains)
+    assert any("probe.caller_chains.disagree" in reason for reason in block["unobserved"])
+
+    record = full_record()
+    record["probe"]["caller_chains"]["disagree"] = disagreement
+    gaps = proof_pack.caller_gaps(record)
+    assert any("name different callers" in gap for gap in gaps), gaps
+
+
+def test_a_dumpsys_that_finds_nothing_says_which_uid_it_wanted():
+    from engine import mobile_intent_survey as survey
+
+    class _Empty:
+        def shell(self, command, timeout=None):
+            return 0, "  no records\n"
+
+    block = survey.calling_from_dumpsys(_Empty(), "com.example.share.ShareReceiverActivity",
+                                        expect_uid="10168")
+    assert block["present"] is False
+    assert "10168" in block["unobserved"]
+    assert len(block["attempts"]) == 3
