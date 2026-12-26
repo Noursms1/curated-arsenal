@@ -475,8 +475,18 @@ class FileStateStore:
             return 0
 
     def load_with_revision(self) -> Tuple[Optional[Dict[str, Any]], int]:
-        """The document and the revision it was read at, which a write compares against."""
-        return self.load_doc(), self._read_revision()
+        """The document and the revision it was read at, which a write compares against.
+
+        The revision is read first, and the order is the whole point. A writer moves the
+        revision before it writes the document, so a reader that took the document first
+        and the revision second can pair the document it read with a revision another
+        writer has already moved to - and a write comparing against that revision is
+        accepted and writes over the change it never saw. Revision first can only pair a
+        document with a revision at or behind it, and a write at a revision that has
+        since moved is refused.
+        """
+        revision = self._read_revision()
+        return self.load_doc(), revision
 
     def compare_and_set(self, doc: Dict[str, Any], expected: int) -> bool:
         """Write the document only if its revision is still the one the writer read."""
