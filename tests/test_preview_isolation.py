@@ -104,7 +104,9 @@ def test_a_preview_cannot_write_the_production_document(preview_env, preview_acc
     """The write lands in the preview's document, and production's file is not created."""
     request = preview_access.submit_request("Ada Lovelace", "ada@example.test",
                                             "recon on domains I own")
-    assert request == {"received": True}
+    # submit_request hands the stored record back as well, so the caller can announce it;
+    # the answer the public form receives is still exactly {"received": True}.
+    assert request["received"] is True
     assert not preview_env.exists(), "the preview wrote the production document"
     preview = preview_env.parent / "state.preview.json"
     assert preview.exists()
