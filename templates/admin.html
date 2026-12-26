@@ -152,9 +152,13 @@
                     the same event: an access request or a proof-pack request that carried an
                     address. The address is kept in this deployment's own store, so a change
                     needs no redeploy; <code>ARSENAL_ACCESS_NOTIFY_EMAIL</code> set in the
-                    environment wins over it. The sending credential is
-                    <code>RESEND_API_KEY</code>, read where it is used and never stored or
-                    shown. A send that fails leaves the request stored and its row says so.
+                    environment wins over it. The credential is read where it is used and
+                    never stored or shown: <code>SMTP_USER</code> and <code>SMTP_PASS</code>
+                    (an app password) send through that mailbox over
+                    <code>smtp.gmail.com</code>, and when they are not set
+                    <code>RESEND_API_KEY</code> is used instead. One transport per
+                    deployment, chosen by what is configured. A send that fails leaves the
+                    request stored and its row says so.
                 </p>
                 <div class="access-row">
                     <input id="notifyEmail" class="access-input" type="email" maxlength="254"

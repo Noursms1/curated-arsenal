@@ -1721,8 +1721,13 @@
             var input = el('notifyEmail');
             if (input && !input.value) { input.value = result.destination; }
             var line = 'going to ' + result.destination + ' (' + result.source + ')';
+            var how = { smtp: 'sending over SMTP as ' + result.sender,
+                        resend: 'sending through Resend as ' + result.sender,
+                        none: '' }[result.transport] || '';
+            if (how) { line += ' - ' + how; }
             if (!result.credential_configured) {
-                line += ' - no sending credential: set ' + result.credential_variable;
+                line += ' - no sending credential: set SMTP_USER and SMTP_PASS, or ' +
+                    result.credential_variable;
                 out.className = 'access-danger';
             } else if (!result.admin_url_configured) {
                 line += ' - the /admin link is not set, so nothing can be sent';
@@ -1732,6 +1737,11 @@
                 out.className = 'access-danger';
             } else {
                 out.className = 'access-muted';
+            }
+            /* An app password dies when the Google account's password changes, and the
+             * failure looks like a bug. Say it where the failure will be read. */
+            if (result.app_password_note) {
+                line += '. ' + result.app_password_note;
             }
             out.textContent = line;
         }).catch(function (error) {

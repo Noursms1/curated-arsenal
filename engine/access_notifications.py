@@ -55,6 +55,31 @@ DESTINATION_ENV = "ARSENAL_ACCESS_NOTIFY_EMAIL"
 #: echoed in a response. Absent means a clean "not configured" state, not a crash.
 API_KEY_ENV = "RESEND_API_KEY"
 
+#: The other way out: the owner's own mailbox over SMTP, which needs no domain. Four
+#: names, chosen with the owner so that creating them is one round trip and no rename
+#: later. The password is an app password, not the account password: Google refuses the
+#: account password over SMTP once two-step verification is on, which it is.
+SMTP_HOST_ENV = "SMTP_HOST"
+SMTP_PORT_ENV = "SMTP_PORT"
+SMTP_USER_ENV = "SMTP_USER"
+SMTP_PASS_ENV = "SMTP_PASS"
+SMTP_HOST_DEFAULT = "smtp.gmail.com"
+SMTP_PORT_DEFAULT = 587
+
+#: A send happens inside a request with a 60 second ceiling, so it is given fifteen and
+#: fails into the record's state rather than holding the response open until the ceiling.
+SMTP_TIMEOUT_SECONDS = 15
+
+#: What a refused app password means, said once, because the failure looks like a bug
+#: and is not one: an app password dies when the account's own password changes.
+SMTP_CAVEAT = (
+    "If a send ever comes back with 535, the Google account's password changed and "
+    "Google revoked its app passwords: create a new one and replace " + SMTP_PASS_ENV + ".")
+
+SMTP_AUTH_SENTENCE = (
+    "Gmail refused the app password (535). If the Google account's password changed, "
+    "Google revoked its app passwords: create a new one and replace " + SMTP_PASS_ENV + ".")
+
 #: Who the mail comes from, and where it is posted. The sender is a seam: Resend's
 #: shared testing domain reaches the account's own address without a verified domain,
 #: and a verified domain later is a change to this value and nothing else.
@@ -103,6 +128,51 @@ def sender(env: Optional[Dict[str, str]] = None) -> str:
 
 def endpoint(env: Optional[Dict[str, str]] = None) -> str:
     return ((_env(env).get(ENDPOINT_ENV) or "").strip().rstrip("/") or ENDPOINT_DEFAULT)
+
+
+def smtp_settings(env: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Any]]:
+    """The SMTP configuration, or None when it is not configured.
+
+    User and password are the two that must be present; host and port default to Gmail,
+    so the common case is two variables. The password is stripped of whitespace because
+    Google displays an app password in four groups of four and people paste it that way.
+    """
+    values = _env(env)
+    user = (values.get(SMTP_USER_ENV) or "").strip()
+    password = "".join((values.get(SMTP_PASS_ENV) or "").split())
+    if not user or not password:
+        return None
+    host = (values.get(SMTP_HOST_ENV) or "").strip() or SMTP_HOST_DEFAULT
+    raw_port = (values.get(SMTP_PORT_ENV) or "").strip()
+    try:
+        port = int(raw_port) if raw_port else SMTP_PORT_DEFAULT
+    except ValueError:
+        port = SMTP_PORT_DEFAULT
+    return {"host": host, "port": port, "user": user, "password": password,
+            "implicit_tls": port == 465}
+
+
+def transport_name(env: Optional[Dict[str, str]] = None) -> str:
+    """Which transport this deployment would use. One choice, made by what is set."""
+    if smtp_settings(env) is not None:
+        return "smtp"
+    if api_key(env) is not None:
+        return "resend"
+    return "none"
+
+
+def credential_sentence(env: Optional[Dict[str, str]] = None) -> str:
+    """What to set, naming the transport that was chosen and the one that is missing."""
+    values = _env(env)
+    has_user = bool((values.get(SMTP_USER_ENV) or "").strip())
+    has_password = bool((values.get(SMTP_PASS_ENV) or "").strip())
+    if has_user != has_password:
+        missing = SMTP_PASS_ENV if has_user else SMTP_USER_ENV
+        return ("the sending credential is incomplete: " + missing + " is not set, so "
+                "nothing was sent.")
+    return ("no sending credential is configured: set " + SMTP_USER_ENV + " and "
+            + SMTP_PASS_ENV + " (an app password) to send over SMTP, or " + API_KEY_ENV
+            + " to send through Resend.")
 
 
 def admin_url(env: Optional[Dict[str, str]] = None) -> Optional[str]:
@@ -267,12 +337,65 @@ def _post_json(url: str, payload: Dict[str, Any], key: str) -> None:
         raise RuntimeError("the message could not be sent (%s)." % error.__class__.__name__)
 
 
+def smtp_notifier(settings: Dict[str, Any]) -> Callable[[Dict[str, str], str], None]:
+    """A transport that sends through the owner's own mailbox.
+
+    The From and the Reply-To are the authenticated account: Gmail rewrites a From that
+    is not the account (or an address it is not allowed to send as), and a message whose
+    From is rewritten looks like a forgery to a careful reader. Sending as the account
+    itself is the shape that survives that.
+    """
+    def send(message: Dict[str, str], destination: str) -> None:
+        _smtp_send(settings, message, destination)
+
+    return send
+
+
+def _smtp_send(settings: Dict[str, Any], message: Dict[str, str], destination: str) -> None:
+    """One send, awaited, with a ceiling, and a sentence instead of an exception class."""
+    import smtplib
+    from email.message import EmailMessage
+
+    letter = EmailMessage()
+    letter["From"] = settings["user"]
+    letter["To"] = destination
+    letter["Reply-To"] = settings["user"]
+    letter["Subject"] = message.get("subject") or ""
+    letter.set_content(message.get("text") or "")
+    try:
+        if settings["implicit_tls"]:
+            connection = smtplib.SMTP_SSL(settings["host"], settings["port"],
+                                          timeout=SMTP_TIMEOUT_SECONDS)
+        else:
+            connection = smtplib.SMTP(settings["host"], settings["port"],
+                                      timeout=SMTP_TIMEOUT_SECONDS)
+        with connection as server:
+            if not settings["implicit_tls"]:
+                server.starttls()
+            server.login(settings["user"], settings["password"])
+            server.send_message(letter)
+    except smtplib.SMTPAuthenticationError as error:
+        raise RuntimeError(SMTP_AUTH_SENTENCE) from error
+    except smtplib.SMTPRecipientsRefused as error:
+        raise RuntimeError("Gmail refused the recipient %s, so nothing was delivered."
+                           % destination) from error
+    except (TimeoutError, OSError) as error:
+        raise RuntimeError("the SMTP connection failed (%s) after %d seconds."
+                           % (error.__class__.__name__, SMTP_TIMEOUT_SECONDS)) from error
+    except smtplib.SMTPException as error:
+        raise RuntimeError("Gmail answered and the message was not sent (%s)."
+                           % error.__class__.__name__) from error
+
+
 def notifier_from_env(env: Optional[Dict[str, str]] = None):
     """The HTTP transport, or None when no credential is configured.
 
     None is the correct answer, not an error: the caller records a failed state whose
     sentence names the variable, which is what /admin shows until somebody sets it.
     """
+    settings = smtp_settings(env)
+    if settings is not None:
+        return smtp_notifier(settings)
     key = api_key(env)
     if not key:
         return None
@@ -309,11 +432,12 @@ def announce(event: Dict[str, Any], notifier=None, env: Optional[Dict[str, str]]
     state: Dict[str, Any] = {"attempts": int(earlier.get("attempts") or 0),
                              "destination": destination,
                              "destination_source": ("invitation" if outward else resolved["source"]),
+                             "transport": transport_name(env),
+                             "notifier": ("injected" if notifier is not None else "configured"),
                              "kind": event.get("kind")}
 
     if send is None:
-        state.update({"state": NOTIFY_FAILED,
-                      "last_error": "the sending credential is not configured: set " + API_KEY_ENV})
+        state.update({"state": NOTIFY_FAILED, "last_error": credential_sentence(env)})
     elif not looks_like_an_address(destination):
         state.update({"state": NOTIFY_FAILED,
                       "last_error": "the destination is not an email address: " + destination})

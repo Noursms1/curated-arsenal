@@ -7337,6 +7337,8 @@ def api_admin_access_notification():
     call = current_call()
     store = access()
     resolved = access_notifications.resolve_destination(store=store)
+    transport = access_notifications.transport_name()
+    settings = access_notifications.smtp_settings()
     return call.respond(result={
         "destination": resolved["address"],
         "source": resolved["source"],
@@ -7344,9 +7346,17 @@ def api_admin_access_notification():
         "conflict": resolved["conflict"],
         "default": access_notifications.DEFAULT_DESTINATION,
         "variable": access_notifications.DESTINATION_ENV,
-        "credential_variable": access_notifications.API_KEY_ENV,
-        "credential_configured": access_notifications.api_key() is not None,
-        "sender": access_notifications.sender(),
+        "transport": transport,
+        # Which variable to name depends on which transport was chosen: naming the
+        # other one sends the owner to a dashboard that would not change anything.
+        "credential_variable": (access_notifications.SMTP_PASS_ENV if transport == "smtp"
+                                else access_notifications.API_KEY_ENV),
+        "credential_configured": transport != "none",
+        "sender": (settings["user"] if settings else access_notifications.sender()),
+        "smtp_user": settings["user"] if settings else None,
+        "smtp_host": settings["host"] if settings else None,
+        "smtp_port": settings["port"] if settings else None,
+        "app_password_note": (access_notifications.SMTP_CAVEAT if settings else None),
         "admin_url_configured": access_notifications.admin_url() is not None,
     }, headers=NO_STORE)
 
