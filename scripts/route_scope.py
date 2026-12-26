@@ -441,17 +441,29 @@ def render(sites, sha=None):
                  "result rather than a difference.")
     lines.append("")
     lines.append("")
-    lines.append("**The comparison with `blackbox routes`, recorded.** Its output at this "
-                 "tree carried 234 sites - 196 distinct `path::function` pairs, of which 149 "
-                 "are in `tests/` (outside this population) and 47 are not. Compared on "
-                 "`path::function`: **8 seen by both**, **6 seen only here** (the three routes "
-                 "that call `_run_one`, the pipeline's `one`, the simulator's `run`, and the "
-                 "sample pack's `build_pack`), and **39 seen only there**, all of them process "
-                 "starts this walk does not model. The identity contract did not survive "
-                 "contact: their call targets are module-qualified and these are bare, so an "
-                 "exact-identity comparison matches nothing for a formatting reason and the "
-                 "comparison runs one level up, on path and function. That is stated here "
-                 "rather than presented as the comparison that was specified.")
+    lines.append("**The comparison with `blackbox routes`, in its own units.** Its run at "
+                 "this tree: 282 process-start calls, of which 234 carry an identity and 48 do "
+                 "not (their call is not inside a function, so there is no `path::function` to "
+                 "key on - a class of its own, not folded into \"one side sees what the other "
+                 "does not\"). Those 234 rows reduce to **196 `path::function` pairs: 149 in "
+                 "`tests/` and 47 outside**. This generator's 21 call sites reduce to **14 "
+                 "functions**. Compared at function level: **8 seen by both, 6 by this walk "
+                 "only, 39 by the tool only** - and the 39 are all outside `tests/`.")
+    lines.append("")
+    lines.append("**Two 21s that are not the same 21.** The tool's run reports \"21 covered\"; "
+                 "this document reports 21 call sites. They are different measurements that "
+                 "happen to share a number, and nothing here compares them. The units above are "
+                 "the ones to quote.")
+    lines.append("")
+    lines.append("**What the comparison is at, and what it is not.** It is at function level: a "
+                 "function with two calls in different scopes counts once, so a difference of "
+                 "zero at this level is not a difference of zero at call level. The full "
+                 "identity - path, function, target and the ordinal of the call within the "
+                 "function - is what the `--emit` format carries and what the next comparison "
+                 "should run on. The contract failed once already: their targets are "
+                 "module-qualified (`engine.runner.run_tool`) and these are bare (`run_tool`), "
+                 "so exact-identity matching returns zero for a formatting reason and this "
+                 "comparison runs one level up.")
     lines.append("")
     lines.append("**Where the two judgements disagree, and it matters.** `app.py::"
                  "_recon_child_report` is classified `none` here - it passes an empty scope list "
