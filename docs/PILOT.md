@@ -11,7 +11,7 @@ case at all:
 | form | fields | why |
 | --- | --- | --- |
 | individual | **name, email, and what they want it for** | three fields, and nothing else. A person registering does not have a case to describe yet, and the answer asks for one |
-| team | **the program the team is working** | one field. The program's name is what an answer can be written against |
+| team | **the program the team is working, and an email** | two fields. The program's name is what an answer can be written against, and the email is where the answer goes |
 | company | the entity that pays, a contact and role, how many builds, who pays and needs a purchase order, then the case | a company is buying a review, so the case is asked here: **one to three claims, each in one sentence**, the app's package name, which evidence the customer already has, what the right to test rests on (recorded as the customer's statement, tagged `client_attested`), the date the answer is needed (optional, and empty means no fixed date), and a note |
 
 What a form does not ask, it does not require. The two short forms record a request with no
@@ -26,7 +26,7 @@ The intake is one page per audience, because the questions are not the same ques
 | form | who it is for | what it adds to the case |
 | --- | --- | --- |
 | `/pilot/individual` | one person, working alone | nothing: name, email, and what they want it for |
-| `/pilot/team` | a team inside one organisation | nothing beyond the program the team is working |
+| `/pilot/team` | a team inside one organisation | nothing beyond the program the team is working and the email the answer goes to |
 | `/pilot/company` | a company buying on behalf of its clients | the legal entity, the contact's role, how many builds this covers, who pays and needs a purchase order, and the case |
 
 The company form's case block keeps one name, one order and one wording, and

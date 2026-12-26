@@ -34,7 +34,7 @@ IDENTITY = ("name", "practice", "organisation", "role", "readers", "approver", "
 # What each form asks, exactly. Nothing extra is allowed on the two short forms.
 FORM_FIELDS = {
     "/pilot/individual": {"name", "email", "reason"},
-    "/pilot/team": {"program"},
+    "/pilot/team": {"program", "email"},
     "/pilot/company": {"organisation", "name", "role", "email", "builds", "billing"},
 }
 
@@ -117,10 +117,11 @@ def test_the_individual_form_is_three_fields(client):
         assert 'name="%s"' % absent not in page, absent
 
 
-def test_the_team_form_is_one_field(client):
+def test_the_team_form_is_two_fields(client):
     page = client.get("/pilot/team").get_data(as_text=True)
-    assert fields(page) == ["idempotency_key", "program"]
+    assert fields(page) == ["idempotency_key", "program", "email"]
     assert "The program you are working on" in page
+    assert "Your email" in page
 
 
 def test_the_company_form_keeps_the_case_block(client):
@@ -159,20 +160,32 @@ def test_an_individual_registers_with_three_fields(client, pilot_book):
     assert record["requester"]["display_name"] == ""
 
 
-def test_a_team_registers_with_the_program_only(client, pilot_book):
-    response = client.post("/pilot/team", data={"program": "Acme on HackerOne"},
+def test_a_team_registers_with_the_program_and_an_email(client, pilot_book):
+    response = client.post("/pilot/team",
+                           data={"program": "Acme on HackerOne",
+                                 "email": "team@northwind.test"},
                            headers={"Accept": "text/html"})
     assert response.status_code == 201
     record = pilot.list_requests(pilot_book)[0]
     assert record["audience"] == "team"
     assert record["program"] == "Acme on HackerOne"
-    # Nothing else was asked, so nothing else is there - including a contact.
-    assert record["requester"] == {"name": "", "display_name": "", "email": ""}
+    # The email is the one contact a team request carries; no name was asked, so none is there.
+    assert record["requester"] == {"name": "", "display_name": "",
+                                   "email": "team@northwind.test"}
     assert record["claims"] == []
 
 
+def test_a_team_registration_with_no_email_is_refused(client, pilot_book):
+    response = client.post("/pilot/team", data={"program": "Acme on HackerOne", "email": ""},
+                           headers={"Accept": "text/html"})
+    assert response.status_code == 400
+    assert "does not look like one" in response.get_data(as_text=True)
+    assert pilot.list_requests(pilot_book) == []
+
+
 def test_a_team_registration_with_no_program_is_refused(client, pilot_book):
-    response = client.post("/pilot/team", data={"program": ""}, headers={"Accept": "text/html"})
+    response = client.post("/pilot/team", data={"program": "", "email": "team@northwind.test"},
+                           headers={"Accept": "text/html"})
     assert response.status_code == 400
     assert "Tell us the program" in response.get_data(as_text=True)
     assert pilot.list_requests(pilot_book) == []
@@ -281,7 +294,8 @@ def test_no_query_parameter_changes_the_form_or_the_record(client, pilot_book):
     assert "Request a review as a team" in page
     assert 'action="/pilot/team"' in page
     assert "fbclid" not in page
-    client.post(tracked, data={"program": "Acme"}, headers={"Accept": "text/html"})
+    client.post(tracked, data={"program": "Acme", "email": "team@northwind.test"},
+                headers={"Accept": "text/html"})
     record = pilot.list_requests(pilot_book)[0]
     assert record["audience"] == "team"
 
@@ -386,7 +400,8 @@ def test_an_invoice_refuses_a_legal_entity_it_was_not_given():
         pilot.invoice_identity(individual)
     assert "not rendered from a display name" in str(refused.value)
 
-    team = pilot.normalise({"program": "Acme on HackerOne"}, audience="team")
+    team = pilot.normalise({"program": "Acme on HackerOne",
+                            "email": "team@northwind.test"}, audience="team")
     with pytest.raises(pilot.BillingRefused):
         pilot.invoice_identity(team)
 
@@ -408,14 +423,15 @@ def test_no_date_is_an_answer_and_not_an_invented_one(client, pilot_book):
 
 # ---------------------------------------------------------------- what a person reads afterwards
 def test_the_answer_of_a_registration_says_there_is_no_case_yet(client, pilot_book):
-    client.post("/pilot/team", data={"program": "Acme on HackerOne"},
+    client.post("/pilot/team", data={"program": "Acme on HackerOne",
+                                     "email": "team@northwind.test"},
                 headers={"Accept": "text/html"})
     record = pilot.list_requests(pilot_book)[0]
     answer = pilot.render_answer(record)
     assert "Program: Acme on HackerOne" in answer
     assert "Claims: none yet" in answer
     assert "no build named yet" in answer
-    assert "no email given" in answer
+    assert "team@northwind.test" in answer
 
 
 def test_the_answer_names_the_audience_the_count_and_each_class(client, pilot_book):
@@ -439,7 +455,8 @@ def test_the_admin_listing_carries_the_audience_for_each_request(client, pilot_b
                 data={"name": "Ada", "email": "ada@example.test",
                       "reason": "One exported activity in our own build, that is all."},
                 headers={"Accept": "text/html"})
-    client.post("/pilot/team", data={"program": "Acme"}, headers={"Accept": "text/html"})
+    client.post("/pilot/team", data={"program": "Acme", "email": "team@northwind.test"},
+                headers={"Accept": "text/html"})
     listing = client.get("/api/admin/pilot",
                          headers={"X-Arsenal-Admin": ADMIN_SECRET}).get_json()
     rows = listing["result"]["requests"]

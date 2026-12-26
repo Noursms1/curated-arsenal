@@ -164,11 +164,11 @@ AUDIENCE_FIELDS = {
 
 # What each form requires. His field sets, and nothing else on the two short forms: a person
 # registers with a name, an email and what they want it for; a team with the program it is
-# working; a company fills the case form it already had. Everything not listed here is asked
-# by no form and is not required of anybody.
+# working and the email the answer goes to; a company fills the case form it already had.
+# Everything not listed here is asked by no form and is not required of anybody.
 AUDIENCE_REQUIRED = {
     "individual": ("name", "email", "reason"),
-    "team": ("program",),
+    "team": ("program", "email"),
     "company": ("name", "email", "organisation", "builds", "package_name", "claims",
                 "evidence_kinds", "authorisation_basis"),
 }
