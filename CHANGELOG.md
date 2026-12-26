@@ -9,6 +9,30 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### A repeated run_tool request is one scan, and the key says which
+`87d8ff5` - `engine/idempotency.py`, `engine/contract.py`, `app.py`,
+`tests/test_run_tool_idempotency.py`.
+
+`POST /api/run_tool/<tool_id>` had no way to tell a retry from a new intention: a dropped
+connection or a redelivered job spent a second scan and produced a second scan id for one
+piece of work, and the traffic was real either way. A run may now carry an
+`Idempotency-Key` header, and the record of it is bound to the caller's own identity, so two
+callers using the same word are two records and one caller reusing the word for a different
+request is a named conflict rather than someone else's answer.
+
+The digest is what "the same request" means: the tool and its version, the arguments, the
+targets, the program and scope mode, the sentence of the program's policy the gate stood on,
+and the hash of an uploaded file when there is one. The same key and the same digest answers
+with the scan id the first request produced, starts no second run and spends no second scan;
+a different digest is `idempotency_conflict` quoting both digests; a record still in flight is
+`idempotency_in_progress`; and a record accepted and never finished is `idempotency_unknown`,
+which says nobody knows whether it ran instead of claiming an ending.
+
+The consult sits after every gate and after the package is read, so a key cannot answer for a
+run a gate refused or for another build's file. A request with no key behaves exactly as it
+did before. Nine tests, red before the fix at `5d7c9b1` where the same key ran the tool twice
+and produced two scan ids.
+
 ### The route count in this changelog was wrong, and this is the correction
 carried by the commit titled "changelog: the route count, corrected" - `CHANGELOG.md`.
 
