@@ -9,6 +9,63 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### A docstring that said "the tag is the whole product" listed seven of the eight
+`813214c` - `engine/proof_pack.py`.
+
+`TAGS` holds eight: `recomputed_from_supplied_apk`, `observed_in_local_run`,
+`quoted_from_policy_snapshot`, `quoted_from_build_source`, `client_supplied_unverified`,
+`derived`, `missing` and `contradicted`. The module docstring listed seven and left out
+`quoted_from_build_source`, a tag the sample pack's own table carries and the links use. A
+reader of the module would have concluded it does not exist.
+
+### The verdict document carried a count no row produces
+`5e512e7` - `docs/VERDICTS.md`.
+
+The sentence at line 106 read "Of the 63" in a paragraph that states 67 scripts call the
+counter and 27 never do, and `docs/NUMBERS.md` computes 67 and 27 from the registry. 63 was a
+number nothing produced. It now reads "Of the 67", which is the set it describes: the scripts
+that do count but reach their target over sockets or read a local file, so the HTTP-level
+count is zero or partial.
+
+### The tool matrix's family table is generated, and the family mapping is data
+`612511b` - `docs/TOOL-MATRIX.md`, `data/tool_families.json`, `scripts/tool_matrix.py`,
+`tests/test_tool_matrix.py`.
+
+The family table was typed and had drifted: 22 families summing to 81 tools against 94 rows
+over 24 families, with `code_analysis` and `web_surface` missing and `tls_crypto` reading 5
+against 4. The family is a control family and the registry's `function_group` is a different
+taxonomy - one family draws from several groups and `build_audit` is split across two - so the
+mapping is data rather than a rename. The table is now computed from the rows and that data,
+and the test fails when a tool moves family or a total stops agreeing with the Counts table.
+
+### The API document's route table is generated from the routes
+`1016480` - `docs/API.md`, `scripts/api_routes.py`, `tests/test_api_routes_documented.py`.
+
+The table listed 46 of the app's 85 routes; all six Bugcrowd routes, the artefacts surface,
+validate, history, sessions, the step routes and `/api/counts` were absent, and nothing
+failed. `scripts/api_routes.py` writes the table from `app.py`'s decorators, with each route's
+gate and whether it spends quota, and the test fails when a route is added and the block is not
+regenerated.
+
+### GET /api/health answers counts, and what it published before is on the record
+`3159604` - `engine/security.py`, `engine/keys.py`, `engine/engagements.py`,
+`engine/access.py`, `docs/SECURITY.md`, `docs/DISCLOSURE-2026-12-26-HEALTH.md`,
+`tests/test_health_counts_only.py`, `tests/test_api.py`, `tests/test_access_web.py`.
+
+The endpoint answered `key_store.summary()` and `EngagementStore.summary()` under a docstring
+promising "no key, no hash, no scope values", so it published the active keys' labels, the
+engagement program handles and URLs, and the state store to any unauthenticated caller from
+2026-12-15. It now answers counts against a closed list of keys, and `HEALTH_CONFIG_KEYS` is
+that list. The disclosure record states what went out, since when, and who could request it.
+
+### The README's sample verdicts are generated from the pack
+`0e57951` - `README.md`, `scripts/readme_sample_table.py`, `tests/test_readme_sample_table.py`.
+
+The front page said `supported` for the claim the sample pack answers `cannot_determine`, and
+added a sentence asserting which claim the evidence carried. The table is now rendered from
+`cases/proof-pack-sample/out/proof-pack.json` between two markers, and the test fails when a
+claim, a verdict, the weakest link or the counts disagree with the pack.
+
 ### The push route is written down, and the credential it names is a token rather than the key it was called
 `8786ecd` - `docs/PUSH-ROUTE.md`.
 
