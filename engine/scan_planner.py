@@ -87,6 +87,20 @@ def _skip(tool: Dict[str, Any]) -> bool:
     return any(keyword in haystack for keyword in SKIP_KEYWORDS)
 
 
+# A tool whose own usage line requires an artefact cannot read a host. The usage
+# string is the tool's own statement of what it needs, so it is read from there
+# rather than guessed from a name. bundle_extract, sourcemap_recover and
+# string_table_decode each say "--bundle" and each exited 2 when a host was
+# handed to them, which is a plan that cannot run being counted as a check.
+ARTEFACT_FLAGS = ("--bundle", "--apk", "--ipa", "--plist", "--manifest", "--tree")
+
+
+def needs_artefact(tool: Dict[str, Any]) -> bool:
+    """Whether this tool's own usage says it needs a file rather than a target."""
+    usage = str(tool.get("usage") or "")
+    return any(flag in usage for flag in ARTEFACT_FLAGS)
+
+
 def plan_for_target(
     target: str, tools: Sequence[Dict[str, Any]], limit: int = MAX_TOOLS_PER_SCAN
 ) -> List[Dict[str, Any]]:
@@ -319,6 +333,8 @@ def suggest_tools(
                 continue
             if (tool.get("category") or "").lower() not in CATEGORIES_FOR[kind]:
                 continue
+            if kind != "file" and needs_artefact(tool):
+                continue
             add(tool, _argv_for(tool, host_of(target), target, kind), "target",
                 _reason(tool, role))
         wanted = CATEGORIES_FOR[kind]
@@ -329,6 +345,11 @@ def suggest_tools(
             if tool.get("deprecated") or _skip(tool):
                 continue
             if (tool.get("category") or "").lower() not in wanted:
+                continue
+            # Offered only for a path that is an artefact: a tool that declares
+            # it needs --bundle cannot read a host, and a plan that exits 2 is
+            # not a check of the target.
+            if kind != "file" and needs_artefact(tool):
                 continue
             # A native binary reader takes a binary, and an APK or an IPA is a zip.
             # Offering it for the archive is an offer the tool will refuse, so it

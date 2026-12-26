@@ -2362,7 +2362,13 @@
                         tested_on_target: Boolean(boxes.tested && boxes.tested.checked),
                         understood: Boolean(boxes.understood && boxes.understood.checked),
                         ai_used: Boolean(boxes.ai && boxes.ai.checked),
-                        ai_disclosure: (disclosure && disclosure.value ? disclosure.value : "").trim()
+                        ai_disclosure: (disclosure && disclosure.value ? disclosure.value : "").trim(),
+                        /* When the answer was given, and where it came from. Tab
+                         * state is not a record: without these two fields a
+                         * submission could not say whose word it was made on or
+                         * when, which is what the answers are. */
+                        recorded_at: new Date().toISOString(),
+                        recorded_from: "operator_panel"
                     };
                     setIntigritiAttestation(answers);
                     if (state) {
@@ -2516,6 +2522,20 @@
                     if (!selected || !selected.id) {
                         if (state) {
                             state.textContent = "Pick the program from the list first: a draft is filed against its assets.";
+                        }
+                        return;
+                    }
+                    /* A draft is the step a submission starts from, so it cannot
+                     * be made on an unanswered code of conduct. Answer 1 (he
+                     * discovered it, not unchecked tool output) is only true
+                     * because of answer 4 and his review, so the answers have to
+                     * exist before the draft does. */
+                    const answered = intigritiAttestation();
+                    if (!answered || answered.directly_discovered !== true ||
+                            answered.tested_on_target !== true || answered.understood !== true) {
+                        if (state) {
+                            state.textContent = "Answer the code of conduct above first: a draft cannot be " +
+                                "made on an unanswered one, and the answers travel with it.";
                         }
                         return;
                     }
