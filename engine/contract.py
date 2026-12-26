@@ -70,6 +70,10 @@ ERROR_CODES = (
     "attestation_required",
     "attestation_store_unavailable",
     "rate_limited",
+    # A write that lost a race with another write to the same document. Nothing was
+    # written by the losing attempt, so the caller's action is to try again; it is its
+    # own code rather than a generic failure because the retry is the whole answer.
+    "state_conflict",
     # The two refusals a costly operation can meet that a cheap one cannot: the
     # day's quota is gone, or the key already has its one run in flight. Separate
     # codes because they ask the caller to do different things - wait for midnight

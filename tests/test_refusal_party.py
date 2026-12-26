@@ -264,7 +264,8 @@ def test_every_access_code_converts_to_a_denial_with_the_party_it_had():
     from engine.access import AccessError
     from engine.refusal import PARTY_REQUIRED_CODES
 
-    codes = {"invalid_request", "not_found"} | set(PARTY_REQUIRED_CODES) | {"not_configured"}
+    codes = ({"invalid_request", "not_found", "state_conflict"}
+             | set(PARTY_REQUIRED_CODES) | {"not_configured"})
     for code in sorted(codes):
         party = APP_GUARD if code in PARTY_REQUIRED_CODES else None
         exc = AccessError("message", code=code, http_status=403, party=party)
@@ -284,6 +285,7 @@ def test_the_access_layer_raises_only_codes_the_conversion_covers():
 
     text = (ROOT / "engine" / "access.py").read_text(encoding="utf-8")
     codes = set(_re.findall(r'code="([a-z_]+)"', text))
-    walked = {"invalid_request", "not_found", "not_configured"} | set(PARTY_REQUIRED_CODES)
+    walked = ({"invalid_request", "not_found", "not_configured", "state_conflict"}
+              | set(PARTY_REQUIRED_CODES))
     unvisited = sorted(codes - walked)
     assert unvisited == [], "access codes no conversion test walks: " + ", ".join(unvisited)

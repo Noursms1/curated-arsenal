@@ -56,8 +56,14 @@ import hmac
 import json
 import os
 import re
+import contextlib
 import secrets
 import threading
+
+try:  # POSIX only; the deployment and the test suite are both Linux.
+    import fcntl
+except ImportError:  # pragma: no cover - a Windows developer machine still runs
+    fcntl = None
 import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -157,6 +163,34 @@ TOUCH_SECONDS = 60
 MAX_REQUESTS = 500
 MAX_DELETIONS = 200
 MAX_PENDING_PER_ADDRESS = 5
+
+#: How many times a write that lost a race is re-applied before it is refused. Three is
+#: enough for a burst of simultaneous writers to settle and short enough that a client
+#: waits for one answer rather than for a queue to drain.
+MAX_WRITE_ATTEMPTS = 3
+
+#: Where the revision that a write compares against lives. Beside the document and not
+#: inside it, so the document's own version and schema stay exactly as they were and a
+#: build that knows nothing about revisions still reads it.
+REVISION_SUFFIX = ":revision"
+
+#: The compare-and-swap, run inside Redis as one atomic step. WATCH cannot be used over
+#: the REST API (Upstash does not support it there), and a script can.
+#:
+#: KEYS[1] the document, KEYS[2] its revision. ARGV[1] the revision the writer read,
+#: ARGV[2] the document to write. Returns 1 when it wrote and 0 when somebody else did.
+CAS_SCRIPT = """
+local current = redis.call('GET', KEYS[2])
+if (current or '0') ~= ARGV[1] then
+  return 0
+end
+redis.call('SET', KEYS[1], ARGV[2])
+redis.call('INCR', KEYS[2])
+return 1
+"""
+
+#: The marker a state carries between the read and the write: which revision it came from.
+REVISION_MARKER = "__revision__"
 MAX_NAME = 120
 MAX_EMAIL = 254
 MIN_USE_CASE = 10
@@ -197,6 +231,44 @@ class AccessError(Exception):
 
 class StateUnavailable(Exception):
     """The state document could not be read or written."""
+
+
+class _StaleState(Exception):
+    """Internal: the document moved between this write's read and its save.
+
+    Never leaves this module: ``atomic_write`` re-applies the change against the fresh
+    document, and turns a third failure into a refusal a caller can read.
+    """
+
+
+def atomic_write(view: Any) -> Any:
+    """Run a write so that a concurrent one cannot be silently erased.
+
+    The change is applied to a document read under a revision, saved only if that
+    revision is still current, and re-applied from the top against the fresh document
+    when it is not. Re-applying rather than retrying the save is the whole point: a
+    retry that saved the stale copy would write over the newer one, which is the bug
+    this exists to stop.
+    """
+    from functools import wraps
+
+    @wraps(view)
+    def wrapper(self, *args: Any, **kwargs: Any) -> Any:
+        for attempt in range(MAX_WRITE_ATTEMPTS):
+            try:
+                return view(self, *args, **kwargs)
+            except _StaleState:
+                if attempt + 1 >= MAX_WRITE_ATTEMPTS:
+                    break
+        raise AccessError(
+            "The access state changed while this was being written, so nothing was saved. "
+            "The other change is intact; try this one again.",
+            code="state_conflict",
+            http_status=409,
+            reason="state_conflict",
+        )
+
+    return wrapper
 
 
 # ---------------------------------------------------------------- records
@@ -308,6 +380,8 @@ class FileStateStore:
     def __init__(self, path: str, last_used_path: Optional[str] = None):
         self.path = os.path.abspath(path)
         self.last_used_path = last_used_path or (self.path + ".last-used.json")
+        self.revision_path = self.path + ".revision"
+        self.lock_path = self.path + ".lock"
         self._lock = threading.Lock()
 
     def load_doc(self) -> Optional[Dict[str, Any]]:
@@ -336,6 +410,48 @@ class FileStateStore:
                 "the access state could not be written to %s: %s. The deployment "
                 "filesystem is read-only; configure an external store." % (self.path, exc)
             )
+
+    @contextlib.contextmanager
+    def _exclusive(self):
+        """One writer at a time, across processes where the platform allows it."""
+        os.makedirs(os.path.dirname(self.lock_path), exist_ok=True)
+        with open(self.lock_path, "a+", encoding="utf-8") as handle:
+            if fcntl is not None:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                if fcntl is not None:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+    def _read_revision(self) -> int:
+        try:
+            with open(self.revision_path, "r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, ValueError):
+            return 0
+        try:
+            return int((payload or {}).get("revision") or 0)
+        except (AttributeError, TypeError, ValueError):
+            return 0
+
+    def load_with_revision(self) -> Tuple[Optional[Dict[str, Any]], int]:
+        """The document and the revision it was read at, which a write compares against."""
+        return self.load_doc(), self._read_revision()
+
+    def compare_and_set(self, doc: Dict[str, Any], expected: int) -> bool:
+        """Write the document only if its revision is still the one the writer read."""
+        with self._exclusive():
+            if self._read_revision() != int(expected or 0):
+                return False
+            # The revision moves first: a crash between the two leaves a revision ahead
+            # of the document, which makes the next writer re-read rather than overwrite.
+            with open(self.revision_path + ".tmp", "w", encoding="utf-8") as handle:
+                json.dump({"revision": int(expected or 0) + 1}, handle)
+                handle.write("\n")
+            os.replace(self.revision_path + ".tmp", self.revision_path)
+            self.save_doc(doc)
+            return True
 
     def last_used_map(self) -> Dict[str, str]:
         try:
@@ -379,6 +495,7 @@ class RedisRestStateStore:
         self.timeout = timeout
         self._doc_key = self.prefix + ":state"
         self._last_key = self.prefix + ":last-used"
+        self._revision_key = self._doc_key + REVISION_SUFFIX
 
     def _command(self, *parts: Any) -> Any:
         import requests  # imported here so a deployment without it still boots
@@ -421,6 +538,32 @@ class RedisRestStateStore:
 
     def save_doc(self, doc: Dict[str, Any]) -> None:
         self._command("SET", self._doc_key, json.dumps(doc, ensure_ascii=False))
+
+    def load_with_revision(self) -> Tuple[Optional[Dict[str, Any]], int]:
+        """The document and its revision, read in one round trip so they cannot skew."""
+        raw = self._command("MGET", self._doc_key, self._revision_key)
+        if not isinstance(raw, list) or len(raw) < 2:
+            raise StateUnavailable("the state store returned an unexpected value")
+        document: Optional[Dict[str, Any]] = None
+        if raw[0]:
+            try:
+                document = json.loads(raw[0])
+            except (TypeError, ValueError):
+                raise StateUnavailable("the stored access state is not JSON")
+            if not isinstance(document, dict):
+                raise StateUnavailable("the stored access state is not a JSON object")
+        try:
+            revision = int(raw[1] or 0)
+        except (TypeError, ValueError):
+            revision = 0
+        return document, revision
+
+    def compare_and_set(self, doc: Dict[str, Any], expected: int) -> bool:
+        """One atomic step in Redis: compare the revision, write, advance it."""
+        payload = json.dumps(doc, ensure_ascii=False)
+        answer = self._command("EVAL", CAS_SCRIPT, "2", self._doc_key, self._revision_key,
+                               str(int(expected or 0)), payload)
+        return str(answer) == "1"
 
     def last_used_map(self) -> Dict[str, str]:
         raw = self._command("HGETALL", self._last_key)
@@ -777,10 +920,18 @@ class AccessControl:
         """
         payload: Any = None
         try:
-            payload = self.store.load_doc()
+            loader = getattr(self.store, "load_with_revision", None)
+            if loader is not None:
+                payload, revision = loader()
+            else:
+                payload, revision = self.store.load_doc(), 0
             if payload is None:
-                return self._seed()
-            return _normalise_state(payload)
+                state = self._seed()
+                state[REVISION_MARKER] = 0
+                return state
+            state = _normalise_state(payload)
+            state[REVISION_MARKER] = revision
+            return state
         except StateUnreadable as exc:
             raise AccessError(
                 "Access state cannot be read, so no key can be checked. %s%s"
@@ -827,11 +978,16 @@ class AccessControl:
                 "invitations": []}
 
     def _save(self, state: Dict[str, Any]) -> None:
+        revision = int(state.pop(REVISION_MARKER, 0))
         state["version"] = STATE_VERSION
         state["requests"] = _trim_requests(state.get("requests") or [])
         state["deletions"] = _trim_deletions(state.get("deletions") or [])
         try:
-            self.store.save_doc(state)
+            writer = getattr(self.store, "compare_and_set", None)
+            if writer is not None and not writer(state, revision):
+                raise _StaleState()
+            if writer is None:
+                self.store.save_doc(state)
         except StateUnavailable as exc:
             raise AccessError(
                 "The change was not saved. %s" % exc,
@@ -1084,7 +1240,16 @@ class AccessControl:
                 }
         return None
 
-    def _update_caller(self, ident: str, **changes: Any) -> Dict[str, Any]:
+    def _change_caller(self, ident: str, changes: Dict[str, Any], *,
+                       action: Optional[str] = None, before: Any = None,
+                       after: Any = None, reason: str = "",
+                       actor: str = "admin") -> Dict[str, Any]:
+        """One caller change and the event that records it, in one save.
+
+        These were two saves - the change, then the event - which left a window where a
+        conflict between them wrote the change with no record of it. One document, one
+        revision, one write: either both land or neither does.
+        """
         state = self._state()
         record = self._find_or_synthesise(state, ident)
         if record is None:
@@ -1097,9 +1262,15 @@ class AccessControl:
                 break
         else:
             state["callers"].append(record)
+        row = self.describe(self._caller_from(record, self._last_used_for(record["id"])))
+        if action:
+            _append_event(state, action=action, record=record, before=before,
+                          after=after(row) if callable(after) else after, reason=reason,
+                          actor=actor)
         self._save(state)
-        return self.describe(self._caller_from(record, self._last_used_for(record["id"])))
+        return row
 
+    @atomic_write
     def reissue(self, ident: str) -> Tuple[Dict[str, Any], str]:
         """Mint a new key for an existing caller, and stop the old one resolving.
 
@@ -1140,6 +1311,7 @@ class AccessControl:
         self._save(state)
         return self.describe(self._caller_from(record, None)), plaintext
 
+    @atomic_write
     def set_plan(self, ident: str, plan: Any) -> Dict[str, Any]:
         normalised = self.plans.normalise(plan)
         if normalised is None:
@@ -1154,39 +1326,23 @@ class AccessControl:
         if record is None:
             raise AccessError("No such caller.", http_status=404, reason="caller_not_found")
         before = str(record.get("plan") or "").strip() or None
-        row = self._update_caller(ident, plan=normalised)
-        state = self._state()
-        record = self._find_or_synthesise(state, ident)
-        if record is not None:
-            _append_event(state, action=EVENT_PLAN_CHANGED, record=record,
-                          before={"plan": before},
-                          after={"plan": normalised,
-                                 "rate_limit_per_minute": row.get("rate_limit_per_minute"),
-                                 "daily_quota": row.get("daily_quota"),
-                                 "max_concurrency": row.get("max_concurrency")},
-                          reason="the plan decides the numbers this key runs under",
-                          actor="admin")
-            self._save(state)
-        return row
+        return self._change_caller(
+            ident, {"plan": normalised}, action=EVENT_PLAN_CHANGED,
+            before={"plan": before},
+            after=lambda row: {"plan": normalised,
+                               "rate_limit_per_minute": row.get("rate_limit_per_minute"),
+                               "daily_quota": row.get("daily_quota"),
+                               "max_concurrency": row.get("max_concurrency")},
+            reason="the plan decides the numbers this key runs under")
 
+    @atomic_write
     def suspend(self, ident: str) -> Dict[str, Any]:
-        row = self._update_caller(ident, status=STATUS_SUSPENDED)
-        self._record_event(ident, EVENT_SUSPENDED,
-                           before={"status": STATUS_ACTIVE}, after={"status": STATUS_SUSPENDED},
-                           reason="refuses this key on its next request")
-        return row
+        return self._change_caller(
+            ident, {"status": STATUS_SUSPENDED}, action=EVENT_SUSPENDED,
+            before={"status": STATUS_ACTIVE}, after={"status": STATUS_SUSPENDED},
+            reason="refuses this key on its next request")
 
-    def _record_event(self, ident: str, action: str, *, before=None, after=None,
-                      reason: str = "", actor: str = "admin") -> None:
-        """Append one event to the same document the change was written to."""
-        state = self._state()
-        record = self._find_or_synthesise(state, ident)
-        if record is None:
-            return
-        _append_event(state, action=action, record=record, before=before, after=after,
-                      reason=reason, actor=actor)
-        self._save(state)
-
+    @atomic_write
     def reactivate(self, ident: str) -> Dict[str, Any]:
         state = self._state()
         record = self._find_or_synthesise(state, ident)
@@ -1200,13 +1356,13 @@ class AccessControl:
                     http_status=409,
                     reason="revoked_in_file",
                 )
-        row = self._update_caller(ident, status=STATUS_ACTIVE)
-        self._record_event(ident, EVENT_REACTIVATED,
-                           before={"status": STATUS_SUSPENDED}, after={"status": STATUS_ACTIVE},
-                           reason="the caller may present its key again")
-        return row
+        return self._change_caller(
+            ident, {"status": STATUS_ACTIVE}, action=EVENT_REACTIVATED,
+            before={"status": STATUS_SUSPENDED}, after={"status": STATUS_ACTIVE},
+            reason="the caller may present its key again")
 
     # ------------------------------------------------------------ limits
+    @atomic_write
     def set_limits(self, ident: str, payload: Any, actor: str = "admin") -> Dict[str, Any]:
         """Declare temporary numbers for one caller, with a reason and an end date.
 
@@ -1229,6 +1385,7 @@ class AccessControl:
         self._save(state)
         return self.describe(self._caller_from(record, self._last_used_for(record["id"])))
 
+    @atomic_write
     def clear_limits(self, ident: str, reason: str = "", actor: str = "admin") -> Dict[str, Any]:
         """Drop an exception. The plan's numbers are in force again on the next request."""
         state = self._state()
@@ -1253,6 +1410,7 @@ class AccessControl:
         events = list(state.get("events") or [])
         return list(reversed(events))[:max(1, int(limit))]
 
+    @atomic_write
     def migrate_null_limits(self, now=None) -> Dict[str, Any]:
         """Give every key that carried a null ceiling an explicit number, and say so.
 
@@ -1312,6 +1470,7 @@ class AccessControl:
         return {"changed": changed, "count": len(changed)}
 
     # ------------------------------------------------------------ requests
+    @atomic_write
     def submit_request(
         self, name: Any, email: Any, use_case: Any, address_hash: Optional[str] = None
     ) -> Dict[str, Any]:
@@ -1369,6 +1528,7 @@ class AccessControl:
             return None
         return None if value is None else str(value)
 
+    @atomic_write
     def set_setting(self, name: str, value: Any) -> None:
         state = self._state()
         settings = dict(state.get("settings") or {})
@@ -1395,12 +1555,14 @@ class AccessControl:
                 found = entry
         return found
 
+    @atomic_write
     def add_invitation(self, record: Dict[str, Any]) -> Dict[str, Any]:
         state = self._state()
         state.setdefault("invitations", []).append(record)
         self._save(state)
         return record
 
+    @atomic_write
     def update_invitation(self, invitation_id: str, **fields: Any) -> Dict[str, Any]:
         state = self._state()
         for entry in state.get("invitations") or []:
@@ -1410,6 +1572,7 @@ class AccessControl:
                 return entry
         raise AccessError("No such invitation.", http_status=404, reason="invitation_not_found")
 
+    @atomic_write
     def claim_invitation(self, invitation_id: str) -> Optional[Dict[str, Any]]:
         """Spend an invitation, in one read-and-write. None means somebody else already did.
 
@@ -1428,6 +1591,7 @@ class AccessControl:
             return entry
         return None
 
+    @atomic_write
     def request_from_invitation(self, name: Any, email: Any, invitation_id: str) -> Dict[str, Any]:
         """The pending request a redemption becomes, so the caller has a recorded origin."""
         fields = normalise_request_fields(name, email, "invited from the admin page")
@@ -1454,6 +1618,7 @@ class AccessControl:
         """One request by id, as stored. A missing id is a 404, not an empty record."""
         return self._request(self._state(), request_id)
 
+    @atomic_write
     def record_notification(self, request_id: str, notification: Dict[str, Any]) -> Dict[str, Any]:
         """Keep the announcement's state on its request, and return the request."""
         state = self._state()
@@ -1476,6 +1641,7 @@ class AccessControl:
                 return item
         raise AccessError("No such request.", http_status=404, reason="request_not_found")
 
+    @atomic_write
     def approve(
         self,
         request_id: str,
@@ -1552,6 +1718,7 @@ class AccessControl:
         self._save(state)
         return self.describe(self._caller_from(caller, None)), plaintext
 
+    @atomic_write
     def reject(self, request_id: str, note: Optional[str] = None) -> Dict[str, Any]:
         state = self._state()
         request = self._request(state, request_id)
@@ -1585,6 +1752,7 @@ class AccessControl:
         state.setdefault("deletions", []).append(record)
         return record
 
+    @atomic_write
     def delete_request(self, request_id: str, actor: Optional[str] = None) -> Dict[str, Any]:
         """Remove one access request, whatever its status, and leave a record of it.
 
@@ -1619,6 +1787,7 @@ class AccessControl:
                                   object_kind="request")
         return {"deleted": True, "object": "request", "deletion": deletion}
 
+    @atomic_write
     def delete_caller(self, ident: str, actor: Optional[str] = None) -> Dict[str, Any]:
         """Revoke the caller's key and remove the caller, in one save.
 
