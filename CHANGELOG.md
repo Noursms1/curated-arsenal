@@ -9,6 +9,29 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### Both populations are stated, and the document stops explaining a site that changed
+carried by the commit titled "docs: both populations stated, and the route table regenerated" -
+`docs/ROUTE-SCOPE.md`, `docs/API.md`, `scripts/route_scope.py`,
+`tests/test_validation_stage.py`.
+
+A count without its domain reads as if the other population did not exist. The route document
+now states both, computed by the generator rather than written by hand: over the request path -
+the seven sites a route can reach - four are `central`, three `passed` and none is `none`; over
+the whole tree, `scripts/` included, twenty-one sites carry the same four and three plus
+fourteen `none` and no `unknown`. The first says whether the request surface is closed; the
+second says how many places outside it start a tool.
+
+Two sentences in the same generator had outlived what they described. The declaration list still
+explained `_recon_child_report` as a deliberate empty list after it began passing the program's
+scope, and the paragraph about the two judgements disagreeing still called that row a
+disagreement. Both are now generated from what the site does, so the document cannot describe a
+site it no longer has.
+
+`docs/API.md`'s route table was regenerated: the admin work added registered routes the document
+did not list, and `tests/test_api_routes_documented.py` failed on the count and on the block
+both. And `tests/test_validation_stage.py` now passes the approval the route passes, for the
+same reason the pipeline's own tests do - a run with no approval refuses every host it names.
+
 ### The recon child runs inside the program's scope
 carried by the commit titled "recon: the child's ceiling is the program's scope, read by the
 shared matcher" - `app.py`, `scripts/route_scope.py`,

@@ -188,13 +188,16 @@ counter charges. A route added without regenerating this block fails
 | `DELETE /api/admin/requests/<request_id>` | admin |  |
 | `DELETE /api/admin/callers/<caller_id>` | admin |  |
 | `GET /api/admin/deletions` | admin |  |
+| `GET /api/admin/ops` | admin |  |
+| `POST /api/admin/ops/assign` | admin |  |
+| `POST /api/admin/ops/set` | admin |  |
 | `GET /api/admin/history` | admin |  |
 | `GET /api/admin/history/run/<run_id>` | admin |  |
 | `POST /api/admin/history/claim` | admin |  |
 | `GET /api/admin/usage` | admin |  |
 | `POST /api/admin/callers/<caller_id>/reactivate` | admin |  |
 
-85 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
+88 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
 running `python scripts/api_routes.py --write` fails `tests/test_api_routes_documented.py`.
 
 <!-- routes:end -->

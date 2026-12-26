@@ -103,7 +103,7 @@ def _one_finding():
 def test_a_run_hands_back_a_state_for_every_finding_it_collected():
     """The stage is part of the run, so nothing leaves it as a bare candidate."""
     send = _sender(STILL_REFLECTED)
-    outcome = pipeline.run(_plan(), target="app.example", runner_fn=_runner(),
+    outcome = pipeline.run(_plan(), approved_hosts=["app.example"], target="app.example", runner_fn=_runner(),
                            validation_send=send, sleeper=lambda seconds: None)
     assert outcome["validation"]["stage"] == "run"
     assert outcome["validation"]["total"] == 1
@@ -119,7 +119,7 @@ def test_a_run_hands_back_a_state_for_every_finding_it_collected():
 
 def test_a_finding_that_no_longer_reproduces_is_not_validated_by_the_run():
     send = _sender(GONE)
-    outcome = pipeline.run(_plan(), target="app.example", runner_fn=_runner(),
+    outcome = pipeline.run(_plan(), approved_hosts=["app.example"], target="app.example", runner_fn=_runner(),
                            validation_send=send, sleeper=lambda seconds: None)
     only = outcome["findings"][0]
     assert only["validation"]["state"] == "not_validated"
@@ -130,7 +130,7 @@ def test_a_finding_that_no_longer_reproduces_is_not_validated_by_the_run():
 
 def test_a_run_that_found_nothing_sends_nothing():
     send = _sender(STILL_REFLECTED)
-    outcome = pipeline.run(_plan(), target="app.example", runner_fn=_runner({"findings": []}),
+    outcome = pipeline.run(_plan(), approved_hosts=["app.example"], target="app.example", runner_fn=_runner({"findings": []}),
                            validation_send=send, sleeper=lambda seconds: None)
     assert send.calls == []
     assert outcome["validation"] is None

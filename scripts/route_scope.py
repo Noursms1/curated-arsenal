@@ -75,10 +75,6 @@ DECLARED_NO_SCOPE = {
     "run": (
         "the simulator runs a tool against its own fixed local scenarios and reaches no "
         "network; the route above it checks the key's operation set"),
-    "_recon_child_report": (
-        "the chain runs in a child and its scope starts empty on purpose: every host it "
-        "fetches is declared first and the program's scope answers, so the list it is "
-        "handed is empty by design and the declarations are the control"),
 }
 END = "<!-- END generated: tool-start sites -->"
 
@@ -387,6 +383,29 @@ def render(sites, sha=None):
     else:
         lines.append("- No site is unclassified. A new tool-start site that nobody places "
                      "lands in `unknown` and fails the guard.")
+    # Two populations, stated as two. The request path is what a route can reach; the whole
+    # tree is every place a tool starts, including the operator scripts. A count without its
+    # domain reads as if the other population did not exist, and the two never cancel out.
+    request_sites = [site for site in sites if is_request_path(site["file"])]
+    def _by_state(group):
+        out = {}
+        for site in group:
+            key = classify(site)
+            out[key] = out.get(key, 0) + 1
+        return out
+    req = _by_state(request_sites)
+    whole = counts["by_state"]
+    lines.append("")
+    lines.append(
+        "**Two populations, and neither cancels the other.** Over the request path - the %d "
+        "site(s) a route can reach - the states are %d `central`, %d `passed`, %d `none` and %d "
+        "`unknown`. Over the whole tree - %d site(s), `scripts/` included - they are %d `central`, "
+        "%d `passed`, %d `none` and %d `unknown`. The first says whether the request surface is "
+        "closed; the second says how many sites outside it start a tool, most of them runner "
+        "tools. A report that gives one of these numbers without its domain is incomplete."
+        % (len(request_sites), req.get("central", 0), req.get("passed", 0), req.get("none", 0),
+           req.get("unknown", 0), len(sites), whole.get("central", 0), whole.get("passed", 0),
+           whole.get("none", 0), whole.get("unknown", 0)))
     for name, reason in sorted(DECLARED_NO_SCOPE.items()):
         lines.append("- `%s` passes no scope list, declared: %s." % (name, reason))
     debt = [name for name, reason in DECLARED_NO_SCOPE.items() if reason.startswith("DEBT")]
@@ -482,13 +501,13 @@ def render(sites, sha=None):
                  "so exact-identity matching returns zero for a formatting reason and this "
                  "comparison runs one level up.")
     lines.append("")
-    lines.append("**Where the two judgements disagree, and it matters.** `app.py::"
-                 "_recon_child_report` is classified `none` here - it passes an empty scope list "
-                 "on purpose, and the declarations are the control - and the outside "
-                 "measurement reaches it (`reached: true`). Both are true: a guard installed "
-                 "on that path with an empty list is exactly what the two columns exist to "
-                 "expose, and the declaration is now a claim an instrument can be pointed at "
-                 "rather than a sentence someone wrote.")
+    lines.append("**Where the two judgements used to disagree, and no longer do.** `app.py::"
+                 "_recon_child_report` was classified `none` here - it passed an empty scope "
+                 "list, and the declarations were the control - while the outside measurement "
+                 "reached it (`reached: true`). Both were true, and that was the defect: \"the "
+                 "guard is installed\" and \"the run is scoped\" were answered by different "
+                 "mechanisms. It passes the program's scope now, read by `engine.hostmatch`, so "
+                 "the two columns agree on that row.")
     lines.append("")
     lines.append("A start that passes no scope list is not a defect on its own: an offline "
                  "tool reads a file and reaches no host. It is a fact this table states so "
