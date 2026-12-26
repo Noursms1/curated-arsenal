@@ -774,7 +774,7 @@
         });
     }
     var recordButtons = [
-        ['loadHistory', '/api/admin/history', 'runs', 'Runs'],
+        ['loadRuns', '/api/admin/history', 'runs', 'Runs'],
         ['loadEvents', '/api/admin/events', 'events', 'Key changes'],
         ['loadDeletions', '/api/admin/deletions', 'deletions', 'Deletions'],
         ['loadUsage', '/api/admin/usage', 'entries', 'Usage']
