@@ -9,6 +9,68 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### One matcher for the scope check, the ceiling and the guard
+carried by the commit titled "hostmatch: the scope check, the ceiling and the guard read one
+rule" - `engine/hostmatch.py`, `engine/scope.py`, `engine/net_guard.py`, `engine/pipeline.py`,
+`tests/test_hostmatch.py`, `tests/test_net_guard.py`, `tests/test_recon_scope_ceiling.py`,
+`docs/ROUTE-SCOPE.md`.
+
+The defect was not a function missing a rule. It was two functions answering one question:
+`engine.scope.matches` read `*.example.com` as any host under that name, and
+`engine.net_guard._in_scope` read it as a host literally called `*.example.com` and refused
+every subdomain of a zone the program's own scope covered. A rule written in one and forgotten
+in the other returns to the same place, so the rule now lives in `engine/hostmatch` and all
+three callers ask it there: the scope check that admits a run, the ceiling and connection guard
+that enforce it, and `scope_hosts_for`, which decides which hosts a pipeline check may name.
+
+The semantics are the scope check's, unchanged, and `tests/test_hostmatch.py` writes each one
+out rather than leaving it implied: a wildcard covers subdomains at any depth and not the apex;
+an exact entry never authorises a subdomain and refusing one is correct, not a defect; `*`,
+`*example.com` and `foo.*.example.com` are refused where a scope is read instead of being
+interpreted at run time; names are normalised for case, trailing dot, punycode and port before
+they are compared, so `example.com.evil.com` and `evil-example.com` are outside by name; a
+network covers a literal address only, because a name that resolves into it can resolve
+elsewhere between the check and the connection; and every connection, a redirect's included, is
+judged on its own by that same rule.
+
+**What this widens, measured before it landed.** A guard that can read a wildcard admits hosts
+it used to refuse, so the change is measured rather than surprising. Of the repository's stored
+engagements, `rabbit` carries a wildcard zone (`*.rabbitmart.com`) beside an exact host, and
+`self-owned` carries one exact host, so the guard was refusing subdomains of a zone the stored
+scope covers. How many refusals that blindness actually caused cannot be counted, and the
+reason is not a small one: the pipeline's `scope_not_approved` is a field of the response and
+the guard's refusal log lives in the tool result, and `engine.history.make_run` has no field for
+either, so no durable record exists to count. A zero nobody can compute is not a zero. To answer
+it later, the refusal would have to be written on the run record per check - tool, host, code -
+or the guard's log kept with the run.
+
+**What this does not do.** The recon child is still installed with no ceiling and
+`_recon_child_report` is still `none`. The ceiling is the next change: the program's scope,
+read through this matcher, with a discovered host refused by name when it is outside. The
+function that would read it, `_program_scope_hosts`, is called nowhere today and its docstring
+claims a wildcard is matched when it was not, so it is corrected and proved there rather than
+wired in here.
+
+### The pipeline's own tests pass the approval the route passes
+carried by the commit titled "tests: the pipeline's own tests pass the approval the route
+passes" - `tests/test_pipeline.py`, `tests/test_intigriti_profile.py`.
+
+Six tests in `tests/test_pipeline.py` and one in `tests/test_intigriti_profile.py` were red at
+the previous commit, and the reason is the pipeline-scope change: a run handed no approval now
+refuses every host it names, and the runner call gained a `scope_hosts` keyword. The tests were
+written before both and asserted that checks ran. They now pass the list the route passes, and
+their fake runners accept the runner's keyword arguments. The protection is untouched: the
+refusal for a run with no approval is still the behaviour and is still pinned in
+`tests/test_pipeline_scope.py`.
+
+### The admin Runs control has a name the removal did not take out
+carried by the commit titled "admin: the Runs control has a name the removal did not take out" -
+`templates/admin.html`, `static/js/admin.js`.
+
+A commit in this run added a Runs button with the id `loadHistory`, the name a completed removal
+had taken out of every surface. `tests/test_page_handlers.py` refuses any page or script that
+still names it, and it was right to: the control is now `loadRuns`, and the test is unchanged,
+so the sweep still means what it was written to mean.
 ### `_within` asks `_in_scope`'s question, and the wildcard gap is pinned
 carried by the commit titled "net_guard: the widening check asks the connection's question" -
 `engine/net_guard.py`, `tests/test_net_guard.py`, `docs/ROUTE-SCOPE.md`.
