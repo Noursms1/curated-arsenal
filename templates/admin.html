@@ -131,15 +131,18 @@
                            autocomplete="off" placeholder="address to invite" aria-label="Address to invite">
                     <input id="inviteName" class="access-input" type="text" maxlength="80"
                            autocomplete="off" placeholder="name (optional)" aria-label="Name for the invitation">
+                </div>
+                <div class="access-row" style="flex-wrap:wrap">
                     <input id="inviteReason" class="access-input" type="text" maxlength="200"
-                           autocomplete="off" placeholder="why this person (sent in the email)"
+                           autocomplete="off" style="flex:1 1 100%;min-width:100%"
+                           placeholder="why this person - sent in the email and kept on the record"
                            aria-label="Why this person is being invited">
                     <button type="button" class="term-btn" id="inviteSend">Send the invitation</button>
                 </div>
                 <div class="access-table-wrap">
                     <table class="access-table" id="inviteTable">
                         <thead>
-                            <tr><th>When</th><th>Address</th><th>Expires</th><th>State</th><th>Actions</th></tr>
+                            <tr><th>When</th><th>Address</th><th>Why</th><th>Expires</th><th>State</th><th>Actions</th></tr>
                         </thead>
                         <tbody></tbody>
                     </table>

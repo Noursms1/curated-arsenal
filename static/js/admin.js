@@ -1617,7 +1617,7 @@
         if (!rows.length) {
             var empty = document.createElement('tr');
             var cell = textCell(empty, 'No invitation has been sent yet.', 'access-muted');
-            cell.colSpan = 5;
+            cell.colSpan = 6;
             body.appendChild(empty);
             return;
         }
@@ -1627,7 +1627,12 @@
             var when = textCell(row, whenShort(item.created_at));
             when.title = item.created_at || '';
             var address = textCell(row, item.email);
-            if (item.reason) { address.title = 'Why: ' + item.reason; }
+            address.title = item.email || '';
+            /* The reason is required when the invitation is minted, so it is shown here
+             * rather than hidden in a tooltip: it is the record of why this person. */
+            var why = textCell(row, item.reason || '', item.reason ? '' : 'access-muted');
+            why.title = (item.reason || 'no reason recorded') +
+                (item.invited_by ? ' - invited by ' + item.invited_by : '');
             var expires = textCell(row, whenShort(item.expires_at));
             expires.title = item.expires_at || '';
             /* Expired and failed are things that went wrong; revoked is something the owner
@@ -1646,7 +1651,7 @@
             }
             row.appendChild(actions);
             /* A row with nothing to do gets no heading over an empty cell. */
-            labelCells(row, ['When', 'Address', 'Expires', 'State',
+            labelCells(row, ['When', 'Address', 'Why', 'Expires', 'State',
                              buttons.length ? 'Actions' : '']);
             body.appendChild(row);
         });
