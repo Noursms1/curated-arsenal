@@ -891,3 +891,31 @@ header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
 .pilot-claims li { margin: 0 0 4px; }
 .pilot-claim { margin: 6px 0 0; }
 .pilot-claim select { margin-top: 3px; }
+/* A preview deployment says so in its face, above everything else on the page: the page
+   lists callers and issues keys, and a preview of it must never be mistaken for the real
+   one. Fabricated data behind this band, and a store of its own underneath it. */
+.admin-preview-band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 14px;
+    max-width: 1180px;
+    margin: 18px auto 0;
+    padding: 12px 16px;
+    border: 1px solid #d29922;
+    border-left-width: 6px;
+    border-radius: 8px;
+    background: #3d2c07;
+    color: #f0d9a8;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.admin-preview-band strong {
+    color: #ffd166;
+    letter-spacing: 0.14em;
+    font-size: 12px;
+}
+.admin-preview-band code { color: #ffd166; }
+@media (max-width: 700px) {
+    .admin-preview-band { margin: 12px 12px 0; }
+}

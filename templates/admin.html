@@ -13,6 +13,16 @@
     </header>
 
     <main>
+        {% if preview %}
+        <div class="admin-preview-band" role="status" aria-label="Preview deployment">
+            <strong>PREVIEW</strong>
+            <span>
+                This is not the live site. Every caller, request and record on it is made up,
+                it reads a store of its own, and nothing you do here reaches production.
+                Environment: <code>{{ environment_name }}</code>.
+            </span>
+        </div>
+        {% endif %}
         <div class="access-box" id="loginBox">
             <h3>Admin secret</h3>
             {% if not secret_configured %}

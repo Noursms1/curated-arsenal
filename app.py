@@ -39,6 +39,7 @@ from flask import (Flask, abort, current_app, g, has_app_context, redirect,
                     render_template, request, send_file,
                    send_from_directory)
 from engine.refusal import APP_GUARD, PROGRAM_SCOPE
+from engine import environment, preview_data  # noqa: F401
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
                     findings as findings_model, history, identity, pilot as pilot_module,
                     sample_pack as sample_module,
@@ -6995,12 +6996,22 @@ def admin_page():
     The page itself holds nothing: every panel call carries the secret in a
     header, and the browser keeps it in sessionStorage for the tab's lifetime.
     No cookie, no session, no account.
+
+    On a deployment that is not production the store is a different document, and this is
+    where it is filled with the fabricated records the preview shows: a preview that
+    opened on an empty store would look broken, and one that opened on production's store
+    would be production. The page says in its face that it is a preview.
     """
+    preview = environment.is_preview()
+    if preview:
+        preview_data.ensure_seeded()
     return render_template(
         "admin.html",
         admin_header=ADMIN_HEADER,
         secret_env=ADMIN_SECRET_ENV,
         secret_configured=admin_configured(),
+        preview=preview,
+        environment_name=environment.environment(),
     )
 
 
