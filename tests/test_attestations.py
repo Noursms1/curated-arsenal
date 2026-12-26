@@ -181,3 +181,89 @@ def test_a_store_that_is_down_refuses_the_run_through_the_route(client, auth, mo
     assert response.status_code == 503, response.get_data(as_text=True)
     error = response.get_json()["error"]
     assert error["code"] == "attestation_store_unavailable"
+
+
+def _seed(store, record, client, username="nour", operator=None):
+    """Record both layers for the operator the tests authenticate as."""
+    from app import _intigriti_attestation_material
+    from engine import intigriti_profile
+
+    operator = operator or _operator_label(client)
+    api = A.Attestations(store)
+    api.record(operator=operator, layer=A.PLATFORM, answers={"directly_discovered": True},
+               material=A.code_material())
+    profile = intigriti_profile.build_profile(record, username=username)
+    api.record(operator=operator, layer=A.PROGRAM, program=record.handle,
+               answers={"directly_discovered": True},
+               material=_intigriti_attestation_material(profile, record))
+    return api
+
+
+def _operator_label(client):
+    """The label the app itself resolves for the key the tests present."""
+    import app as app_module
+    from conftest import TEST_KEY
+
+    store = client.application.config.get("ARSENAL_KEY_STORE") or app_module.KEYS
+    label = store.lookup(TEST_KEY)
+    assert label, "the test key is not in the app's key store"
+    return label
+
+
+def test_an_attested_run_goes_through_and_a_changed_policy_names_policy(
+        client, auth, monkeypatch, capsys):
+    import test_intigriti_scan as scan
+
+    record = scan.stub_intigriti(monkeypatch)
+    scan.stub_chain(monkeypatch)
+    store = FakeStore()
+    monkeypatch.setattr(A, "store_from_env", lambda: store)
+    _seed(store, record, client)
+
+    ok = client.post("/api/recon", json=scan.recon_body(),
+                     headers=dict(auth, **scan.INTIGRITI))
+    with capsys.disabled():
+        print("\nATTESTED RUN:", ok.status_code)
+    assert ok.status_code == 200, ok.get_data(as_text=True)
+
+    changed = scan.program(description=scan.POLICY + " Please read the FAQ first.")
+    scan.stub_intigriti(monkeypatch, record=changed)
+    scan.intigriti_api.CACHE.clear()
+    stopped = client.post("/api/recon", json=scan.recon_body(),
+                          headers=dict(auth, **scan.INTIGRITI))
+    error = stopped.get_json()["error"]
+    with capsys.disabled():
+        print("POLICY CHANGED:", stopped.status_code, error["code"],
+              error["detail"]["changed"], "|", error["message"])
+    assert stopped.status_code == 403
+    assert error["code"] == "attestation_required"
+    assert error["detail"]["changed"] == ["policy"]
+    assert "policy" in error["message"]
+
+
+def test_a_changed_scope_names_scope(client, auth, monkeypatch, capsys):
+    import test_intigriti_scan as scan
+
+    record = scan.stub_intigriti(monkeypatch)
+    scan.stub_chain(monkeypatch)
+    store = FakeStore()
+    monkeypatch.setattr(A, "store_from_env", lambda: store)
+    _seed(store, record, client)
+
+    import dataclasses
+
+    base = scan.program()
+    wider = dataclasses.replace(base, domains=tuple(list(base.domains) + [
+        scan.intigriti_api.Domain(identifier="also.example", type_name="url")]))
+    scan.stub_intigriti(monkeypatch, record=wider)
+    scan.intigriti_api.CACHE.clear()
+
+    stopped = client.post("/api/recon", json=scan.recon_body(),
+                          headers=dict(auth, **scan.INTIGRITI))
+    error = stopped.get_json()["error"]
+    with capsys.disabled():
+        print("SCOPE CHANGED:", stopped.status_code, error["code"],
+              error["detail"]["changed"], "|", error["message"])
+    assert stopped.status_code == 403
+    assert error["detail"]["changed"] == ["scope"]
+    assert "scope" in error["message"]
