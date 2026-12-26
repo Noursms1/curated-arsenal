@@ -33,7 +33,10 @@ import os
 import threading
 from typing import Any, Dict, List, Optional
 
+from . import environment
+
 KEYS_FILE = os.path.join("config", "api_keys.json")
+PREVIEW_KEYS_FILE = os.path.join("config", "api_keys.preview.json")
 MIN_KEY_LENGTH = 24
 SHA256_LENGTH = 64
 
@@ -51,6 +54,10 @@ class KeyStore:
 
     def __init__(self, path: Optional[str] = None, base_dir: Optional[str] = None):
         base = os.path.abspath(base_dir or os.getcwd())
+        # A preview deployment must not accept a production key: the committed key file is
+        # replaced there by one with no keys in it (engine/environment.py).
+        if path is None and environment.is_preview():
+            path = PREVIEW_KEYS_FILE
         configured = path or KEYS_FILE
         self.path = configured if os.path.isabs(configured) else os.path.join(base, configured)
         self._lock = threading.Lock()

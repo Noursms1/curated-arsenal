@@ -1,0 +1,981 @@
+{
+  "_note": "Fabricated records for a preview deployment. No name, address or key here is real, and nothing in this file was copied out of the production store. engine/preview_data.py writes these documents once, into the preview's own store, and only when that store is empty.",
+  "state": {
+    "version": 4,
+    "callers": [
+      {
+        "id": "cal_zV7bERbyT77n",
+        "label": "yara-recon",
+        "sha256": "d76d361bb3b6b2143e0474f81ca97540ee4860aaeb1b7ff2ccc84676fa855030",
+        "plan": "pro",
+        "status": "active",
+        "created_at": "2026-12-25T23:53:27.294Z",
+        "note": "approved from the pilot queue",
+        "origin": "state",
+        "account": null,
+        "expires_at": null,
+        "declared": null,
+        "limits": {
+          "rate_limit_per_minute": 120,
+          "daily_quota": 2000,
+          "max_concurrency": 4,
+          "reason": "two engagements land in the same week and the plan ceiling is too low",
+          "expires_at": "2027-01-07"
+        },
+        "rate_limit_per_minute": null
+      },
+      {
+        "id": "cal_ajZ8FsXqiV5w",
+        "label": "omar-tls",
+        "sha256": "5bc4b9e4546c7b7f5b9dbea448836c9e14cbe0701bb7ec90cb9b0201799b76bc",
+        "plan": "team",
+        "status": "active",
+        "created_at": "2026-12-25T23:53:27.294Z",
+        "note": "approved from the pilot queue",
+        "origin": "state",
+        "account": null,
+        "expires_at": null,
+        "declared": null,
+        "limits": null,
+        "rate_limit_per_minute": null
+      },
+      {
+        "id": "cal_LVyhUnUQm9nc",
+        "label": "hala-api",
+        "sha256": "e895778f25534d26966dc61db43482a9ff1cb8cb3959df4cebb4b451ad146a46",
+        "plan": "free",
+        "status": "active",
+        "created_at": "2026-12-25T23:53:27.295Z",
+        "note": "approved from the pilot queue",
+        "origin": "state",
+        "account": null,
+        "expires_at": null,
+        "declared": null,
+        "limits": null,
+        "rate_limit_per_minute": null
+      }
+    ],
+    "requests": [
+      {
+        "id": "req_62Uhc7lNiJq0",
+        "name": "Yara Adel",
+        "email": "yara@example.test",
+        "use_case": "Recon on the programs I am a member of, and on my own domains.",
+        "status": "approved",
+        "created_at": "2026-12-25T23:53:27.277Z",
+        "decided_at": "2026-12-25T23:53:27.294Z",
+        "decided_note": "approved from the pilot queue",
+        "caller_id": "cal_zV7bERbyT77n",
+        "address_hash": null
+      },
+      {
+        "id": "req_affs9rbSR8Lq",
+        "name": "Omar Fathy",
+        "email": "omar@example.test",
+        "use_case": "Port and TLS checks on two client domains before a report.",
+        "status": "approved",
+        "created_at": "2026-12-25T23:53:27.278Z",
+        "decided_at": "2026-12-25T23:53:27.294Z",
+        "decided_note": "approved from the pilot queue",
+        "caller_id": "cal_ajZ8FsXqiV5w",
+        "address_hash": null
+      },
+      {
+        "id": "req_U6sQ-pXnNvKU",
+        "name": "Hala Samir",
+        "email": "hala@example.test",
+        "use_case": "API surface review for a bug bounty program I joined this week.",
+        "status": "approved",
+        "created_at": "2026-12-25T23:53:27.278Z",
+        "decided_at": "2026-12-25T23:53:27.295Z",
+        "decided_note": "approved from the pilot queue",
+        "caller_id": "cal_LVyhUnUQm9nc",
+        "address_hash": null
+      },
+      {
+        "id": "req_2MmmF6pCRxwJ",
+        "name": "Tarek Nabil",
+        "email": "tarek@example.test",
+        "use_case": "I want to try the toolkit on a lab range before a paid engagement.",
+        "status": "rejected",
+        "created_at": "2026-12-25T23:53:27.279Z",
+        "decided_at": "2026-12-25T23:53:27.295Z",
+        "decided_note": "outside the pilot scope: no program named",
+        "caller_id": null,
+        "address_hash": null
+      },
+      {
+        "id": "req_txaZNUyvBmHE",
+        "name": "Dina Fouad",
+        "email": "dina@example.test",
+        "use_case": "Subdomain inventory for a program where I am the only tester.",
+        "status": "pending",
+        "created_at": "2026-12-25T23:53:27.279Z",
+        "decided_at": null,
+        "decided_note": null,
+        "caller_id": null,
+        "address_hash": null
+      },
+      {
+        "id": "req_PpKMTZ7jJUPh",
+        "name": "Spare Key",
+        "email": "spare@example.test",
+        "use_case": "a second key for a laptop I no longer use",
+        "status": "approved",
+        "created_at": "2026-12-25T23:53:27.300Z",
+        "decided_at": "2026-12-25T23:53:27.300Z",
+        "decided_note": null,
+        "caller_id": "cal_Aej4vsaK6P66",
+        "address_hash": null
+      }
+    ],
+    "revoked_digests": [
+      "1580127e229d693515e793da3503326263a36e85e86aa354ae840b27bba5adc5",
+      "a11c4b54b55a08df0420d96b13c3bfaf6b28db7de13cbf91d6a1359be43db84c"
+    ],
+    "deletions": [
+      {
+        "id": "del_zqsZZ8HMlTfo",
+        "at": "2026-12-25T23:53:27.299Z",
+        "actor": "admin",
+        "object": "request"
+      },
+      {
+        "id": "del_0Euw1nE2P_gT",
+        "at": "2026-12-25T23:53:27.300Z",
+        "actor": "admin",
+        "object": "caller"
+      }
+    ],
+    "events": [
+      {
+        "id": "evt_sXjVjJhKCLgs",
+        "at": "2026-12-25T23:53:27.294Z",
+        "action": "caller_approved",
+        "caller": "yara-recon",
+        "caller_id": "cal_zV7bERbyT77n",
+        "before": null,
+        "after": {
+          "plan": "pro",
+          "expires_at": null
+        },
+        "reason": "a request was approved and one key was issued, shown once",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_lMkmi78VV37S",
+        "at": "2026-12-25T23:53:27.294Z",
+        "action": "caller_approved",
+        "caller": "omar-tls",
+        "caller_id": "cal_ajZ8FsXqiV5w",
+        "before": null,
+        "after": {
+          "plan": "free",
+          "expires_at": null
+        },
+        "reason": "a request was approved and one key was issued, shown once",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_F90efhBtoslq",
+        "at": "2026-12-25T23:53:27.295Z",
+        "action": "caller_approved",
+        "caller": "hala-api",
+        "caller_id": "cal_LVyhUnUQm9nc",
+        "before": null,
+        "after": {
+          "plan": "free",
+          "expires_at": null
+        },
+        "reason": "a request was approved and one key was issued, shown once",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_rpbeJrCZkBF0",
+        "at": "2026-12-25T23:53:27.296Z",
+        "action": "plan_changed",
+        "caller": "omar-tls",
+        "caller_id": "cal_ajZ8FsXqiV5w",
+        "before": {
+          "plan": "free"
+        },
+        "after": {
+          "plan": "team",
+          "rate_limit_per_minute": 120,
+          "daily_quota": 5000,
+          "max_concurrency": 5
+        },
+        "reason": "the plan decides the numbers this key runs under",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_XVzDVI3vtHE7",
+        "at": "2026-12-25T23:53:27.296Z",
+        "action": "exception_granted",
+        "caller": "yara-recon",
+        "caller_id": "cal_zV7bERbyT77n",
+        "before": null,
+        "after": {
+          "rate_limit_per_minute": 120,
+          "daily_quota": 2000,
+          "max_concurrency": 4,
+          "reason": "two engagements land in the same week and the plan ceiling is too low",
+          "expires_at": "2027-01-07"
+        },
+        "reason": "two engagements land in the same week and the plan ceiling is too low",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_PiBTJWBydXOo",
+        "at": "2026-12-25T23:53:27.296Z",
+        "action": "exception_granted",
+        "caller": "hala-api",
+        "caller_id": "cal_LVyhUnUQm9nc",
+        "before": null,
+        "after": {
+          "rate_limit_per_minute": 30,
+          "daily_quota": 400,
+          "max_concurrency": 2,
+          "reason": "one week of API work, then back to the free numbers",
+          "expires_at": "2026-12-31"
+        },
+        "reason": "one week of API work, then back to the free numbers",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_YrdapWD324rG",
+        "at": "2026-12-25T23:53:27.297Z",
+        "action": "limits_cleared",
+        "caller": "hala-api",
+        "caller_id": "cal_LVyhUnUQm9nc",
+        "before": {
+          "rate_limit_per_minute": 30,
+          "daily_quota": 400,
+          "max_concurrency": 2,
+          "reason": "one week of API work, then back to the free numbers",
+          "expires_at": "2026-12-31"
+        },
+        "after": {
+          "source": "plan"
+        },
+        "reason": "the week of API work ended early",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_0U9KQBVA7cA1",
+        "at": "2026-12-25T23:53:27.297Z",
+        "action": "key_reissued",
+        "caller": "omar-tls",
+        "caller_id": "cal_ajZ8FsXqiV5w",
+        "before": {
+          "key": "the previous key"
+        },
+        "after": {
+          "key": "a new key"
+        },
+        "reason": "a key was re-issued for this caller; the previous one stops resolving on its next request",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_C7N8rRMa7mFn",
+        "at": "2026-12-25T23:53:27.298Z",
+        "action": "caller_suspended",
+        "caller": "hala-api",
+        "caller_id": "cal_LVyhUnUQm9nc",
+        "before": {
+          "status": "active"
+        },
+        "after": {
+          "status": "suspended"
+        },
+        "reason": "refuses this key on its next request",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_UXKLI9j0Nelw",
+        "at": "2026-12-25T23:53:27.298Z",
+        "action": "caller_reactivated",
+        "caller": "hala-api",
+        "caller_id": "cal_LVyhUnUQm9nc",
+        "before": {
+          "status": "suspended"
+        },
+        "after": {
+          "status": "active"
+        },
+        "reason": "the caller may present its key again",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_2U4NHxSrj6ar",
+        "at": "2026-12-25T23:53:27.299Z",
+        "action": "deleted",
+        "caller": null,
+        "caller_id": null,
+        "before": {
+          "object": "request"
+        },
+        "after": {
+          "object": "request",
+          "count": 1
+        },
+        "reason": "an access request was deleted, and the name, address and use case went with it",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_K4giLsnl2niZ",
+        "at": "2026-12-25T23:53:27.300Z",
+        "action": "caller_approved",
+        "caller": "spare-laptop",
+        "caller_id": "cal_Aej4vsaK6P66",
+        "before": null,
+        "after": {
+          "plan": "free",
+          "expires_at": null
+        },
+        "reason": "a request was approved and one key was issued, shown once",
+        "actor": "admin"
+      },
+      {
+        "id": "evt_hksJXQOMvelO",
+        "at": "2026-12-25T23:53:27.300Z",
+        "action": "deleted",
+        "caller": null,
+        "caller_id": null,
+        "before": {
+          "object": "caller"
+        },
+        "after": {
+          "object": "caller",
+          "count": 1,
+          "key_revoked": true
+        },
+        "reason": "a caller was deleted; its key was revoked in the same save",
+        "actor": "admin"
+      }
+    ]
+  },
+  "usage": {
+    "version": 1,
+    "entries": [
+      {
+        "at": "2026-12-25T23:49:27.301Z",
+        "kind": "run",
+        "label": "yara-recon",
+        "caller_id": null,
+        "route": "/api/recon/subdomains",
+        "tool": "subdomain_enum",
+        "target": "acme.example",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": null,
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T23:27:27.301Z",
+        "kind": "run",
+        "label": "yara-recon",
+        "caller_id": null,
+        "route": "/api/scan/ports",
+        "tool": "port_scan",
+        "target": "10.20.0.5",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": "findings",
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T23:12:27.301Z",
+        "kind": "refused",
+        "label": "yara-recon",
+        "caller_id": null,
+        "route": "/api/scan/tls",
+        "tool": "tls_audit",
+        "target": "acme.example",
+        "outcome": "refused",
+        "http_status": 403,
+        "verdict": null,
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T22:55:27.301Z",
+        "kind": "run",
+        "label": "yara-recon",
+        "caller_id": null,
+        "route": "/api/recon/dns",
+        "tool": "dns_inventory",
+        "target": "acme.example",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": null,
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T22:43:27.301Z",
+        "kind": "run",
+        "label": "omar-tls",
+        "caller_id": null,
+        "route": "/api/scan/ports",
+        "tool": "port_scan",
+        "target": "shop.example",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": "findings",
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T22:17:27.301Z",
+        "kind": "run",
+        "label": "omar-tls",
+        "caller_id": null,
+        "route": "/api/scan/headers",
+        "tool": "header_audit",
+        "target": "shop.example",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": "clean",
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T21:52:27.302Z",
+        "kind": "refused",
+        "label": "hala-api",
+        "caller_id": null,
+        "route": "/api/scan/openapi",
+        "tool": "openapi_diff",
+        "target": "api.example",
+        "outcome": "refused",
+        "http_status": 429,
+        "verdict": null,
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T20:53:27.302Z",
+        "kind": "run",
+        "label": "nour-laptop",
+        "caller_id": null,
+        "route": "/api/scan/ports",
+        "tool": "port_scan",
+        "target": "pct-nsm.vercel.app",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": "findings",
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T20:28:27.302Z",
+        "kind": "run",
+        "label": "nour-phone",
+        "caller_id": null,
+        "route": "/api/recon/subdomains",
+        "tool": "subdomain_enum",
+        "target": "example.test",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": null,
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T19:33:27.302Z",
+        "kind": "run",
+        "label": "arsenal-own-hunt",
+        "caller_id": null,
+        "route": "/api/scan/tls",
+        "tool": "tls_audit",
+        "target": "arsenal.example",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": "clean",
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T18:33:27.302Z",
+        "kind": "run",
+        "label": "nour-laptop",
+        "caller_id": null,
+        "route": "/api/scan/headers",
+        "tool": "header_audit",
+        "target": "example.test",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": "findings",
+        "scan_id": null
+      },
+      {
+        "at": "2026-12-25T17:13:27.302Z",
+        "kind": "run",
+        "label": "arsenal-own-hunt",
+        "caller_id": null,
+        "route": "/api/recon/dns",
+        "tool": "dns_inventory",
+        "target": "arsenal.example",
+        "outcome": "run",
+        "http_status": 200,
+        "verdict": null,
+        "scan_id": null
+      }
+    ]
+  },
+  "history": {
+    "version": 1,
+    "runs": [
+      {
+        "run_id": "r_578b6c336123e6",
+        "at": "2026-12-25T19:43:27.303Z",
+        "route": "recon",
+        "owner": {
+          "id": "key:arsenal-own-hunt",
+          "label": "arsenal-own-hunt"
+        },
+        "program": "arsenal-own",
+        "target": "arsenal.example",
+        "target_raw": "arsenal.example",
+        "status": "ok",
+        "scope": {},
+        "identification": null,
+        "tools": [],
+        "findings": [],
+        "counts": {
+          "total": 0,
+          "by_severity": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          },
+          "population": "findings in this run",
+          "window": null,
+          "completeness": "complete"
+        },
+        "job_id": "r_578b6c336123e6",
+        "state": "finished",
+        "verdict": "clean",
+        "verdict_reason": null,
+        "manifest_sha256": null,
+        "started_at": null,
+        "finished_at": null,
+        "duration_ms": null,
+        "termination": {
+          "exit_code": null,
+          "reason": "no_exit_code"
+        },
+        "environment": {
+          "applicable": false,
+          "reason": "tool_run_has_no_environment",
+          "image_digest": null,
+          "backend": null,
+          "provider_version": null
+        },
+        "artefact": {
+          "applicable": false,
+          "reason": "run_named_no_artefact",
+          "sha256": null,
+          "authenticity": null
+        },
+        "conduct": null,
+        "scope_rule": {
+          "rule": null,
+          "reason": "the route named no scope rule for this run"
+        },
+        "counters": {
+          "findings": {
+            "name": "findings",
+            "value": 0,
+            "population": "findings in this run",
+            "window": "2026-12-25T19:43:27.303Z",
+            "completeness": "complete"
+          },
+          "tools_run": {
+            "name": "tools_run",
+            "value": 0,
+            "population": "tools invoked by this run",
+            "window": "2026-12-25T19:43:27.303Z",
+            "completeness": "complete"
+          },
+          "checks_run": {
+            "name": "checks_run",
+            "value": 0,
+            "population": "tool runs that produced a verdict in this run",
+            "window": "2026-12-25T19:43:27.303Z",
+            "completeness": "complete"
+          },
+          "checks_not_run": {
+            "name": "checks_not_run",
+            "value": 0,
+            "population": "tool runs with no verdict in this run",
+            "window": "2026-12-25T19:43:27.303Z",
+            "completeness": "complete"
+          }
+        },
+        "duration_unknown_reason": "not_measured"
+      },
+      {
+        "run_id": "r_babd25a23bc8a8",
+        "at": "2026-12-25T22:38:27.304Z",
+        "route": "scan",
+        "owner": {
+          "id": "key:omar-tls",
+          "label": "omar-tls"
+        },
+        "program": "shop",
+        "target": "shop.example",
+        "target_raw": "shop.example",
+        "status": "ok",
+        "scope": {},
+        "identification": null,
+        "tools": [],
+        "findings": [
+          {
+            "title": "TLS 1.0 offered on the payment host",
+            "severity": "medium",
+            "kind": "tls_version"
+          }
+        ],
+        "counts": {
+          "total": 1,
+          "by_severity": {
+            "critical": 0,
+            "high": 0,
+            "medium": 1,
+            "low": 0,
+            "info": 0
+          },
+          "population": "findings in this run",
+          "window": null,
+          "completeness": "complete"
+        },
+        "job_id": "r_babd25a23bc8a8",
+        "state": "finished",
+        "verdict": "findings",
+        "verdict_reason": null,
+        "manifest_sha256": null,
+        "started_at": null,
+        "finished_at": null,
+        "duration_ms": null,
+        "termination": {
+          "exit_code": null,
+          "reason": "no_exit_code"
+        },
+        "environment": {
+          "applicable": false,
+          "reason": "tool_run_has_no_environment",
+          "image_digest": null,
+          "backend": null,
+          "provider_version": null
+        },
+        "artefact": {
+          "applicable": false,
+          "reason": "run_named_no_artefact",
+          "sha256": null,
+          "authenticity": null
+        },
+        "conduct": null,
+        "scope_rule": {
+          "rule": null,
+          "reason": "the route named no scope rule for this run"
+        },
+        "counters": {
+          "findings": {
+            "name": "findings",
+            "value": 1,
+            "population": "findings in this run",
+            "window": "2026-12-25T22:38:27.304Z",
+            "completeness": "complete"
+          },
+          "tools_run": {
+            "name": "tools_run",
+            "value": 0,
+            "population": "tools invoked by this run",
+            "window": "2026-12-25T22:38:27.304Z",
+            "completeness": "complete"
+          },
+          "checks_run": {
+            "name": "checks_run",
+            "value": 0,
+            "population": "tool runs that produced a verdict in this run",
+            "window": "2026-12-25T22:38:27.304Z",
+            "completeness": "complete"
+          },
+          "checks_not_run": {
+            "name": "checks_not_run",
+            "value": 0,
+            "population": "tool runs with no verdict in this run",
+            "window": "2026-12-25T22:38:27.304Z",
+            "completeness": "complete"
+          }
+        },
+        "duration_unknown_reason": "not_measured"
+      },
+      {
+        "run_id": "r_430dc71816b1e0",
+        "at": "2026-12-25T23:01:27.304Z",
+        "route": "recon",
+        "owner": {
+          "id": "key:yara-recon",
+          "label": "yara-recon"
+        },
+        "program": "acme",
+        "target": "acme.example",
+        "target_raw": "acme.example",
+        "status": "ok",
+        "scope": {},
+        "identification": null,
+        "tools": [],
+        "findings": [],
+        "counts": {
+          "total": 0,
+          "by_severity": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          },
+          "population": "findings in this run",
+          "window": null,
+          "completeness": "complete"
+        },
+        "job_id": "r_430dc71816b1e0",
+        "state": "finished",
+        "verdict": "clean",
+        "verdict_reason": null,
+        "manifest_sha256": null,
+        "started_at": null,
+        "finished_at": null,
+        "duration_ms": null,
+        "termination": {
+          "exit_code": null,
+          "reason": "no_exit_code"
+        },
+        "environment": {
+          "applicable": false,
+          "reason": "tool_run_has_no_environment",
+          "image_digest": null,
+          "backend": null,
+          "provider_version": null
+        },
+        "artefact": {
+          "applicable": false,
+          "reason": "run_named_no_artefact",
+          "sha256": null,
+          "authenticity": null
+        },
+        "conduct": null,
+        "scope_rule": {
+          "rule": null,
+          "reason": "the route named no scope rule for this run"
+        },
+        "counters": {
+          "findings": {
+            "name": "findings",
+            "value": 0,
+            "population": "findings in this run",
+            "window": "2026-12-25T23:01:27.304Z",
+            "completeness": "complete"
+          },
+          "tools_run": {
+            "name": "tools_run",
+            "value": 0,
+            "population": "tools invoked by this run",
+            "window": "2026-12-25T23:01:27.304Z",
+            "completeness": "complete"
+          },
+          "checks_run": {
+            "name": "checks_run",
+            "value": 0,
+            "population": "tool runs that produced a verdict in this run",
+            "window": "2026-12-25T23:01:27.304Z",
+            "completeness": "complete"
+          },
+          "checks_not_run": {
+            "name": "checks_not_run",
+            "value": 0,
+            "population": "tool runs with no verdict in this run",
+            "window": "2026-12-25T23:01:27.304Z",
+            "completeness": "complete"
+          }
+        },
+        "duration_unknown_reason": "not_measured"
+      },
+      {
+        "run_id": "r_fa791c5c6290e6",
+        "at": "2026-12-25T23:23:27.305Z",
+        "route": "recon",
+        "owner": {
+          "id": "key:yara-recon",
+          "label": "yara-recon"
+        },
+        "program": "acme",
+        "target": "acme.example",
+        "target_raw": "acme.example",
+        "status": "ok",
+        "scope": {},
+        "identification": null,
+        "tools": [],
+        "findings": [
+          {
+            "title": "Missing security header on the login page",
+            "severity": "low",
+            "kind": "missing_security_header"
+          }
+        ],
+        "counts": {
+          "total": 1,
+          "by_severity": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 1,
+            "info": 0
+          },
+          "population": "findings in this run",
+          "window": null,
+          "completeness": "complete"
+        },
+        "job_id": "r_fa791c5c6290e6",
+        "state": "finished",
+        "verdict": "findings",
+        "verdict_reason": null,
+        "manifest_sha256": null,
+        "started_at": null,
+        "finished_at": null,
+        "duration_ms": null,
+        "termination": {
+          "exit_code": null,
+          "reason": "no_exit_code"
+        },
+        "environment": {
+          "applicable": false,
+          "reason": "tool_run_has_no_environment",
+          "image_digest": null,
+          "backend": null,
+          "provider_version": null
+        },
+        "artefact": {
+          "applicable": false,
+          "reason": "run_named_no_artefact",
+          "sha256": null,
+          "authenticity": null
+        },
+        "conduct": null,
+        "scope_rule": {
+          "rule": null,
+          "reason": "the route named no scope rule for this run"
+        },
+        "counters": {
+          "findings": {
+            "name": "findings",
+            "value": 1,
+            "population": "findings in this run",
+            "window": "2026-12-25T23:23:27.305Z",
+            "completeness": "complete"
+          },
+          "tools_run": {
+            "name": "tools_run",
+            "value": 0,
+            "population": "tools invoked by this run",
+            "window": "2026-12-25T23:23:27.305Z",
+            "completeness": "complete"
+          },
+          "checks_run": {
+            "name": "checks_run",
+            "value": 0,
+            "population": "tool runs that produced a verdict in this run",
+            "window": "2026-12-25T23:23:27.305Z",
+            "completeness": "complete"
+          },
+          "checks_not_run": {
+            "name": "checks_not_run",
+            "value": 0,
+            "population": "tool runs with no verdict in this run",
+            "window": "2026-12-25T23:23:27.305Z",
+            "completeness": "complete"
+          }
+        },
+        "duration_unknown_reason": "not_measured"
+      }
+    ],
+    "policies": {}
+  },
+  "pilot": [
+    {
+      "requester": {
+        "name": "Karim Adel",
+        "company": "Delta Bank Labs",
+        "email": "pilot1@example.test"
+      },
+      "package_name": "com.delta.labs",
+      "claim_sentence": "The exported activity answers any caller with a session token.",
+      "claim_type": "exported_component",
+      "claim_label": "An exported component another app can reach",
+      "evidence_kinds": [
+        "static_notes"
+      ],
+      "evidence_labels": [
+        "Notes from reading the build itself"
+      ],
+      "authorisation": {
+        "basis": "client_attested",
+        "claimed": "client",
+        "claimed_label": "A client authorised me in writing",
+        "detail": "the app owner asked for the review in writing",
+        "checked": false
+      },
+      "needed_by": "2027-01-05",
+      "note": "",
+      "case_id": "case_23f003c1acd7",
+      "submitted_at": "2026-12-25T23:53:27Z",
+      "status": "requested",
+      "address_hash": null,
+      "idempotency_key": "seed-pilot-1",
+      "next": "A person reads this and answers with what a pack would cover for this build. No file is wanted yet: the build, the policy document and the evidence are handed over only after the case is accepted, the terms are agreed, and the right to hand them over is confirmed in writing.",
+      "notification": {
+        "attempts": 0,
+        "destination": null,
+        "chat_source": null,
+        "state": "failed",
+        "last_error": "the bot token is not configured: set TELEGRAM_BOT_TOKEN"
+      }
+    },
+    {
+      "requester": {
+        "name": "Mona Sherif",
+        "company": "Nile Mobile",
+        "email": "pilot0@example.test"
+      },
+      "package_name": "com.nile.mobile",
+      "claim_sentence": "The exported activity answers any caller with a session token.",
+      "claim_type": "exported_component",
+      "claim_label": "An exported component another app can reach",
+      "evidence_kinds": [
+        "static_notes"
+      ],
+      "evidence_labels": [
+        "Notes from reading the build itself"
+      ],
+      "authorisation": {
+        "basis": "client_attested",
+        "claimed": "client",
+        "claimed_label": "A client authorised me in writing",
+        "detail": "the app owner asked for the review in writing",
+        "checked": false
+      },
+      "needed_by": "2027-01-05",
+      "note": "",
+      "case_id": "case_ab75b81a99f9",
+      "submitted_at": "2026-12-25T23:53:27Z",
+      "status": "requested",
+      "address_hash": null,
+      "idempotency_key": "seed-pilot-0",
+      "next": "A person reads this and answers with what a pack would cover for this build. No file is wanted yet: the build, the policy document and the evidence are handed over only after the case is accepted, the terms are agreed, and the right to hand them over is confirmed in writing.",
+      "notification": {
+        "attempts": 0,
+        "destination": null,
+        "chat_source": null,
+        "state": "failed",
+        "last_error": "the bot token is not configured: set TELEGRAM_BOT_TOKEN"
+      }
+    }
+  ]
+}

@@ -136,6 +136,10 @@ def clean_env(monkeypatch, tmp_path):
     monkeypatch.setenv("ARSENAL_WORK_DIR", str(tmp_path / "work"))
     monkeypatch.setenv("ARSENAL_STATE_PATH", str(tmp_path / "access_state.json"))
     for name in (
+        # Which deployment this is: a developer's own environment must not make a test
+        # look like a preview, and a preview must not leak into a production test.
+        "ARSENAL_ENV",
+        "VERCEL_ENV",
         "ARSENAL_STATE_URL",
         "ARSENAL_STATE_TOKEN",
         "ARSENAL_STATE_PREFIX",

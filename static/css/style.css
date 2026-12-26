@@ -844,3 +844,321 @@ header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
     .access-decide-actions .term-btn { flex: 1 1 auto; }
     .access-table td button { margin: 4px 6px 4px 0; }
 }
+
+/* ---------------------------------------------------------------- the admin page
+   The page is read in this order: what needs a decision, who holds a key, what a key
+   has done. Every action reports on the row it belongs to, so the styles here carry
+   three states - working, done, refused - that a row can show. */
+
+.admin-main { max-width: 1180px; margin: 0 auto; padding: 0 20px 60px; }
+.admin-main [hidden] { display: none !important; }
+
+.admin-decisions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    margin: 18px 0 10px;
+    padding: 12px 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+.admin-decisions-hot { flex: 1 1 100%; }
+.admin-decisions-label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #8b949e;
+}
+.admin-decisions-counts {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+}
+.admin-decisions-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-size: 13px;
+    color: #c9d1d9;
+    cursor: pointer;
+    text-align: left;
+}
+.admin-decisions-item:hover { color: var(--accent); }
+.admin-decisions-quiet { flex: 1 1 auto; margin: 0; font-size: 13px; }
+.admin-decisions-ok { color: var(--accent); margin-right: 6px; }
+.admin-decisions-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    font-size: 12px;
+}
+
+.admin-section { margin: 26px 0 0; }
+.admin-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 10px;
+}
+.admin-section-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: var(--accent);
+    font-weight: 600;
+}
+.admin-segmented {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+}
+.admin-seg {
+    background: #0d1117;
+    border: none;
+    border-right: 1px solid var(--border);
+    color: #8b949e;
+    font: inherit;
+    font-size: 12px;
+    padding: 6px 12px;
+    cursor: pointer;
+}
+.admin-seg:last-child { border-right: none; }
+.admin-seg:hover { color: var(--accent); }
+.admin-seg.is-on { background: #1f6feb22; color: var(--accent); }
+.admin-seg-count { color: inherit; opacity: 0.75; margin-left: 4px; }
+.admin-search { min-width: 220px; flex: 0 1 260px; }
+.admin-sort { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.admin-subhead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 26px 0 8px;
+}
+.admin-subhead h3 { margin: 0; font-size: 15px; color: var(--accent); }
+
+.admin-actions-col { width: 1%; white-space: nowrap; }
+.admin-row-actions { display: flex; gap: 6px; align-items: center; }
+.admin-menu-btn { min-width: 34px; font-size: 15px; line-height: 1; padding: 4px 8px; }
+
+/* The one menu a row has. Fixed to the viewport so a table that scrolls sideways
+   cannot clip it. */
+.admin-menu {
+    position: fixed;
+    z-index: 60;
+    min-width: 210px;
+    padding: 5px;
+    background: #161b22;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+.admin-menu-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    border-radius: 5px;
+    color: #c9d1d9;
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 10px;
+    cursor: pointer;
+}
+.admin-menu-item:hover, .admin-menu-item:focus-visible { background: #21262d; color: var(--accent); }
+.admin-menu-item.is-disabled { color: #484f58; cursor: default; }
+.admin-menu-item.is-disabled:hover { background: none; color: #484f58; }
+.admin-menu-sep { height: 1px; margin: 5px 4px; background: var(--border); }
+
+/* A row's own answer: working, done, refused. */
+.admin-state-cell {
+    padding: 4px 10px 8px !important;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border) !important;
+}
+.admin-state-cell.is-working { color: #d29922; }
+.admin-state-cell.is-good { color: var(--accent); }
+.admin-state-cell.is-bad { color: #ff7b72; }
+tr.is-busy td { opacity: 0.75; }
+.admin-note { font-size: 12px; color: #c9d1d9; max-width: 280px; }
+.admin-compact { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-link {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 3px 0 0;
+    color: #8b949e;
+    font: inherit;
+    font-size: 11px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.admin-link:hover { color: var(--accent); }
+tr.is-expanded td { border-bottom: none; }
+.admin-detail-row td { background: #0d1117; padding: 10px 14px 14px !important; }
+.admin-detail-row p { margin: 0; max-width: 760px; }
+
+.admin-pager {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0 0;
+    font-size: 12px;
+}
+
+.admin-tab-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 10px;
+    font-size: 12px;
+}
+.admin-clickable { cursor: pointer; }
+.admin-clickable:hover td { background: #161b22; }
+.admin-run-detail {
+    margin: 14px 0 0;
+    padding: 14px 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+.admin-run-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-run-head h3 { margin: 0; font-size: 14px; color: var(--accent); word-break: break-all; }
+.admin-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 12px 0;
+    font-size: 12px;
+}
+.admin-facts dt { color: #8b949e; }
+.admin-facts dd { margin: 0; word-break: break-word; }
+.admin-findings { margin: 8px 0; padding-left: 18px; font-size: 12px; }
+.admin-raw summary { cursor: pointer; font-size: 12px; color: #8b949e; }
+.admin-raw pre, .admin-raw-block {
+    max-height: 320px;
+    overflow: auto;
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.admin-maintenance {
+    margin: 22px 0 0;
+    padding: 14px 16px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+}
+.admin-maintenance h3 { margin: 0 0 6px; font-size: 13px; color: var(--accent); }
+.admin-maintenance p { margin: 0 0 10px; }
+
+/* A confirmation drawn in the page. window.confirm is not used anywhere: a suppressed
+   dialog returns false and the click then does nothing at all. */
+.admin-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(1, 4, 9, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.admin-modal {
+    width: min(520px, 100%);
+    max-height: 88vh;
+    overflow: auto;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+}
+.admin-dialog h3 { margin: 0 0 8px; font-size: 16px; color: var(--accent); }
+.admin-dialog-body { display: grid; gap: 12px; margin: 12px 0; }
+.admin-dialog-field { display: grid; gap: 5px; font-size: 12px; color: #8b949e; }
+.admin-dialog-field .access-input, .admin-dialog-field .access-select { width: 100%; box-sizing: border-box; margin: 0; }
+.admin-dialog-error { color: #ff7b72; font-size: 12px; min-height: 16px; margin: 4px 0 0; }
+.admin-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.admin-dialog-actions .term-btn { padding: 7px 14px; font-size: 13px; }
+
+.admin-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 40px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: #8b949e;
+}
+.admin-footer code { color: #c9d1d9; }
+.admin-footer a { color: var(--accent); text-decoration: none; }
+.admin-footer a:hover { text-decoration: underline; }
+
+@media (max-width: 700px) {
+    .admin-main { padding: 0 12px 40px; }
+    .admin-search { flex: 1 1 100%; }
+    .admin-decisions-actions { margin-left: 0; }
+    .admin-menu { min-width: 180px; }
+    .admin-state-cell { padding: 2px 0 8px !important; }
+    .admin-facts { grid-template-columns: 1fr; gap: 2px; }
+    .admin-facts dt { margin-top: 6px; }
+}
+
+/* The line a row answers on: pending, then the result or the reason it failed. It sits
+   under the row it belongs to, so the answer is where the reader clicked. */
+.admin-state-row td {
+    background: #0d1117;
+    padding: 6px 10px 9px !important;
+    font-size: 12px;
+}
+
+/* A preview deployment says so in its face, above everything else on the page: the page
+   lists callers and issues keys, and a preview of it must never be mistaken for the real
+   one. Fabricated data behind this band, and a store of its own underneath it. */
+.admin-preview-band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 14px;
+    margin: 18px 0 0;
+    padding: 12px 16px;
+    border: 1px solid #d29922;
+    border-left-width: 6px;
+    border-radius: 8px;
+    background: #3d2c07;
+    color: #f0d9a8;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.admin-preview-band strong {
+    color: #ffd166;
+    letter-spacing: 0.14em;
+    font-size: 12px;
+}
+.admin-preview-band code { color: #ffd166; }
+
+/* What a key may run: the assignment record, and the log of who changed it. */
+.admin-ops-log { margin: 16px 0 0; }
+.admin-ops-log summary { cursor: pointer; font-size: 12px; color: #8b949e; }
+.admin-ops-log ul { margin: 8px 0 0; padding-left: 18px; }
+.admin-ops-log li { font-size: 12px; line-height: 1.6; }

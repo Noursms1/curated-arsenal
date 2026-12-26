@@ -358,3 +358,48 @@ read the scope of a program you have not joined.
 - Several tools print `verify=False` on TLS requests. That is their own
   behaviour and was left alone; it is a finding for the reviews, not something
   a wrapper can fix safely.
+
+## Before the admin page reaches production
+
+The rebuilt `/admin` (`templates/admin.html`, `static/js/admin.js`) is on a branch, not on
+`main`. Two things have to be true before it is merged. The first is a decision this
+branch does not make; the second is code and is done on the branch, with the dashboard
+half still outstanding.
+
+1. **A Content-Security-Policy for `/admin`.** The page sends none. It loads one stylesheet
+   from `/static`, one script from `/static`, and nothing else: no inline handler, no
+   remote font, no third-party script. A policy that says so (`default-src 'none';
+   script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:;
+   base-uri 'none'; form-action 'none'; frame-ancestors 'none'`) would be the strictest
+   thing this deployment sends. It is its own change because a policy that is wrong breaks
+   the page silently in the browser, and because the page it protects is the one that
+   issues keys. Its place is before production, not after it: a page that issues and
+   revokes credentials is not a page to harden once it is live.
+
+2. **A preview that is not production, in two layers.** The page reads and writes the
+   state document in the external store, and a Vercel preview inherits the same
+   environment variables as production, so an unseparated preview lists real callers and
+   changes production on every click.
+
+   *The store separation is code, and it is done* (`engine/environment.py`,
+   `engine/access.py`, `engine/keys.py`, `engine/preview_data.py`). A deployment whose
+   environment is not `production` gets a document name derived from the configured one
+   and never equal to it - `arsenal:access:v1:preview` for the Redis prefix,
+   `state.preview.json` for a file - and every store in this codebase derives from
+   `state_store_from_env`, so the one place the separation has to hold is the one place it
+   is made. The preview also reads `config/api_keys.preview.json`, which holds no keys, so
+   no production key authenticates on it, and its store is filled once with the fabricated
+   records in `data/preview/fixtures.json`. The environment is `VERCEL_ENV`, or
+   `ARSENAL_ENV` when that is set, which wins. `tests/test_preview_isolation.py` holds all
+   of it: a preview cannot read or write the production document, a production key does
+   not resolve there, the fixtures are what the page shows, and the band is on a preview
+   and not on production.
+
+   *The second layer is not code and is not done.* Deployment Protection for preview
+   deployments is a Vercel dashboard setting that neither the repository nor an agent can
+   read or set, and `vercel.json` carries only the functions block. The owner turns it on;
+   until he does, the branch stays unpushed.
+
+   The page says which it is: a preview carries a **PREVIEW** band in its face, above
+   everything else, naming the environment, and says that every record on it is made up
+   and that nothing done there reaches production.

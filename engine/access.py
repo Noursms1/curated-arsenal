@@ -62,7 +62,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import audit
-from . import contract, limits
+from . import contract, environment, limits
 from .keys import hash_key
 from .plans import PlanCatalogue
 from .refusal import APP_GUARD, PARTY_LABELS, require_party
@@ -123,6 +123,8 @@ STATE_URL_ENV = "ARSENAL_STATE_URL"
 STATE_TOKEN_ENV = "ARSENAL_STATE_TOKEN"
 STATE_PREFIX_ENV = "ARSENAL_STATE_PREFIX"
 DEFAULT_STATE_PATH = os.path.join("data", "access", "state.json")
+# The key file a preview reads: no keys, so no production key resolves on it.
+PREVIEW_BASELINE_PATH = os.path.join("config", "api_keys.preview.json")
 DEFAULT_STATE_PREFIX = "arsenal:access:v1"
 STORE_TIMEOUT_SECONDS = 5
 
@@ -413,20 +415,30 @@ class RedisRestStateStore:
 
 
 def state_store_from_env(base_dir: Optional[str] = None, env: Optional[Dict[str, str]] = None):
-    """The store this deployment is configured with.
+    """The store this deployment is configured with, scoped to the environment it is in.
 
     A Redis REST pair wins; otherwise a JSON file beside the app, which works
     locally and is read-only on a serverless deployment.
+
+    A deployment that is not production gets its own document name, derived from the
+    configured one and never equal to it (``engine/environment.py``). A Vercel preview
+    inherits production's environment variables, so without this a preview of the admin
+    page would list production's callers and every action on it would change production.
+    Deployment Protection is a second layer over that separation, not a substitute for it.
+    Every other store in this codebase - usage, history, the pilot book, quotas, sessions -
+    derives from this function, so this is the one place the separation has to hold.
     """
     source = os.environ if env is None else env
     base = os.path.abspath(base_dir or os.getcwd())
     url = _first_present(source, URL_ENV_NAMES)
     token = _first_present(source, TOKEN_ENV_NAMES)
     if url and token:
-        return RedisRestStateStore(url, token, source.get(STATE_PREFIX_ENV) or DEFAULT_STATE_PREFIX)
+        prefix = environment.scope_prefix(
+            source.get(STATE_PREFIX_ENV) or DEFAULT_STATE_PREFIX, source)
+        return RedisRestStateStore(url, token, prefix)
     configured = source.get(STATE_PATH_ENV) or DEFAULT_STATE_PATH
     path = configured if os.path.isabs(configured) else os.path.join(base, configured)
-    return FileStateStore(path)
+    return FileStateStore(environment.scope_path(path, source))
 
 
 def _first_present(source: Dict[str, str], names) -> Optional[str]:
@@ -606,6 +618,10 @@ class AccessControl:
         self.plans = plans or PlanCatalogue(base_dir=self.base_dir)
         self._store_factory = store_factory or (lambda: state_store_from_env(self.base_dir))
         self._key_store_factory = key_store_factory
+        if baseline_path is None and environment.is_preview():
+            # A preview must not accept a production key, and its caller list must not be
+            # production's: the committed key file is replaced by an empty one.
+            baseline_path = PREVIEW_BASELINE_PATH
         configured = baseline_path or os.path.join("config", "api_keys.json")
         self.baseline_path = (
             configured if os.path.isabs(configured) else os.path.join(self.base_dir, configured)

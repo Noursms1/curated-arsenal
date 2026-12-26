@@ -9,10 +9,20 @@
 <body>
     <header>
         <h1>⚔️ Access admin</h1>
-        <p>Approve requests, move callers between plans, suspend a caller.</p>
+        <p>What needs a decision, then who holds a key and what it has done.</p>
     </header>
 
-    <main>
+    <main class="admin-main">
+        {% if preview %}
+        <div class="admin-preview-band" role="status" aria-label="Preview deployment">
+            <strong>PREVIEW</strong>
+            <span>
+                This is not the live site. Every caller, request and record on it is made up,
+                it reads a store of its own, and nothing you do here reaches production.
+                Environment: <code>{{ environment_name }}</code>.
+            </span>
+        </div>
+        {% endif %}
         <div class="access-box" id="loginBox">
             <h3>Admin secret</h3>
             {% if not secret_configured %}
@@ -34,139 +44,288 @@
             <div id="loginMessage" class="access-message" role="status" aria-live="polite"></div>
         </div>
 
-        <div id="panels" style="display:none;">
-            <div class="access-toolbar">
-                <span id="summaryLine" class="access-hint"></span>
-                <button id="refreshBtn" class="term-btn">Refresh</button>
-                <button id="lockBtn" class="term-btn">Lock</button>
-            </div>
-
-            <div id="keyBox" class="access-keybox" style="display:none;"></div>
-            <div id="banner" class="access-message" role="status" aria-live="polite"></div>
-
-            <section id="attention" class="access-attention" hidden aria-live="polite">
-                <span class="access-attention-label">Needs attention</span>
-                <ul class="access-attention-counts">
-                    <li><span class="access-attention-number" id="attentionPilot">0</span>
-                        pilot requests not announced</li>
-                    <li><span class="access-attention-number" id="attentionPending">0</span>
-                        access requests waiting for a decision</li>
-                    <li><span class="access-attention-number" id="attentionFailed">0</span>
-                        announcements failed</li>
-                </ul>
-                <p id="attentionNote" class="access-hint"></p>
+        <div id="panels" hidden>
+            <!-- What needs a decision now, and nothing above it. When every count is
+                 zero this block is one line; when one is not, the number is the first
+                 thing on the page. -->
+            <section id="attention" class="admin-decisions" aria-live="polite">
+                <div class="admin-decisions-hot" id="decisionHot" hidden>
+                    <span class="admin-decisions-label">Needs a decision now</span>
+                    <ul class="admin-decisions-counts">
+                        <li>
+                            <button type="button" class="admin-decisions-item" id="decidePending">
+                                <span class="access-attention-number" id="attentionPending">0</span>
+                                <span id="pendingLabel">access requests waiting</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="admin-decisions-item" id="decidePilot">
+                                <span class="access-attention-number" id="attentionPilot">0</span>
+                                <span id="pilotLabel">pilot requests not announced</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" class="admin-decisions-item" id="decideFailed">
+                                <span class="access-attention-number" id="attentionFailed">0</span>
+                                <span id="failedLabel">announcements failed</span>
+                            </button>
+                        </li>
+                    </ul>
+                    <p id="attentionNote" class="access-hint"></p>
+                </div>
+                <p class="admin-decisions-quiet" id="decisionQuiet" hidden>
+                    <span class="admin-decisions-ok">Nothing needs a decision.</span>
+                    <span id="quietLine" class="access-muted"></span>
+                </p>
+                <div class="admin-decisions-actions">
+                    <span id="summaryLine" class="access-muted"></span>
+                    <button id="refreshBtn" class="term-btn" type="button">Refresh</button>
+                    <button id="lockBtn" class="term-btn" type="button">Lock</button>
+                </div>
             </section>
 
-            <h3 class="access-heading">Requests</h3>
-            <div class="access-table-wrap">
-                <table class="access-table" id="requestsTable">
-                    <thead>
-                        <tr>
-                            <th>When</th><th>Name</th><th>Email</th>
-                            <th>What for</th><th>Status</th><th>Decide</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
+            <div id="keyBox" class="access-keybox" hidden></div>
+            <div id="banner" class="access-message" role="status" aria-live="polite"></div>
 
-            <h3 class="access-heading">Pilot requests</h3>
-            <p class="access-hint">
-                Each row is a request for a proof review. No file is sent at this stage: the
-                build, the policy document and the evidence are handed over only after the case
-                is accepted, the terms are agreed, and the right to hand them over is confirmed
-                in writing. The authorisation basis is the customer's statement, recorded as
-                <code>client_attested</code>, and nothing here has checked it.
-            </p>
-            <p class="access-hint">
-                The announcement goes to Telegram. If <code>TELEGRAM_BOT_TOKEN</code> and
-                <code>TELEGRAM_CHAT_ID</code> are set, a request is announced when it is written.
-                <button type="button" class="access-button" id="telegramChat">Read the bot's chat id</button>
-                <span id="telegramChatOut" class="access-muted"></span>
-            </p>
-            <div class="access-table-wrap">
-                <table class="access-table" id="pilotTable">
-                    <thead>
-                        <tr>
-                            <th>Received</th><th>From</th><th>Build</th><th>Claim</th>
-                            <th>Evidence they have</th><th>Right to test</th><th>Needed by</th>
-                            <th>Announcement</th><th></th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
+            <!-- Requests: undecided first, decided behind a filter. -->
+            <section class="admin-section" id="requestsSection">
+                <div class="admin-section-head">
+                    <h2>Requests</h2>
+                    <div class="admin-segmented" role="group" aria-label="Which requests">
+                        <button type="button" class="admin-seg is-on" id="reqWaiting" aria-pressed="true">
+                            Waiting <span class="admin-seg-count" id="reqWaitingCount">0</span>
+                        </button>
+                        <button type="button" class="admin-seg" id="reqDecided" aria-pressed="false">
+                            Decided <span class="admin-seg-count" id="reqDecidedCount">0</span>
+                        </button>
+                    </div>
+                    <input id="reqSearch" class="access-input admin-search" type="search"
+                           placeholder="Search name, address or what for" aria-label="Search requests">
+                </div>
+                <div class="access-table-wrap">
+                    <table class="access-table" id="requestsTable">
+                        <thead>
+                            <tr>
+                                <th>When</th><th>Applicant</th><th>Address</th>
+                                <th>What they asked for</th><th>Status</th><th id="requestsLastHead">Decide</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="access-hint" id="requestsNote"></p>
 
-            <h3 class="access-heading">Operation sets</h3>
-            <p class="access-hint">
-                Which tools a key may run. A set names its tools one by one; there is no
-                wildcard. A key with no set runs nothing, and the refusal names the key.
-                Every change made here is logged with who made it and when.
-            </p>
-            <p class="access-hint" id="opsSetsLine"></p>
-            <div class="access-table-wrap">
-                <table class="access-table" id="opsSetsTable">
-                    <thead>
-                        <tr><th>Set</th><th>Tools</th><th>Review by</th><th>Tool ids</th></tr>
-                    </thead>
-                    <tbody id="opsSetsBody"></tbody>
-                </table>
-            </div>
-            <div class="access-table-wrap">
-                <table class="access-table" id="opsTable">
-                    <thead>
-                        <tr><th>Key</th><th>Set</th><th>Tools</th><th>Change</th></tr>
-                    </thead>
-                    <tbody id="opsBody"></tbody>
-                </table>
-            </div>
-            <p class="access-hint">Recent changes to sets and assignments</p>
-            <ul class="access-hint" id="opsLog"></ul>
+                <div class="admin-subhead">
+                    <h3>Pilot requests</h3>
+                    <span id="pilotSummary" class="access-muted"></span>
+                    <button type="button" class="term-btn" id="telegramChat">Read the bot's chat id</button>
+                    <span id="telegramChatOut" class="access-muted"></span>
+                </div>
+                <p class="access-hint">
+                    Each row is a request for a proof review. No file is sent at this stage: the
+                    build, the policy document and the evidence are handed over only after the case
+                    is accepted, the terms are agreed, and the right to hand them over is confirmed
+                    in writing. The authorisation basis is the customer's statement, recorded as
+                    <code>client_attested</code>, and nothing here has checked it.
+                </p>
+                <p class="access-hint">
+                    The announcement goes to Telegram. If <code>TELEGRAM_BOT_TOKEN</code> and
+                    <code>TELEGRAM_CHAT_ID</code> are set, a request is announced when it is written.
+                </p>
+                <div class="access-table-wrap">
+                    <table class="access-table" id="pilotTable">
+                        <thead>
+                            <tr>
+                                <th>Received</th><th>From</th><th>Build</th><th>Claim</th>
+                                <th>Evidence they have</th><th>Right to test</th><th>Needed by</th>
+                                <th>Announcement</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
 
-            <h3 class="access-heading">Limits and records</h3>
-            <p class="access-hint">
-                Temporary numbers for one key are set from the Callers table. The migration below
-                gives every key that still carries a null ceiling an explicit number, and says
-                what it converted; it is idempotent. The records are read-only.
-            </p>
-            <p class="access-hint">
-                <button type="button" class="term-btn" id="migrateLimits">Migrate null limits</button>
-                <span id="migrateOut" class="access-muted"></span>
-            </p>
-            <p class="access-hint">
-                <button type="button" class="term-btn" id="loadRuns">Runs</button>
-                <button type="button" class="term-btn" id="loadEvents">Key changes</button>
-                <button type="button" class="term-btn" id="loadDeletions">Deletions</button>
-                <button type="button" class="term-btn" id="loadUsage">Usage</button>
-                <span id="recordsTitle" class="access-muted"></span>
-            </p>
-            <p class="access-hint">
-                <input type="text" id="runId" class="access-select" placeholder="run id">
-                <button type="button" class="term-btn" id="openRun">Open run</button>
-                <button type="button" class="term-btn" id="claimRuns">Claim unowned runs</button>
-            </p>
-            <div class="access-table-wrap">
-                <table class="access-table" id="recordsTable">
-                    <tbody id="recordsBody"></tbody>
-                </table>
-            </div>
+            <!-- Callers: one row each, one menu per row, search, sort, pages. -->
+            <section class="admin-section" id="callersSection">
+                <div class="admin-section-head">
+                    <h2>Callers</h2>
+                    <input id="callerSearch" class="access-input admin-search" type="search"
+                           placeholder="Search label, plan or origin" aria-label="Search callers">
+                    <label class="admin-sort">
+                        <span class="access-muted">Sort</span>
+                        <select id="callerSort" class="access-select">
+                            <option value="recent">Newest first</option>
+                            <option value="label">Label A–Z</option>
+                            <option value="used">Last used</option>
+                            <option value="status">Active first</option>
+                        </select>
+                    </label>
+                    <span id="callersCount" class="access-muted"></span>
+                </div>
+                <div class="access-table-wrap">
+                    <table class="access-table" id="callersTable">
+                        <thead>
+                            <tr>
+                                <th>Caller</th><th>Plan</th><th>Limits</th><th>Status</th>
+                                <th>Last used</th><th class="admin-actions-col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="admin-pager" id="callerPager"></div>
+            </section>
 
-            <h3 class="access-heading">Callers</h3>
-            <div class="access-table-wrap">
-                <table class="access-table" id="callersTable">
-                    <thead>
-                        <tr>
-                            <th>Label</th><th>Plan</th><th>Limits</th><th>Status</th>
-                            <th>Created</th><th>Last used</th><th>Origin</th><th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
+            <!-- What a key may run: assignment only. A key's numbers live on its row
+                 under Callers, so the same ceiling is not set in two places. -->
+            <section class="admin-section" id="opsSection">
+                <div class="admin-section-head">
+                    <h2>What a key may run</h2>
+                    <span id="opsLine" class="access-muted"></span>
+                </div>
+                <p class="access-hint">
+                    A key runs only the tools its set names; a key with no set runs nothing and
+                    says so when it is refused. Assignment happens here and nowhere else, and a
+                    key's numbers are set on its row under Callers.
+                </p>
+                <div class="access-table-wrap">
+                    <table class="access-table" id="opsTable">
+                        <thead>
+                            <tr><th>Key</th><th>Set</th><th>Tools</th>
+                                <th class="admin-actions-col">Actions</th></tr>
+                        </thead>
+                        <tbody id="opsBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="admin-subhead">
+                    <h3>Sets</h3>
+                    <span class="access-muted">A set is a list of tool ids, never a pattern.</span>
+                </div>
+                <div class="access-table-wrap">
+                    <table class="access-table" id="opsSetsTable">
+                        <thead>
+                            <tr><th>Set</th><th>Tools</th><th>Review by</th>
+                                <th class="admin-actions-col">Actions</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <details class="admin-ops-log">
+                    <summary>Recent changes to sets and assignments</summary>
+                    <ul id="opsLog" class="access-hint"></ul>
+                </details>
+            </section>
+
+            <!-- What a key has done: the records the API keeps and the page did not show. -->
+            <section class="admin-section" id="activitySection">
+                <div class="admin-section-head">
+                    <h2>What a key has done</h2>
+                    <div class="admin-segmented" role="group" aria-label="Which record">
+                        <button type="button" class="admin-seg is-on" data-tab="usage" aria-pressed="true">Usage</button>
+                        <button type="button" class="admin-seg" data-tab="runs" aria-pressed="false">Runs</button>
+                        <button type="button" class="admin-seg" data-tab="events" aria-pressed="false">Key changes</button>
+                        <button type="button" class="admin-seg" data-tab="deletions" aria-pressed="false">Deletions</button>
+                    </div>
+                </div>
+
+                <div class="admin-tab" id="tabUsage">
+                    <div class="admin-tab-controls">
+                        <label class="admin-sort">
+                            <span class="access-muted">Key</span>
+                            <select id="usageLabel" class="access-select">
+                                <option value="">Every key</option>
+                            </select>
+                        </label>
+                        <span id="usageCounts" class="access-muted"></span>
+                    </div>
+                    <div class="access-table-wrap">
+                        <table class="access-table" id="usageTable">
+                            <thead>
+                                <tr><th>When</th><th>Key</th><th>Tool</th><th>Target</th><th>Outcome</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <p class="access-hint" id="usageNote"></p>
+                </div>
+
+                <div class="admin-tab" id="tabRuns" hidden>
+                    <div class="admin-tab-controls">
+                        <input id="runProgram" class="access-input admin-search" type="search"
+                               placeholder="Filter by program" aria-label="Filter runs by program">
+                        <button type="button" class="term-btn" id="claimRunsBtn">Give unowned runs to a caller</button>
+                        <span id="runsNote" class="access-muted"></span>
+                    </div>
+                    <div class="access-table-wrap">
+                        <table class="access-table" id="runsTable">
+                            <thead>
+                                <tr><th>When</th><th>Key</th><th>Program</th><th>Target</th>
+                                    <th>Verdict</th><th>Findings</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div id="runDetail" class="admin-run-detail" hidden></div>
+                </div>
+
+                <div class="admin-tab" id="tabEvents" hidden>
+                    <p class="access-hint">
+                        Every change to a key: what it was, what it became, and the reason it
+                        carries. Newest first.
+                    </p>
+                    <div class="access-table-wrap">
+                        <table class="access-table" id="eventsTable">
+                            <thead>
+                                <tr><th>When</th><th>Key</th><th>What changed</th>
+                                    <th>Before</th><th>After</th><th>Why</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="admin-tab" id="tabDeletions" hidden>
+                    <p class="access-hint">
+                        What a deletion leaves: when, who, and the kind of object. Never the
+                        name, the address or an id.
+                    </p>
+                    <div class="access-table-wrap">
+                        <table class="access-table" id="deletionsTable">
+                            <thead><tr><th>When</th><th>Who</th><th>Object</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="admin-maintenance">
+                        <h3>Maintenance</h3>
+                        <p class="access-hint">
+                            Give every key that carried a null ceiling an explicit number. It is
+                            idempotent: a second run converts nothing and says so.
+                        </p>
+                        <button type="button" class="term-btn" id="migrateBtn">Run the limits migration</button>
+                        <span id="migrateOut" class="access-muted"></span>
+                    </div>
+                </div>
+            </section>
         </div>
+
+        <footer class="admin-footer">
+            <span>
+                commit <code id="buildCommit">{{ build.commit }}</code>
+                {% if build.ref %}on <code>{{ build.ref }}</code>{% endif %}
+                · {{ deployment }} · {{ build.environment }}
+            </span>
+            <a href="/">← Back to the site</a>
+        </footer>
     </main>
 
-    <script>window.ARSENAL_ADMIN = { header: {{ admin_header|tojson }} };</script>
+    <script>window.ARSENAL_ADMIN = {
+        header: {{ admin_header|tojson }},
+        commit: {{ build.commit|tojson }},
+        deployment: {{ deployment|tojson }}
+    };</script>
     <script src="/static/js/admin.js"></script>
 </body>
 </html>
