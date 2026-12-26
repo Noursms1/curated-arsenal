@@ -95,6 +95,12 @@
         var post = async function (path, label) {
             var target = document.getElementById('wb-target').value.trim();
             var program = document.getElementById('wb-program').value.trim();
+            /* A program picked from the Intigriti panel is the program this scan
+             * is against, and it needs its token to be verified at all. */
+            function intigritiReady() {
+                var picked = arsenal.intigritiSelection ? arsenal.intigritiSelection() : null;
+                return Boolean(picked && picked.id && sessionStorage.getItem('arsenalIntigritiToken'));
+            }
             if (!target) { status.textContent = 'A target is required.'; return; }
             status.textContent = label + ': running...';
             out.hidden = true;
@@ -111,6 +117,25 @@
             if (arsenal.attestedAllowed()) {
                 body.allow_attested = true;
                 body.scope_entry = target;
+            } else if (intigritiReady()) {
+                /* An Intigriti program was picked in the panel above, so the run
+                 * is that program's: its token travels, its id names the record
+                 * the scope is read from, and the code-of-conduct answers he
+                 * recorded travel with the run. Without this the server was told
+                 * a program was selected and given nothing to verify it with, and
+                 * answered that a selected program has to come from HackerOne. */
+                var picked = arsenal.intigritiSelection();
+                body.program = picked.handle || program;
+                body.program_id = picked.id;
+                body.program_source = 'intigriti';
+                body.scope_mode = 'program';
+                headers['X-Intigriti-Token'] = sessionStorage.getItem('arsenalIntigritiToken') || '';
+                var intUser = sessionStorage.getItem('arsenalIntigritiUser') || '';
+                if (intUser) { headers['X-Intigriti-Username'] = intUser; }
+                var answers = null;
+                try { answers = JSON.parse(sessionStorage.getItem('arsenalIntigritiAttestation') || 'null'); }
+                catch (error) { answers = null; }
+                if (answers) { body.attestation = answers; }
             } else {
                 Object.assign(headers, arsenal.hackeroneHeaders());
                 if (program) {
