@@ -875,6 +875,7 @@ def _watch_for(planned: Dict[str, Any]) -> Optional[Any]:
 def run(
     planned: Dict[str, Any],
     *,
+    approved_hosts: Optional[Sequence[str]] = None,
     target: str = "",
     asset: Optional[Dict[str, Any]] = None,
     runner_fn: Any = None,
@@ -969,8 +970,23 @@ def run(
         # plan that names one host and a tool that follows a redirect to another is
         # the case this closes: the plan's own checks ran before the tool started,
         # and the guard is what holds during it.
+        allowed, outside = scope_hosts_for(check.get("argv"), approved_hosts)
+        if outside:
+            # A host in the plan and not in the approval is refused before anything
+            # starts, and the sentence names it: this is the check the route's own
+            # authorisation is supposed to be, carried into the run.
+            return {
+                "check": check,
+                "result": {
+                    "status": "error",
+                    "error_code": "scope_not_approved",
+                    "message": "This check names %s, which is not in the scope this run was "
+                               "approved for." % ", ".join(outside),
+                },
+                "reason": "outside the approved scope: %s" % ", ".join(outside),
+            }
         outcome = run_tool(script, check["argv"], timeout=timeout,
-                           scope_hosts=scope_hosts_for(check.get("argv")),
+                           scope_hosts=allowed,
                            **_tool_extras(planned))
         return {"check": check, "result": outcome, "reason": None}
 
@@ -1452,23 +1468,33 @@ def _now_iso() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-def scope_hosts_for(argv: Optional[Sequence[str]]) -> List[str]:
-    """The hosts a check's own arguments name, as hosts.
+def scope_hosts_for(argv: Optional[Sequence[str]],
+                    approved: Optional[Sequence[str]] = None) -> Tuple[List[str], List[str]]:
+    """The hosts this check may reach, and the ones it names that were not approved.
 
-    The child's guard allows these and refuses every other host by name, so a tool
-    that follows a redirect or discovers a host of its own is stopped there rather
-    than trusted to stay where its plan said. Reading the list from the arguments is
-    the same reading the scope check made when it admitted the plan.
+    The arguments are a request, not an authorisation. What the child's guard allows is
+    the intersection of what the check names and what the route was granted: a target
+    in the plan and not in the approval is refused by name before the tool starts, and
+    a host the tool discovers or a redirect it follows is refused inside the run. With
+    no approval at all nothing is allowed, because a run with no approval is a run
+    nobody authorised.
     """
-    hosts: List[str] = []
+    approved_hosts = {str(host).strip().lower() for host in (approved or []) if str(host).strip()}
+    allowed: List[str] = []
+    outside: List[str] = []
     for token in argv or []:
         try:
             host = scope_model.extract_host(str(token))
         except Exception:  # noqa: BLE001 - a token that is not a host is not one
             host = None
-        if host and host not in hosts:
-            hosts.append(host)
-    return hosts
+        if not host:
+            continue
+        if host.lower() in approved_hosts:
+            if host not in allowed:
+                allowed.append(host)
+        elif host not in outside:
+            outside.append(host)
+    return allowed, outside
 
 
 def _tool_extras(planned: Dict[str, Any]) -> Dict[str, Any]:

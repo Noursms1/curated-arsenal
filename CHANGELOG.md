@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The child gets the hosts the route approved, and the document narrows its claim
+carried by the commit titled "pipeline: the child gets the hosts the route approved" -
+`engine/pipeline.py`, `app.py`, `docs/ROUTE-SCOPE.md`, `scripts/route_scope.py`,
+`tests/test_pipeline_scope.py`, `tests/test_route_scope.py`.
+
+The pipeline built its own scope from the plan's arguments, so a target was approved because
+it had been requested and the redirect refusal protected only against expansion. `run` now
+takes the hosts the route's own `call.authorize` admitted - `app.py:4912` passes them from the
+authorisation at `app.py:4967` - and `scope_hosts_for` returns the intersection and the hosts
+that fall outside it. A check naming a host outside the approval is refused
+`scope_not_approved` with the host named, before the tool starts; with no approval at all,
+nothing is allowed. `tests/test_pipeline_scope.py` proves both refusals and reaches the second
+one through `/api/smart_scan`, with the runner never called.
+
+`docs/ROUTE-SCOPE.md` now says what it counts and what it does not: calls to `_run_one` and
+`runner.run_tool`, and not process starts that are not registry tools - `git`, `openssl`, a
+nuclei binary. The guard covers every way a registry tool starts today and says nothing about
+the rest, which is a narrower claim than "every place a tool is started" and is written in the
+population paragraph rather than a footnote. The comparison with `blackbox routes` is recorded
+there with its three classes - 8 seen by both, 6 only here, 39 only there, of 234 sites in its
+output of which 149 are tests - and with the identity contract's failure stated: their targets
+are module-qualified, these are bare, so the comparison runs on `path::function` and says so.
+The row where the two judgements disagree, `app.py::_recon_child_report` - `none` here,
+reached there - is recorded as the case the two columns exist to expose.
+
 ### The cross-check compares the set of sites, not two counts
 carried by the commit titled "guard: compare the set of sites, not two counts" -
 `scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`, `tests/test_route_scope.py`.

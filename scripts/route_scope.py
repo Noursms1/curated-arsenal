@@ -72,10 +72,6 @@ DECLARED_CHECKED_AT_CALLER = {
 }
 
 DECLARED_NO_SCOPE = {
-    "one": (
-        "DEBT, not a decision: the pipeline builds a plan's argv and hands the runner no "
-        "scope list, so the guard installed in the child has nothing to allow and the "
-        "pipeline's own host checks are the only control on that path"),
     "run": (
         "the simulator runs a tool against its own fixed local scenarios and reaches no "
         "network; the route above it checks the key's operation set"),
@@ -335,6 +331,16 @@ def render(sites, sha=None):
                  "whichever commit they sit in, and the changelog entry is where a commit is "
                  "named.")
     lines.append("")
+    lines.append("**What this counts, and what it does not.** It counts calls to the two "
+                 "functions that start a registered tool: `_run_one` and `runner.run_tool`. It "
+                 "does not count process starts that are not registry tools - `git`, "
+                 "`openssl`, a nuclei binary, a subprocess helper - and those sit outside both "
+                 "this walk and the guard that reads it. The guard therefore covers every way "
+                 "a *registry tool* starts today, and says nothing about the rest. That is a "
+                 "narrower claim than \"every place a tool is started\", and it is written "
+                 "here rather than in a footnote because this paragraph is what a reader "
+                 "reads before trusting the number.")
+    lines.append("")
     lines.append("**Population: the whole tree.** Every Python file outside `tests/`, `data/`, "
                  "`cases/`, `docker/` and `harness/`. The denominator is the repository's "
                  "tool-start sites, because the outside measurement that arbitrates it counts "
@@ -418,6 +424,27 @@ def render(sites, sha=None):
                  "discrepancy to verify. Once the sets agree, each row carries both judgements, "
                  "and a site classified `central` that the install path does not reach is a "
                  "result rather than a difference.")
+    lines.append("")
+    lines.append("")
+    lines.append("**The comparison with `blackbox routes`, recorded.** Its output at this "
+                 "tree carried 234 sites - 196 distinct `path::function` pairs, of which 149 "
+                 "are in `tests/` (outside this population) and 47 are not. Compared on "
+                 "`path::function`: **8 seen by both**, **6 seen only here** (the three routes "
+                 "that call `_run_one`, the pipeline's `one`, the simulator's `run`, and the "
+                 "sample pack's `build_pack`), and **39 seen only there**, all of them process "
+                 "starts this walk does not model. The identity contract did not survive "
+                 "contact: their call targets are module-qualified and these are bare, so an "
+                 "exact-identity comparison matches nothing for a formatting reason and the "
+                 "comparison runs one level up, on path and function. That is stated here "
+                 "rather than presented as the comparison that was specified.")
+    lines.append("")
+    lines.append("**Where the two judgements disagree, and it matters.** `app.py::"
+                 "_recon_child_report` is classified `none` here - it passes an empty scope list "
+                 "on purpose, and the declarations are the control - and the outside "
+                 "measurement reaches it (`reached: true`). Both are true: a guard installed "
+                 "on that path with an empty list is exactly what the two columns exist to "
+                 "expose, and the declaration is now a claim an instrument can be pointed at "
+                 "rather than a sentence someone wrote.")
     lines.append("")
     lines.append("A start that passes no scope list is not a defect on its own: an offline "
                  "tool reads a file and reaches no host. It is a fact this table states so "

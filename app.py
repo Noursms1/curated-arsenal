@@ -4909,7 +4909,11 @@ def api_recon():
             # checks are visible while nothing has been sent.
             report["pipeline"] = planned
         else:
-            outcome = pipeline.run(planned, target=target, asset=_scope_asset(call))
+            # The hosts this route's own `call.authorize` admitted, handed to the
+            # pipeline: a check whose arguments name a host outside them is refused
+            # there rather than trusted because the plan asked for it.
+            outcome = pipeline.run(planned, target=target, asset=_scope_asset(call),
+                                   approved_hosts=_guard_scope([target]))
             report["pipeline"] = outcome
             if planned.get("state") == "ready":
                 report["findings"] = list(report.get("findings") or []) + list(

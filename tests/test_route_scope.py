@@ -113,10 +113,12 @@ def test_the_pipeline_reads_the_hosts_its_plan_names():
     """
     from engine import pipeline
 
-    assert pipeline.scope_hosts_for(["https://in-scope.test/x"]) == ["in-scope.test"]
-    assert pipeline.scope_hosts_for(["one.test", "https://two.test/x"]) == ["one.test", "two.test"]
-    assert pipeline.scope_hosts_for([]) == []
-    assert pipeline.scope_hosts_for(["./local-file.apk"]) == []
+    assert pipeline.scope_hosts_for(["https://in-scope.test/x"], ["in-scope.test"]) == (
+        ["in-scope.test"], [])
+    assert pipeline.scope_hosts_for(["one.test", "https://two.test/x"], ["one.test"]) == (
+        ["one.test"], ["two.test"])
+    assert pipeline.scope_hosts_for([], ["one.test"]) == ([], [])
+    assert pipeline.scope_hosts_for(["./local-file.apk"], ["one.test"]) == ([], [])
 
     site = [row for row in route_scope.collect()
             if row["file"] == "engine/pipeline.py" and row["kind"] == "runner"]
