@@ -8,6 +8,38 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `test/artefact-fixture-reproducible`
+
+### The APK fixture is one file, and the upload record is checked against the bytes that were sent
+`tests/artefact_fixtures.py`, `tests/test_artefact_routes.py`. Commits `1c55696`, `ccbfa97`.
+
+`test_an_upload_returns_a_record_and_does_not_extract_identity` failed in the python 3.12
+pull_request job on 2026-12-24 and passed on every other run of the same commit, including
+the push run of the identical job. Two digests were compared:
+`8cd3e649...86678e` in the record, `b96b0d8c...1cfb4d5` expected.
+
+The record was not the thing that varied. Its digest is `sha256_of(data)` over the bytes
+the route was handed, so it has no input that can differ between one machine and another.
+The fixture did: `apk_bytes` passed a string name to `zipfile.writestr`, which dates the
+entry with `time.localtime(time.time())`, and the test built the fixture a second time to
+compute the digest it expected. In that job the two builds landed either side of a
+two-second DOS tick, 18:05:20Z and 18:05:22Z, and the two files differ in two bytes, both
+of them the entry's time field. Everything else is identical, including the CRC, the
+compressed size and the deflate output. A local run uploads and rebuilds inside one tick,
+which is why it never failed here.
+
+The entry now carries the DOS epoch, so a build is the same file at any time on any
+machine, and the test compares the record with the payload it uploaded rather than with a
+second build of it. Two tests hold that:
+`test_the_apk_fixture_is_the_same_bytes_whatever_the_clock_says` builds at the two seconds
+that failed and asserts one file, and
+`test_the_record_hash_is_the_digest_of_the_bytes_that_were_sent` uploads at one tick and
+rebuilds at the next. Both fail on the fixture as it was and pass on the fixture as it is.
+
+Nothing in the product changed. `engine/artefacts.py` hashes exactly the bytes it receives,
+so an artefact identity is the same on any machine; it was the test that could not tell a
+correct build from a broken one.
+
 ## Unreleased - branch `admin-merge-reconciliation`
 
 ### A preview deployment reads its own store, holds no real key, and says it is a preview
