@@ -558,3 +558,19 @@ def test_a_conflict_reaches_a_caller_through_a_route(access_client, access, monk
     assert error["code"] == "state_conflict"
     assert error["detail"]["reason"] == "state_conflict"
     assert "try this one again" in error["message"]
+
+
+def test_a_missing_document_does_not_lose_a_race_against_its_own_revision(tmp_path):
+    """A document that was removed leaves its revision behind; the first write must land."""
+    path = tmp_path / "state.json"
+    control = _control(FileStateStore(str(path)))
+    control.submit_request("Ada", "ada@example.test", "recon on domains I own", "aaa")
+    assert json.loads(path.with_name(path.name + ".revision").read_text())["revision"] == 1
+
+    path.unlink()          # the document goes; the revision beside it does not
+
+    control = _control(FileStateStore(str(path)))
+    control.submit_request("Grace", "grace@example.test", "recon on domains I own", "bbb")
+
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert _requests(document) == ["grace@example.test"]

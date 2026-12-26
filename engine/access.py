@@ -993,8 +993,11 @@ class AccessControl:
             else:
                 payload, revision = self.store.load_doc(), 0
             if payload is None:
+                # The revision can be ahead of the document: a document that was removed,
+                # or a first write that failed after the revision moved. Seeding with zero
+                # there would make every write lose a race that nobody ran.
                 state = self._seed()
-                state[REVISION_MARKER] = 0
+                state[REVISION_MARKER] = revision
                 return state
             state = _normalise_state(payload)
             state[REVISION_MARKER] = revision

@@ -1750,7 +1750,7 @@
             out.textContent = line;
             var postal = el('notifyPostal');
             if (postal && !postal.value) { postal.value = result.postal_address || ''; }
-            var invites = el('inviteNote');
+            var invites = el('inviteCaps');
             if (invites && result.sends_limit) {
                 invites.textContent = 'Invitations sent in the last 24 hours: ' +
                     result.sends_today + ' of ' + result.sends_limit +
