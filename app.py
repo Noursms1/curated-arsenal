@@ -49,6 +49,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     verdict as verdict_model,
                     billing as billing_model, first_result as first_result_model,
                     limits as limits_model, quota as quota_model,
+                    idempotency as idempotency_model,
                     usage as usage_model)
 from engine.access import AccessControl, AccessError
 from engine import policy_read
@@ -1958,6 +1959,116 @@ def usage_book():
     return usage_model.Usage()
 
 
+def idempotency_book():
+    """The idempotency record on the deployment's state store, built per call."""
+    return idempotency_model.Idempotency()
+
+
+def _idempotent_denied(decision: str, record: Dict[str, Any], key: str,
+                       digest: str) -> ApiDenied:
+    """The refusal a repeated key gets when it is not an answer.
+
+    Three cases, three names, because a caller has to be able to tell them apart:
+    the key is already answering a different request (conflict), the same request
+    is still running (in_progress), or the same request was accepted and nothing
+    says how it ended (unknown). The key itself is not echoed: the record holds a
+    hash of it, and the refusal quotes the same fingerprint the record can be
+    looked up by.
+    """
+    fingerprint = str(record.get("key_sha256") or "")[:12]
+    if decision == "conflict":
+        return ApiDenied(
+            "idempotency_conflict",
+            "This %s is already bound to a different request (%s against %s). Use a new "
+            "key for a new request, or resend the request this key belongs to."
+            % (idempotency_model.HEADER, record.get("tool") or "a tool",
+               record.get("scan_id") or "a scan"),
+            409,
+            {
+                "key_fingerprint": fingerprint,
+                "existing_scan_id": record.get("scan_id"),
+                "existing_digest": record.get("digest"),
+                "given_digest": digest,
+                "existing_state": record.get("state"),
+            },
+        )
+    if decision == "unknown":
+        return ApiDenied(
+            "idempotency_unknown",
+            "This %s was accepted for this request and nothing recorded how it ended, so "
+            "whether it ran is unknown. Resend with a new key to run it again, and know "
+            "that the first attempt may have sent traffic."
+            % idempotency_model.HEADER,
+            409,
+            {
+                "key_fingerprint": fingerprint,
+                "scan_id": record.get("scan_id"),
+                "accepted_at": record.get("at"),
+                "state": idempotency_model.UNKNOWN,
+            },
+        )
+    return ApiDenied(
+        "idempotency_in_progress",
+        "This %s is running for this request now (%s). Wait for it rather than "
+        "starting a second run." % (idempotency_model.HEADER, record.get("scan_id") or "a scan"),
+        409,
+        {
+            "key_fingerprint": fingerprint,
+            "scan_id": record.get("scan_id"),
+            "accepted_at": record.get("at"),
+            "state": record.get("state"),
+        },
+    )
+
+
+def _idempotent_http_status(result: Dict[str, Any]) -> int:
+    """The status the caller was given, kept so a replay can say what happened."""
+    if result.get("status") == "ok":
+        return 200
+    if result.get("status") == "timeout":
+        return 504
+    return 500
+
+
+def _idempotency_key() -> Optional[str]:
+    """The caller's word for this request, if they gave one.
+
+    A header rather than a body field: the body is the tool's arguments, and a
+    field there would be one more thing a tool could be handed by accident. The
+    length bounds are refusals rather than truncations - a key nobody can quote
+    back is not a key - and an over-long one is a bad request, not a run.
+    """
+    raw = request.headers.get(idempotency_model.HEADER) or ""
+    key = raw.strip()
+    if not key:
+        return None
+    if len(key) < 8 or len(key) > 200:
+        raise ApiDenied(
+            "invalid_request",
+            "%s must be between 8 and 200 characters; %d given."
+            % (idempotency_model.HEADER, len(key)),
+            400,
+        )
+    return key
+
+
+def _idempotent_sentence(call) -> Optional[str]:
+    """The sentence of policy this request stands on, as the gates read it.
+
+    It is part of the digest because two runs against the same host under two
+    different sentences are two different claims about what the program allows,
+    and a caller who re-read the policy should get a run under the new reading
+    rather than the old run's answer.
+    """
+    fields = getattr(call, "fields", None) or {}
+    for name in ("policy_gate", "step_policy"):
+        block = fields.get(name) or {}
+        sentence = block.get("sentence") if isinstance(block, dict) else None
+        if sentence:
+            return str(sentence)
+    return None
+
+
 def first_results():
     """The first-verified-result record, built per call."""
     return first_result_model.FirstResult()
@@ -2691,6 +2802,57 @@ def api_run_tool(tool_id: str):
     # The hosts this run may reach. A run with no targets still passes the list,
     # empty: the guard then refuses every connection rather than reading an
     # absent list as no limit.
+    # One intention, one scan. A caller who retries with the same key and the same
+    # request gets the scan they already have; a caller who reuses the key for a
+    # different request is told so by name rather than handed someone else's run.
+    # The consult sits here, after every gate and after the package is read, because
+    # the digest has to cover what the gates decided and which bytes were uploaded:
+    # a key that matched on a request the program refuses would answer for a run
+    # that never happened, and a key that ignored the file would answer one build's
+    # report to a question about another.
+    idem_key = _idempotency_key()
+    idem = None
+    if idem_key:
+        digest = idempotency_model.digest_of(
+            tool=str(tool.get("id") or tool_id),
+            version=call.tool_version,
+            argv=argv,
+            targets=targets,
+            program=body.get("program") if isinstance(body, dict) else None,
+            scope_mode=_scope_mode(body),
+            policy_sentence=_idempotent_sentence(call),
+            package_sha256=(package or {}).get("sha256"),
+        )
+        book = idempotency_book()
+        decision, record = book.begin(
+            caller_id=call.caller_id, key=idem_key, digest=digest,
+            tool=str(tool.get("id") or tool_id), scan_id=call.scan_id,
+        )
+        if decision == "replay":
+            # Nothing ran, so nothing is spent: the day's scan goes back, and the
+            # answer names the scan this request already has.
+            _refund_scan(call)
+            return call.respond(
+                status=contract.STATUS_OK,
+                result={
+                    "idempotent_replay": True,
+                    "scan_id": record.get("scan_id"),
+                    "run_id": record.get("run_id"),
+                    "state": book.state_of(record),
+                    "status": record.get("status"),
+                    "verdict": record.get("verdict"),
+                    "recorded_at": record.get("updated_at"),
+                    "note": (
+                        "This key and this request already ran as %s. No second run "
+                        "was started and no scan was spent." % (record.get("scan_id") or "")),
+                },
+                extra={"idempotent_replay": True},
+            )
+        if decision != "new":
+            # conflict, in_progress or unknown. The decorator gives the scan back
+            # because no tool started, so this refusal spends nothing either.
+            raise _idempotent_denied(decision, record, idem_key, digest)
+        idem = book
     # From here a tool starts: the scan this call spent is for a run, not for a
     # request that a gate in front of it refused.
     call.run_started = True
@@ -2838,6 +3000,19 @@ def api_run_tool(tool_id: str):
         artefact=(dict(package, authenticity="hunter_upload", source="site upload")
                   if package else None),
     )
+    if idem is not None:
+        # The run is over and its record exists, so this key now answers with a scan
+        # id and a state instead of a second run. A process that dies before this
+        # line leaves the record accepted, which a reader reports as UNKNOWN rather
+        # than inventing an ending for it.
+        idem.finish(
+            caller_id=call.caller_id, key=idem_key,
+            state="done" if result.get("status") == "ok" else "failed",
+            run_id=payload.get("run_id"),
+            status=str(payload.get("status") or result.get("status") or ""),
+            verdict=(payload.get("verdict") or {}).get("verdict"),
+            http_status=_idempotent_http_status(result),
+        )
     if aliased_from:
         payload["aliased_from"] = aliased_from
         payload["deprecated"] = True

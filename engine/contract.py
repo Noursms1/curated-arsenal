@@ -70,6 +70,14 @@ ERROR_CODES = (
     # or wait for the run to finish.
     "quota_exhausted",
     "concurrency_limited",
+    # A repeated request that carries a key: the key is bound to a different
+    # request (conflict), the same request is still running (in_progress), or it was
+    # accepted and nothing recorded how it ended (unknown). Three codes because the
+    # caller does something different with each: send a new key, wait, or decide
+    # whether to risk a second run.
+    "idempotency_conflict",
+    "idempotency_in_progress",
+    "idempotency_unknown",
     "tool_not_found",
     "tool_file_missing",
     "tool_timeout",
