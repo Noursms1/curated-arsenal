@@ -3012,6 +3012,12 @@ def api_run_tool(tool_id: str):
     # From here a tool starts: the scan this call spent is for a run, not for a
     # request that a gate in front of it refused.
     call.run_started = True
+    if idem is not None:
+        # The record moves to `running` where the tool actually starts. A record left
+        # `accepted` says the request never reached a tool; one left `running` says a
+        # process started the work and died. Both go stale into UNKNOWN, and the
+        # difference is what tells a retry whether traffic may already have gone out.
+        idem.start(caller_id=call.caller_id, key=idem_key)
     result = _run_one(tool, argv, handle, extra_env=_env,
                       program_headers=required_headers,
                       scope_hosts=_guard_scope(targets))

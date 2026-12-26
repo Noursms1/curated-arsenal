@@ -115,6 +115,23 @@ one store production uses.
 
 ## 2026-12-26
 
+### The idempotency record moves to `running` where the tool actually starts
+carried by the commit titled "idempotency: the record moves to running where the tool starts" -
+`engine/idempotency.py`, `app.py`, `tests/test_run_tool_idempotency.py`,
+`docs/ROUTE-SCOPE.md`.
+
+`engine/idempotency.py` declares four stored states and explains them: `accepted` is a record
+whose run has not started, `running` is a run that started. Only three were ever written - the
+record was created `accepted` and finished `done` or `failed` - so the distinction the module's
+own docstring draws could not be read off any record, and a retry could not tell "nothing was
+ever sent" from "a process started the work and died". `start()` is now called where the tool
+starts, and a record left `accepted` keeps meaning what it says. Both states still read as
+`UNKNOWN` once stale; which one it was is the fact that tells a retry whether traffic may already
+have gone out.
+
+Two tests: one through the route that the record finishes `done` with a `started_at`, and one at
+the module that a record left `accepted` is not reported as running until `start()` moves it.
+
 ### The route document is regenerated after the record change
 carried by the commit titled "docs: regenerate the route inventory after the record change" -
 `docs/ROUTE-SCOPE.md`.
