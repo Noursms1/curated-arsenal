@@ -95,6 +95,21 @@ def _skip(tool: Dict[str, Any]) -> bool:
 ARTEFACT_FLAGS = ("--bundle", "--apk", "--ipa", "--plist", "--manifest", "--tree")
 
 
+# Tools that derive a provider's hostname from the target - a bucket name built
+# out of the domain - and then query hosts the run's own target list does not
+# contain. net_guard refuses those by design ("this application's guard refused
+# 'stock.adobe.com.s3.amazonaws.com': this run's target list does not include
+# it"), so planning one against a single host spends a slot on a row that reads
+# not-checked, which looks like coverage and is not. They are offered only for a
+# target that is itself the provider's host.
+PROVIDER_DERIVING_TOOLS = frozenset({"cloud_assets_v66", "s3_buckets_v84", "azure_blob_v100"})
+
+
+def derives_provider_host(tool: Dict[str, Any]) -> bool:
+    """Whether this tool would query hosts the run's target list does not hold."""
+    return str(tool.get("id") or "") in PROVIDER_DERIVING_TOOLS
+
+
 def needs_artefact(tool: Dict[str, Any]) -> bool:
     """Whether this tool's own usage says it needs a file rather than a target."""
     usage = str(tool.get("usage") or "")
@@ -132,6 +147,8 @@ def plan_for_target(
         # string_table_decode: each declares --bundle in its own usage line and
         # each exited 2. A plan that cannot run is not a check of the target.
         if needs_artefact(tool):
+            continue
+        if derives_provider_host(tool):
             continue
         base = re.split(r"[_ ]", (tool.get("id") or "").lower())[0]
         if base in seen_bases:
