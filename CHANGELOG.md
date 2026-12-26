@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### `_within` asks `_in_scope`'s question, and the wildcard gap is pinned
+carried by the commit titled "net_guard: the widening check asks the connection's question" -
+`engine/net_guard.py`, `tests/test_net_guard.py`, `docs/ROUTE-SCOPE.md`.
+
+`_within` decided whether a wanted entry was inside a ceiling by string membership, so
+`192.0.2.5` was outside a ceiling of `192.0.2.0/24` and a network was inside only when the
+strings matched. It now asks what `_in_scope` asks of a connection: a host is inside when a
+connection to it would be allowed, a network is inside when a ceiling network contains it, and
+an entry neither reading can parse is refused. `tests/test_net_guard.py` runs one table through
+both readings and requires the same answer from each, in both directions, so the two cannot
+drift apart again without failing.
+
+What this does **not** fix, and now measures: `_in_scope` has no wildcard rule at all - it
+matches an exact name or an address inside a network - so a ceiling holding `*.wild.test`
+covers nothing. `_within` is not more permissive than `_in_scope`; both are equally blind to
+wildcards, and `test_within_has_no_wildcard_rule_because_in_scope_has_none` pins both
+assertions so the day the guard learns wildcards they flip together. The recon child's ceiling
+stays empty until then, because the only way to cover a wildcard zone today is to loosen
+`_in_scope` itself, which is a decision about connection matching rather than about this check.
+
 ### The recon child's widening refusal, measured rather than assumed reachable
 carried by the commit titled "recon: the widening refusal is measured, and the disagreement is
 named" - `engine/recon_child.py`, `engine/recon_declare.py`, `app.py`,

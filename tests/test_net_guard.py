@@ -442,3 +442,46 @@ def test_a_child_that_wrote_no_log_reports_none_rather_than_zero():
         assert result.get("connections") is None
     finally:
         inside.shutdown()
+
+
+def test_within_asks_the_same_question_in_scope_asks():
+    """One table, both readings, the same answer for the same host.
+
+    `_within` decides whether a wanted entry is inside a ceiling; `_in_scope` decides
+    whether a connection to a host is allowed. They must never disagree about the same
+    host, or a declaration could pass a check a connection would fail. Both directions
+    are in the table so the two cannot drift apart again without this failing.
+    """
+    ceiling = ["exact.test", "192.0.2.0/24"]
+    cases = [
+        ("exact.test", True),
+        ("other.test", False),
+        ("192.0.2.5", True),
+        ("198.51.100.5", False),
+    ]
+    for host, expected in cases:
+        assert net_guard._in_scope(host, None, ceiling) is expected, host
+        assert net_guard._within([host], ceiling) is expected, host
+
+
+def test_within_refuses_what_it_cannot_read():
+    assert net_guard._within(["not a host!!"], ["exact.test"]) is False
+    assert net_guard._within([""], ["exact.test"]) is False
+
+
+def test_within_compares_networks_by_containment():
+    assert net_guard._within(["192.0.2.0/24"], ["192.0.2.0/16"]) is True
+    assert net_guard._within(["198.51.100.0/24"], ["192.0.2.0/16"]) is False
+
+
+def test_within_has_no_wildcard_rule_because_in_scope_has_none():
+    """The gap that keeps the recon child's ceiling empty, pinned rather than assumed.
+
+    `_in_scope` matches an exact name or an address inside a network; it has no wildcard
+    rule. `_within` now asks that same question, so a wildcard zone is not covered by
+    either. The day the guard learns wildcards, both assertions flip together and this
+    test says so.
+    """
+    ceiling = ["*.wild.test"]
+    assert net_guard._in_scope("deep.wild.test", None, ceiling) is False
+    assert net_guard._within(["deep.wild.test"], ceiling) is False

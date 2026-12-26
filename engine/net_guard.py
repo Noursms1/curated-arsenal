@@ -470,9 +470,51 @@ def _entries(raw: Optional[Sequence[str]]) -> List[str]:
 
 
 def _within(wanted: Sequence[str], ceiling: Sequence[str]) -> bool:
-    """Whether every entry wanted is already inside the ceiling."""
-    allowed = set(_entries(ceiling))
-    return all(entry in allowed for entry in _entries(wanted))
+    """Whether every entry wanted is already inside the ceiling.
+
+    The same question `_in_scope` asks of a connection, asked of an entry, so the two
+    can never disagree about the same host: a host is inside the ceiling exactly when a
+    connection to it would be allowed, and a network is inside when a ceiling network
+    contains it - containment, not string equality, because `192.0.2.0/24` is inside
+    `192.0.2.0/16` and is not the same string. An entry neither reading can parse is
+    refused: an entry the guard cannot read is not evidence of coverage.
+
+    This asks `_in_scope`'s question; it never answers a question `_in_scope` would
+    refuse. Where the two differ today is wildcards, and they differ because `_in_scope`
+    has no wildcard rule at all - not because this is more permissive.
+    """
+    allowed = _entries(ceiling)
+    for entry in (wanted or []):
+        host, port = split_entry(entry)
+        if not host:
+            # An entry the guard cannot read is not evidence of coverage.
+            return False
+        try:
+            network = ipaddress.ip_network(host, strict=False)
+        except ValueError:
+            network = None
+        if network is not None:
+            if not any(_network_contains(other, network) for other in allowed):
+                return False
+            continue
+        if not _in_scope(host, port, allowed):
+            return False
+    return True
+
+
+def _network_contains(entry: str, network: Any) -> bool:
+    """Whether this ceiling entry is a network that contains the wanted one."""
+    host, _port = split_entry(entry)
+    if not host:
+        return False
+    try:
+        outer = ipaddress.ip_network(host, strict=False)
+    except ValueError:
+        return False
+    try:
+        return network.subnet_of(outer)
+    except (AttributeError, TypeError):
+        return network.prefixlen >= outer.prefixlen and network.network_address in outer
 
 
 def set_scope(entries: Optional[Sequence[str]]) -> None:
