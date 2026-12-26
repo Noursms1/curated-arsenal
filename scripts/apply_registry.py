@@ -60,6 +60,10 @@ GROUP_MAP = {
         # comes before it: is this file the vendor's build of the app at all.
         "apk_surface", "dex_code", "apk_provenance", "apk_deeplink_map",
         "apk_version_diff",
+        # The intersection the deep-link map does not compute: which of the
+        # declared links the app's own native config and JS router can actually
+        # carry. It reads the same APK and answers the next question after it.
+        "mobile_reachability",
     ],
     "binary_analysis": [
         # The native readers: two that parse in Python, and the execution

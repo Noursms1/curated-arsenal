@@ -815,6 +815,32 @@
       "version": "1.0.0"
     },
     {
+      "id": "mobile_reachability",
+      "name": "Mobile Reachability",
+      "category": "Android",
+      "description": "Reports what another app can actually deliver to a package: the intersection of the manifest-declared deep links with the hosts and paths the app native config and JS router can carry, plus the manifest-only and config-only sets.",
+      "language": "Python",
+      "file_path": "data/scripts/mobile_reachability.py",
+      "review_path": "data/reviews/mobile_reachability.md",
+      "usage": "python mobile_reachability.py app.apk [--json]",
+      "tags": [
+        "Android",
+        "Deep Links",
+        "Static Analysis"
+      ],
+      "author": "NSMSO",
+      "confidence_score": 70,
+      "created_at": "2026-10-24",
+      "family": null,
+      "version_order": 0,
+      "is_manual": false,
+      "version": "1.0.0",
+      "function_group": "apk_analysis",
+      "deprecated": false,
+      "replaced_by": null,
+      "merge_status": "canonical"
+    },
+    {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
       "code_sha256": "28701fb75709832a53de176922546e8c645c0d63501d30d59792a25dd2af92cb",
