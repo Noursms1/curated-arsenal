@@ -240,7 +240,7 @@ def atomic_write(view: Any) -> Any:
         raise AccessError(
             "The access state changed while this was being written, so nothing was saved. "
             "The other change is intact; try this one again.",
-            code="conflict",
+            code="state_conflict",
             http_status=409,
             reason="state_conflict",
         )

@@ -534,3 +534,24 @@ def test_every_public_writer_is_under_the_same_protection():
         method = getattr(module.AccessControl, name)
         assert getattr(method, "__wrapped__", None) is not None, \
             "%s reaches the document without the retry and the named refusal" % name
+
+
+def test_a_conflict_reaches_a_caller_through_a_route(access_client, access, monkeypatch,
+                                                     tmp_path):
+    """The refusal a client actually sees: 409 with a code the enum knows and a reason."""
+    class Losing(FileStateStore):
+        def compare_and_set(self, doc, expected):
+            return False
+
+    losing = Losing(str(tmp_path / "state.json"))
+    monkeypatch.setattr(type(access), "store", property(lambda self: losing))
+
+    response = access_client.post("/api/access/request",
+                                  json={"name": "Ada", "email": "ada@example.test",
+                                        "use_case": "recon on domains I own"})
+
+    assert response.status_code == 409, response.get_data(as_text=True)
+    error = response.get_json()["error"]
+    assert error["code"] == "state_conflict"
+    assert error["detail"]["reason"] == "state_conflict"
+    assert "try this one again" in error["message"]
