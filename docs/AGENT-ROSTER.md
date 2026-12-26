@@ -251,7 +251,7 @@ being the sum of the groups.
 | a claim was published without evidence | `test_a_claim_published_without_evidence_is_refused` |
 | a secret appeared in any output | `test_a_secret_in_any_output_is_refused_without_repeating_it` |
 | the devtools package was imported | `test_the_roster_imports_no_agent_framework_and_no_telemetry` |
-| an agent bypassed the gate for an external output | `test_an_external_output_without_a_stamp_is_refused` |
+| an external output left without the gate's stamp | `test_an_external_output_without_a_stamp_is_refused` |
 | a hand-made stamp was accepted | `test_a_hand_made_stamp_is_refused` |
 | an entry was rewritten after it was recorded | `test_the_record_is_a_hash_chain_and_an_edit_breaks_it` |
 | the recorder was also the executor | `test_the_recorder_cannot_be_the_executor` |
@@ -289,11 +289,14 @@ self-grant. Until the mint lives in a coordinator process outside the agent's pr
 grant is a record of who stood behind it, not a boundary. That coordinator is the named
 requirement for wiring the framework to a provider, and `ready_for_live()` reports
 `grant_mint_outside_the_agent_process` until it exists.
-What the roster prevents is **accidental transgression**: the step that forgot
-its policy sentence, the narrative that invented a number, the claim with no
-evidence, the secret pasted into an output. What it does is **name deliberate
-transgression**: an agent that bypasses the gate leaves a record that says so,
-and the chain makes an edited record visible. It does not stop the agent.
+
+What the roster prevents is **accidental transgression**: the step that forgot its
+policy sentence, the narrative that invented a number, the claim with no evidence, the
+secret pasted into an output. What it does is **name the transgression that passes
+through it**: an action that reaches the gate and breaks a rule is refused by name and
+recorded, and the chain makes an edited entry visible in the data. A bypass that never
+calls the gate leaves no line at all - absence, not a confession - and that is what the
+sealed plan and the anchor exist to reveal. It does not stop the agent.
 
 **Real isolation comes from process boundaries and permissions**: separate
 processes, separate filesystems, a container, an operating system user with no
