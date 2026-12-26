@@ -619,6 +619,7 @@
         var buttons = node('div', { class: 'access-decide-actions' }, [
             actionButton('Approve', 'approve', { id: item.id }, 'access-primary'),
             actionButton('Reject', 'reject', { id: item.id }),
+            actionButton('Email again', 'request-notify', { id: item.id }),
             menuButton({ id: item.id, kind: 'request' })
         ]);
         decide.appendChild(node('div', { class: 'access-decide' }, [
@@ -648,6 +649,7 @@
             decision.appendChild(node('div', { class: 'admin-note', text: item.decided_note }));
         }
         decision.appendChild(node('div', { class: 'admin-row-actions' }, [
+            actionButton('Email again', 'request-notify', { id: item.id }),
             menuButton({ id: item.id, kind: 'request' })
         ]));
         row.appendChild(decision);
@@ -1576,6 +1578,82 @@
     }
 
     // ---------------------------------------------------------------- pilot actions
+    /* One request's email announcement, tried again. The request is not touched: only the
+     * announcement's state moves, and the row says which of the two happened. */
+    function retryRequestEmail(id, row) {
+        if (row) {
+            rowBusy(row, true);
+            rowState(row, 'Sending the email\u2026', 'is-working');
+        }
+        return api('/api/admin/requests/' + encodeURIComponent(id) + '/notify', { method: 'POST' })
+            .then(function (result) {
+                var notice = result.notification || {};
+                var text = notice.state === 'sent'
+                    ? 'Email sent to ' + (notice.destination || 'the saved address') + '.'
+                    : 'The email failed: ' + (notice.last_error || 'no reason given');
+                if (row) {
+                    rowBusy(row, false);
+                    rowState(row, text, notice.state === 'sent' ? 'is-good' : 'is-bad');
+                }
+                say(banner, text, notice.state === 'sent' ? 'good' : 'bad');
+                return load();
+            }).catch(function (error) {
+                if (row) {
+                    rowBusy(row, false);
+                    rowState(row, error.message, 'is-bad');
+                }
+                handleError(error);
+            });
+    }
+
+    /* Where the announcements go, and whether they could go at all. The credential is
+     * reported as configured or not, never as a value. */
+    function loadNotifyEmail() {
+        var out = el('notifyEmailOut');
+        if (!out) { return; }
+        return api('/api/admin/access-notification').then(function (result) {
+            var input = el('notifyEmail');
+            if (input && !input.value) { input.value = result.destination; }
+            var line = 'going to ' + result.destination + ' (' + result.source + ')';
+            if (!result.credential_configured) {
+                line += ' - no sending credential: set ' + result.credential_variable;
+                out.className = 'access-danger';
+            } else if (!result.admin_url_configured) {
+                line += ' - the /admin link is not set, so nothing can be sent';
+                out.className = 'access-danger';
+            } else if (result.conflict) {
+                line += ' - ' + result.variable + ' is set in the deployment and wins';
+                out.className = 'access-danger';
+            } else {
+                out.className = 'access-muted';
+            }
+            out.textContent = line;
+        }).catch(function (error) {
+            out.textContent = error.message;
+            out.className = 'access-danger';
+        });
+    }
+
+    function saveNotifyEmail() {
+        var out = el('notifyEmailOut');
+        var address = (el('notifyEmail').value || '').trim();
+        return api('/api/admin/access-notification/save', { method: 'POST', body: { email: address } })
+            .then(function (result) {
+                say(banner, 'Announcements will go to ' + result.destination + '.', 'good');
+                if (out) {
+                    out.textContent = 'going to ' + result.destination + ' (' + result.source + ')';
+                    out.className = 'access-muted';
+                }
+                return loadNotifyEmail();
+            }).catch(function (error) {
+                if (out) {
+                    out.textContent = error.message;
+                    out.className = 'access-danger';
+                }
+                handleError(error);
+            });
+    }
+
     function retryAnnouncement(caseId, row) {
         if (row) {
             rowBusy(row, true);
@@ -1807,6 +1885,8 @@
         } else if (action === 'caller-page') {
             state.view.callerPage = Number(target.getAttribute('data-page')) || 1;
             renderCallers();
+        } else if (action === 'request-notify') {
+            retryRequestEmail(target.getAttribute('data-id'), row);
         } else if (action === 'pilot-notify') {
             retryAnnouncement(target.getAttribute('data-case'), row);
         } else if (action === 'pilot-answer') {
@@ -2077,6 +2157,7 @@
     el('claimRunsBtn').addEventListener('click', claimRuns);
     el('migrateBtn').addEventListener('click', migrateLimits);
     el('telegramChat').addEventListener('click', readTelegramChat);
+    el('notifyEmailSave').addEventListener('click', saveNotifyEmail);
     el('decidePending').addEventListener('click', function () {
         state.view.reqMode = 'waiting';
         renderRequests();
@@ -2144,6 +2225,7 @@
         api('/api/admin/session').then(function () {
             loginBox.hidden = true;
             panels.hidden = false;
+            loadNotifyEmail();
             return load();
         }).catch(function (error) {
             // A tab that comes back to a locked screen with no sentence is a tab whose

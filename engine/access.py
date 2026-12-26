@@ -80,7 +80,7 @@ REQUEST_STATUSES = (REQUEST_PENDING, REQUEST_APPROVED, REQUEST_REJECTED)
 # The document's version. Every shape this build has written is in STATE_SCHEMAS
 # below; a document that carries a version this build does not know is refused
 # rather than read in part, and every save writes the current version.
-STATE_VERSION = 4
+STATE_VERSION = 5
 MAX_EVENTS = 500
 
 # The actions the event list records. A closed set: an event a reader cannot look
@@ -117,7 +117,13 @@ STATE_SCHEMAS = {
     2: ("callers", "requests", "revoked_digests", "deletions"),
     3: ("callers", "requests", "revoked_digests", "events"),
     4: ("callers", "requests", "revoked_digests", "deletions", "events"),
+    5: ("callers", "requests", "revoked_digests", "deletions", "events"),
 }
+
+# Version 5 adds no list: it adds the ``settings`` map, and with it a ``notification``
+# on each request. The version moved because a v4 build reading a v5 document would
+# drop both on its next save - which is the one thing this versioning exists to stop.
+FIRST_VERSION_WITH_SETTINGS = 5
 STATE_PATH_ENV = "ARSENAL_STATE_PATH"
 STATE_URL_ENV = "ARSENAL_STATE_URL"
 STATE_TOKEN_ENV = "ARSENAL_STATE_TOKEN"
@@ -478,6 +484,28 @@ def state_version(payload: Dict[str, Any]) -> int:
     return raw
 
 
+def _map_field(payload: Dict[str, Any], name: str, version: int) -> Dict[str, Any]:
+    """One map from the document, if this version is allowed to carry it.
+
+    Same rule as ``_field``: a version that cannot carry the field and a document
+    that has it is a refusal, not a field to ignore. Only scalars survive, because a
+    setting is a value a reader can act on, not a structure to interpret.
+    """
+    if version < FIRST_VERSION_WITH_SETTINGS:
+        if name in payload:
+            raise StateUnreadable(
+                "version %d cannot carry %s, and this document has it" % (version, name))
+        return {}
+    value = payload.get(name)
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise StateUnreadable(
+            "%s must be a map, and this document has %s" % (name, type(value).__name__))
+    return {str(key): item for key, item in value.items()
+            if isinstance(item, (str, int, float, bool))}
+
+
 def _field(payload: Dict[str, Any], name: str, version: int) -> List[Any]:
     """One list from the document, if this version is allowed to carry it.
 
@@ -553,6 +581,11 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "decided_note": entry.get("decided_note"),
                 "caller_id": entry.get("caller_id"),
                 "address_hash": entry.get("address_hash"),
+                # The announcement's state, when this request has been through one.
+                # Absent on a document written before version 5, which means no
+                # announcement was attempted rather than one that failed.
+                "notification": (entry.get("notification")
+                                 if isinstance(entry.get("notification"), dict) else None),
             }
         )
     revoked = [str(item).strip().lower() for item in _field(payload, "revoked_digests", version)
@@ -600,7 +633,7 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
     # deletion with no event rather than one with a made-up actor and time.
     return {"version": STATE_VERSION, "callers": callers, "requests": requests,
             "revoked_digests": revoked, "deletions": deletions,
-            "events": events[-MAX_EVENTS:]}
+            "events": events[-MAX_EVENTS:], "settings": _map_field(payload, "settings", version)}
 
 
 class AccessControl:
@@ -745,7 +778,7 @@ class AccessControl:
                 }
             )
         return {"version": STATE_VERSION, "callers": callers, "requests": [],
-                "revoked_digests": [], "deletions": [], "events": []}
+                "revoked_digests": [], "deletions": [], "events": [], "settings": {}}
 
     def _save(self, state: Dict[str, Any]) -> None:
         state["version"] = STATE_VERSION
@@ -1256,8 +1289,7 @@ class AccessControl:
             # Answer exactly as a new request would: whether an address already
             # asked is not something the public form should confirm.
             return {"received": True}
-        state["requests"].append(
-            {
+        record = {
                 "id": new_id("req_"),
                 "name": fields["name"],
                 "email": fields["email"],
@@ -1268,10 +1300,47 @@ class AccessControl:
                 "decided_note": None,
                 "caller_id": None,
                 "address_hash": address_hash,
-            }
-        )
+                "notification": None,
+        }
+        state["requests"].append(record)
         self._save(state)
-        return {"received": True}
+        # The request is saved before anything is attempted with it, and the record
+        # travels back so the caller can announce it. The public answer stays the same
+        # shape: what the visitor is told does not depend on the announcement.
+        return {"received": True, "request": record}
+
+    # ------------------------------------------------------------ settings
+    def setting(self, name: str) -> Optional[str]:
+        """One runtime setting, from the same document as the requests.
+
+        The pilot store keeps its settings beside its requests; this is the same
+        idea in the access document, so a value the owner saved on the page survives
+        a redeploy exactly the way a caller record does.
+        """
+        try:
+            value = (self._state().get("settings") or {}).get(name)
+        except AccessError:
+            return None
+        return None if value is None else str(value)
+
+    def set_setting(self, name: str, value: Any) -> None:
+        state = self._state()
+        settings = dict(state.get("settings") or {})
+        settings[str(name)] = value
+        state["settings"] = settings
+        self._save(state)
+
+    def request(self, request_id: str) -> Dict[str, Any]:
+        """One request by id, as stored. A missing id is a 404, not an empty record."""
+        return self._request(self._state(), request_id)
+
+    def record_notification(self, request_id: str, notification: Dict[str, Any]) -> Dict[str, Any]:
+        """Keep the announcement's state on its request, and return the request."""
+        state = self._state()
+        record = self._request(state, request_id)
+        record["notification"] = dict(notification or {})
+        self._save(state)
+        return record
 
     def list_requests(self) -> List[Dict[str, Any]]:
         """Pending first, newest first inside each group."""

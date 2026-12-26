@@ -116,6 +116,25 @@
                 <p class="access-hint" id="requestsNote"></p>
 
                 <div class="admin-subhead">
+                    <h3>Email announcements</h3>
+                    <span id="notifyEmailOut" class="access-muted"></span>
+                </div>
+                <p class="access-hint">
+                    A new request is emailed here as well as announced on Telegram, and it is
+                    the same event: an access request or a proof-pack request that carried an
+                    address. The address is kept in this deployment's own store, so a change
+                    needs no redeploy; <code>ARSENAL_ACCESS_NOTIFY_EMAIL</code> set in the
+                    environment wins over it. The sending credential is
+                    <code>RESEND_API_KEY</code>, read where it is used and never stored or
+                    shown. A send that fails leaves the request stored and its row says so.
+                </p>
+                <div class="access-row">
+                    <input id="notifyEmail" class="access-input" type="email" maxlength="254"
+                           autocomplete="off" aria-label="Address for request announcements">
+                    <button type="button" class="term-btn" id="notifyEmailSave">Save the address</button>
+                </div>
+
+                <div class="admin-subhead">
                     <h3>Pilot requests</h3>
                     <span id="pilotSummary" class="access-muted"></span>
                     <button type="button" class="term-btn" id="telegramChat">Read the bot's chat id</button>

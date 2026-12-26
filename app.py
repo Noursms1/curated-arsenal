@@ -54,6 +54,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     ops as ops_model,
                     usage as usage_model)
 from engine.access import AccessControl, AccessError
+from engine import access_notifications
 from engine import policy_read
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -6933,7 +6934,18 @@ def api_access_request():
         )
     except AccessError as exc:
         raise _access_denied(exc)
-    return call.respond(result=result, headers=NO_STORE)
+    # Stored first, announced after, and the announcement cannot change the answer:
+    # a request that was recorded is a received request whether or not the mail left.
+    # The state it leaves behind is on the request, and /admin offers the retry.
+    record = result.get("request")
+    if record:
+        try:
+            access_notifications.notify(
+                access(), record,
+                notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"))
+        except Exception:  # noqa: BLE001 - the visitor is never told about the mail
+            pass
+    return call.respond(result={"received": True}, headers=NO_STORE)
 
 
 PILOT_FORMS = {
@@ -7015,8 +7027,10 @@ def _pilot_post(audience: str):
     values["claims"] = claim_fields
     values["evidence_kinds"] = request.form.getlist("evidence_kinds")
     try:
-        record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash(),
-                                     audience=audience)
+        record = pilot_module.submit(
+            values, pilot_book(), address_hash=_address_hash(), audience=audience,
+            email_notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"),
+            email_settings_store=access())
     except pilot_module.PilotError as exc:
         if _prefers_html():
             return _render_pilot(values=values, error=exc.message, status=exc.http_status,
@@ -7117,7 +7131,10 @@ def api_admin_pilot_notify(case_id: str):
     """Try the announcement again for one request. The request itself is not touched."""
     call = current_call()
     try:
-        record = pilot_module.retry_notification(case_id, pilot_book())
+        record = pilot_module.retry_notification(
+            case_id, pilot_book(),
+            email_notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"),
+            email_settings_store=access())
     except pilot_module.PilotError as exc:
         raise ApiDenied("not_found" if exc.http_status == 404 else "internal_error",
                         exc.message, exc.http_status, {"reason": "pilot_notify"})
@@ -7305,6 +7322,68 @@ def api_admin_reject(request_id: str):
     except AccessError as exc:
         raise _access_denied(exc)
     return call.respond(result={"request": request_record}, headers=NO_STORE)
+
+
+@app.route("/api/admin/access-notification", methods=["GET"])
+@admin_route()
+def api_admin_access_notification():
+    """Where a new access request is announced, and whether it could be.
+
+    It reports the credential as configured or not, never its value, so the page can
+    say "set RESEND_API_KEY" rather than leaving a failed send unexplained.
+    """
+    call = current_call()
+    store = access()
+    resolved = access_notifications.resolve_destination(store=store)
+    return call.respond(result={
+        "destination": resolved["address"],
+        "source": resolved["source"],
+        "stored": resolved["stored"],
+        "conflict": resolved["conflict"],
+        "default": access_notifications.DEFAULT_DESTINATION,
+        "variable": access_notifications.DESTINATION_ENV,
+        "credential_variable": access_notifications.API_KEY_ENV,
+        "credential_configured": access_notifications.api_key() is not None,
+        "sender": access_notifications.sender(),
+        "admin_url_configured": access_notifications.admin_url() is not None,
+    }, headers=NO_STORE)
+
+
+@app.route("/api/admin/access-notification/save", methods=["POST"])
+@admin_route()
+def api_admin_set_access_notification():
+    """Save the destination the page will use. The deployment's variable still wins."""
+    call = current_call()
+    body = _json_body()
+    address = str(body.get("email") or "").strip()
+    if not access_notifications.looks_like_an_address(address):
+        raise ApiDenied("invalid_request",
+                        "That is not an email address, so nothing was saved. A wrong "
+                        "destination is worse than none: it fails silently in an inbox "
+                        "nobody reads.", 400, {"reason": "destination_invalid"})
+    store = access()
+    try:
+        store.set_setting(access_notifications.ACCESS_NOTIFICATION_SETTING, address)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    resolved = access_notifications.resolve_destination(store=store)
+    return call.respond(result={"destination": resolved["address"],
+                                "source": resolved["source"],
+                                "stored": resolved["stored"],
+                                "conflict": resolved["conflict"]},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/requests/<request_id>/notify", methods=["POST"])
+@admin_route()
+def api_admin_request_notify(request_id: str):
+    """Try one request's announcement again. The request itself is not touched."""
+    call = current_call()
+    store = access()
+    record = store.request(request_id)
+    state = access_notifications.notify(
+        store, record, notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"))
+    return call.respond(result={"request": record, "notification": state}, headers=NO_STORE)
 
 
 @app.route("/api/admin/callers/<caller_id>/plan", methods=["POST"])

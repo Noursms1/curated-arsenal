@@ -1142,7 +1142,8 @@ NOT_RECORDED = ("The request could not be recorded, so it was not taken. Nothing
 def submit(payload: Dict[str, Any], book, *, address_hash: Optional[str] = None,
            now: Optional[float] = None, notifier=None,
            env: Optional[Dict[str, str]] = None,
-           audience: str = DEFAULT_AUDIENCE) -> Dict[str, Any]:
+           audience: str = DEFAULT_AUDIENCE,
+           email_notifier=None, email_settings_store=None) -> Dict[str, Any]:
     """Record a request, then announce it. It issues nothing: no case work, no pack, no access."""
     record = normalise(payload, audience=audience)
     key = str(payload.get("idempotency_key") or "").strip()[:64]
@@ -1183,16 +1184,42 @@ def submit(payload: Dict[str, Any], book, *, address_hash: Optional[str] = None,
 
     # Only now, with the record written, is the visitor told it was received. The
     # announcement follows, and it cannot change that answer.
-    return notify(book, record, notifier=notifier, env=env)
+    record = notify(book, record, notifier=notifier, env=env)
+    # One trigger, two destinations: the Telegram message above and this email read
+    # the same stored case, so a change to what counts as "a request arrived" cannot
+    # move one without the other. The email renders the address; the Telegram message
+    # deliberately does not, and that stays its own documented invariant.
+    _email_the_case(book, record, notifier=email_notifier, env=env,
+                    settings_store=email_settings_store)
+    return record
+
+
+def _email_the_case(book, record: Dict[str, Any], notifier=None,
+                    env: Optional[Dict[str, str]] = None, settings_store=None) -> None:
+    """The second destination for the same event. A failure here changes nothing."""
+    try:
+        from engine import access_notifications
+        access_notifications.notify_pilot(book, record, notifier=notifier, env=env,
+                                          settings_store=settings_store)
+    except Exception:  # noqa: BLE001 - the case is stored; the announcement is not the record
+        pass
 
 
 def retry_notification(case_id: str, book, notifier=None,
-                       env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
-    """Try the announcement again for one request. It never touches the request itself."""
+                       env: Optional[Dict[str, str]] = None,
+                       email_notifier=None, email_settings_store=None) -> Dict[str, Any]:
+    """Try the announcement again for one request. It never touches the request itself.
+
+    Both destinations are retried from the one action: a retry that re-sent the Telegram
+    message and left the email failed would make the page's own retry a half-answer.
+    """
     record = book.get(str(case_id or "").strip())
     if record is None:
         raise PilotError("", "No request with that case id.", 404)
-    return notify(book, upgrade(record), notifier=notifier, env=env)
+    record = notify(book, upgrade(record), notifier=notifier, env=env)
+    _email_the_case(book, record, notifier=email_notifier, env=env,
+                    settings_store=email_settings_store)
+    return record
 
 
 def answer_for(case_id: str, book) -> Dict[str, Any]:
