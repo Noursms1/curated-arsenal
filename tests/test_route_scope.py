@@ -40,12 +40,30 @@ def test_no_tool_start_site_is_unclassified():
 
 
 def test_every_runner_call_is_a_classified_site():
-    """No runner call is left unplaced: each one is central, passed or a declared none."""
+    """No runner call is left unplaced: central, passed, or declared by name."""
     sites = route_scope.collect()
     runners = [site for site in sites if site["kind"] == "runner"]
     assert runners, "the walk found no runner call"
     for site in runners:
-        assert route_scope.classify(site) in ("central", "passed", "none"), site
+        assert route_scope.classify(site) in ("central", "passed", "declared"), site
+
+
+def test_classify_reads_the_call_and_not_the_file():
+    """A script's state comes from what its call passes, not from which file it is in.
+
+    The file list used to decide this, so a script that handed the runner a real scope list
+    was counted as having none - a number wider than its evidence. This fails the moment
+    classify goes back to reading the file.
+    """
+    declared_file = sorted(route_scope.DECLARED_OPERATOR_TOOLS)[0]
+    passing = {"file": declared_file, "function": "run_one", "line": 1,
+               "kind": "runner", "passes_scope": True, "checks_ops": True}
+    silent = dict(passing, passes_scope=False)
+    stranger = dict(passing, file="scripts/not_declared.py", passes_scope=False)
+    assert route_scope.classify(passing) == "passed", (
+        "a call that passes a scope list is evidence, and the declaration is not needed")
+    assert route_scope.classify(silent) == "declared"
+    assert route_scope.classify(stranger) == "unknown"
 
 
 def test_the_inventory_is_current():

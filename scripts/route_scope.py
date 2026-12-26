@@ -44,8 +44,8 @@ GENERATOR_VERSION = "2"
 # file exists to catch.
 STATES = {
     "central": "scope enforced centrally, in the one dispatch point",
-    "passed": "scope passed at the site, and the operation set checked there",
-    "none": "no scope list, declared below and reviewed",
+    "passed": "scope passed at the call itself, and the operation set checked there",
+    "declared": "no scope list, declared by name below with the authority it runs under",
     "unknown": "not classified - the guard fails on this",
 }
 
@@ -124,7 +124,15 @@ def classify(site):
     """Which of the four states this site is in, and why."""
     outside_repo = str(site["file"]).startswith("..")
     if not outside_repo and not is_request_path(site["file"]):
-        return "none" if site["file"] in DECLARED_OPERATOR_TOOLS else "unknown"
+        # A script is classified by what its call passes, not by which file it lives in.
+        # The file list below used to decide this, so six sites that hand the runner a real
+        # scope list were counted as having none - a number wider than its evidence, and the
+        # number is the guard. A site that passes a list is `passed` whether or not its file
+        # is also named as an operator tool: the call is the evidence and the declaration is
+        # only what is left when the call says nothing.
+        if site["passes_scope"]:
+            return "passed"
+        return "declared" if site["file"] in DECLARED_OPERATOR_TOOLS else "unknown"
     if site["kind"] == "dispatch" or site["function"] == DISPATCH:
         return "central"
     if site["function"] in DECLARED_CHECKED_AT_CALLER:
@@ -372,7 +380,7 @@ def render(sites, sha=None):
     lines.append("")
     lines.append("| state | sites | what it claims |")
     lines.append("| --- | --- | --- |")
-    for state in ("central", "passed", "none", "unknown"):
+    for state in ("central", "passed", "declared", "unknown"):
         lines.append("| `%s` | %d | %s |" % (state, counts["by_state"][state], STATES[state]))
     lines.append("")
     if counts["unknown"]:
@@ -398,14 +406,14 @@ def render(sites, sha=None):
     lines.append("")
     lines.append(
         "**Two populations, and neither cancels the other.** Over the request path - the %d "
-        "site(s) a route can reach - the states are %d `central`, %d `passed`, %d `none` and %d "
-        "`unknown`. Over the whole tree - %d site(s), `scripts/` included - they are %d `central`, "
-        "%d `passed`, %d `none` and %d `unknown`. The first says whether the request surface is "
+        "site(s) a route can reach - the states are %d `central`, %d `passed`, %d `declared` and "
+        "%d `unknown`. Over the whole tree - %d site(s), `scripts/` included - they are %d "
+        "`central`, %d `passed`, %d `declared` and %d `unknown`. The first says whether the request surface is "
         "closed; the second says how many sites outside it start a tool, most of them runner "
         "tools. A report that gives one of these numbers without its domain is incomplete."
-        % (len(request_sites), req.get("central", 0), req.get("passed", 0), req.get("none", 0),
-           req.get("unknown", 0), len(sites), whole.get("central", 0), whole.get("passed", 0),
-           whole.get("none", 0), whole.get("unknown", 0)))
+        % (len(request_sites), req.get("central", 0), req.get("passed", 0),
+           req.get("declared", 0), req.get("unknown", 0), len(sites), whole.get("central", 0),
+           whole.get("passed", 0), whole.get("declared", 0), whole.get("unknown", 0)))
     for name, reason in sorted(DECLARED_NO_SCOPE.items()):
         lines.append("- `%s` passes no scope list, declared: %s." % (name, reason))
     debt = [name for name, reason in DECLARED_NO_SCOPE.items() if reason.startswith("DEBT")]
@@ -419,14 +427,14 @@ def render(sites, sha=None):
         lines.append("- `%s` is checked at its caller, declared: %s." % (name, reason))
     lines.append("")
     request_none = [site for site in sites
-                    if classify(site) == "none" and is_request_path(site["file"])]
+                    if classify(site) == "declared" and is_request_path(site["file"])]
     script_none = [site for site in sites
-                   if classify(site) == "none" and not is_request_path(site["file"])]
+                   if classify(site) == "declared" and not is_request_path(site["file"])]
     lines.append("")
-    lines.append("**What the `none` count is made of.** %d site(s): %d in the request path (%s) "
+    lines.append("**What the `declared` count is made of.** %d site(s): %d in the request path (%s) "
                  "and %d in `scripts/`, each of which is an operator tool named below with the "
                  "authority it runs under. %s" % (
-                     counts["by_state"]["none"], len(request_none),
+                     counts["by_state"]["declared"], len(request_none),
                      ", ".join("`%s::%s`" % (site["file"], site["function"]) for site in request_none)
                      or "none",
                      len(script_none),
@@ -436,7 +444,7 @@ def render(sites, sha=None):
                      ("They are not %d equal debts: the request-path one is a deliberate empty "
                       "list with a declaration, and the script ones are people running tools by "
                       "hand with repository access, outside any key and any route."
-                      % counts["by_state"]["none"]) if request_none else
+                      % counts["by_state"]["declared"]) if request_none else
                      ("The request path passes a scope list at every site that starts a tool; "
                       "the script ones are people running tools by hand with repository access, "
                       "outside any key and any route.")))
