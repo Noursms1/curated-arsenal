@@ -22,6 +22,7 @@ from conftest import BASE_DIR
 
 from engine.access import (
     CAS_SCRIPT,
+    REQUEST_PENDING,
     EVENT_PLAN_CHANGED,
     EVENT_REACTIVATED,
     EVENT_SUSPENDED,
@@ -555,3 +556,43 @@ def test_a_conflict_reaches_a_caller_through_a_route(access_client, access, monk
     assert error["code"] == "state_conflict"
     assert error["detail"]["reason"] == "state_conflict"
     assert "try this one again" in error["message"]
+
+
+class _SkewingStore(FileStateStore):
+    """A writer lands between the two reads a writer makes, the way a real one can.
+
+    It is the interleaving that matters, not the clock: the store reports the document
+    first, then lets another writer move the revision and write, and only then reports
+    the revision it is asked for.
+    """
+
+    def __init__(self, path):
+        super().__init__(path)
+        self.skewed = False
+
+    def load_doc(self):
+        document = super().load_doc()
+        if not self.skewed:
+            self.skewed = True
+            other = FileStateStore(self.path)
+            fresh, revision = other.load_with_revision()
+            fresh.setdefault("requests", []).append({
+                "id": "req_skew", "name": "Grace", "email": "grace@example.test",
+                "use_case": "recon on domains I own", "status": REQUEST_PENDING,
+                "created_at": "2026-01-01T00:00:01Z",
+            })
+            assert other.compare_and_set(fresh, revision)
+        return document
+
+
+def test_a_write_does_not_pair_an_old_document_with_a_new_revision(tmp_path):
+    """The revision is read before the document, so a change that lands between the two
+    reads is refused rather than written over."""
+    path = tmp_path / "state.json"
+    _a_caller(path)
+
+    skewing = _control(_SkewingStore(str(path)))
+    skewing.submit_request("Omar", "omar@example.test", "recon on domains I own", "ccc")
+
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert _requests(document) == ["ada@example.test", "grace@example.test", "omar@example.test"]
