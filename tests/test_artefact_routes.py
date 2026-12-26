@@ -5,7 +5,10 @@ identity step is asserted to be a separate request: the upload answers without
 an identity, and only the identity route fills it in.
 """
 
+import hashlib
 import io
+import time
+from datetime import datetime
 
 import pytest
 
@@ -76,6 +79,47 @@ def test_an_upload_returns_a_record_and_does_not_extract_identity(client, auth):
     assert record["provenance_strength"] == "weak"
     assert record["identity"] is None
     assert record["opened"] is False
+
+
+def _clock(monkeypatch, moment):
+    """Make zipfile's clock read `moment`, the way a build inside the job would."""
+    monkeypatch.setattr(time, "localtime", lambda *args: (
+        moment.year, moment.month, moment.day,
+        moment.hour, moment.minute, moment.second, 0, 0, -1))
+
+
+def test_the_apk_fixture_is_the_same_bytes_whatever_the_clock_says(monkeypatch):
+    """The failure of 2026-12-24, made deterministic.
+
+    `zipfile.writestr` stamped the entry with `time.localtime()`, so two builds of the
+    same fixture two seconds apart were two different files. The 3.12 job built the
+    fixture at 18:05:20Z, uploaded it, and built it again at 18:05:22Z to compute the
+    digest it expected: `8cd3e6493555b31b393757e2fbb03f0618829ebf4d1beed5dad308ffbf86678e`
+    and `b96b0d8c97e56f24ba94a1bfae3336d3467b71f86fc799888d675d0181cfb4d5`, one DOS
+    time tick apart. This is that pair, built on demand.
+    """
+    _clock(monkeypatch, datetime(2026, 12, 24, 18, 5, 20))
+    first = apk_bytes(package=PACKAGE)
+    _clock(monkeypatch, datetime(2026, 12, 24, 18, 5, 22))
+    second = apk_bytes(package=PACKAGE)
+
+    assert first == second, (
+        "the fixture carries the wall clock: %s at 18:05:20Z, %s at 18:05:22Z"
+        % (hashlib.sha256(first).hexdigest(), hashlib.sha256(second).hexdigest()))
+
+
+def test_the_record_hash_is_the_digest_of_the_bytes_that_were_sent(client, auth, monkeypatch):
+    """A record is compared with the bytes it was made from, whenever they were built."""
+    _clock(monkeypatch, datetime(2026, 12, 24, 18, 5, 20))
+    payload = apk_bytes(package=PACKAGE)
+    record = _result(_upload(client, auth, payload))["result"]["artefact"]
+
+    _clock(monkeypatch, datetime(2026, 12, 24, 18, 5, 22))
+    rebuilt = apk_bytes(package=PACKAGE)
+
+    assert record["sha256"] == hashlib.sha256(payload).hexdigest()
+    assert record["size"] == len(payload)
+    assert rebuilt == payload
 
 
 def test_identity_is_a_separate_step_that_fills_the_record(client, auth):
