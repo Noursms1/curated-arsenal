@@ -334,6 +334,18 @@ def render(sites, sha=None):
                      ", ".join("`%s` (%d)" % (name, count) for name, count in sorted(outside.items()))
                      or "none"))
     lines.append("")
+    lines.append("")
+    lines.append("**Why there is no cross-check against `blackbox routes`.** That tool answers a "
+                 "different question: given an install path such as "
+                 "`engine.net_guard.install`, does the install reach this call site from a "
+                 "route. This document answers which sites start a tool and how each is "
+                 "classified. Comparing the two counts would compare a reachability question "
+                 "with a classification question, so a difference between them would mean "
+                 "nothing - and a guard that can never legitimately pass is worse than no "
+                 "guard, because the first thing anyone does with it is silence it. The two "
+                 "measurements are kept as what they are: this one here, and that one in the "
+                 "tree that runs it.")
+    lines.append("")
     lines.append("A start that passes no scope list is not a defect on its own: an offline "
                  "tool reads a file and reaches no host. It is a fact this table states so "
                  "that the next reader does not have to guess which of the two a line is.")
@@ -357,42 +369,10 @@ def write(sites):
         handle.write(text)
 
 
-def cross_check(counts, path):
-    """Compare this count with an outside measurement, and refuse to average them.
-
-    `blackbox routes` recomputes the same figure from outside the repository. When a
-    measurement is supplied, a difference is a named refusal: the build stops and says
-    which number came from where and at which commit, rather than carrying two numbers
-    that disagree.
-    """
-    try:
-        with open(path, encoding="utf-8") as handle:
-            other = json.load(handle)
-    except (OSError, ValueError) as exc:
-        return ["the cross-check file could not be read: %s" % exc]
-    problems = []
-    theirs = other.get("dispatch_sites")
-    if theirs is not None and int(theirs) != counts["dispatch_sites"]:
-        problems.append(
-            "the generator counts %d dispatch site(s) at %s; the outside measurement counts "
-            "%s at %s. A difference is a question to answer, not two numbers to keep."
-            % (counts["dispatch_sites"], measured_at(), theirs, other.get("sha") or "an unnamed commit"))
-    their_state = other.get("by_state")
-    if isinstance(their_state, dict):
-        for state, ours in counts["by_state"].items():
-            if state in their_state and int(their_state[state]) != ours:
-                problems.append(
-                    "state `%s`: the generator counts %d, the outside measurement counts %s."
-                    % (state, ours, their_state[state]))
-    return problems
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--cross-check", metavar="PATH",
-                        help="an outside measurement to compare against")
     args = parser.parse_args(argv)
     sites = collect()
     if args.write:
@@ -402,11 +382,6 @@ def main(argv=None):
             os.path.relpath(DOC_FILE, BASE_DIR), counts["dispatch_sites"], counts["with_scope"],
             counts["without_scope"], counts["runner_sites"]))
         return 0
-    if args.cross_check:
-        problems = cross_check(summary(sites), args.cross_check)
-        for problem in problems:
-            print(problem)
-        return 1 if problems else 0
     if args.check:
         try:
             with open(DOC_FILE, encoding="utf-8") as handle:

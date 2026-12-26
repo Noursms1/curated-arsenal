@@ -70,20 +70,3 @@ def test_the_guard_bites_on_an_unchecked_start(tmp_path):
     sites = route_scope.collect(str(path))
     unknown = [site for site in sites if route_scope.classify(site) == "unknown"]
     assert [site["function"] for site in unknown] == ["a_route_that_forgot"]
-
-
-def test_a_disagreement_with_an_outside_measurement_is_a_named_refusal(tmp_path):
-    """Two counts that disagree are a question, not two numbers kept side by side."""
-    import json
-
-    sites = route_scope.collect()
-    counts = route_scope.summary(sites)
-    path = tmp_path / "cross.json"
-    path.write_text(json.dumps({"dispatch_sites": counts["dispatch_sites"] + 1,
-                                "sha": "abc1234"}), encoding="utf-8")
-    problems = route_scope.cross_check(counts, str(path))
-    assert problems, "a different count was accepted"
-    assert "abc1234" in problems[0]
-    path.write_text(json.dumps({"dispatch_sites": counts["dispatch_sites"],
-                                "sha": "abc1234"}), encoding="utf-8")
-    assert route_scope.cross_check(counts, str(path)) == []

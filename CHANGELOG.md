@@ -9,6 +9,18 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The cross-check is removed, because it compared two different questions
+`b0a2dde` - `scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`,
+`tests/test_route_scope.py`.
+
+`--cross-check` compared this generator's count with `blackbox routes <path> --install <fn>`,
+and those are not the same measurement: that tool asks whether an install function reaches a
+call site from a route, and this one asks which sites start a tool and how each is classified.
+A count compared across two questions can only ever disagree, so the guard would have refused
+for ever and the first thing anyone did with it would be to silence it. The option and its test
+are gone, and `docs/ROUTE-SCOPE.md` says why in the document rather than leaving the absence to
+be guessed: a guard that cannot legitimately pass is worse than no guard.
+
 ### The guard, corrected: the population is stated, no sha is claimed, and the pipeline asks
 `d14ac8d` - `scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`, `engine/ops.py`,
 `engine/pipeline.py`, `engine/security.py`, `app.py`, `tests/test_route_scope.py`.
