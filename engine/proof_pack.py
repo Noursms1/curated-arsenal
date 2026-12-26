@@ -13,6 +13,8 @@ Every item carries one tag, and the tag is the whole product:
     recomputed_from_supplied_apk   Arsenal computed it from the APK it holds
     observed_in_local_run          Arsenal observed it by running the app itself
     quoted_from_policy_snapshot    quoted from the policy document it was given
+    quoted_from_build_source       quoted from the build's own source at the commit
+                                   the signed build records
     client_supplied_unverified     the customer gave it; Arsenal did not verify it
     derived                        computed from other items; takes the weakest
                                    tag of its own inputs, never a tag of its own
