@@ -1161,7 +1161,16 @@ class AccessControl:
                 }
         return None
 
-    def _update_caller(self, ident: str, **changes: Any) -> Dict[str, Any]:
+    def _change_caller(self, ident: str, changes: Dict[str, Any], *,
+                       action: Optional[str] = None, before: Any = None,
+                       after: Any = None, reason: str = "",
+                       actor: str = "admin") -> Dict[str, Any]:
+        """One caller change and the event that records it, in one save.
+
+        These were two saves - the change, then the event - which left a window where a
+        conflict between them wrote the change with no record of it. One document, one
+        revision, one write: either both land or neither does.
+        """
         state = self._state()
         record = self._find_or_synthesise(state, ident)
         if record is None:
@@ -1174,8 +1183,13 @@ class AccessControl:
                 break
         else:
             state["callers"].append(record)
+        row = self.describe(self._caller_from(record, self._last_used_for(record["id"])))
+        if action:
+            _append_event(state, action=action, record=record, before=before,
+                          after=after(row) if callable(after) else after, reason=reason,
+                          actor=actor)
         self._save(state)
-        return self.describe(self._caller_from(record, self._last_used_for(record["id"])))
+        return row
 
     @atomic_write
     def reissue(self, ident: str) -> Tuple[Dict[str, Any], str]:
@@ -1233,39 +1247,23 @@ class AccessControl:
         if record is None:
             raise AccessError("No such caller.", http_status=404, reason="caller_not_found")
         before = str(record.get("plan") or "").strip() or None
-        row = self._update_caller(ident, plan=normalised)
-        state = self._state()
-        record = self._find_or_synthesise(state, ident)
-        if record is not None:
-            _append_event(state, action=EVENT_PLAN_CHANGED, record=record,
-                          before={"plan": before},
-                          after={"plan": normalised,
-                                 "rate_limit_per_minute": row.get("rate_limit_per_minute"),
-                                 "daily_quota": row.get("daily_quota"),
-                                 "max_concurrency": row.get("max_concurrency")},
-                          reason="the plan decides the numbers this key runs under",
-                          actor="admin")
-            self._save(state)
-        return row
+        return self._change_caller(
+            ident, {"plan": normalised}, action=EVENT_PLAN_CHANGED,
+            before={"plan": before},
+            after=lambda row: {"plan": normalised,
+                               "rate_limit_per_minute": row.get("rate_limit_per_minute"),
+                               "daily_quota": row.get("daily_quota"),
+                               "max_concurrency": row.get("max_concurrency")},
+            reason="the plan decides the numbers this key runs under")
 
+    @atomic_write
     def suspend(self, ident: str) -> Dict[str, Any]:
-        row = self._update_caller(ident, status=STATUS_SUSPENDED)
-        self._record_event(ident, EVENT_SUSPENDED,
-                           before={"status": STATUS_ACTIVE}, after={"status": STATUS_SUSPENDED},
-                           reason="refuses this key on its next request")
-        return row
+        return self._change_caller(
+            ident, {"status": STATUS_SUSPENDED}, action=EVENT_SUSPENDED,
+            before={"status": STATUS_ACTIVE}, after={"status": STATUS_SUSPENDED},
+            reason="refuses this key on its next request")
 
-    def _record_event(self, ident: str, action: str, *, before=None, after=None,
-                      reason: str = "", actor: str = "admin") -> None:
-        """Append one event to the same document the change was written to."""
-        state = self._state()
-        record = self._find_or_synthesise(state, ident)
-        if record is None:
-            return
-        _append_event(state, action=action, record=record, before=before, after=after,
-                      reason=reason, actor=actor)
-        self._save(state)
-
+    @atomic_write
     def reactivate(self, ident: str) -> Dict[str, Any]:
         state = self._state()
         record = self._find_or_synthesise(state, ident)
@@ -1279,11 +1277,10 @@ class AccessControl:
                     http_status=409,
                     reason="revoked_in_file",
                 )
-        row = self._update_caller(ident, status=STATUS_ACTIVE)
-        self._record_event(ident, EVENT_REACTIVATED,
-                           before={"status": STATUS_SUSPENDED}, after={"status": STATUS_ACTIVE},
-                           reason="the caller may present its key again")
-        return row
+        return self._change_caller(
+            ident, {"status": STATUS_ACTIVE}, action=EVENT_REACTIVATED,
+            before={"status": STATUS_SUSPENDED}, after={"status": STATUS_ACTIVE},
+            reason="the caller may present its key again")
 
     # ------------------------------------------------------------ limits
     @atomic_write

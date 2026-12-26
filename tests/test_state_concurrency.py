@@ -22,6 +22,9 @@ from conftest import BASE_DIR
 
 from engine.access import (
     CAS_SCRIPT,
+    EVENT_PLAN_CHANGED,
+    EVENT_REACTIVATED,
+    EVENT_SUSPENDED,
     MAX_WRITE_ATTEMPTS,
     REVISION_SUFFIX,
     STATE_SCHEMAS,
@@ -384,3 +387,150 @@ def test_the_swap_is_one_command_with_the_revision_the_writer_read():
     assert command[4] == "arsenal:access:v1:state" + REVISION_SUFFIX
     assert command[5] == "7"
     assert json.loads(command[6]) == {"version": 4}
+
+
+# ---------------------------------------------------------------- a caller change and its event
+def _a_caller(path):
+    """One approved caller, ready to be suspended."""
+    control = _control(FileStateStore(str(path)))
+    control.submit_request("Ada", "ada@example.test", "recon on domains I own", "aaa")
+    caller, _key = control.approve(control.list_requests()[0]["id"], label="ada")
+    return caller["id"]
+
+
+class CountingFileStore(FileStateStore):
+    def __init__(self, path):
+        super().__init__(str(path))
+        self.swaps = 0
+
+    def compare_and_set(self, doc, expected):
+        self.swaps += 1
+        return super().compare_and_set(doc, expected)
+
+
+def test_a_suspend_writes_the_caller_and_its_event_in_one_save(tmp_path):
+    """The change and the record of it land together, or neither does."""
+    path = tmp_path / "state.json"
+    caller_id = _a_caller(path)
+
+    store = CountingFileStore(path)
+    _control(store).suspend(caller_id)
+
+    assert store.swaps == 1, "the caller change and its event were written separately"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert [caller["status"] for caller in document["callers"] if caller["label"] == "ada"] \
+        == ["suspended"]
+    assert [event["action"] for event in document["events"]].count(EVENT_SUSPENDED) == 1
+
+
+def test_a_refused_suspend_records_no_event_and_leaves_the_caller_alone(tmp_path):
+    """A conflict must not leave a suspended caller with no record of who did it."""
+    path = tmp_path / "state.json"
+    caller_id = _a_caller(path)
+    before = path.read_bytes()
+
+    class Losing(FileStateStore):
+        def compare_and_set(self, doc, expected):
+            return False
+
+    with pytest.raises(AccessError) as refused:
+        _control(Losing(str(path))).suspend(caller_id)
+
+    assert refused.value.http_status == 409
+    assert refused.value.reason == "state_conflict"
+    assert path.read_bytes() == before
+    document = json.loads(before.decode("utf-8"))
+    assert [caller["status"] for caller in document["callers"] if caller["label"] == "ada"] \
+        == ["active"]
+    assert EVENT_SUSPENDED not in [event["action"] for event in document["events"]]
+
+
+def test_a_suspend_racing_another_write_leaves_both_and_one_event(tmp_path):
+    path = tmp_path / "state.json"
+    caller_id = _a_caller(path)
+
+    suspending, appending = _control(FileStateStore(str(path))), _control(FileStateStore(str(path)))
+    _race(suspending, appending)
+
+    _run_both(
+        lambda: suspending.suspend(caller_id),
+        lambda: appending.submit_request("Grace", "grace@example.test",
+                                         "recon on domains I own", "bbb"),
+    )
+
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert _requests(document) == ["ada@example.test", "grace@example.test"]
+    assert [caller["status"] for caller in document["callers"] if caller["label"] == "ada"] \
+        == ["suspended"]
+    assert [event["action"] for event in document["events"]].count(EVENT_SUSPENDED) == 1, \
+        "the event was lost, or written twice"
+
+
+def test_a_reactivate_racing_another_write_leaves_both(tmp_path):
+    path = tmp_path / "state.json"
+    caller_id = _a_caller(path)
+    _control(FileStateStore(str(path))).suspend(caller_id)
+
+    reactivating, appending = _control(FileStateStore(str(path))), _control(FileStateStore(str(path)))
+    _race(reactivating, appending)
+
+    _run_both(
+        lambda: reactivating.reactivate(caller_id),
+        lambda: appending.submit_request("Grace", "grace@example.test",
+                                         "recon on domains I own", "bbb"),
+    )
+
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert _requests(document) == ["ada@example.test", "grace@example.test"]
+    assert [caller["status"] for caller in document["callers"] if caller["label"] == "ada"] \
+        == ["active"]
+    actions = [event["action"] for event in document["events"]]
+    assert actions.count(EVENT_REACTIVATED) == 1 and actions.count(EVENT_SUSPENDED) == 1
+
+
+def test_a_plan_change_writes_one_save_and_one_event(tmp_path):
+    path = tmp_path / "state.json"
+    caller_id = _a_caller(path)
+
+    store = CountingFileStore(path)
+    _control(store).set_plan(caller_id, "pro")
+
+    assert store.swaps == 1
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert [event["action"] for event in document["events"]].count(EVENT_PLAN_CHANGED) == 1
+
+
+# ---------------------------------------------------------------- nobody is left uncovered
+def test_every_public_writer_is_under_the_same_protection():
+    """A public method that reaches the document must go through the retry, not around it.
+
+    The list is asserted literally rather than counted, so a new write path fails this
+    test until somebody decides which side of the protection it belongs on.
+    """
+    import inspect
+
+    import engine.access as module
+
+    writers = set()
+    for name in dir(module.AccessControl):
+        if name.startswith("_"):
+            continue
+        method = getattr(module.AccessControl, name)
+        if not callable(method):
+            continue
+        try:
+            source = inspect.getsource(method)
+        except (OSError, TypeError):  # pragma: no cover - a method without source
+            continue
+        if "_save(" in source or "_change_caller(" in source:
+            writers.add(name)
+
+    assert writers == {
+        "approve", "clear_limits", "delete_caller", "delete_request", "migrate_null_limits",
+        "reactivate", "reissue", "reject", "set_limits", "set_plan", "submit_request",
+        "suspend",
+    }, writers
+    for name in writers:
+        method = getattr(module.AccessControl, name)
+        assert getattr(method, "__wrapped__", None) is not None, \
+            "%s reaches the document without the retry and the named refusal" % name
