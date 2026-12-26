@@ -4452,11 +4452,22 @@ def _recon_child_report(call, target: str, program: str, *, scope: Any,
     """
     from engine import duplex, recon_authority
 
+    # The chain starts tools inside its child, so the operation-set check that
+    # `_run_one` makes cannot reach them: the list it is given is the list it may
+    # use. A key with no set does not get an empty chain, it gets a refusal, because
+    # a chain that quietly ran nothing would look like a target with nothing on it.
+    allowed = ops_model.Ops().tools_for(getattr(call, "key_label", None))
+    if allowed is None:
+        denial = ops_model.Ops().denial(getattr(call, "key_label", None), "recon chain")
+        raise ApiDenied(denial["code"], denial["message"], 403, denial["detail"])
+    chain_tools = [tool for tool in registry().public_tools()
+                   if str((tool or {}).get("id") or "") in allowed]
+
     job = {
         "target": target,
         "program": program,
         "asset_types": asset_types,
-        "tools": registry().public_tools(),
+        "tools": chain_tools,
         "max_hosts": max_hosts,
         "timeout": 12,
         "include_endpoints": bool(body.get("include_endpoints", True)),
