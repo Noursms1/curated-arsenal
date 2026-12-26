@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### A key runs the tools its operation set names, and a key with no set runs nothing
+`537ffec` - `engine/ops.py`, `engine/contract.py`, `app.py`, `config/op_sets.json`,
+`docs/OP-SETS.md`, `scripts/op_sets.py`, `tests/test_ops_sets.py`, `tests/conftest.py`.
+
+Every key could run every tool the registry holds, which is a large permission granted by
+saying nothing. A key now names a set, a set lists its tools one by one, and a key with no
+set is refused as `ops_not_assigned` naming the key rather than being handed the catalogue.
+A tool the set does not name is `ops_not_allowed`, naming the set and the tool. A wildcard
+is refused outright: `*` would be the same silence with a word in it.
+
+The check sits in `_run_one`, the one function that starts a registered tool, so
+/api/run_tool, the workflow and the smart scan are refused by the same rule and a route
+added tomorrow inherits it. The assignments live in the state store, seeded on first read
+from `config/op_sets.json`; the seed assigns the two active keys - `nour-laptop` and
+`nour-phone` - to `owner-all` by name, so the change did not quietly take tools away from
+the person who owns the deployment. `scripts/op_sets.py` generates the seed's sets from
+`data/tools.json` (175 ids) and the inventory in `docs/OP-SETS.md`, and `--check` fails when
+either is stale. Every assignment and set edit is logged with who made it and when. Ten
+tests, red before the fix at `5d7c9b1` where a key with no set ran the tool and answered 200.
+
 ### A repeated run_tool request is one scan, and the key says which
 `87d8ff5` - `engine/idempotency.py`, `engine/contract.py`, `app.py`,
 `tests/test_run_tool_idempotency.py`.
