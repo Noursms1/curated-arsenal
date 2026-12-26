@@ -4502,6 +4502,22 @@ def _recon_report_from(run: Dict[str, Any]) -> Dict[str, Any]:
     return report
 
 
+def _program_scope_hosts(scope: Any) -> List[str]:
+    """The program's in-scope entries, as the guard reads them.
+
+    The values are the assets the engagement record holds - a host, a wildcard zone, a
+    CIDR - which is what `net_guard` matches against. An engagement with no assets is
+    already a refusal at load time, so an empty list here means the scope could not be
+    read, and the guard then refuses every host rather than accepting them.
+    """
+    hosts: List[str] = []
+    for asset in (getattr(scope, "assets", None) or []):
+        value = str(getattr(asset, "value", "") or "").strip()
+        if value and value not in hosts:
+            hosts.append(value)
+    return hosts
+
+
 def _recon_child_report(call, target: str, program: str, *, scope: Any,
                         asset_types: List[str], max_hosts: int, body: Dict[str, Any],
                         run_profile: Any, run_headers: Dict[str, str],
@@ -4553,9 +4569,14 @@ def _recon_child_report(call, target: str, program: str, *, scope: Any,
         stdin_data=json.dumps(job),
         hackerone_handle=handle,
         program_headers=run_headers,
-        # Fail closed, and no ceiling: the child adds one host per allowed
-        # declaration. A scope installed here would be a list its discoveries
-        # could never be added to, and the chain would lose the hosts it found.
+        # Still empty, and the reason is now measured rather than asserted: a ceiling
+        # built from the program's assets cannot hold a wildcard zone, because
+        # `net_guard._within` compares entries literally (`engine/net_guard.py:472`) and
+        # `deep.wild.test` is not the string `*.wild.test`. Installed with that ceiling,
+        # every subdomain the chain discovers would be refused - the discovery this
+        # channel exists for. The ceiling becomes usable when the guard's widening check
+        # matches the way it matches connections (`_in_scope`, wildcards and CIDR); until
+        # then the declaration channel is the authority here and this list stays empty.
         scope_hosts=[],
         # The chain's list is the program's scope, answered one declaration at a
         # time: a refusal there is the program's, not the run's target list.

@@ -122,8 +122,8 @@ class DeclaringFetch:
                 url=url,
                 state=states.COULD_NOT_ASK,
                 detail=(
-                    "%s could not be added to this run's guard, so no request was made"
-                    % host),
+                    "%s is not inside the scope this run was installed with, so the guard "
+                    "refused it and no request was made" % host),
                 error="guard_refused_the_declared_host",
             )
         return self._fetch_now(url, **kwargs)

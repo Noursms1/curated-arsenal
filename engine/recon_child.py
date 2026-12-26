@@ -75,10 +75,14 @@ def scope_to_target(target: str) -> None:
         net_guard.clear_scope()
         net_guard.set_scope([host])
     except net_guard.ScopeWidened:
-        # The child was installed with a scope that does not hold the target:
-        # the guard refuses everything, which is the safe reading of a run whose
-        # own installation disagrees with its target.
+        # The child was installed with a ceiling that does not hold its own target:
+        # the guard refuses every connection. That is safe and it must not be quiet -
+        # a run that refuses everything reads like a chain that found nothing, so the
+        # disagreement is named on stderr where the run's own report can carry it.
         net_guard.clear_scope()
+        sys.stderr.write(
+            "recon_child: guard_scope_disagrees_with_target - the installed scope does "
+            "not include %s, so every connection in this run is refused\n" % host)
 
 
 def main(argv=None) -> int:

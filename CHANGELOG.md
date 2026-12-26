@@ -9,6 +9,25 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The recon child's widening refusal, measured rather than assumed reachable
+carried by the commit titled "recon: the widening refusal is measured, and the disagreement is
+named" - `engine/recon_child.py`, `engine/recon_declare.py`, `app.py`,
+`tests/test_recon_scope_ceiling.py`, `docs/ROUTE-SCOPE.md`.
+
+The recon child runs with no scope ceiling, so `ScopeWidened` - the guard's refusal to widen a
+scope - cannot fire on that path even though it exists and is tested at the guard. Installing
+the child with the program's assets as its ceiling was the obvious fix and it does not work:
+`net_guard._within` compares entries literally, so a ceiling holding `*.wild.test` refuses
+`deep.wild.test`, which is every host the chain discovers. `tests/test_recon_scope_ceiling.py`
+measures that and fails if it ever stops being true, so the day the guard matches wildcards the
+ceiling becomes available and the test says so.
+
+Two things that are reachable now and were not before. A child installed with a ceiling that
+does not hold its own target says so on stderr as `guard_scope_disagrees_with_target` instead
+of refusing every connection quietly, because a run that refuses everything reads like a chain
+that found nothing. And a declared host the guard will not take is refused in words that name
+the scope rather than the guard's mood.
+
 ### Every admin route has a control, the `none` count is split, and the owner gets a counted set
 carried by the commit titled "admin: the nine routes wired, and a hunting set counted from the
 run log" - `templates/admin.html`, `static/js/admin.js`, `config/op_sets.json`,
