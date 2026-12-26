@@ -18,6 +18,7 @@ from engine import pilot
 def payload(**over):
     base = {
         "name": "Ada Lovelace",
+        "reason": "I want to check one exported activity in a build I am authorised to test.",
         "practice": "Lovelace Research",
         "email": "ada@example.test",
         "package_name": "com.northwind.tickets",
@@ -69,7 +70,8 @@ def test_a_request_issues_nothing(book):
     # One shape, whichever of the three forms it came through: the audience is part of the
     # record, and the audience's own answers live in one block that is always there.
     assert set(record) == {"audience", "audience_label", "requester", "organisation",
-                           "billing", "package_name", "claims", "evidence_kinds",
+                           "billing", "reason", "program", "package_name", "claims",
+                           "evidence_kinds",
                            "evidence_labels", "authorisation", "needed_by", "note",
                            "case_id", "submitted_at", "status", "address_hash",
                            "idempotency_key", "notification", "next"}
@@ -87,7 +89,6 @@ def test_the_answer_names_the_case_and_the_claimed_basis(book):
 # ---------------------------------------------------------------- what is refused
 @pytest.mark.parametrize("field,value", [
     ("name", ""),
-    ("claims", []),
     ("claims", ["it leaks"]),
     ("claims", ["a claim long enough to pass"] * 4),
     ("email", "ada"),
@@ -95,7 +96,6 @@ def test_the_answer_names_the_case_and_the_claimed_basis(book):
     ("authorisation_basis", "trust me"),
     ("needed_by", "2020-01-01"),
     ("needed_by", "not-a-date"),
-    ("evidence_kinds", []),
 ])
 def test_a_bad_field_is_refused_and_names_itself(field, value):
     with pytest.raises(pilot.PilotError) as refused:
@@ -142,16 +142,18 @@ def pilot_book(client):
     app.config.pop("ARSENAL_PILOT_BOOK", None)
 
 
-@pytest.mark.parametrize("path", ["/pilot/individual", "/pilot/team", "/pilot/company"])
-def test_the_page_takes_no_file_and_says_so(client, path):
+@pytest.mark.parametrize("path,field,submit", [
+    ("/pilot/individual", "reason", "Send request"),
+    ("/pilot/team", "program", "Send request"),
+    ("/pilot/company", "package_name", "Request a proof review"),
+])
+def test_the_page_takes_no_file_and_says_so(client, path, field, submit):
     page = client.get(path).get_data(as_text=True)
     assert "Do not send an APK" in page
     assert 'type="file"' not in page
     assert 'enctype="multipart/form-data"' not in page
-    for field in ("package_name", "claim_1", "authorisation_basis", "needed_by",
-                  "evidence_kinds"):
-        assert 'name="%s"' % field in page
-    assert "Request a proof review" in page
+    assert 'name="%s"' % field in page
+    assert submit in page
 
 
 def test_a_request_gets_an_answer_with_its_case_id(client, pilot_book):
@@ -164,12 +166,12 @@ def test_a_request_gets_an_answer_with_its_case_id(client, pilot_book):
 
 
 def test_a_bad_field_comes_back_on_the_page_with_the_value_kept(client, pilot_book):
-    response = client.post("/pilot/individual", data=payload(package_name="Not A Package"),
+    response = client.post("/pilot/individual", data=payload(email="ada"),
                            headers={"Accept": "text/html"})
     assert response.status_code == 400
     page = response.get_data(as_text=True)
-    assert "not an Android package name" in page
-    assert 'value="Lovelace Research"' in page
+    assert "does not look like one" in page
+    assert 'value="Ada Lovelace"' in page
     assert pilot.list_requests(pilot_book) == []
 
 
@@ -289,7 +291,7 @@ def test_a_submission_with_no_durable_store_gets_503_and_no_record(client, monke
 
 
 def test_the_claim_sentence_is_required_on_the_page(client):
-    page = client.get("/pilot/individual").get_data(as_text=True)
+    page = client.get("/pilot/company").get_data(as_text=True)
     assert 'name="claim_1"' in page
     assert "The claim, in one sentence" in page
     # near the top: before the evidence list, and with two more claim fields after it
@@ -300,7 +302,9 @@ def test_the_claim_sentence_is_required_on_the_page(client):
 
 
 def test_the_price_is_one_number_with_its_scope(client):
-    for path in ("/", "/pilot", "/pilot/individual", "/pilot/team", "/pilot/company", "/sample"):
+    # The price belongs where a case is asked for: the door, the chooser, the sample and the
+    # company form. A registration with no case in it is not quoted a price for one.
+    for path in ("/", "/pilot", "/pilot/company", "/sample"):
         page = client.get(path).get_data(as_text=True)
         assert "499 EUR for one build, up to three claims" in page, path
         assert "the quote follows" not in page, path

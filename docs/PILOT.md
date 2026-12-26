@@ -5,15 +5,19 @@ the whole design.
 
 ## What it asks for
 
-| field | why |
-| --- | --- |
-| name and professional email | a case belongs to a person, and the answer has to reach them |
-| a practice, team or company name | it goes on the pack and the invoice. It is optional for a person working alone and required for a team and a company, because those two are buying as one |
-| **one to three claims, each in one sentence** | the pack judges the evidence against a sentence, and one build covers up to three claims. Evidence and the right to test do not say what is being claimed, so the first sentence is required and it is asked for near the top |
-| the app's package name | the build is identified before it is ever sent, so the case can be checked against what the customer says it is |
-| which evidence the customer already has | a case with no evidence is a case whose verdict will be `cannot_determine`, and it is better to say so at the door |
-| what the right to test the build rests on | recorded as the customer's statement, tagged `client_attested` |
-| the date the answer is needed, optional | so the queue can be ordered by something other than arrival. Empty is a real answer: it means no fixed date, and the request is answered in arrival order |
+The three forms ask different things, and the company form is the only one that asks for a
+case at all:
+
+| form | fields | why |
+| --- | --- | --- |
+| individual | **name, email, and what they want it for** | three fields, and nothing else. A person registering does not have a case to describe yet, and the answer asks for one |
+| team | **the program the team is working** | one field. The program's name is what an answer can be written against |
+| company | the entity that pays, a contact and role, how many builds, who pays and needs a purchase order, then the case | a company is buying a review, so the case is asked here: **one to three claims, each in one sentence**, the app's package name, which evidence the customer already has, what the right to test rests on (recorded as the customer's statement, tagged `client_attested`), the date the answer is needed (optional, and empty means no fixed date), and a note |
+
+What a form does not ask, it does not require. The two short forms record a request with no
+claim in it, and `render_answer` says so rather than printing an empty case: "Claims: none yet
+- this request describes no case, so the first answer asks for one". A case sent to a short
+form by an API client is kept, because a claim that was given is a fact about the request.
 
 ## Three forms, one record
 
@@ -21,14 +25,13 @@ The intake is one page per audience, because the questions are not the same ques
 
 | form | who it is for | what it adds to the case |
 | --- | --- | --- |
-| `/pilot/individual` | one person, working alone | nothing. A practice or trading name is optional, and no company is required |
-| `/pilot/team` | a team inside one organisation | the team and the organisation it sits in, the contact's role, who else reads the pack, who approves the fee |
-| `/pilot/company` | a company buying on behalf of its clients | the legal entity, the contact's role, how many builds this covers, and who pays and needs a purchase order |
+| `/pilot/individual` | one person, working alone | nothing: name, email, and what they want it for |
+| `/pilot/team` | a team inside one organisation | nothing beyond the program the team is working |
+| `/pilot/company` | a company buying on behalf of its clients | the legal entity, the contact's role, how many builds this covers, who pays and needs a purchase order, and the case |
 
-The case itself is the same on all three: the package name, one to three claims, the evidence
-held, the right to test, the date and the note. Those keep one
-name, one order and one wording, and `tests/test_pilot_forms.py` compares the three rendered
-forms so that a change to one has to be a change to all three. A request keeps one shape
+The company form's case block keeps one name, one order and one wording, and
+`tests/test_pilot_forms.py` asserts each form's field list exactly, so a field added to one
+form cannot quietly appear on another. The two short forms carry no case question. A request keeps one shape
 whatever door it came through: the audience and the audience's own answers sit in blocks that
 are always present, empty where the serving form did not ask.
 

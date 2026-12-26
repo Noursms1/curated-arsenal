@@ -6776,9 +6776,9 @@ PILOT_FORMS = {
 PILOT_AUDIENCES = tuple(PILOT_FORMS)
 
 PILOT_FORM_FIELDS = ("name", "company", "practice", "organisation", "role", "readers",
-                     "approver", "billing", "builds", "email", "package_name",
-                     "authorisation_basis", "authorisation_detail", "needed_by", "note",
-                     "idempotency_key")
+                     "approver", "billing", "builds", "email", "reason", "program",
+                     "package_name", "authorisation_basis", "authorisation_detail",
+                     "needed_by", "note", "idempotency_key")
 
 
 def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,

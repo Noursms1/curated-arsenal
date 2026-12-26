@@ -1,24 +1,28 @@
 {% extends "pilot_base.html" %}
-{% block title %}Curated Arsenal | Request a proof review{% endblock %}
-{% block heading %}Request a proof review{% endblock %}
-{% block lede %}One person, working alone. This form asks what one person can answer about their
-   own build, or a build a client has authorised them to test.{% endblock %}
+{% block title %}Curated Arsenal | Request access as an individual{% endblock %}
+{% block heading %}Request a review as an individual{% endblock %}
+{% block lede %}One person, working alone. Three things: your name, your email, and what you
+   want it for.{% endblock %}
 {% block who %}
                 <label for="name">Your name</label>
                 <input type="text" id="name" name="name"{% if bad == "name" %} class="field-error"{% endif %} maxlength="120" required autocomplete="name"
                        value="{{ values.get('name', '') }}">
                 {% if bad == 'name' %}<p class="field-error-text">{{ error }}</p>{% endif %}
 
-                <label for="practice">Practice or trading name (optional)</label>
-                <input type="text" id="practice" name="practice"{% if bad == "practice" %} class="field-error"{% endif %} maxlength="160"
-                       value="{{ values.get('practice') or values.get('company', '') }}">
-                {% if bad == 'practice' %}<p class="field-error-text">{{ error }}</p>{% endif %}
-                <p class="access-hint">Only if you work under a name. It goes on the pack. It is
-                   not a legal entity, so an invoice is never rendered from it: if one is needed,
-                   the entity that pays is asked for at payment time.</p>
-
-                <label for="email">Professional email</label>
+                <label for="email">Your email</label>
                 <input type="email" id="email" name="email"{% if bad == "email" %} class="field-error"{% endif %} maxlength="254" required
                        autocomplete="email" value="{{ values.get('email', '') }}">
                 {% if bad == 'email' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label for="reason">What do you want it for?</label>
+                <textarea id="reason" name="reason" rows="4" maxlength="1000" required
+                          placeholder="A sentence or two is enough.">{{ values.get('reason', '') }}</textarea>
+                {% if bad == 'reason' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">The build, the claim and the evidence are not asked here.
+                   A person reads this and answers with what a pack would cover, and the case
+                   itself is agreed in that answer.</p>
 {% endblock %}
+{% block case %}{% endblock %}
+{% block form_title %}Tell us who you are{% endblock %}
+{% block price %}<p class="access-hint">Requesting a review costs nothing and commits you to nothing.</p>{% endblock %}
+{% block submit_label %}Send request{% endblock %}

@@ -30,6 +30,7 @@ def pilot_payload(**over):
     base = {
         "name": "Pilot Applicant",
         "company": "Example Mobile",
+        "reason": "I want to check one exported activity in a build I am authorised to test.",
         "email": "pilot-applicant@example.test",
         "package_name": "com.example.pilot",
         "claim_sentence": "Any app can start the exported share activity and it answers with a token.",

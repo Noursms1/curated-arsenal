@@ -43,7 +43,14 @@
             <form method="post" action="/pilot/{{ audience }}">
                 <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
                 {% block who %}{% endblock %}
-                {% include "_pilot_case_fields.html" %}
+                {% block case %}{% include "_pilot_case_fields.html" %}{% endblock %}
+                {% block price %}
+                <p class="access-hint">
+                    499 EUR for one build, up to three claims. A fourth claim or a second build
+                    is a quote. Requesting a review costs nothing and commits you to nothing.
+                </p>
+                {% endblock %}
+                <button type="submit">{% block submit_label %}Request a proof review{% endblock %}</button>
             </form>
         </div>
     </main>

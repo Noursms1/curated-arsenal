@@ -157,11 +157,25 @@ DEFAULT_AUDIENCE = "individual"
 # in every record, so a request keeps one shape whatever door it came through. An answer to a
 # field the serving form did not ask is not read: it is not evidence of anything.
 AUDIENCE_FIELDS = {
-    "individual": (),
-    "team": ("role", "readers", "approver"),
+    "individual": ("reason",),
+    "team": ("program",),
     "company": ("role", "billing", "builds"),
 }
 
+# What each form requires. His field sets, and nothing else on the two short forms: a person
+# registers with a name, an email and what they want it for; a team with the program it is
+# working; a company fills the case form it already had. Everything not listed here is asked
+# by no form and is not required of anybody.
+AUDIENCE_REQUIRED = {
+    "individual": ("name", "email", "reason"),
+    "team": ("program",),
+    "company": ("name", "email", "organisation", "builds", "package_name", "claims",
+                "evidence_kinds", "authorisation_basis"),
+}
+
+MAX_REASON = 1000
+MIN_REASON = 10
+MAX_PROGRAM = 200
 MAX_ROLE = 120
 MAX_READERS = 300
 MAX_APPROVER = 200
@@ -237,7 +251,7 @@ def classify(sentence: str) -> Dict[str, Any]:
             "source": "no class in the library matched the sentence"}
 
 
-def _claims(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _claims(payload: Dict[str, Any], required: bool = True) -> List[Dict[str, Any]]:
     """One to three claims, each with its own class and status.
 
     The shared context - the build, the evidence, the right to test, the date - is written
@@ -258,6 +272,10 @@ def _claims(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
         if sentence:
             cleaned.append(sentence)
     if not cleaned:
+        if not required:
+            # A form that does not ask for the case records a request with no claim in it.
+            # That is a registration, not a case, and the record says so by holding nothing.
+            return []
         raise PilotError("claims", "Write the claim in one sentence. Without it there is "
                                    "nothing to judge the evidence against: the evidence and "
                                    "the right to test do not say what is being claimed.")
@@ -360,21 +378,19 @@ def normalise(payload: Dict[str, Any],
     """The request as the record holds it, or a refusal that names the field.
 
     `audience` is which form the visitor filled in, and it is passed in by the route rather
-    than read from the payload. Everything below the organisation block is the same question
-    on every form, asked in the same words, so the record keeps one shape.
+    than read from the payload. What that form asks is `AUDIENCE_FIELDS`; what it requires is
+    `AUDIENCE_REQUIRED`. Everything else is accepted when it is given and validated when it is,
+    so an API client may send a case a short form never asked for, and a short form never
+    forces somebody to describe one.
     """
     if audience not in AUDIENCE_LABELS:
         raise PilotError("audience", "That is not one of the forms this page serves.")
+    required = AUDIENCE_REQUIRED[audience]
 
     name = _clean(payload.get("name"), MAX_NAME)
-    if len(name) < 2:
+    if "name" in required and len(name) < 2:
         raise PilotError("name", "Tell us who is asking.")
 
-    # Who the request is from. A person working alone used to have to name a company, which
-    # made them invent one; what they may give instead is a practice or trading name, and it
-    # is optional. A team names the team, a company names the legal entity, and both are
-    # asked for because the answer reaches a different place in each case.
-    #
     # What is stored is a display name, which is what the pack prints. A practice name is a
     # person's trading name and is never promoted to an organisation: `organisation.name`
     # stays empty for an individual, so nothing downstream can mistake it for an entity.
@@ -382,29 +398,48 @@ def normalise(payload: Dict[str, Any],
         display_name = _clean(payload.get("practice") or payload.get("company"), MAX_COMPANY)
         organisation_name = ""
     else:
+        # A team's form asks for the program and nothing else, so an organisation is stored
+        # when it is given and never demanded of it. The company form asks for the entity.
         organisation_name = _clean(payload.get("organisation"), MAX_COMPANY)
-        if len(organisation_name) < 2:
-            if audience == "team":
-                raise PilotError("organisation", "Tell us the team or department the review "
-                                                 "is for, and the organisation it sits in.")
+        if "organisation" in required and len(organisation_name) < 2:
             raise PilotError("organisation", "Tell us the legal name of the company buying "
                                              "the review.")
         display_name = organisation_name
 
     email = _clean(payload.get("email"), MAX_EMAIL)
-    if not EMAIL_RE.match(email):
+    if email and not EMAIL_RE.match(email):
         raise PilotError("email", "That email address does not look like one. It is how the "
                                   "answer reaches you, so it has to work.")
+    if "email" in required and not EMAIL_RE.match(email):
+        raise PilotError("email", "That email address does not look like one. It is how the "
+                                  "answer reaches you, so it has to work.")
+
+    # The two questions only one audience is asked. `reason` is why a person wants in;
+    # `program` is the program a team is working.
+    reason = _clean(payload.get("reason"), MAX_REASON)
+    if "reason" in required and len(reason) < MIN_REASON:
+        raise PilotError("reason", "Say in a sentence what you want to use this for.")
+    program = _clean(payload.get("program"), MAX_PROGRAM)
+    if "program" in required and len(program) < 2:
+        raise PilotError("program", "Tell us the program you are working on.")
+
+    # The case. Asked on the company form, accepted wherever it is given, required nowhere
+    # else: a registration with no case in it is a request a person answers by asking for one.
     package_name = _clean(payload.get("package_name"), 255)
-    if not PACKAGE_RE.match(package_name):
+    if package_name and not PACKAGE_RE.match(package_name):
         raise PilotError("package_name", "That is not an Android package name. It looks like "
                                          "com.example.app.")
-    # One to three claims. What each is about is computed from its sentence; the form no
-    # longer asks for it.
-    claims = _claims(payload)
+    if "package_name" in required and not PACKAGE_RE.match(package_name):
+        raise PilotError("package_name", "That is not an Android package name. It looks like "
+                                         "com.example.app.")
 
-    basis = _choice(payload.get("authorisation_basis"), AUTHORISATION_BASES,
-                    "authorisation_basis", "authorisation")
+    claims = _claims(payload, required=("claims" in required))
+
+    basis = str(payload.get("authorisation_basis") or "").strip()
+    if basis and basis not in BASIS_LABELS:
+        raise PilotError("authorisation_basis", "Choose one of the authorisation options.")
+    if not basis and "authorisation_basis" in required:
+        raise PilotError("authorisation_basis", "Choose one of the authorisation options.")
 
     kinds = payload.get("evidence_kinds") or []
     if isinstance(kinds, str):
@@ -419,7 +454,7 @@ def normalise(payload: Dict[str, Any],
                                                "form offers.")
         if cleaned not in chosen:
             chosen.append(cleaned)
-    if not chosen:
+    if not chosen and "evidence_kinds" in required:
         raise PilotError("evidence_kinds", "Say which of these you already have. "
                                            "\"Nothing yet\" is an answer.")
     if "none_yet" in chosen and len(chosen) > 1:
@@ -458,14 +493,16 @@ def normalise(payload: Dict[str, Any],
                     "needed": bool(legal_name),
                     "source": ("stated by the requester on the company form, not verified"
                                if legal_name else "absent")},
+        "reason": reason,
+        "program": program,
         "package_name": package_name,
         "claims": claims,
         "evidence_kinds": chosen,
         "evidence_labels": [EVIDENCE_LABELS[kind] for kind in chosen],
         "authorisation": {
-            "basis": CLIENT_ATTESTED,
+            "basis": CLIENT_ATTESTED if basis else "",
             "claimed": basis,
-            "claimed_label": BASIS_LABELS[basis],
+            "claimed_label": BASIS_LABELS.get(basis, ""),
             "detail": _clean(payload.get("authorisation_detail"), MAX_DETAIL),
             "checked": False,
         },
@@ -1238,8 +1275,13 @@ def render_answer(record: Dict[str, Any]) -> str:
         "Asking as: %s" % ((record.get("audience_label") or "Individual")
                             + ((" - " + organisation["name"]) if organisation.get("name")
                                else "")),
-        "From %s <%s>" % (sender or "(no name given)", requester.get("email", "")),
+        "From %s <%s>" % (sender or "(no name given)",
+                          requester.get("email") or "no email given"),
     ]
+    if record.get("reason"):
+        lines.append("Wants it for: %s" % record["reason"])
+    if record.get("program"):
+        lines.append("Program: %s" % record["program"])
     if organisation.get("role"):
         lines.append("Their role: %s" % organisation["role"])
     if organisation.get("readers"):
@@ -1252,10 +1294,11 @@ def render_answer(record: Dict[str, Any]) -> str:
         lines.append("Scope asked for: %s" % organisation["builds_label"])
     claims = record.get("claims") or []
     lines += [
-        "Build: %s" % record.get("package_name", ""),
+        "Build: %s" % (record.get("package_name") or "no build named yet"),
         # The count is named, so somebody who bought three is not answered as though they
-        # bought one.
-        "Claims: %d (one build covers up to three)" % len(claims),
+        # bought one, and a request that carries no case says that rather than printing 0.
+        ("Claims: %d (one build covers up to three)" % len(claims)) if claims
+        else "Claims: none yet - this request describes no case, so the first answer asks for one",
     ]
     for position, claim in enumerate(claims, 1):
         derived = claim.get("class") or {}
@@ -1266,9 +1309,11 @@ def render_answer(record: Dict[str, Any]) -> str:
                                                 derived.get("basis", "derived"),
                                                 derived.get("source", "")))
     lines += [
-        "Evidence held: %s" % ", ".join(record.get("evidence_labels") or []),
-        "Authorisation claimed: %s (recorded as %s, not checked)"
-        % (authorisation.get("claimed_label", ""), authorisation.get("basis", CLIENT_ATTESTED)),
+        "Evidence held: %s" % (", ".join(record.get("evidence_labels") or [])
+                               or "nothing stated yet"),
+        ("Authorisation claimed: %s (recorded as %s, not checked)"
+         % (authorisation.get("claimed_label"), authorisation.get("basis"))
+         if authorisation.get("claimed") else "Authorisation: not stated yet"),
         "Needed by: %s" % (record.get("needed_by") or "no fixed date"),
         "",
         record.get("next", NEXT_SENTENCE),
