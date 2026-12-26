@@ -4464,6 +4464,61 @@ RECON_CHILD_TIMEOUT = runner.MAX_TIMEOUT
 SCOPE_RULE_PROGRAM = "program_scope"
 SCOPE_RULE_SINGLE = "single_target"
 
+# The codes a scope decision can carry on the run record, and nothing else: a reader
+# counting refusals later reads a closed set, not whatever a caller happened to write.
+SCOPE_ALLOWED = None
+SCOPE_REFUSED = "scope_refused"
+SCOPE_NOT_APPROVED = "scope_not_approved"
+SCOPE_ERROR_CODES = (SCOPE_REFUSED, SCOPE_NOT_APPROVED)
+
+
+def _scope_record(entries: Optional[Sequence[str]], source: str,
+                  judged: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """The scope a check ran under, and every connection the guard judged on it.
+
+    Kept with the run rather than inside the tool result, because the question a later
+    reader asks - how many connections were refused for scope, against how many judged -
+    is a query over records, not an excavation of responses. The allow decision is kept
+    with the refusal for exactly that reason: a record holding only refusals has no
+    denominator. `hash` is over the entries in a fixed order, so two runs can be compared
+    by what they were authorised for without keeping the list twice.
+    """
+    wanted = [str(entry) for entry in (entries or []) if str(entry or "").strip()]
+    digest = (hashlib.sha256("\n".join(sorted(wanted)).encode("utf-8")).hexdigest()
+              if wanted else None)
+    rows: List[Dict[str, Any]] = []
+    # A count is not a log: a payload that reports how many connections it judged without
+    # the rows leaves the record with no rows rather than a fabricated one.
+    for item in (judged if isinstance(judged, (list, tuple)) else []):
+        if not isinstance(item, dict):
+            continue
+        verdict = str(item.get("verdict") or "")
+        # A refusal taken before any connection was made - the pipeline's own check, which
+        # never reaches the guard - carries its own code. Anything else is derived from the
+        # verdict, and anything outside the closed set is dropped rather than copied.
+        declared = item.get("error_code")
+        if declared in SCOPE_ERROR_CODES:
+            code = declared
+        elif verdict == "refused":
+            code = SCOPE_REFUSED
+        else:
+            code = SCOPE_ALLOWED
+        rows.append({
+            "host": item.get("host"),
+            "port": item.get("port"),
+            "verdict": verdict or "unknown",
+            "error_code": code,
+            "cause": item.get("cause"),
+        })
+    return {
+        "source": source,
+        "hash": digest,
+        "entries": wanted,
+        "judged": rows,
+        "allowed": sum(1 for row in rows if row["verdict"] == "allowed"),
+        "refused": sum(1 for row in rows if row["verdict"] == "refused"),
+    }
+
 
 def _scope_rule(rule: str, sentence: str) -> Dict[str, Any]:
     """Which rule authorised this run, in the run record's own words."""
@@ -4601,7 +4656,9 @@ def _recon_child_report(call, target: str, program: str, *, scope: Any,
     return _recon_report_from(run)
 
 
-def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]],
+                   chain_scope: Optional[Any] = None,
+                   scan_scope: Optional[Any] = None) -> List[Dict[str, Any]]:
     """What the workflow actually used, for the run history.
 
     The chain is one entry of its own: it is not a registry tool, but it is the
@@ -4628,6 +4685,10 @@ def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[
             "scope_rule": SCOPE_RULE_PROGRAM,
         }
     ]
+    if chain_scope is not None:
+        tools[0]["scope"] = _scope_record(
+            chain_scope[0], chain_scope[1],
+            (report.get("egress") or {}).get("guard_connections") or [])
     for scan in scans or []:
         tools.append(
             {
@@ -4641,6 +4702,16 @@ def _history_tools(report: Dict[str, Any], scans: List[Dict[str, Any]]) -> List[
                 "verdict_reason": (scan.get("verdict") or {}).get("reason"),
             }
         )
+        if scan_scope is not None:
+            judged = list(scan.get("guard") or [])
+            # A check the pipeline refused before it started never reached the guard, so it
+            # is not in that log. It is a scope decision all the same, and the record keeps
+            # it with the code that names it.
+            if scan.get("error_code") == SCOPE_NOT_APPROVED:
+                judged.append({"host": scan.get("target") or scan.get("host"),
+                               "port": None, "verdict": "refused",
+                               "error_code": SCOPE_NOT_APPROVED})
+            tools[-1]["scope"] = _scope_record(scan_scope[0], scan_scope[1], judged)
     return tools
 
 
@@ -4834,7 +4905,10 @@ def api_workflow_recon():
         target,
         "workflow",
         result["findings"],
-        _history_tools(report, scans),
+        _history_tools(
+            report, scans,
+            chain_scope=(_program_scope_hosts(scope), SCOPE_RULE_PROGRAM),
+            scan_scope=(_guard_scope([target]), SCOPE_RULE_SINGLE)),
         status="not_checked" if result.get("state") == "nothing_to_scan" else "ok",
         route_checks=report.get("route_checks"),
         context=report.get("context"),
@@ -4968,7 +5042,8 @@ def api_recon():
         target,
         "recon",
         report.get("findings") or [],
-        _history_tools(report, []),
+        _history_tools(report, [],
+                       chain_scope=(_program_scope_hosts(scope), SCOPE_RULE_PROGRAM)),
         status="ok",
         route_checks=report.get("route_checks"),
         context=report.get("context"),

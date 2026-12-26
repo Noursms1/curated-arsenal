@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The run record keeps the scope each check ran under, and every connection judged
+carried by the commit titled "record: the scope each check ran under, with every connection
+judged" - `app.py`, `tests/test_run_record_scope.py`.
+
+A count of scope refusals could not be produced because nothing durable held them: the guard's
+log rode inside the tool result and the pipeline's refusal was a field of the response, so the
+question "how many connections were refused for scope" had no record to query. Each check in the
+run record's `tools` list now carries a `scope` object: where the list came from (`source`), what
+it was (`hash`, over the entries in a fixed order, and `entries`), and every connection the guard
+judged on it with its host, port, verdict and an error code from a closed set -
+`scope_refused` for a refused connection, `scope_not_approved` for a check the pipeline refused
+before it started, and no code for an allowed one.
+
+**The allow decision is kept with the refusal on purpose.** A record holding only refusals has no
+denominator, and a later count that cannot say how many connections were judged is not a count.
+The chain and each scan carry their own block, because they ran under different scopes - the
+program's for the chain, one host for a scan - and one shared list would hide that.
+
+**And the finding worth keeping beside the fix:** `engine.net_guard.snapshot()` and `restore()`
+already existed for the leak that made eleven test files fail, and `snapshot()`'s own docstring
+names it. It was written for that and nothing called it. That is the third time in this run that a
+correct answer was already in the tree and no code reached it - after `_program_scope_hosts`,
+which was dead and claimed the guard read wildcards, and the generator paragraph that outlived
+the count it explained. The repair is the smaller half of each of those.
+
 ### The guard state is restored between tests, and the six have their cause
 carried by the commit titled "tests: the guard state is restored with net_guard's own
 snapshot" - `tests/conftest.py`.
