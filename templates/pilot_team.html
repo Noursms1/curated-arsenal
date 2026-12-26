@@ -1,9 +1,16 @@
 {% extends "pilot_base.html" %}
 {% block title %}Curated Arsenal | Request access as a team{% endblock %}
 {% block heading %}Request a review as a team{% endblock %}
-{% block lede %}A team inside one organisation. Two things: the program you are working, and
-   where to send the answer.{% endblock %}
+{% block lede %}A team inside one organisation. Three things: your team's name, the program you
+   are working, and where to send the answer.{% endblock %}
 {% block who %}
+                <label for="team">Your team's name</label>
+                <input type="text" id="team" name="team"{% if bad == "team" %} class="field-error"{% endif %} maxlength="200" required
+                       value="{{ values.get('team', '') }}">
+                {% if bad == 'team' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">The team's name, not a person's. It is who the answer is
+                   addressed to.</p>
+
                 <label for="program">The program you are working on</label>
                 <input type="text" id="program" name="program"{% if bad == "program" %} class="field-error"{% endif %} maxlength="200" required
                        placeholder="e.g. Acme on HackerOne" value="{{ values.get('program', '') }}">
@@ -19,6 +26,6 @@
                    here: no build, no claim, no evidence.</p>
 {% endblock %}
 {% block case %}{% endblock %}
-{% block form_title %}Which program{% endblock %}
+{% block form_title %}Tell us who is asking{% endblock %}
 {% block price %}<p class="access-hint">Requesting a review costs nothing and commits you to nothing.</p>{% endblock %}
 {% block submit_label %}Send request{% endblock %}

@@ -156,6 +156,10 @@ DEFAULT_AUDIENCE = "individual"
 # The fields only one audience is asked. Every other field is the same on all three forms and
 # in every record, so a request keeps one shape whatever door it came through. An answer to a
 # field the serving form did not ask is not read: it is not evidence of anything.
+#
+# A team's own name is not in this table. Like an individual's practice name it names the
+# requester rather than answering a question about the case, so `normalise` reads it directly
+# and it lands in `requester.display_name`, which is what the answer and the pack print.
 AUDIENCE_FIELDS = {
     "individual": ("reason",),
     "team": ("program",),
@@ -163,12 +167,13 @@ AUDIENCE_FIELDS = {
 }
 
 # What each form requires. His field sets, and nothing else on the two short forms: a person
-# registers with a name, an email and what they want it for; a team with the program it is
-# working and the email the answer goes to; a company fills the case form it already had.
+# registers with a name, an email and what they want it for; a team with its own name, the
+# program it is working and the email the answer goes to; a company fills the case form it
+# already had.
 # Everything not listed here is asked by no form and is not required of anybody.
 AUDIENCE_REQUIRED = {
     "individual": ("name", "email", "reason"),
-    "team": ("program", "email"),
+    "team": ("team", "program", "email"),
     "company": ("name", "email", "organisation", "builds", "package_name", "claims",
                 "evidence_kinds", "authorisation_basis"),
 }
@@ -391,6 +396,13 @@ def normalise(payload: Dict[str, Any],
     if "name" in required and len(name) < 2:
         raise PilotError("name", "Tell us who is asking.")
 
+    # The team's own name, asked on the team form and read only there, the way an individual's
+    # practice name is. It names the team rather than a person, and it is what the answer is
+    # addressed to, so a team request is not answered to "(no name given)".
+    team_name = _clean(payload.get("team"), MAX_COMPANY) if audience == "team" else ""
+    if "team" in required and len(team_name) < 2:
+        raise PilotError("team", "Tell us the name of the team.")
+
     # What is stored is a display name, which is what the pack prints. A practice name is a
     # person's trading name and is never promoted to an organisation: `organisation.name`
     # stays empty for an individual, so nothing downstream can mistake it for an entity.
@@ -398,13 +410,15 @@ def normalise(payload: Dict[str, Any],
         display_name = _clean(payload.get("practice") or payload.get("company"), MAX_COMPANY)
         organisation_name = ""
     else:
-        # A team's form asks for the program and nothing else, so an organisation is stored
-        # when it is given and never demanded of it. The company form asks for the entity.
+        # A team is named by its own name, which its form asks for; a company by the entity
+        # buying the review. A team name is not a legal entity, so an organisation is stored
+        # when it is given and never demanded of a team, and `billing.legal_name` stays empty
+        # however the team is named.
         organisation_name = _clean(payload.get("organisation"), MAX_COMPANY)
         if "organisation" in required and len(organisation_name) < 2:
             raise PilotError("organisation", "Tell us the legal name of the company buying "
                                              "the review.")
-        display_name = organisation_name
+        display_name = team_name or organisation_name
 
     email = _clean(payload.get("email"), MAX_EMAIL)
     if email and not EMAIL_RE.match(email):

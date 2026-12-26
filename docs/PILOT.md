@@ -11,7 +11,7 @@ case at all:
 | form | fields | why |
 | --- | --- | --- |
 | individual | **name, email, and what they want it for** | three fields, and nothing else. A person registering does not have a case to describe yet, and the answer asks for one |
-| team | **the program the team is working, and an email** | two fields. The program's name is what an answer can be written against, and the email is where the answer goes |
+| team | **the team's own name, the program it is working, and an email** | three fields. The name is who the answer is addressed to, the program's name is what an answer can be written against, and the email is where it goes |
 | company | the entity that pays, a contact and role, how many builds, who pays and needs a purchase order, then the case | a company is buying a review, so the case is asked here: **one to three claims, each in one sentence**, the app's package name, which evidence the customer already has, what the right to test rests on (recorded as the customer's statement, tagged `client_attested`), the date the answer is needed (optional, and empty means no fixed date), and a note |
 
 What a form does not ask, it does not require. The two short forms record a request with no
@@ -26,7 +26,7 @@ The intake is one page per audience, because the questions are not the same ques
 | form | who it is for | what it adds to the case |
 | --- | --- | --- |
 | `/pilot/individual` | one person, working alone | nothing: name, email, and what they want it for |
-| `/pilot/team` | a team inside one organisation | nothing beyond the program the team is working and the email the answer goes to |
+| `/pilot/team` | a team inside one organisation | nothing beyond the team's own name, the program it is working and the email the answer goes to |
 | `/pilot/company` | a company buying on behalf of its clients | the legal entity, the contact's role, how many builds this covers, who pays and needs a purchase order, and the case |
 
 The company form's case block keeps one name, one order and one wording, and
@@ -108,8 +108,9 @@ The authorisation is stored as:
 ```
 
 **The display name is not a legal entity.** `requester.display_name` is what the pack prints:
-a practice name for a person working alone, the team and organisation for a team, the company
-for a company. `organisation.name` is empty for an individual, so nothing downstream can
+a practice name for a person working alone, the team's own name for a team, the company for
+a company. A team name is not an entity: `organisation.name` is empty for a team, so nothing
+can mistake it for the organisation it sits inside. `organisation.name` is empty for an individual, so nothing downstream can
 mistake a trading name for an organisation. `billing.legal_name` holds an entity only when the
 company form asked for one and the requester gave it, and `pilot.invoice_identity()` refuses
 rather than falling back: an invoice is not rendered from a display name, because a made-up
