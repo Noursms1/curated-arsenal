@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
+from . import hostmatch
+
 DEFAULT_RATE_LIMIT = 6
 
 ASSET_KINDS = ("exact", "wildcard", "cidr")
@@ -180,12 +182,28 @@ def extract_host(target: str) -> str:
     return host
 
 
+def _refuse_star(text: str) -> None:
+    """Refuse a star that is not the whole first label of a name."""
+    if "*" not in text:
+        return
+    if not text.startswith("*.") or text.count("*") != 1 or len(text) <= 2:
+        raise ScopeError(
+            "%r is not a scope entry: a wildcard is written '*.example.com', and a "
+            "pattern like '*', '*example.com' or 'foo.*.example.com' is refused rather "
+            "than interpreted" % text
+        )
+
+
 def parse_asset(entry: Any) -> Asset:
     """Accept "example.com", "*.example.com", "10.0.0.0/8" or a typed object."""
     if isinstance(entry, str):
         raw = entry.strip()
         if not raw:
             raise ScopeError("empty scope entry")
+        # A star is a wildcard only as the whole first label. `*`, `*example.com` and
+        # `foo.*.example.com` are refused here, where a scope is read, rather than
+        # becoming a literal host nobody can match at run time.
+        _refuse_star(raw)
         if raw.startswith("*."):
             return Asset("wildcard", normalise_host(raw[2:]))
         if "/" in raw:
@@ -197,7 +215,8 @@ def parse_asset(entry: Any) -> Asset:
         if not value:
             raise ScopeError("scope entry has no value")
         if kind == "wildcard":
-            return Asset("wildcard", normalise_host(value.lstrip("*.")))
+            _refuse_star(value if value.startswith("*.") else "*." + value)
+            return Asset("wildcard", normalise_host(value[2:] if value.startswith("*.") else value))
         if kind == "cidr":
             return Asset("cidr", str(ipaddress.ip_network(value, strict=False)))
         if kind == "exact":
@@ -211,16 +230,13 @@ def parse_assets(entries: Optional[List[Any]]) -> List[Asset]:
 
 
 def matches(asset: Asset, host: str) -> bool:
-    if asset.kind == "exact":
-        return host == asset.value
-    if asset.kind == "wildcard":
-        return host.endswith("." + asset.value)
-    if asset.kind == "cidr":
-        try:
-            return ipaddress.ip_address(host) in ipaddress.ip_network(asset.value)
-        except ValueError:
-            return False
-    return False
+    """Whether this host is inside this asset, read by the shared matcher.
+
+    The rule lives in `engine.hostmatch` because the guard and the pipeline ask the
+    same question, and two answers to one question is how a wildcard zone came to be
+    refused by the guard while this function admitted it.
+    """
+    return hostmatch.matches_parsed(asset.kind, asset.value, host)
 
 
 def first_match(assets: List[Asset], host: str) -> Optional[Asset]:

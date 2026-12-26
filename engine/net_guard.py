@@ -48,6 +48,11 @@ import sys
 import types
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+try:  # the engine package, when the app imports it
+    from . import hostmatch
+except ImportError:  # the tool child imports this module as a top-level module
+    import hostmatch  # type: ignore[no-redef]
+
 SCOPE_ENV = "ARSENAL_SCOPE_HOSTS"
 # Which list the scope is, so a refusal can name it. The guard knows the entries
 # it was given and nothing about where they came from; the installer knows, and
@@ -79,25 +84,17 @@ class OutOfScope(Exception):
 
 
 def normalise(host: Any) -> str:
-    """A host as it is compared: lower case, no trailing dot, no brackets."""
-    text = str(host or "").strip().lower()
-    if text.startswith("[") and text.endswith("]"):
-        text = text[1:-1]
-    return text.rstrip(".")
+    """A host as it is compared: lower case, no trailing dot, no brackets, ASCII.
+
+    Read from `engine.hostmatch`, so the guard, the ceiling and the scope check
+    normalise a name the same way before asking whether it is in scope.
+    """
+    return hostmatch.normalise(host)
 
 
 def split_entry(entry: Any) -> Tuple[str, Optional[int]]:
     """An allowed entry as (host, port), where a port is optional."""
-    text = str(entry or "").strip()
-    if not text:
-        return "", None
-    if text.count(":") == 1 and not text.startswith("["):
-        host, _, port = text.partition(":")
-        try:
-            return normalise(host), int(port)
-        except ValueError:
-            return normalise(text), None
-    return normalise(text), None
+    return hostmatch.split_entry(entry)
 
 
 def parse_entries(raw: Any) -> List[str]:
@@ -188,28 +185,16 @@ def resolves_inward(host: str) -> bool:
 
 
 def _in_scope(host: str, port: Optional[int], entries: Sequence[str]) -> bool:
-    """Whether this host (and port, when the entry names one) is in scope."""
-    name = normalise(host)
-    try:
-        address = ipaddress.ip_address(name)
-    except ValueError:
-        address = None
-    for entry in entries:
-        entry_host, entry_port = split_entry(entry)
-        if not entry_host:
-            continue
-        if entry_port is not None and port is not None and entry_port != int(port):
-            continue
-        if address is not None:
-            try:
-                network = ipaddress.ip_network(entry_host, strict=False)
-            except ValueError:
-                network = None
-            if network is not None and address in network:
-                return True
-        if name == entry_host:
-            return True
-    return False
+    """Whether this host (and port, when the entry names one) is in scope.
+
+    The rule is `engine.hostmatch`'s, which is also the rule the scope check that
+    admitted the run applies and the rule the pipeline uses to decide which hosts a
+    check may name. It reads an exact name, a wildcard zone (`*.example.com`, at least
+    one extra label, the apex not covered) and a network for a literal address. A name
+    that resolves into an approved network is not permission: the resolution can change
+    between this check and the connection.
+    """
+    return hostmatch.matches_any(entries, host, port)
 
 
 # A run with no scope has three exits, and they are consulted in this order:
@@ -480,8 +465,8 @@ def _within(wanted: Sequence[str], ceiling: Sequence[str]) -> bool:
     refused: an entry the guard cannot read is not evidence of coverage.
 
     This asks `_in_scope`'s question; it never answers a question `_in_scope` would
-    refuse. Where the two differ today is wildcards, and they differ because `_in_scope`
-    has no wildcard rule at all - not because this is more permissive.
+    refuse. Both read `engine.hostmatch`, so a wildcard zone in the ceiling covers the
+    hosts under it here for the same reason a connection to one is allowed there.
     """
     allowed = _entries(ceiling)
     for entry in (wanted or []):

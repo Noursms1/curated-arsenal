@@ -474,14 +474,18 @@ def test_within_compares_networks_by_containment():
     assert net_guard._within(["198.51.100.0/24"], ["192.0.2.0/16"]) is False
 
 
-def test_within_has_no_wildcard_rule_because_in_scope_has_none():
-    """The gap that keeps the recon child's ceiling empty, pinned rather than assumed.
+def test_within_and_in_scope_read_the_same_wildcard():
+    """The gap this used to pin, closed and still pinned.
 
-    `_in_scope` matches an exact name or an address inside a network; it has no wildcard
-    rule. `_within` now asks that same question, so a wildcard zone is not covered by
-    either. The day the guard learns wildcards, both assertions flip together and this
-    test says so.
+    `_in_scope` had no wildcard rule while `engine.scope.matches` did, so a ceiling built
+    from a program's own assets refused every subdomain of a zone the program covered.
+    Both now read `engine.hostmatch`, so the two assertions moved together - which is what
+    the old test promised when it said the day the guard learned wildcards both would
+    flip.
     """
     ceiling = ["*.wild.test"]
-    assert net_guard._in_scope("deep.wild.test", None, ceiling) is False
-    assert net_guard._within(["deep.wild.test"], ceiling) is False
+    assert net_guard._in_scope("deep.wild.test", None, ceiling) is True
+    assert net_guard._within(["deep.wild.test"], ceiling) is True
+    # The apex is still not covered, by either reading.
+    assert net_guard._in_scope("wild.test", None, ceiling) is False
+    assert net_guard._within(["wild.test"], ceiling) is False

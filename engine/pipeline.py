@@ -30,6 +30,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor
 from concurrent.futures import wait as futures_wait
 
 from . import scope as scope_model
+from . import hostmatch
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from engine import callbacks as callbacks_model
@@ -1479,7 +1480,7 @@ def scope_hosts_for(argv: Optional[Sequence[str]],
     no approval at all nothing is allowed, because a run with no approval is a run
     nobody authorised.
     """
-    approved_hosts = {str(host).strip().lower() for host in (approved or []) if str(host).strip()}
+    approved_list = [str(host).strip() for host in (approved or []) if str(host).strip()]
     allowed: List[str] = []
     outside: List[str] = []
     for token in argv or []:
@@ -1489,7 +1490,10 @@ def scope_hosts_for(argv: Optional[Sequence[str]],
             host = None
         if not host:
             continue
-        if host.lower() in approved_hosts:
+        # The same matcher the scope check and the guard read, so a check naming a host
+        # under a wildcard zone the route was approved for is allowed here for the same
+        # reason a connection to it would be allowed there.
+        if hostmatch.matches_any(approved_list, host):
             if host not in allowed:
                 allowed.append(host)
         elif host not in outside:

@@ -24,22 +24,21 @@ def ceiling(*entries):
     return entries
 
 
-def test_a_ceiling_cannot_hold_a_wildcard_zone_yet():
-    """The measurement that keeps the child's list empty.
+def test_a_ceiling_can_hold_a_wildcard_zone():
+    """The measurement that used to keep the child's list empty, now on the other side.
 
-    `_within` compares entries literally, so a ceiling built from the program's assets
-    refuses every subdomain of a wildcard zone. That is why the route passes no ceiling:
-    the declaration channel is the authority on this path until the guard's widening
-    check matches the way it matches connections.
+    `_within` compared entries literally, so a ceiling built from the program's assets
+    refused every subdomain of a wildcard zone. Both readings now come from
+    `engine.hostmatch`, so a ceiling holding `*.wild.test` covers the hosts under it and a
+    discovered subdomain can be declared inside the program's own scope.
     """
     ceiling("in-scope.test", "*.wild.test")
     with app_module.app.app_context():
         fetcher = recon_declare.DeclaringFetch(declarer=None)
         assert fetcher._remember("in-scope.test") is True
-        assert fetcher._remember("deep.wild.test") is False, (
-            "if this ever passes, the guard has learned wildcards and the child can be "
-            "installed with the program's scope as its ceiling")
-        assert fetcher.allowed_hosts == ["in-scope.test"]
+        assert fetcher._remember("deep.wild.test") is True
+        assert fetcher._remember("elsewhere.test") is False
+        assert fetcher.allowed_hosts == ["in-scope.test", "deep.wild.test"]
 
 
 def test_the_child_starts_at_its_own_target_inside_the_ceiling():
@@ -77,5 +76,5 @@ def test_the_route_still_hands_the_child_no_ceiling(monkeypatch):
             scope=scope, asset_types=[], max_hosts=5, body={}, run_profile=None,
             run_headers={}, handle=None, allow_attested=False)
     assert captured["scope_hosts"] == [], (
-        "a ceiling here would refuse every discovered subdomain until the guard matches "
-        "wildcards")
+        "the call site still passes no ceiling; the guard now reads wildcards, so the "
+        "ceiling is the next change and this assertion moves with it")
