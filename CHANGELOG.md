@@ -9,6 +9,21 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The route document is regenerated after the record change
+carried by the commit titled "docs: regenerate the route inventory after the record change" -
+`docs/ROUTE-SCOPE.md`.
+
+The run record's `scope` object moved `app.py`, so the tree hash the route inventory states
+changed with it and `tests/test_route_scope.py` failed on the stale document in CI - which is the
+guard doing its job, and the reason the document is generated rather than edited. Regenerated;
+the counts are unchanged (four `central`, three `passed`, fourteen `none`, none `unknown`, and
+the request path still with no `none`).
+
+Worth recording as a process note rather than an excuse: the local run before that push covered
+the recon, history and API tests but not `test_route_scope.py`, which is the test that exists to
+catch a moved tree hash. Editing `app.py` means regenerating the two generated documents and
+running both their guards, every time.
+
 ### The run record keeps the scope each check ran under, and every connection judged
 carried by the commit titled "record: the scope each check ran under, with every connection
 judged" - `app.py`, `tests/test_run_record_scope.py`.
