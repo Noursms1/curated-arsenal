@@ -123,6 +123,34 @@
             <p class="access-hint">Recent changes to sets and assignments</p>
             <ul class="access-hint" id="opsLog"></ul>
 
+            <h3 class="access-heading">Limits and records</h3>
+            <p class="access-hint">
+                Temporary numbers for one key are set from the Callers table. The migration below
+                gives every key that still carries a null ceiling an explicit number, and says
+                what it converted; it is idempotent. The records are read-only.
+            </p>
+            <p class="access-hint">
+                <button type="button" class="term-btn" id="migrateLimits">Migrate null limits</button>
+                <span id="migrateOut" class="access-muted"></span>
+            </p>
+            <p class="access-hint">
+                <button type="button" class="term-btn" id="loadHistory">Runs</button>
+                <button type="button" class="term-btn" id="loadEvents">Key changes</button>
+                <button type="button" class="term-btn" id="loadDeletions">Deletions</button>
+                <button type="button" class="term-btn" id="loadUsage">Usage</button>
+                <span id="recordsTitle" class="access-muted"></span>
+            </p>
+            <p class="access-hint">
+                <input type="text" id="runId" class="access-select" placeholder="run id">
+                <button type="button" class="term-btn" id="openRun">Open run</button>
+                <button type="button" class="term-btn" id="claimRuns">Claim unowned runs</button>
+            </p>
+            <div class="access-table-wrap">
+                <table class="access-table" id="recordsTable">
+                    <tbody id="recordsBody"></tbody>
+                </table>
+            </div>
+
             <h3 class="access-heading">Callers</h3>
             <div class="access-table-wrap">
                 <table class="access-table" id="callersTable">

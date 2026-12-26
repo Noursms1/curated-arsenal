@@ -9,6 +9,28 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### Every admin route has a control, the `none` count is split, and the owner gets a counted set
+carried by the commit titled "admin: the nine routes wired, and a hunting set counted from the
+run log" - `templates/admin.html`, `static/js/admin.js`, `config/op_sets.json`,
+`docs/OP-SETS.md`, `docs/ROUTE-SCOPE.md`, `scripts/op_sets.py`, `scripts/route_scope.py`,
+`tests/test_admin_controls.py`.
+
+The nine routes that were declared unwired are wired, writing ones first: per-caller limits and
+their clear, the limits migration, then the reads - runs, key changes, deletions, usage - and
+finally one run by id and the claim of unowned runs. `tests/test_admin_controls.py`'s debt list
+is now empty, so a new admin route with no control fails the build and the test also fails if a
+wired route lingers on the list.
+
+`docs/ROUTE-SCOPE.md` now says what its `none` count is made of: one site in the request path
+with a deliberate empty list and a declaration, and fourteen in `scripts/` that are operator
+tools named with the authority they run under - not fifteen equal debts.
+
+`config/op_sets.json` gains `owner-hunt`, counted from the deployment's own usage record read on
+2026-12-26: five tools that actually ran, listed one by one, review by 2027-01-25, with anything
+needed and never run added by name rather than by widening the list. `arsenal-own-hunt` stays on
+no set, so it runs nothing until a set is assigned to it: exempting the owner's key would turn
+the operation set from a constraint into documentation.
+
 ### The child gets the hosts the route approved, and the document narrows its claim
 carried by the commit titled "pipeline: the child gets the hosts the route approved" -
 `engine/pipeline.py`, `app.py`, `docs/ROUTE-SCOPE.md`, `scripts/route_scope.py`,

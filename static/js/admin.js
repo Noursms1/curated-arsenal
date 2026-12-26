@@ -26,6 +26,9 @@
     var opsLog = document.getElementById('opsLog');
     var opsSetsLine = document.getElementById('opsSetsLine');
     var opsSetsBody = document.getElementById('opsSetsBody');
+    var recordsBody = document.getElementById('recordsBody');
+    var recordsTitle = document.getElementById('recordsTitle');
+    var migrateOut = document.getElementById('migrateOut');
 
     var state = { secret: '', plans: [], defaultPlan: 'free' };
 
@@ -581,6 +584,28 @@
         });
     }
 
+    /* Read-only records: runs, key changes, deletions, usage. Each one is a list of
+     * objects, so the table shows the fields in the order the route returns them. */
+    function renderRecords(label, rows) {
+        if (!recordsBody) { return; }
+        recordsTitle.textContent = label + ' (' + rows.length + ' shown, newest first)';
+        recordsBody.innerHTML = '';
+        rows.slice(0, 100).forEach(function (row) {
+            var tr = document.createElement('tr');
+            Object.keys(row || {}).slice(0, 8).forEach(function (key) {
+                var value = row[key];
+                textCell(tr, value && typeof value === 'object' ? JSON.stringify(value) : value);
+            });
+            recordsBody.appendChild(tr);
+        });
+    }
+
+    function loadRecords(path, key, label) {
+        api(path).then(function (result) {
+            renderRecords(label, result[key] || []);
+        }).catch(function (error) { say(banner, error.message, 'bad'); });
+    }
+
     /* Which tools a key may run. The set is a list of tool ids, one by one; this
      * panel changes the assignment and shows the log, and it never widens a set
      * silently: adding a tool to a set is an edit that says which tools moved. */
@@ -609,6 +634,35 @@
                     body: { label: row.key_label, set: select.value } })
                     .then(function () {
                         say(banner, row.key_label + ' is on ' + select.value + '.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+            }));
+            actions.appendChild(button('Limits', '', function () {
+                var daily = window.prompt('Daily quota for ' + row.label + ' (integer)', '100');
+                if (daily === null) { return; }
+                var rate = window.prompt('Requests per minute', '10');
+                if (rate === null) { return; }
+                var parallel = window.prompt('Concurrent runs', '1');
+                if (parallel === null) { return; }
+                var reason = window.prompt('Reason (recorded in the key\'s event list)', '');
+                if (reason === null) { return; }
+                var until = window.prompt('Ends at (YYYY-MM-DD)', '');
+                if (until === null) { return; }
+                api('/api/admin/callers/' + encodeURIComponent(row.label) + '/limits',
+                    { method: 'POST', body: { daily_quota: Number(daily),
+                                              rate_limit_per_minute: Number(rate),
+                                              max_concurrency: Number(parallel),
+                                              reason: reason, expires_at: until } })
+                    .then(function () {
+                        say(banner, 'Limits set for ' + row.label + '.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+            }));
+            actions.appendChild(button('Clear limits', '', function () {
+                api('/api/admin/callers/' + encodeURIComponent(row.label) + '/limits/clear',
+                    { method: 'POST' })
+                    .then(function () {
+                        say(banner, row.label + ' is back on its plan\'s numbers.', 'good');
                         return load();
                     }).catch(function (error) { say(banner, error.message, 'bad'); });
             }));
@@ -709,6 +763,53 @@
     secretInput.addEventListener('keydown', function (event) {
         if (event.key === 'Enter') { unlock(); }
     });
+    var migrateButton = document.getElementById('migrateLimits');
+    if (migrateButton) {
+        migrateButton.addEventListener('click', function () {
+            api('/api/admin/limits/migrate', { method: 'POST' }).then(function (result) {
+                migrateOut.textContent = JSON.stringify(result);
+                say(banner, 'Limits migration ran.', 'good');
+                return load();
+            }).catch(function (error) { say(banner, error.message, 'bad'); });
+        });
+    }
+    var recordButtons = [
+        ['loadHistory', '/api/admin/history', 'runs', 'Runs'],
+        ['loadEvents', '/api/admin/events', 'events', 'Key changes'],
+        ['loadDeletions', '/api/admin/deletions', 'deletions', 'Deletions'],
+        ['loadUsage', '/api/admin/usage', 'entries', 'Usage']
+    ];
+    recordButtons.forEach(function (spec) {
+        var element = document.getElementById(spec[0]);
+        if (element) {
+            element.addEventListener('click', function () {
+                loadRecords(spec[1], spec[2], spec[3]);
+            });
+        }
+    });
+
+    var openRun = document.getElementById('openRun');
+    if (openRun) {
+        openRun.addEventListener('click', function () {
+            var runId = document.getElementById('runId').value.trim();
+            if (!runId) { say(banner, 'Paste a run id.', 'bad'); return; }
+            api('/api/admin/history/run/' + encodeURIComponent(runId))
+                .then(function (result) {
+                    renderRecords('Run ' + runId, [result.run || result]);
+                }).catch(function (error) { say(banner, error.message, 'bad'); });
+        });
+    }
+    var claimRuns = document.getElementById('claimRuns');
+    if (claimRuns) {
+        claimRuns.addEventListener('click', function () {
+            api('/api/admin/history/claim', { method: 'POST' }).then(function (result) {
+                say(banner, 'Claimed ' + (result.claimed == null ? 'the unowned runs' : result.claimed) +
+                    '.', 'good');
+                return load();
+            }).catch(function (error) { say(banner, error.message, 'bad'); });
+        });
+    }
+
     document.getElementById('refreshBtn').addEventListener('click', function () {
         say(banner, '', '');
         retriedThisLoad = false;

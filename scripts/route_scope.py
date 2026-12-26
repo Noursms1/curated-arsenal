@@ -399,6 +399,21 @@ def render(sites, sha=None):
     for name, reason in sorted(DECLARED_CHECKED_AT_CALLER.items()):
         lines.append("- `%s` is checked at its caller, declared: %s." % (name, reason))
     lines.append("")
+    request_none = [site for site in sites
+                    if classify(site) == "none" and is_request_path(site["file"])]
+    script_none = [site for site in sites
+                   if classify(site) == "none" and not is_request_path(site["file"])]
+    lines.append("")
+    lines.append("**What the `none` count is made of.** %d site(s): %d in the request path (%s) "
+                 "and %d in `scripts/`, each of which is an operator tool named below with the "
+                 "authority it runs under. They are not %d equal debts: the request-path one is a "
+                 "deliberate empty list with a declaration, and the script ones are people "
+                 "running tools by hand with repository access, outside any key and any route." % (
+                     counts["by_state"]["none"], len(request_none),
+                     ", ".join("`%s::%s`" % (site["file"], site["function"]) for site in request_none)
+                     or "none",
+                     len(script_none), counts["by_state"]["none"]))
+    lines.append("")
     lines.append("**Scripts that start tools, and under whose authority.**")
     lines.append("")
     for name, reason in sorted(DECLARED_OPERATOR_TOOLS.items()):

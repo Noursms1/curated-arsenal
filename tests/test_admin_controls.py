@@ -17,17 +17,7 @@ from conftest import BASE_DIR
 
 # Routes the review found unreachable, named with what each would need. A route leaves
 # this list when a control lands, not when someone decides it is fine.
-DECLARED_UNWIRED = {
-    "/api/admin/callers/<caller_id>/limits",        # per-caller limits
-    "/api/admin/callers/<caller_id>/limits/clear",  # clear them
-    "/api/admin/deletions",                         # the access layer's deletion log
-    "/api/admin/events",                            # the access events
-    "/api/admin/history",                           # every caller's runs
-    "/api/admin/history/claim",                     # claim unowned runs
-    "/api/admin/history/run/<run_id>",              # one run
-    "/api/admin/limits/migrate",                    # migrate limits between plans
-    "/api/admin/usage",                             # what each key spent
-}
+DECLARED_UNWIRED: set = set()
 
 
 def admin_routes():

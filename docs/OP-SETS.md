@@ -9,6 +9,7 @@ Which tools a key may run.
 | set | tools | named one by one |
 | --- | --- | --- |
 | `legacy_full_ops` | 175 | yes |
+| `owner-hunt` | 5 | yes |
 
 ## Which key is on which set
 
@@ -28,6 +29,7 @@ Which tools a key may run.
 ## What narrows a set, and by when
 
 - `legacy_full_ops`: review by **2027-01-25**. narrowed from the usage record: a tool a key has not run is removed at the review, and a tool it has run keeps its place only with a reason
+- `owner-hunt`: review by **2027-01-25**. reviewed against the run log at the review date; a tool with no run and no reason leaves the set
 
 A set with no review date is a set nobody has agreed to look at again, and a full set with no review date is the status quo wearing a list.
 
@@ -38,6 +40,7 @@ Nothing. The refusal is `ops_not_assigned` and it names the key, so an unassigne
 The registry holds 175 tools, and `owner-all` names 175 of them.
 
 <!-- END generated: op sets -->
+
 
 
 

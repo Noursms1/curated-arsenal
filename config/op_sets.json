@@ -183,6 +183,18 @@
       ],
       "review_by": "2027-01-25",
       "narrowing": "narrowed from the usage record: a tool a key has not run is removed at the review, and a tool it has run keeps its place only with a reason"
+    },
+    "owner-hunt": {
+      "description": "The owner's hunting set: the tools the run log shows were actually used, listed one by one. Read from the deployment's usage record on 2026-12-26 (20 entries): http_security_header_scanner, gql_assessor, target_secret_exposure, xss_reflected, xss_stored. A tool that is needed and has never run is added here by name, not by widening the list.",
+      "tools": [
+        "http_security_header_scanner",
+        "gql_assessor",
+        "target_secret_exposure",
+        "xss_reflected",
+        "xss_stored"
+      ],
+      "review_by": "2027-01-25",
+      "narrowing": "reviewed against the run log at the review date; a tool with no run and no reason leaves the set"
     }
   },
   "assignments": {
