@@ -5803,7 +5803,8 @@ def api_intigriti_attestation():
     it was taken over, and the material is stored with it, so the digest can be
     recomputed offline long after the source is out of reach.
     """
-    from engine import attestations as attestation_model, intigriti_api, intigriti_profile
+    from engine import (attestations as attestation_model, intigriti_api,
+                        intigriti_conduct, intigriti_profile)
 
     call = current_call()
     operator = str(getattr(call, "key_label", "") or "").strip()
@@ -5820,6 +5821,16 @@ def api_intigriti_attestation():
     if not isinstance(answers, dict):
         raise ApiDenied("invalid_request", "answers is required: the code of conduct's answers.",
                         400, {"reason": "answers_required"})
+
+    # An answer the code of conduct itself refuses is not an attestation, and
+    # recording it would leave a record that says more than the answers do.
+    conduct = intigriti_conduct.verdict(answers)
+    if conduct.get("status") != intigriti_conduct.ALLOWED:
+        raise ApiDenied(
+            "invalid_request",
+            str(conduct.get("message") or "These answers are not an attestation the code of "
+                                          "conduct allows."),
+            400, {"reason": conduct.get("reason")})
 
     program = str(body.get("program_id") or body.get("program") or "").strip()
     source = {"recorded_from": str(body.get("recorded_from") or "operator_panel")}

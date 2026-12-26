@@ -2354,6 +2354,43 @@
                     ? "recorded in this tab"
                     : "not recorded: an Intigriti run will be refused until these are answered";
             }
+            const recordAttestation = async function (answers, state) {
+                const picked = intigritiSelection();
+                const calls = [{ layer: "platform" }];
+                if (picked && picked.id) {
+                    calls.push({ layer: "program", program_id: picked.id, program: picked.handle });
+                }
+                const done = [];
+                for (let index = 0; index < calls.length; index += 1) {
+                    const call = calls[index];
+                    try {
+                        const response = await fetch("/api/intigriti/attestation", {
+                            method: "POST",
+                            headers: Object.assign({
+                                "Content-Type": "application/json",
+                                "X-Arsenal-Key": sessionStorage.getItem("arsenalApiKey") || ""
+                            }, intHeaders()),
+                            body: JSON.stringify(Object.assign({
+                                answers: answers,
+                                recorded_from: "operator_panel"
+                            }, call))
+                        });
+                        const data = await response.json();
+                        if (!response.ok) {
+                            done.push(call.layer + ": " + ((data.error && data.error.message) || response.status));
+                            continue;
+                        }
+                        const result = data.result || {};
+                        done.push(call.layer + " " + String(result.version || "").slice(0, 12) +
+                                  " at " + result.made_at);
+                    } catch (error) {
+                        done.push(call.layer + ": " + error.message);
+                    }
+                }
+                if (state) {
+                    state.textContent = "recorded: " + done.join("; ");
+                }
+            };
             const save = document.getElementById("int-attest-save");
             if (save) {
                 save.addEventListener("click", function () {
@@ -2371,6 +2408,12 @@
                         recorded_from: "operator_panel"
                     };
                     setIntigritiAttestation(answers);
+                    /* The tab is not the record. The answers are written to the
+                     * server once, keyed to this operator and the version of the
+                     * code of conduct and of the program they cover, so a run can
+                     * stand on them after this tab is gone - and stops standing on
+                     * them when either version moves. */
+                    recordAttestation(answers, state);
                     if (state) {
                         const missing = [];
                         if (!answers.directly_discovered) { missing.push("direct discovery"); }
