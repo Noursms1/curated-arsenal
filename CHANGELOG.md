@@ -8,6 +8,40 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `agent/roster-contract`
+
+### The agent roster is a contract and a gate, and the applier is refused by name
+`engine/roster.py`, `tests/test_roster.py`, `docs/AGENT-ROSTER.md`.
+
+The owner asked for an army of agents serving Blackbox and Arsenal. An army is a
+number until the roles are written down and a roster is names until something refuses,
+so this lands the contract first: ten roles as data - what each owns, what it may not
+touch, what it emits - and one gate every agent passes in both directions.
+
+Entering needs four things: a grant the gate itself minted (an agent that builds its own
+`Permission` is refused), an `engine.scope.Authorization` whose verification word and
+whose entry match the step's target through `engine.scope.matches`, a reading of the
+program's policy cited per step by `engine.step_policy` (forbidden stops with the
+program's own sentence quoted back, `not_stated` is not permission), and an input
+identity. Leaving checks the output against the role's own kind, the product's redactor,
+the three-state verdicts in `engine.observation.claims`, the seven-part finding contract
+in `engine.evidence_contract`, and the rule that a number a reader takes as measured must
+have been measured. Publishing is one road: a stamped output whose hash still matches,
+and only a narrative or a claim - a plan, a trace, an evidence pack, a proposal and the
+record are the working, not the report. The record is append-only and hash-chained, so an
+entry edited in the store fails `verify_record` and is named.
+
+The applier is the one role this product cannot bind: Arsenal never modifies the target
+and never modifies the user's code, so there is nothing to apply. It is declared unbound
+with its reason and refused by name (`role_not_bound_in_this_product`) rather than given
+a surface it does not have, and `roster.NOT_RAISED_HERE` records each shared refusal this
+repository cannot raise and why. `ROLE_TABLE_SHA256` is the digest both repositories pin,
+so a role edited in one of them fails here instead of drifting into two contracts.
+
+Nothing here calls a model or imports an agent framework: the framework sits above the
+engine, optional, off by default and outside the measurement path, and the provider is
+still the owner's decision. `tests/test_roster.py` holds the source to that.
+
 ## Unreleased - branch `admin-merge-reconciliation`
 
 ### A preview deployment reads its own store, holds no real key, and says it is a preview
