@@ -517,6 +517,53 @@
     var telegramChat = document.querySelector('#telegramChat');
     if (telegramChat) { telegramChat.addEventListener('click', readTelegramChat); }
 
+    /* One request, its claims listed inside it. The count and the request's own state are the
+     * first line, and each claim carries its own decision: a request with one claim rejected
+     * and two accepted stays one row, because that is what it is. */
+    function claimCell(item) {
+        var cell = document.createElement('td');
+        var claims = item.claims || [];
+        var summary = document.createElement('span');
+        var states = claims.map(function (claim) { return (claim || {}).status || 'requested'; });
+        var decided = states.filter(function (state) { return state !== 'requested'; }).length;
+        summary.textContent = claims.length + (claims.length === 1 ? ' claim' : ' claims') +
+            (decided ? ' \u00b7 ' + (item.status || '').replace(/_/g, ' ') : '');
+        cell.appendChild(summary);
+        claims.forEach(function (claim, index) {
+            var line = document.createElement('div');
+            line.className = 'pilot-claim';
+            var derived = (claim || {}).class || {};
+            var text = document.createElement('span');
+            text.className = 'access-muted';
+            text.style.display = 'block';
+            text.style.fontSize = '11px';
+            text.textContent = 'C-' + (index + 1) + ' ' + (claim.sentence || '') +
+                ' [' + (derived.value || 'UNKNOWN') + ']';
+            line.appendChild(text);
+            var select = document.createElement('select');
+            select.className = 'access-select';
+            ['requested', 'accepted', 'rejected'].forEach(function (state) {
+                var option = document.createElement('option');
+                option.value = state;
+                option.textContent = state;
+                if (((claim || {}).status || 'requested') === state) { option.selected = true; }
+                select.appendChild(option);
+            });
+            select.addEventListener('change', function () {
+                api('/api/admin/pilot/' + encodeURIComponent(item.case_id) + '/claim',
+                    { method: 'POST', body: { index: index + 1, status: select.value } })
+                    .then(function () {
+                        say(banner, 'Claim ' + (index + 1) + ' of ' + item.case_id +
+                            ' is ' + select.value + '.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+            });
+            line.appendChild(select);
+            cell.appendChild(line);
+        });
+        return cell;
+    }
+
     function renderPilot(requests) {
         pilotBody.innerHTML = '';
         if (!requests || !requests.length) {
@@ -554,9 +601,10 @@
             }
             row.appendChild(audience);
             var who = item.requester || {};
-            textCell(row, [who.name, who.company, who.email].filter(Boolean).join(' · '));
+            textCell(row, [who.name, who.display_name || who.company, who.email]
+                .filter(Boolean).join(' · '));
             textCell(row, item.package_name);
-            textCell(row, item.claim_label);
+            row.appendChild(claimCell(item));
             textCell(row, (item.evidence_labels || []).join('; '));
             var authorisation = item.authorisation || {};
             textCell(row, (authorisation.claimed_label || '') + ' (' +

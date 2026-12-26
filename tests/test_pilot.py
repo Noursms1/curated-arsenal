@@ -18,11 +18,10 @@ from engine import pilot
 def payload(**over):
     base = {
         "name": "Ada Lovelace",
-        "company": "Example Mobile",
+        "practice": "Lovelace Research",
         "email": "ada@example.test",
         "package_name": "com.northwind.tickets",
-        "claim_sentence": "Any app can start the exported share activity and it answers with a token.",
-        "claim_type": "exported_component",
+        "claims": ["Any app can start the exported share activity and it answers with a token."],
         "evidence_kinds": ["logcat", "screenshots"],
         "authorisation_basis": "client",
         "authorisation_detail": "engagement letter dated 2026-12-01",
@@ -44,10 +43,18 @@ def test_a_request_records_the_case_and_the_claimed_right(book):
 
     assert record["case_id"].startswith("case_")
     assert record["status"] == "requested"
-    assert record["requester"]["company"] == "Example Mobile"
+    # A practice name is a display name, not an organisation: nothing downstream can mistake
+    # it for a legal entity, and the record holds no entity to invoice.
+    assert record["requester"]["display_name"] == "Lovelace Research"
+    assert record["organisation"]["name"] == ""
+    assert record["billing"]["legal_name"] == ""
     assert record["package_name"] == "com.northwind.tickets"
-    assert record["claim_sentence"].startswith("Any app can start")
-    assert record["claim_label"] == "An exported component another app can reach"
+    assert record["claims"][0]["sentence"].startswith("Any app can start")
+    # What the claim is about is derived from the sentence and says so.
+    assert record["claims"][0]["class"]["value"] == "android_exposed_component"
+    assert record["claims"][0]["class"]["basis"] == "derived"
+    assert record["claims"][0]["class"]["source"].startswith("class_library rule")
+    assert record["claims"][0]["status"] == "requested"
     assert record["evidence_labels"] == ["A device log (logcat) showing what happened",
                                         "Screenshots of the result"]
     # The right to test is the customer's statement, and the record says so.
@@ -62,10 +69,10 @@ def test_a_request_issues_nothing(book):
     # One shape, whichever of the three forms it came through: the audience is part of the
     # record, and the audience's own answers live in one block that is always there.
     assert set(record) == {"audience", "audience_label", "requester", "organisation",
-                           "package_name", "claim_sentence", "claim_type", "claim_label",
-                           "evidence_kinds", "evidence_labels", "authorisation",
-                           "needed_by", "note", "case_id", "submitted_at", "status",
-                           "address_hash", "idempotency_key", "notification", "next"}
+                           "billing", "package_name", "claims", "evidence_kinds",
+                           "evidence_labels", "authorisation", "needed_by", "note",
+                           "case_id", "submitted_at", "status", "address_hash",
+                           "idempotency_key", "notification", "next"}
     assert "key" not in record and "caller" not in record
 
 
@@ -80,14 +87,14 @@ def test_the_answer_names_the_case_and_the_claimed_basis(book):
 # ---------------------------------------------------------------- what is refused
 @pytest.mark.parametrize("field,value", [
     ("name", ""),
-    ("claim_sentence", ""),
-    ("claim_sentence", "it leaks"),
+    ("claims", []),
+    ("claims", ["it leaks"]),
+    ("claims", ["a claim long enough to pass"] * 4),
     ("email", "ada"),
     ("package_name", "Northwind Tickets"),
-    ("claim_type", "everything"),
     ("authorisation_basis", "trust me"),
-    ("needed_by", ""),
     ("needed_by", "2020-01-01"),
+    ("needed_by", "not-a-date"),
     ("evidence_kinds", []),
 ])
 def test_a_bad_field_is_refused_and_names_itself(field, value):
@@ -99,9 +106,10 @@ def test_a_bad_field_is_refused_and_names_itself(field, value):
 def test_an_individual_does_not_have_to_name_a_company():
     # The old form made a person working alone name a company. It is optional now, and an
     # empty one is stored as empty rather than as an invented name.
-    record = pilot.normalise(payload(company=""), audience="individual")
+    record = pilot.normalise(payload(practice=""), audience="individual")
     assert record["organisation"]["name"] == ""
-    assert record["requester"]["company"] == ""
+    assert record["requester"]["display_name"] == ""
+    assert record["billing"]["legal_name"] == ""
     assert record["audience"] == "individual"
 
 
@@ -140,7 +148,7 @@ def test_the_page_takes_no_file_and_says_so(client, path):
     assert "Do not send an APK" in page
     assert 'type="file"' not in page
     assert 'enctype="multipart/form-data"' not in page
-    for field in ("package_name", "claim_type", "authorisation_basis", "needed_by",
+    for field in ("package_name", "claim_1", "authorisation_basis", "needed_by",
                   "evidence_kinds"):
         assert 'name="%s"' % field in page
     assert "Request a proof review" in page
@@ -161,7 +169,7 @@ def test_a_bad_field_comes_back_on_the_page_with_the_value_kept(client, pilot_bo
     assert response.status_code == 400
     page = response.get_data(as_text=True)
     assert "not an Android package name" in page
-    assert 'value="Example Mobile"' in page
+    assert 'value="Lovelace Research"' in page
     assert pilot.list_requests(pilot_book) == []
 
 
@@ -282,11 +290,13 @@ def test_a_submission_with_no_durable_store_gets_503_and_no_record(client, monke
 
 def test_the_claim_sentence_is_required_on_the_page(client):
     page = client.get("/pilot/individual").get_data(as_text=True)
-    assert 'name="claim_sentence"' in page
+    assert 'name="claim_1"' in page
     assert "The claim, in one sentence" in page
-    # near the top: before the claim type and the evidence list
-    assert page.index("claim_sentence") < page.index("claim_type")
-    assert page.index("claim_sentence") < page.index("evidence_kinds")
+    # near the top: before the evidence list, and with two more claim fields after it
+    assert page.index("claim_1") < page.index("evidence_kinds")
+    assert 'name="claim_2"' in page and 'name="claim_3"' in page
+    # the class is computed from the sentence, so the form does not ask for it
+    assert 'name="claim_type"' not in page
 
 
 def test_the_price_is_one_number_with_its_scope(client):
@@ -363,13 +373,20 @@ def test_a_resend_with_the_same_key_is_one_request(tmp_path):
     assert book.count() == 1
 
 
-def test_the_announcement_carries_the_id_and_the_link_and_nothing_else(tmp_path):
+def test_the_announcement_carries_what_was_agreed_and_no_claim(tmp_path):
+    """The invariant moved on purpose on 2026-12-26: the audience, the name and the claim
+    count were added by the owner's decision, and the claim text still never travels."""
     book = pilot.FileBook(str(tmp_path / "pilot-book"))
     sent = []
     pilot.submit(payload(), book, notifier=sent.append,
                  env={"ARSENAL_PILOT_ADMIN_URL": "https://pct-nsm.vercel.app/admin"})
     assert len(sent) == 1
-    assert set(sent[0]) == {"event", "request_id", "arrived_at", "admin_url"}
+    assert set(sent[0]) == {"event", "request_id", "arrived_at", "admin_url", "audience",
+                            "display_name", "claims", "needed_by"}
+    assert sent[0]["audience"] == "Individual"
+    assert sent[0]["display_name"] == "Lovelace Research"
+    assert sent[0]["claims"] == 1
+    assert "Any app can start" not in json.dumps(sent[0])
     assert sent[0]["event"] == "pilot_request"
     assert sent[0]["request_id"].startswith("case_")
     assert sent[0]["admin_url"].endswith("/admin")
@@ -482,7 +499,7 @@ class StubTelegram:
         return env
 
 
-def test_telegram_gets_the_id_and_the_link_and_no_customer_data(tmp_path):
+def test_telegram_gets_the_agreed_fields_and_never_the_claim(tmp_path):
     book = pilot.FileBook(str(tmp_path / "pilot-book"))
     with StubTelegram() as stub:
         record = pilot.submit(payload(), book, env=stub.env())
@@ -497,9 +514,15 @@ def test_telegram_gets_the_id_and_the_link_and_no_customer_data(tmp_path):
     assert record["case_id"] in text
     assert "https://pct-nsm.vercel.app/admin" in text
     assert record["submitted_at"] in text, "the arrival time belongs in the message"
-    for secret in ("Ada", "ada@example.test", "com.northwind", "Northwind", "logcat",
-                   "exported_component"):
-        assert secret not in text, "the announcement carried customer data: %s" % secret
+    # What the owner decided the message carries: the kind of requester, the display name,
+    # the number of claims, and the date needed.
+    assert "Asking as: Individual - Lovelace Research" in text
+    assert "Claims: 1" in text
+    assert "Needed by: " in text
+    # What it still never carries: the claim, the evidence, the address, the build.
+    for secret in ("Any app can start", "ada@example.test", "com.northwind", "logcat",
+                   "android_exposed_component"):
+        assert secret not in text, "the announcement carried case content: %s" % secret
     assert json.dumps(body).count("@") == 0
 
 

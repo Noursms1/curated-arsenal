@@ -20,7 +20,7 @@
                 <tbody>
                     <tr><th>Case</th><td>{{ record.case_id }}</td></tr>
                     <tr><th>Received</th><td>{{ record.submitted_at }}</td></tr>
-                    <tr><th>Asking as</th><td>{{ record.audience_label }}{% if record.organisation.name %} · {{ record.organisation.name }}{% endif %}{% if record.organisation.role %} · {{ record.organisation.role }}{% endif %}</td></tr>
+                    <tr><th>Asking as</th><td>{{ record.audience_label }}{% if record.requester.display_name %} · {{ record.requester.display_name }}{% endif %}{% if record.organisation.role %} · {{ record.organisation.role }}{% endif %}</td></tr>
                     <tr><th>From</th><td>{{ record.requester.name }} · {{ record.requester.email }}</td></tr>
                     {% if record.organisation.readers %}
                     <tr><th>Who else reads the pack</th><td>{{ record.organisation.readers }}</td></tr>
@@ -35,10 +35,18 @@
                     <tr><th>Scope asked for</th><td>{{ record.organisation.builds_label }}</td></tr>
                     {% endif %}
                     <tr><th>Build</th><td>{{ record.package_name }}</td></tr>
-                    <tr><th>Claim</th><td>{{ record.claim_label }}</td></tr>
+                    <tr><th>Claims</th><td>
+                        {{ record.claims | length }} (one build covers up to three)
+                        <ul class="pilot-claims">
+                            {% for claim in record.claims %}
+                            <li><span class="access-muted">C-{{ loop.index }}</span> {{ claim.sentence }}
+                                <span class="access-muted">({{ claim.class.value }})</span></li>
+                            {% endfor %}
+                        </ul>
+                    </td></tr>
                     <tr><th>Evidence you have</th><td>{{ record.evidence_labels | join(', ') }}</td></tr>
                     <tr><th>Your right to test</th><td>{{ record.authorisation.claimed_label }} — recorded as <code>{{ record.authorisation.basis }}</code>, not checked</td></tr>
-                    <tr><th>Needed by</th><td>{{ record.needed_by }}</td></tr>
+                    <tr><th>Needed by</th><td>{{ record.needed_by or 'no fixed date' }}</td></tr>
                 </tbody>
             </table>
             <p class="access-hint">{{ record.next }}</p>
@@ -53,7 +61,9 @@
                 A person reads this and answers with what a pack would cover for this build: the
                 claims it would take, the evidence it would need for each, and the price. If the
                 case is accepted, the terms are agreed and your right to hand the files over is
-                confirmed in writing before anything is transferred.
+                confirmed in writing before anything is transferred: Arsenal records that
+                attestation and does not verify the basis. Then the transfer is agreed person to
+                person, and you get a receipt naming every file with its size and its SHA-256.
             </p>
             <p class="access-hint">
                 Do not send the build, keys or customer data until that transfer is agreed. If

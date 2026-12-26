@@ -6776,8 +6776,8 @@ PILOT_AUDIENCES = tuple(PILOT_FORMS)
 
 PILOT_FORM_FIELDS = ("name", "company", "practice", "organisation", "role", "readers",
                      "approver", "billing", "builds", "email", "package_name",
-                     "claim_sentence", "claim_type", "authorisation_basis",
-                     "authorisation_detail", "needed_by", "note", "idempotency_key")
+                     "authorisation_basis", "authorisation_detail", "needed_by", "note",
+                     "idempotency_key")
 
 
 def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,
@@ -6800,7 +6800,7 @@ def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,
         audiences=pilot_module.AUDIENCES,
         builds=pilot_module.BUILDS,
         idempotency_key=secrets.token_hex(16),
-        claim_types=pilot_module.CLAIM_TYPES,
+        max_claims=pilot_module.MAX_CLAIMS,
         evidence_kinds=pilot_module.EVIDENCE_KINDS,
         bases=pilot_module.AUTHORISATION_BASES,
         values=values or {},
@@ -6830,6 +6830,20 @@ def pilot_form_page(audience: str):
 def _pilot_post(audience: str):
     """Record one request from one form. It issues nothing: no case work, no pack, no access."""
     values = {name: request.form.get(name) or "" for name in PILOT_FORM_FIELDS}
+    # One to three claims, each its own field, and the request holds the list. A page that
+    # was rendered before claims became a list still posts one `claim_sentence`, so that is
+    # read when no claim field arrived: an old page must not lose a request.
+    claim_fields = [request.form.get("claim_%d" % position) or ""
+                    for position in range(1, pilot_module.MAX_CLAIMS + 1)]
+    if not any(claim_fields):
+        # A form-encoded client may post the list itself, and a page rendered before claims
+        # became a list posts one `claim_sentence`. Neither may lose a request.
+        posted = request.form.getlist("claims")
+        if posted:
+            claim_fields = posted
+        elif (request.form.get("claim_sentence") or "").strip():
+            claim_fields = [request.form.get("claim_sentence") or ""]
+    values["claims"] = claim_fields
     values["evidence_kinds"] = request.form.getlist("evidence_kinds")
     try:
         record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash(),
@@ -6940,6 +6954,25 @@ def api_admin_pilot_notify(case_id: str):
                         exc.message, exc.http_status, {"reason": "pilot_notify"})
     return call.respond(result={"request": record, "notification": record.get("notification")},
                         headers=NO_STORE)
+
+
+@app.route("/api/admin/pilot/<case_id>/claim", methods=["POST"])
+@admin_route()
+def api_admin_pilot_claim(case_id: str):
+    """Decide one claim of one request. The request stays one unit.
+
+    A request is not split into three rows because its claims are decided separately: the
+    decision lands on the claim, and the request's own status is recomputed from all of them.
+    """
+    call = current_call()
+    body = _json_body()
+    try:
+        record = pilot_module.set_claim_status(case_id, body.get("index"), body.get("status"),
+                                               pilot_book())
+    except pilot_module.PilotError as exc:
+        raise ApiDenied("not_found" if exc.http_status == 404 else "invalid_request",
+                        exc.message, exc.http_status, {"reason": "pilot_claim"})
+    return call.respond(result={"request": record}, headers=NO_STORE)
 
 
 @app.route("/api/admin/pilot/<case_id>", methods=["DELETE"])

@@ -13,8 +13,9 @@
                 <input type="text" id="practice" name="practice"{% if bad == "practice" %} class="field-error"{% endif %} maxlength="160"
                        value="{{ values.get('practice') or values.get('company', '') }}">
                 {% if bad == 'practice' %}<p class="field-error-text">{{ error }}</p>{% endif %}
-                <p class="access-hint">Only if you work under a name. It goes on the pack and the
-                   invoice; a person working alone does not have to name a company.</p>
+                <p class="access-hint">Only if you work under a name. It goes on the pack. It is
+                   not a legal entity, so an invoice is never rendered from it: if one is needed,
+                   the entity that pays is asked for at payment time.</p>
 
                 <label for="email">Professional email</label>
                 <input type="email" id="email" name="email"{% if bad == "email" %} class="field-error"{% endif %} maxlength="254" required

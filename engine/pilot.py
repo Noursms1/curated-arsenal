@@ -28,7 +28,7 @@ import threading
 import time
 from typing import Any, Dict, List, Optional
 
-from . import access
+from . import access, class_library
 
 def _iso(moment: Optional[float] = None) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() if moment is None else moment))
@@ -51,16 +51,49 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 PACKAGE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$")
 _SPACES = re.compile(r"\s+")
 
-# What kind of claim the case is about. One answer, from this list, so the record says
-# something a person can act on rather than a paragraph to interpret.
-CLAIM_TYPES = (
-    ("exported_component", "An exported component another app can reach"),
-    ("deeplink", "A deep link that reaches a screen or a handler it should not"),
-    ("ipc_provider", "A content provider, service or broadcast another app can query"),
-    ("storage", "Data the app stores or caches on the device that should not be readable"),
-    ("network", "Traffic the app sends or accepts that should not be trusted"),
-    ("other", "Something else, described in the note"),
+# One build covers up to three claims, which is what the price sells. A fourth is a quote.
+MAX_CLAIMS = 3
+
+# What a claim is about is computed from the sentence, not asked. The classes are the class
+# library's own, so a derived answer names a class the pack already maps to a taxonomy, and a
+# sentence no rule describes comes back `UNKNOWN` rather than being pushed into the nearest
+# heading. Each rule is a word or phrase the class's own vocabulary uses, and the source
+# recorded beside the value is the rule that fired.
+#
+# This is a derivation and the record says so: it is not a classification by a person, and a
+# person may disagree with it. What it must never be is a guess presented as a fact, which is
+# why nothing matches `UNKNOWN` instead of the closest class.
+CLASS_RULES = (
+    ("android_exposed_component", ("exported", "share activity", "shareactivity",
+                                   "another app can start", "another app can reach",
+                                   "starts the activity")),
+    ("android_insecure_build", ("debuggable", "debug build", "cleartext",
+                                "usescleartexttraffic", "allowbackup", "backup enabled")),
+    ("android_dangerous_permission", ("dangerous permission", "requests a permission",
+                                      "sms permission", "contacts permission",
+                                      "location permission")),
+    ("hardcoded_secret", ("hard-coded", "hardcoded", "api key in the build",
+                          "secret in the build", "compiled into the build")),
+    ("authorization_two_account", ("another account", "another user", "second account",
+                                   "idor", "object reference", "read another")),
+    ("open_redirect", ("open redirect", "redirects to", "location header")),
+    ("cross_site_scripting", ("cross-site scripting", "xss", "script injection")),
+    ("sql_injection", ("sql injection", "sqli")),
+    ("server_side_request_forgery", ("server-side request forgery", "ssrf")),
+    ("cors_misconfiguration", ("cors", "access-control-allow-origin")),
+    ("exposed_file", (".env", ".git", "version control", "backup file")),
+    ("subdomain_takeover", ("subdomain takeover", "dangling cname", "cname")),
+    ("missing_security_header", ("security header", "content-security-policy", "hsts")),
+    ("graphql_introspection_exposed", ("graphql", "introspection")),
 )
+
+UNKNOWN_CLASS = "UNKNOWN"
+
+# One claim's status, and the request's status derived from them. A request is one unit: the
+# count and the request-level state are what the admin row shows, and a disagreement between
+# claims is shown inside the request rather than by splitting it into three rows.
+CLAIM_STATUS_REQUESTED = "requested"
+CLAIM_STATUSES = (CLAIM_STATUS_REQUESTED, "accepted", "rejected")
 
 # What the customer already has. `none_yet` is a real answer: a case with no evidence is a
 # case whose verdict will be cannot_determine, and it is better to say so at the door than
@@ -83,7 +116,6 @@ AUTHORISATION_BASES = (
     ("other", "Something else, described below"),
 )
 
-CLAIM_LABELS = dict(CLAIM_TYPES)
 EVIDENCE_LABELS = dict(EVIDENCE_KINDS)
 BASIS_LABELS = dict(AUTHORISATION_BASES)
 
@@ -160,10 +192,15 @@ def _choice(value: Any, options, field: str, label: str) -> str:
 
 
 def _needed_by(value: Any, today: Optional[datetime.date] = None) -> str:
+    """The date the answer is needed by, or an empty string.
+
+    Empty is a real answer: it means there is no fixed date, and the queue falls back to
+    arrival order for that request. What it must not become is a date the system invented,
+    because a made-up deadline is one the answer would be measured against.
+    """
     cleaned = str(value or "").strip()
     if not cleaned:
-        raise PilotError("needed_by", "Say when you need the answer, so the queue can be "
-                                      "ordered by something other than arrival.")
+        return ""
     try:
         wanted = datetime.datetime.strptime(cleaned, "%Y-%m-%d").date()
     except ValueError:
@@ -176,6 +213,145 @@ def _needed_by(value: Any, today: Optional[datetime.date] = None) -> str:
         raise PilotError("needed_by", "That is more than a year away. Give the date you need "
                                       "the answer by, or leave it and say so in the note.")
     return wanted.isoformat()
+
+
+# ---------------------------------------------------------------- the claim, and its class
+def classify(sentence: str) -> Dict[str, Any]:
+    """The class a claim sentence names, derived from the library's own vocabulary.
+
+    `value` is a class id from `engine.class_library`, or `UNKNOWN`. `source` names the rule
+    that fired, so a reader can disagree with the derivation instead of having to trust it.
+    """
+    text = " " + _SPACES.sub(" ", str(sentence or "")).lower() + " "
+    for class_id, words in CLASS_RULES:
+        for word in words:
+            if word in text:
+                entry = class_library.by_id(class_id) or {}
+                return {"value": class_id,
+                        "label": entry.get("name") or class_id,
+                        "basis": "derived",
+                        "source": "class_library rule: %r" % word}
+    return {"value": UNKNOWN_CLASS,
+            "label": "Not determined",
+            "basis": "derived",
+            "source": "no class in the library matched the sentence"}
+
+
+def _claims(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """One to three claims, each with its own class and status.
+
+    The shared context - the build, the evidence, the right to test, the date - is written
+    once for the request, so a claim carries only what is its own: the sentence, the class
+    derived from it, and its status.
+    """
+    raw = payload.get("claims")
+    if raw is None:
+        # The old shape, one sentence: a cached page or an old client still files a request.
+        sentences = [payload.get("claim_sentence")]
+    elif isinstance(raw, str):
+        sentences = [raw]
+    else:
+        sentences = list(raw)
+    cleaned: List[str] = []
+    for item in sentences:
+        sentence = _clean(item, MAX_CLAIM)
+        if sentence:
+            cleaned.append(sentence)
+    if not cleaned:
+        raise PilotError("claims", "Write the claim in one sentence. Without it there is "
+                                   "nothing to judge the evidence against: the evidence and "
+                                   "the right to test do not say what is being claimed.")
+    if len(cleaned) > MAX_CLAIMS:
+        raise PilotError("claims", "One build covers up to three claims, and a fourth is a "
+                                   "quote. Send the first three here and say the rest in the "
+                                   "note, and the answer will quote for them.")
+    for sentence in cleaned:
+        if len(sentence) < MIN_CLAIM:
+            raise PilotError("claims", "Write each claim in one sentence. A claim shorter "
+                                       "than %d characters does not say what is claimed."
+                                       % MIN_CLAIM)
+    return [{"sentence": sentence, "class": classify(sentence),
+             "status": CLAIM_STATUS_REQUESTED} for sentence in cleaned]
+
+
+def request_status(claims) -> str:
+    """The request's state, derived from its claims: one unit, decided claim by claim."""
+    states = [str((claim or {}).get("status") or CLAIM_STATUS_REQUESTED)
+              for claim in (claims or [])]
+    if not states:
+        return CLAIM_STATUS_REQUESTED
+    if all(state == CLAIM_STATUS_REQUESTED for state in states):
+        return CLAIM_STATUS_REQUESTED
+    if all(state == "accepted" for state in states):
+        return "accepted"
+    if all(state == "rejected" for state in states):
+        return "rejected"
+    return "partly_decided"
+
+
+def claim_summary(record: Dict[str, Any]) -> str:
+    """How the claims stand, in words: `3 claims · 2 accepted, 1 rejected`."""
+    claims = record.get("claims") or []
+    count = len(claims)
+    if not count:
+        return "no claims"
+    word = "claim" if count == 1 else "claims"
+    counts: Dict[str, int] = {}
+    for claim in claims:
+        state = str((claim or {}).get("status") or CLAIM_STATUS_REQUESTED)
+        counts[state] = counts.get(state, 0) + 1
+    if list(counts) == [CLAIM_STATUS_REQUESTED]:
+        return "%d %s" % (count, word)
+    parts = ["%d %s" % (counts[state], state) for state in CLAIM_STATUSES if counts.get(state)]
+    return "%d %s \u00b7 %s" % (count, word, ", ".join(parts))
+
+
+class BillingRefused(Exception):
+    """An invoice was asked for a legal entity this record does not hold."""
+
+
+def invoice_identity(record: Dict[str, Any]) -> Dict[str, str]:
+    """The entity an invoice may name, or a refusal.
+
+    A display name is what the pack prints. It is not a legal entity: a practice name is a
+    person's trading name, a team name is a department, and an invoice that rendered either
+    as the payer would be inventing a company. So the legal name is stored only when the
+    requester actually gave one, and this refuses rather than falling back to whatever name
+    is nearest.
+    """
+    billing = record.get("billing") or {}
+    legal = str(billing.get("legal_name") or "").strip()
+    if not legal:
+        display = (record.get("requester") or {}).get("display_name") or ""
+        raise BillingRefused(
+            "This record holds no legal entity to invoice. Its display name is %r, and an "
+            "invoice is not rendered from a display name: ask the customer which entity pays."
+            % display)
+    return {"legal_name": legal, "source": str(billing.get("source") or ""),
+            "display_name": (record.get("requester") or {}).get("display_name") or ""}
+
+
+def upgrade(record: Dict[str, Any]) -> Dict[str, Any]:
+    """A stored request in the shape this build writes, whatever shape it was written in.
+
+    The earlier shape held one claim in `claim_sentence` and a `company` on the requester.
+    It converts to a list of one claim, a display name and an absent legal entity - the same
+    shape every other record has, so nothing downstream has to ask which shape it holds.
+    """
+    if "claims" in record:
+        return record
+    upgraded = dict(record)
+    sentence = upgraded.get("claim_sentence") or ""
+    status = upgraded.get("status")
+    upgraded["claims"] = [{"sentence": sentence, "class": classify(sentence),
+                           "status": status if status in CLAIM_STATUSES
+                           else CLAIM_STATUS_REQUESTED}]
+    requester = dict(upgraded.get("requester") or {})
+    if "display_name" not in requester:
+        requester["display_name"] = requester.get("company") or ""
+    upgraded["requester"] = requester
+    upgraded.setdefault("billing", {"legal_name": "", "needed": False, "source": "absent"})
+    return upgraded
 
 
 def normalise(payload: Dict[str, Any],
@@ -198,9 +374,13 @@ def normalise(payload: Dict[str, Any],
     # made them invent one; what they may give instead is a practice or trading name, and it
     # is optional. A team names the team, a company names the legal entity, and both are
     # asked for because the answer reaches a different place in each case.
+    #
+    # What is stored is a display name, which is what the pack prints. A practice name is a
+    # person's trading name and is never promoted to an organisation: `organisation.name`
+    # stays empty for an individual, so nothing downstream can mistake it for an entity.
     if audience == "individual":
-        organisation_name = _clean(payload.get("practice") or payload.get("company"),
-                                   MAX_COMPANY)
+        display_name = _clean(payload.get("practice") or payload.get("company"), MAX_COMPANY)
+        organisation_name = ""
     else:
         organisation_name = _clean(payload.get("organisation"), MAX_COMPANY)
         if len(organisation_name) < 2:
@@ -209,6 +389,7 @@ def normalise(payload: Dict[str, Any],
                                                  "is for, and the organisation it sits in.")
             raise PilotError("organisation", "Tell us the legal name of the company buying "
                                              "the review.")
+        display_name = organisation_name
 
     email = _clean(payload.get("email"), MAX_EMAIL)
     if not EMAIL_RE.match(email):
@@ -218,14 +399,10 @@ def normalise(payload: Dict[str, Any],
     if not PACKAGE_RE.match(package_name):
         raise PilotError("package_name", "That is not an Android package name. It looks like "
                                          "com.example.app.")
-    claim_sentence = _clean(payload.get("claim_sentence"), MAX_CLAIM)
-    if len(claim_sentence) < MIN_CLAIM:
-        raise PilotError("claim_sentence", "Write the claim in one sentence. Without it there "
-                                           "is nothing to judge the evidence against: the "
-                                           "classification, the evidence and the right to test "
-                                           "do not say what is being claimed.")
+    # One to three claims. What each is about is computed from its sentence; the form no
+    # longer asks for it.
+    claims = _claims(payload)
 
-    claim_type = _choice(payload.get("claim_type"), CLAIM_TYPES, "claim_type", "claim")
     basis = _choice(payload.get("authorisation_basis"), AUTHORISATION_BASES,
                     "authorisation_basis", "authorisation")
 
@@ -267,15 +444,22 @@ def normalise(payload: Dict[str, Any],
         detail["builds"] = _choice(payload.get("builds"), BUILDS, "builds", "builds")
         detail["builds_label"] = BUILDS_LABELS[detail["builds"]]
 
+    # The legal entity, when one was actually given. The company form asks for it by name; a
+    # team name and a practice name are not entities, and neither is stored as one. An
+    # invoice path calls `invoice_identity`, which refuses when this is empty.
+    legal_name = organisation_name if audience == "company" else ""
+
     return {
         "audience": audience,
         "audience_label": AUDIENCE_LABELS[audience],
-        "requester": {"name": name, "company": organisation_name, "email": email},
+        "requester": {"name": name, "display_name": display_name, "email": email},
         "organisation": detail,
+        "billing": {"legal_name": legal_name,
+                    "needed": bool(legal_name),
+                    "source": ("stated by the requester on the company form, not verified"
+                               if legal_name else "absent")},
         "package_name": package_name,
-        "claim_sentence": claim_sentence,
-        "claim_type": claim_type,
-        "claim_label": CLAIM_LABELS[claim_type],
+        "claims": claims,
         "evidence_kinds": chosen,
         "evidence_labels": [EVIDENCE_LABELS[kind] for kind in chosen],
         "authorisation": {
@@ -588,9 +772,13 @@ def book_from_env():
 
 
 def list_requests(book) -> List[Dict[str, Any]]:
-    """Newest first, as the admin view reads them."""
+    """Newest first, as the admin view reads them, in one shape.
+
+    A request written before claims became a list is upgraded on read, so the admin and the
+    answer read one shape and never ask which shape they are holding.
+    """
     try:
-        return book.list()
+        return [upgrade(record) for record in book.list()]
     except BookError as exc:
         raise PilotError("", "The pilot requests could not be read: %s" % exc, 503)
 
@@ -601,15 +789,24 @@ def find_by_key(book, key: str) -> Optional[Dict[str, Any]]:
         return None
     for record in book.list():
         if record.get("idempotency_key") == key:
-            return record
+            return upgrade(record)
     return None
 
 
 # ---------------------------------------------------------------- notification
-# The transport is Telegram, and only Telegram: a send-only bot the owner made himself. The
-# message carries the request id, the arrival time and the /admin link, and nothing else - no
-# name, no address, no claim, no evidence. There is no fallback transport and no default chat:
-# if the two variables are absent the announcement is `failed`, which is the correct state.
+# The transport is Telegram, and only Telegram: a send-only bot the owner made himself. There
+# is no fallback transport and no default chat: if the two variables are absent the
+# announcement is `failed`, which is the correct state.
+#
+# THE INVARIANT MOVED, deliberately, on 2026-12-26. It used to say the message carried the
+# request id, the arrival time and the /admin link and nothing else - no name, no address, no
+# claim, no evidence. The owner changed it: the announcement now also carries the audience,
+# the name or organisation, the number of claims, and the date the answer is needed by when
+# one was given. What it still does not carry is the claim text, the evidence, the email
+# address, or anything about the build: Telegram is outside this product's boundary, and the
+# message's job is to say a request arrived and which kind, so that whoever wants the detail
+# opens /admin. The tests that pinned the old wording were changed with it, and say what they
+# now assert.
 TELEGRAM_TOKEN_ENV = "TELEGRAM_BOT_TOKEN"
 TELEGRAM_CHAT_ENV = "TELEGRAM_CHAT_ID"
 TELEGRAM_API_ENV = "TELEGRAM_API_BASE"           # optional; a seam for a stub, not a destination
@@ -735,6 +932,13 @@ def telegram_notifier(env: Optional[Dict[str, str]] = None, chat: Optional[str] 
         lines = ["New proof-pack request: " + payload["request_id"]]
         if payload.get("arrived_at"):
             lines.append("Arrived: " + payload["arrived_at"])
+        if payload.get("audience"):
+            who = str(payload.get("display_name") or "").strip()
+            lines.append("Asking as: " + str(payload["audience"]) + ((" - " + who) if who else ""))
+        if payload.get("claims"):
+            lines.append("Claims: %d" % int(payload["claims"]))
+        if payload.get("needed_by"):
+            lines.append("Needed by: " + str(payload["needed_by"]))
         if payload.get("admin_url"):
             lines.append(payload["admin_url"])
         _post_json(base + "/bot" + token + "/sendMessage",
@@ -817,7 +1021,12 @@ def notify(book, record: Dict[str, Any], notifier=None,
         state.update({"state": NOTIFY_FAILED, "last_error": missing})
     else:
         payload = {"event": "pilot_request", "request_id": record["case_id"],
-                   "arrived_at": record.get("submitted_at"), "admin_url": admin_url(env)}
+                   "arrived_at": record.get("submitted_at"),
+                   "audience": record.get("audience_label"),
+                   "display_name": (record.get("requester") or {}).get("display_name"),
+                   "claims": len(record.get("claims") or []),
+                   "needed_by": record.get("needed_by") or "",
+                   "admin_url": admin_url(env)}
         try:
             send(payload)
         except Exception as exc:
@@ -897,7 +1106,7 @@ def submit(payload: Dict[str, Any], book, *, address_hash: Optional[str] = None,
     record.update({
         "case_id": "case_" + secrets.token_hex(6),
         "submitted_at": _iso(moment),
-        "status": "requested",
+        "status": request_status(record["claims"]),
         "address_hash": address_hash,
         "idempotency_key": key or None,
         "next": NEXT_SENTENCE,
@@ -932,7 +1141,7 @@ def retry_notification(case_id: str, book, notifier=None,
     record = book.get(str(case_id or "").strip())
     if record is None:
         raise PilotError("", "No request with that case id.", 404)
-    return notify(book, record, notifier=notifier, env=env)
+    return notify(book, upgrade(record), notifier=notifier, env=env)
 
 
 def answer_for(case_id: str, book) -> Dict[str, Any]:
@@ -940,7 +1149,44 @@ def answer_for(case_id: str, book) -> Dict[str, Any]:
     record = book.get(str(case_id or "").strip())
     if record is None:
         raise PilotError("", "No request with that case id.", 404)
+    record = upgrade(record)
     return {"case_id": record.get("case_id"), "answer": render_answer(record)}
+
+
+def set_claim_status(case_id: str, index: Any, status: Any, book) -> Dict[str, Any]:
+    """Decide one claim. The request stays one unit; its own status is derived from its claims.
+
+    This is what keeps "one claim rejected, two accepted" a fact about a request rather than
+    a reason to split it into three rows: the decision lands on the claim, and the request's
+    state is recomputed from all of them.
+    """
+    record = book.get(str(case_id or "").strip())
+    if record is None:
+        raise PilotError("", "No request with that case id.", 404)
+    record = upgrade(record)
+    claims = list(record.get("claims") or [])
+    try:
+        position = int(index)
+    except (TypeError, ValueError):
+        raise PilotError("index", "Give the claim's position in the request, counting from 1.")
+    if position < 1 or position > len(claims):
+        raise PilotError("index", "This request has no claim at position %s: it holds %d."
+                         % (index, len(claims)))
+    wanted = str(status or "").strip()
+    if wanted not in CLAIM_STATUSES:
+        raise PilotError("status", "A claim's status is one of: %s." % ", ".join(CLAIM_STATUSES))
+    claim = dict(claims[position - 1])
+    claim["status"] = wanted
+    claim["decided_at"] = _iso(time.time())
+    claims[position - 1] = claim
+    record["claims"] = claims
+    record["status"] = request_status(claims)
+    record["decided_at"] = _iso(time.time())
+    try:
+        book.update(record)
+    except Exception:
+        raise PilotError("", "The decision could not be stored. Nothing was changed.", 503)
+    return record
 
 
 def delete(case_id: str, book) -> Dict[str, Any]:
@@ -983,13 +1229,15 @@ def render_answer(record: Dict[str, Any]) -> str:
     requester = record.get("requester") or {}
     authorisation = record.get("authorisation") or {}
     organisation = record.get("organisation") or {}
-    sender = ", ".join(part for part in (requester.get("name"), requester.get("company")) if part)
+    sender = ", ".join(part for part in (requester.get("name"),
+                                         requester.get("display_name")) if part)
     lines = [
         "Pilot request %s" % record.get("case_id", ""),
         "",
         "Received %s" % record.get("submitted_at", ""),
-        "Asking as: %s (%s)" % (record.get("audience_label") or "Individual",
-                                organisation.get("kind") or record.get("audience") or ""),
+        "Asking as: %s" % ((record.get("audience_label") or "Individual")
+                            + ((" - " + organisation["name"]) if organisation.get("name")
+                               else "")),
         "From %s <%s>" % (sender or "(no name given)", requester.get("email", "")),
     ]
     if organisation.get("role"):
@@ -1002,14 +1250,26 @@ def render_answer(record: Dict[str, Any]) -> str:
         lines.append("Billing: %s" % organisation["billing"])
     if organisation.get("builds_label"):
         lines.append("Scope asked for: %s" % organisation["builds_label"])
+    claims = record.get("claims") or []
     lines += [
         "Build: %s" % record.get("package_name", ""),
-        "Claim: %s" % record.get("claim_sentence", ""),
-        "Kind of claim: %s" % record.get("claim_label", ""),
+        # The count is named, so somebody who bought three is not answered as though they
+        # bought one.
+        "Claims: %d (one build covers up to three)" % len(claims),
+    ]
+    for position, claim in enumerate(claims, 1):
+        derived = claim.get("class") or {}
+        lines.append("  C-%d %s - %s" % (position,
+                                         claim.get("status", CLAIM_STATUS_REQUESTED),
+                                         claim.get("sentence", "")))
+        lines.append("      class %s, %s: %s" % (derived.get("value", UNKNOWN_CLASS),
+                                                derived.get("basis", "derived"),
+                                                derived.get("source", "")))
+    lines += [
         "Evidence held: %s" % ", ".join(record.get("evidence_labels") or []),
         "Authorisation claimed: %s (recorded as %s, not checked)"
         % (authorisation.get("claimed_label", ""), authorisation.get("basis", CLIENT_ATTESTED)),
-        "Needed by: %s" % record.get("needed_by", ""),
+        "Needed by: %s" % (record.get("needed_by") or "no fixed date"),
         "",
         record.get("next", NEXT_SENTENCE),
     ]

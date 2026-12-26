@@ -9,12 +9,11 @@ the whole design.
 | --- | --- |
 | name and professional email | a case belongs to a person, and the answer has to reach them |
 | a practice, team or company name | it goes on the pack and the invoice. It is optional for a person working alone and required for a team and a company, because those two are buying as one |
-| **the claim in one sentence** | the pack judges the evidence against a sentence. Classification, evidence and the right to test do not say what is being claimed, so the sentence is required and it is asked for near the top |
+| **one to three claims, each in one sentence** | the pack judges the evidence against a sentence, and one build covers up to three claims. Evidence and the right to test do not say what is being claimed, so the first sentence is required and it is asked for near the top |
 | the app's package name | the build is identified before it is ever sent, so the case can be checked against what the customer says it is |
-| the kind of claim | one answer from a fixed list, so the record says something a person can act on |
 | which evidence the customer already has | a case with no evidence is a case whose verdict will be `cannot_determine`, and it is better to say so at the door |
 | what the right to test the build rests on | recorded as the customer's statement, tagged `client_attested` |
-| the date the answer is needed | so the queue is ordered by something other than arrival |
+| the date the answer is needed, optional | so the queue can be ordered by something other than arrival. Empty is a real answer: it means no fixed date, and the request is answered in arrival order |
 
 ## Three forms, one record
 
@@ -26,8 +25,8 @@ The intake is one page per audience, because the questions are not the same ques
 | `/pilot/team` | a team inside one organisation | the team and the organisation it sits in, the contact's role, who else reads the pack, who approves the fee |
 | `/pilot/company` | a company buying on behalf of its clients | the legal entity, the contact's role, how many builds this covers, and who pays and needs a purchase order |
 
-The case itself is the same on all three: the package name, the claim in one sentence, the
-kind of claim, the evidence held, the right to test, the date and the note. Those keep one
+The case itself is the same on all three: the package name, one to three claims, the evidence
+held, the right to test, the date and the note. Those keep one
 name, one order and one wording, and `tests/test_pilot_forms.py` compares the three rendered
 forms so that a change to one has to be a change to all three. A request keeps one shape
 whatever door it came through: the audience and the audience's own answers sit in blocks that
@@ -42,6 +41,29 @@ accepted as the individual form because links to it were shared before the split
 No query parameter is read on this path. A link carrying a campaign's tracking parameter
 (`fbclid`) lands on the same form as the bare one, and nothing in the URL can change what is
 stored, who is notified, or which form is served.
+
+## One to three claims, and one shape
+
+A request holds a list of claims, one to three, because that is what the price sells: 499 EUR
+for one build with up to three claims, and a fourth is a quote. The form refuses a fourth by
+name rather than dropping it silently.
+
+- **The shared context is written once.** The build, the evidence, the right to test, the date
+  and the note belong to the request; a claim carries only its own sentence, its class and its
+  status. The shared questions asked three times would have been a form three times as long,
+  which is the opposite of what the split is for.
+- **The class is computed, not asked.** `pilot.classify()` derives it from the sentence using
+  the class library's own vocabulary, and the record stores it as `derived` with the rule that
+  fired as its `source`. A sentence no rule describes comes back `UNKNOWN`; nothing is pushed
+  into the nearest heading, because a guess presented as a classification is worse than an
+  admitted gap. A test asserts every rule names a class the library holds.
+- **Status lives on the claim, and the request's status is derived from its claims.**
+  `requested`, `accepted`, `rejected` per claim; `requested`, `accepted`, `rejected` or
+  `partly_decided` for the request. A request with one claim rejected and two accepted is one
+  row in the admin that says `3 claims - 2 accepted, 1 rejected`, not three rows. The admin
+  sets a claim's status through `POST /api/admin/pilot/<case_id>/claim`.
+- **A request written before this shape existed reads as a list of one.** `upgrade()` converts
+  it on read, so the admin and the answer read one shape and never ask which shape they hold.
 
 ## What it refuses to take
 
@@ -73,14 +95,22 @@ file on a serverless host does not, and a request written there is one the owner
 see while the visitor was told it was recorded. When no durable store is configured the
 submission is refused with 503 and says nothing was recorded. At the document's cap of open
 requests the form refuses the new one with the same plainness rather than dropping the oldest,
-because losing an unseen customer request is the defect the form exists against. The record carries a case id, the time, the requester, the build, the claim, the
-evidence held, the authorisation claim, the date needed and the note.
+because losing an unseen customer request is the defect the form exists against. The record carries a case id, the time, the requester, the display name, the build, the
+claims, the evidence held, the authorisation claim, the date needed and the note.
 
 The authorisation is stored as:
 
 ```
 "authorisation": {"basis": "client_attested", "claimed": "client", "checked": false}
 ```
+
+**The display name is not a legal entity.** `requester.display_name` is what the pack prints:
+a practice name for a person working alone, the team and organisation for a team, the company
+for a company. `organisation.name` is empty for an individual, so nothing downstream can
+mistake a trading name for an organisation. `billing.legal_name` holds an entity only when the
+company form asked for one and the requester gave it, and `pilot.invoice_identity()` refuses
+rather than falling back: an invoice is not rendered from a display name, because a made-up
+payer is worse than a refusal.
 
 `claimed` is what the customer picked. `basis` is `client_attested` because nothing on the
 page checks it, and `checked` stays false until a person has actually checked it. A record
@@ -92,8 +122,9 @@ own, so a pilot request does not spend an access request's allowance or the othe
 ## What it does not do
 
 - It issues nothing. No key, no access, no case work, no pack.
-- It notifies nobody. The owner sees requests at `/admin`, which is the same gap the access
-  requests have, and a notification is a decision about a channel rather than a page.
+- It announces a request to the owner's own Telegram bot, with the fields named under
+  **Configuration** below. The announcement is a convenience: the request is stored whether or
+  not the message is sent, and `/admin` is where it is worked.
 - It stores no file, so there is nothing to quarantine and nothing to expire.
 
 ## Where the requests live
@@ -126,8 +157,17 @@ rather than guessed. It reads and displays; it sends nothing. Its refusal is ide
 the token is absent, wrong, or the call failed.
 
 With none of them set, a request is still stored and its announcement is marked `failed` with
-`no destination configured`. The message carries the request id and the `/admin` link: no name,
-no address, no claim, no evidence, no counts.
+`no destination configured`.
+
+**What the message carries changed on 2026-12-26, deliberately.** It used to carry the request
+id, the arrival time and the `/admin` link and nothing else. It now also carries the audience,
+the display name, the number of claims, and the date needed when one was given. What it still
+does not carry is the claim text, the evidence, the email address or anything about the build:
+Telegram is outside this product's boundary, and the message's job is to say a request arrived
+and which kind, so that whoever wants the detail opens `/admin`. The tests that pinned the old
+wording were changed with it and say what they now assert
+(`tests/test_pilot.py::test_the_announcement_carries_what_was_agreed_and_no_claim`,
+`test_telegram_gets_the_agreed_fields_and_never_the_claim`).
 
 ## The cap
 

@@ -885,3 +885,9 @@ header .door-title { text-align: left; max-width: 760px; margin: 0 auto 16px; }
     .access-table tr { box-sizing: border-box; }
     .access-table td { overflow-wrap: anywhere; }
 }
+
+/* A request's claims, listed inside the one row that holds the request. */
+.pilot-claims { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
+.pilot-claims li { margin: 0 0 4px; }
+.pilot-claim { margin: 6px 0 0; }
+.pilot-claim select { margin-top: 3px; }

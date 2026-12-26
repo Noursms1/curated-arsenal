@@ -7,20 +7,23 @@
                 {% if bad == 'package_name' %}<p class="field-error-text">{{ error }}</p>{% endif %}
                 <p class="access-hint">The identifier the build declares, not the app's store name.</p>
 
-                <label for="claim_sentence">The claim, in one sentence</label>
-                <textarea id="claim_sentence" name="claim_sentence" rows="2" maxlength="400" required
-                          placeholder="Any app on the device can start com.example.app/.ShareActivity and it answers with a token.">{{ values.get('claim_sentence', '') }}</textarea>
-                {% if bad == 'claim_sentence' %}<p class="field-error-text">{{ error }}</p>{% endif %}
-                <p class="access-hint">What you would put in a report. The pack judges the evidence against this sentence, so it has to be the claim itself.</p>
-
-                <label for="claim_type">What the claim is about</label>
-                <select id="claim_type" name="claim_type" required{% if bad == "claim_type" %} class="field-error"{% endif %}>
-                    <option value="">Choose one</option>
-                    {% for value, label in claim_types %}
-                    <option value="{{ value }}"{% if values.get('claim_type') == value %} selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-                {% if bad == 'claim_type' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                {% set claims = values.get('claims') or [] %}
+                {% for position in range(1, max_claims + 1) %}
+                {% if position == 1 %}
+                <label for="claim_1">The claim, in one sentence</label>
+                {% elif position == 2 %}
+                <label for="claim_2">A second claim for the same build (optional)</label>
+                {% else %}
+                <label for="claim_3">A third claim (optional)</label>
+                {% endif %}
+                <textarea id="claim_{{ position }}" name="claim_{{ position }}" rows="2" maxlength="400"{% if position == 1 %} required
+                          placeholder="Any app on the device can start com.example.app/.ShareActivity and it answers with a token."{% endif %}>{{ claims[position - 1] if claims | length >= position else '' }}</textarea>
+                {% if position == 1 %}
+                {% if bad == 'claims' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">What you would put in a report. The pack judges the evidence against this sentence, so it has to be the claim itself. What each claim is about is worked out from the sentence, so there is nothing to classify.</p>
+                {% endif %}
+                {% endfor %}
+                <p class="access-hint">One build covers up to three claims, which is what the price buys. A fourth is a quote: put the first three here and say the rest in the note.</p>
 
                 <label>Which evidence do you already have?</label>
                 {% for value, label in evidence_kinds if value != 'none_yet' %}
@@ -62,10 +65,10 @@
                     {% if bad == 'authorisation_detail' %}<p class="field-error-text">{{ error }}</p>{% endif %}
                 </div>
 
-                <label for="needed_by">When do you need the answer?</label>
-                <input type="date" id="needed_by" name="needed_by"{% if bad == "needed_by" %} class="field-error"{% endif %} required value="{{ values.get('needed_by', '') }}">
+                <label for="needed_by">When do you need the answer? (optional)</label>
+                <input type="date" id="needed_by" name="needed_by"{% if bad == "needed_by" %} class="field-error"{% endif %} value="{{ values.get('needed_by', '') }}">
                 {% if bad == 'needed_by' %}<p class="field-error-text">{{ error }}</p>{% endif %}
-                <p class="access-hint">Written as YYYY-MM-DD. The field shows your browser's own date format.</p>
+                <p class="access-hint">Written as YYYY-MM-DD; the field shows your browser's own date format. Leave it empty if there is no fixed date: that is an answer, and the request is then answered in the order it arrived.</p>
 
                 <label for="note">Anything else (optional)</label>
                 <textarea id="note" name="note" rows="4" maxlength="2000"
