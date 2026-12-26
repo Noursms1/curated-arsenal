@@ -22,6 +22,9 @@
     var attentionPending = document.getElementById('attentionPending');
     var attentionFailed = document.getElementById('attentionFailed');
     var attentionNote = document.getElementById('attentionNote');
+    var opsBody = document.getElementById('opsBody');
+    var opsLog = document.getElementById('opsLog');
+    var opsSetsLine = document.getElementById('opsSetsLine');
 
     var state = { secret: '', plans: [], defaultPlan: 'free' };
 
@@ -99,6 +102,7 @@
                          'Actions'];
     var PILOT_LABELS = ['Received', 'From', 'Build', 'Claim', 'Evidence they have',
                         'Right to test', 'Needed by', 'Announcement', 'Actions'];
+    var OPS_LABELS = ['Key', 'Set', 'Tools', 'Change'];
 
     function labelCells(row, labels) {
         Array.prototype.forEach.call(row.children, function (cell, index) {
@@ -445,12 +449,14 @@
             api('/api/admin/requests'),
             api('/api/admin/callers'),
             api('/api/admin/session'),
-            api('/api/admin/pilot')
+            api('/api/admin/pilot'),
+            api('/api/admin/ops')
         ]).then(function (results) {
             var requests = results[0];
             var callers = results[1];
             var session = results[2];
             var pilot = results[3];
+            var ops = results[4];
             state.plans = (session.plans && session.plans.plans) || [];
             state.defaultPlan = (session.plans && session.plans.default) || 'free';
             summaryLine.textContent = requests.pending + ' pending · ' + callers.total +
@@ -461,6 +467,7 @@
             renderCallers(callers.callers);
             renderPilot(pilot.requests);
             renderAttention(requests, pilot);
+            renderOps(ops);
             return retryFailedAnnouncements(pilot).then(function (retried) {
                 return retried ? load() : undefined;
             });
@@ -573,6 +580,66 @@
         });
     }
 
+    /* Which tools a key may run. The set is a list of tool ids, one by one; this
+     * panel changes the assignment and shows the log, and it never widens a set
+     * silently: adding a tool to a set is an edit that says which tools moved. */
+    function renderOps(ops) {
+        if (!opsBody) { return; }
+        opsBody.innerHTML = '';
+        var setNames = (ops.sets || []).map(function (entry) { return entry.name; });
+        (ops.inventory || []).forEach(function (row) {
+            var tr = document.createElement('tr');
+            textCell(tr, row.key_label);
+            textCell(tr, row.set || 'none', row.assigned ? '' : 'access-danger');
+            textCell(tr, String(row.tools));
+            var actions = document.createElement('td');
+            var select = document.createElement('select');
+            select.className = 'access-select';
+            setNames.forEach(function (name) {
+                var option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                if (name === row.set) { option.selected = true; }
+                select.appendChild(option);
+            });
+            actions.appendChild(select);
+            actions.appendChild(button('Assign', '', function () {
+                api('/api/admin/ops/assign', { method: 'POST',
+                    body: { label: row.key_label, set: select.value } })
+                    .then(function () {
+                        say(banner, row.key_label + ' is on ' + select.value + '.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+            }));
+            actions.appendChild(button('Runs nothing', 'access-danger', function () {
+                api('/api/admin/ops/assign', { method: 'POST',
+                    body: { label: row.key_label, set: '' } })
+                    .then(function () {
+                        say(banner, row.key_label + ' now runs nothing.', 'good');
+                        return load();
+                    }).catch(function (error) { say(banner, error.message, 'bad'); });
+            }));
+            tr.appendChild(actions);
+            labelCells(tr, OPS_LABELS);
+            opsBody.appendChild(tr);
+        });
+        if (opsSetsLine) {
+            opsSetsLine.textContent = (ops.sets || []).map(function (entry) {
+                return entry.name + ' (' + entry.tools + ' tools)';
+            }).join(' · ') + ' · ' + (ops.tools_known || 0) + ' tools in the registry · ' +
+                (ops.unassigned || []).length + ' key(s) with no set';
+        }
+        if (opsLog) {
+            opsLog.innerHTML = '';
+            (ops.log || []).slice().reverse().forEach(function (entry) {
+                var li = document.createElement('li');
+                li.textContent = entry.at + ' · ' + entry.actor + ' · ' + entry.action + ' ' +
+                    entry.subject;
+                opsLog.appendChild(li);
+            });
+        }
+    }
+
     function unlock() {
         state.secret = secretInput.value.trim();
         if (!state.secret) {
@@ -601,6 +668,8 @@
         requestsBody.innerHTML = '';
         callersBody.innerHTML = '';
         pilotBody.innerHTML = '';
+        if (opsBody) { opsBody.innerHTML = ''; }
+        if (opsLog) { opsLog.innerHTML = ''; }
         if (attention) { attention.hidden = true; }
         if (attentionNote) { attentionNote.textContent = ''; }
     }

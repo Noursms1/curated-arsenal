@@ -945,6 +945,16 @@ def run(
         delay = check.get("_ready_at", 0) - time.monotonic()
         if delay > 0:
             wait(delay)
+        from . import ops as ops_model
+
+        try:
+            ops_model.require(check.get("tool_id"))
+        except ops_model.OpsDenied as denied:
+            return {
+                "check": check,
+                "result": {"status": "error", "error_code": "ops_not_allowed"},
+                "reason": str(denied),
+            }
         script = resolve_script(check["tool_id"])
         if not script:
             return {

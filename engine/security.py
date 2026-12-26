@@ -716,6 +716,10 @@ def tool_route(
                 access = access_factory() if access_factory is not None else None
                 call.caller_id = _authenticate(key_store, access)
                 call.key_label = call.caller_id.split(":", 1)[1]
+                # The label a key runs under, for engine code that starts a tool of
+                # its own: the pipeline asks the same question this route asked.
+                from engine import ops as ops_model
+                ops_model.set_current_label(call.key_label)
                 caller = getattr(g, "arsenal_caller", None)
                 call.account_id = caller.account_id if caller is not None else call.caller_id
                 call.engagements = store_factory()

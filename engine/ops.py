@@ -22,6 +22,7 @@ changing what a key may do is a fact someone will need to read later.
 """
 from __future__ import annotations
 
+import contextvars
 import datetime
 import json
 import os
@@ -36,6 +37,41 @@ MAX_LOG = 500
 
 class OpsError(Exception):
     """The set document or the seed file is unusable."""
+
+
+class OpsDenied(OpsError):
+    """This key may not run this tool."""
+
+
+# The key a request is running under. Set once by the route decorator and read by
+# engine code that starts a tool of its own, so a helper deep in a pipeline asks the
+# same question the route would. A process with no request (a script, a benchmark)
+# has no label and is not subject to a key's set.
+_CURRENT_LABEL: contextvars.ContextVar = contextvars.ContextVar("arsenal_key_label",
+                                                               default=None)
+
+
+def set_current_label(label: Optional[str]) -> None:
+    _CURRENT_LABEL.set(label)
+
+
+def current_label() -> Optional[str]:
+    return _CURRENT_LABEL.get()
+
+
+def require(tool_id: Optional[str], book: "Ops" = None) -> None:
+    """Refuse this tool for the key this request runs under, or return.
+
+    Called from the places that start a tool outside `app._run_one`: the pipeline and
+    the simulator. Those are reached from a route, so the label is set; a script that
+    calls them has no label and no key to be refused for.
+    """
+    label = current_label()
+    if label is None:
+        return
+    denial = (book or Ops()).denial(label, tool_id)
+    if denial:
+        raise OpsDenied(denial["message"])
 
 
 def store_from_env():

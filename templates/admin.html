@@ -97,6 +97,24 @@
                 </table>
             </div>
 
+            <h3 class="access-heading">Operation sets</h3>
+            <p class="access-hint">
+                Which tools a key may run. A set names its tools one by one; there is no
+                wildcard. A key with no set runs nothing, and the refusal names the key.
+                Every change made here is logged with who made it and when.
+            </p>
+            <p class="access-hint" id="opsSetsLine"></p>
+            <div class="access-table-wrap">
+                <table class="access-table" id="opsTable">
+                    <thead>
+                        <tr><th>Key</th><th>Set</th><th>Tools</th><th>Change</th></tr>
+                    </thead>
+                    <tbody id="opsBody"></tbody>
+                </table>
+            </div>
+            <p class="access-hint">Recent changes to sets and assignments</p>
+            <ul class="access-hint" id="opsLog"></ul>
+
             <h3 class="access-heading">Callers</h3>
             <div class="access-table-wrap">
                 <table class="access-table" id="callersTable">

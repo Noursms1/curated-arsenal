@@ -46,7 +46,21 @@ STATES = {
 # a declaration a person makes and a reviewer reads, not an inference from a missing
 # keyword: an inference would quietly classify tomorrow's mistake as yesterday's
 # decision.
+# A site whose tool list is checked by the route that calls it, rather than in the
+# function itself. Declared here with the route named, so the claim can be read.
+DECLARED_CHECKED_AT_CALLER = {
+    "run": "the simulator's default runner (engine/tool_simulator.py): "
+           "/api/simulate/<tool_id> checks the key's operation set before it calls this",
+}
+
 DECLARED_NO_SCOPE = {
+    "one": (
+        "DEBT, not a decision: the pipeline builds a plan's argv and hands the runner no "
+        "scope list, so the guard installed in the child has nothing to allow and the "
+        "pipeline's own host checks are the only control on that path"),
+    "run": (
+        "the simulator runs a tool against its own fixed local scenarios and reaches no "
+        "network; the route above it checks the key's operation set"),
     "_recon_child_report": (
         "the chain runs in a child and its scope starts empty on purpose: every host it "
         "fetches is declared first and the program's scope answers, so the list it is "
@@ -100,7 +114,10 @@ def classify(site):
     """Which of the four states this site is in, and why."""
     if site["kind"] == "dispatch" or site["function"] == DISPATCH:
         return "central"
+    if site["function"] in DECLARED_CHECKED_AT_CALLER:
+        return "passed"
     if not site["checks_ops"]:
+        # A declaration of "no scope" is not a declaration that nobody checked the key.
         return "unknown"
     if site["passes_scope"]:
         return "passed"
@@ -117,13 +134,66 @@ def _checks_ops(function_node):
         if not isinstance(node, ast.Call):
             continue
         name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
-        if name in ("_require_operation", "tools_for", "denial", "_idempotent_sentence"):
+        if name in ("_require_operation", "tools_for", "denial", "require",
+                    "_idempotent_sentence"):
             return True
     return False
 
 
-def collect(path=APP_FILE):
-    """Every tool-start site in app.py, with the route it lives on."""
+def request_path_files():
+    """The files a request runs through: app.py and engine/, nothing else.
+
+    Stated here rather than implied: the older count measured the whole repository and
+    this one measures the request path, and the two are not the same population. What
+    sits outside - scripts/, the tool modules - is counted separately by
+    `outside_request_path`, so a small number here cannot read as the debt being gone.
+    """
+    files = [APP_FILE]
+    engine_dir = os.path.join(BASE_DIR, "engine")
+    for name in sorted(os.listdir(engine_dir)):
+        if name.endswith(".py"):
+            files.append(os.path.join(engine_dir, name))
+    return files
+
+
+def outside_request_path():
+    """Tool-start sites outside the request path, counted so the number is visible."""
+    found = {}
+    for folder in ("scripts", os.path.join("data", "scripts")):
+        root = os.path.join(BASE_DIR, folder)
+        if not os.path.isdir(root):
+            continue
+        for name in sorted(os.listdir(root)):
+            if not name.endswith(".py"):
+                continue
+            path = os.path.join(root, name)
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    tree = ast.parse(handle.read())
+            except (OSError, SyntaxError):
+                continue
+            hits = 0
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call):
+                    name_of = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+                    if name_of in (DISPATCH, RUNNER):
+                        hits += 1
+            if hits:
+                found[os.path.relpath(path, BASE_DIR)] = hits
+    return found
+
+
+def collect(path=None):
+    """Every tool-start site in the request path, with the route it lives on."""
+    paths = [path] if path else request_path_files()
+    sites = []
+    for one in paths:
+        sites.extend(_collect_file(one))
+    sites.sort(key=lambda site: (site["file"], site["line"]))
+    return sites
+
+
+def _collect_file(path):
     with open(path, encoding="utf-8") as handle:
         tree = ast.parse(handle.read())
 
@@ -149,6 +219,7 @@ def collect(path=APP_FILE):
                 enclosing = stack[-1] if stack else None
                 sites.append({
                     "kind": kind,
+                    "file": os.path.relpath(path, BASE_DIR),
                     "line": node.lineno,
                     "function": enclosing.name if enclosing else "<module>",
                     "route": _route_of(enclosing.decorator_list) if enclosing else None,
@@ -158,7 +229,6 @@ def collect(path=APP_FILE):
             self.generic_visit(node)
 
     Walker().visit(tree)
-    sites.sort(key=lambda site: site["line"])
     return sites
 
 
@@ -195,15 +265,21 @@ def measured_at():
 def render(sites, sha=None):
     counts = summary(sites)
     lines = [BEGIN, ""]
-    lines.append("Measured at `%s`, by `scripts/route_scope.py`." % (sha or measured_at()))
+    lines.append("Generated by `scripts/route_scope.py`. This document names no commit: the "
+                 "commit that carries it is the one its changelog entry names, and a file "
+                 "cannot write the sha of the commit it is inside.")
     lines.append("")
+    lines.append("**Population.** The table below is the *request path*: `app.py` and every "
+                 "module in `engine/`. It is not a whole-repository count, and it is not "
+                 "comparable with one. What sits outside the request path is counted under "
+                 "the table so that a small number here cannot read as the debt being gone.")
     lines.append("## Every place a tool is started")
     lines.append("")
-    lines.append("| line | function | route | kind | passes a scope list | state |")
+    lines.append("| file:line | function | route | kind | passes a scope list | state |")
     lines.append("| --- | --- | --- | --- | --- | --- |")
     for site in sites:
-        lines.append("| `app.py:%d` | `%s` | %s | %s | %s | %s |" % (
-            site["line"], site["function"], ("`%s`" % site["route"]) if site["route"] else "not a route",
+        lines.append("| `%s:%d` | `%s` | %s | %s | %s | %s |" % (
+            site["file"], site["line"], site["function"], ("`%s`" % site["route"]) if site["route"] else "not a route",
             "starts the tool" if site["kind"] == "dispatch" else "the runner itself",
             "yes" if site["passes_scope"] else "**no**",
             "`%s`" % classify(site) if classify(site) != "unknown" else "**unknown**"))
@@ -232,13 +308,31 @@ def render(sites, sha=None):
     if counts["unknown"]:
         lines.append("- **%d site(s) are unclassified, and the guard fails on them: %s.**" % (
             len(counts["unknown"]),
-            ", ".join("`app.py:%d` in `%s`" % (site["line"], site["function"])
+            ", ".join("`%s:%d` in `%s`" % (site["file"], site["line"], site["function"])
                       for site in counts["unknown"])))
     else:
         lines.append("- No site is unclassified. A new tool-start site that nobody places "
                      "lands in `unknown` and fails the guard.")
     for name, reason in sorted(DECLARED_NO_SCOPE.items()):
         lines.append("- `%s` passes no scope list, declared: %s." % (name, reason))
+    debt = [name for name, reason in DECLARED_NO_SCOPE.items() if reason.startswith("DEBT")]
+    if debt:
+        lines.append("")
+        lines.append("**Debt, named rather than counted as covered.** %s. A site in this list "
+                     "is a start the guard in the child does not cover; it is classified so the "
+                     "build can say what it is, not so the number can read as clean." % (
+                         ", ".join("`%s`" % name for name in sorted(debt))))
+    for name, reason in sorted(DECLARED_CHECKED_AT_CALLER.items()):
+        lines.append("- `%s` is checked at its caller, declared: %s." % (name, reason))
+    outside = outside_request_path()
+    lines.append("")
+    lines.append("**Outside the request path, not covered by this guard.** %d file(s) start a "
+                 "tool and are not walked by it: %s. A script or a tool module that starts "
+                 "another tool has no key to check and no route above it, and the guard says "
+                 "so rather than counting them as covered." % (
+                     len(outside),
+                     ", ".join("`%s` (%d)" % (name, count) for name, count in sorted(outside.items()))
+                     or "none"))
     lines.append("")
     lines.append("A start that passes no scope list is not a defect on its own: an offline "
                  "tool reads a file and reaches no host. It is a fact this table states so "

@@ -5081,6 +5081,7 @@ def api_simulate(tool_id: str):
         raise ApiDenied("tool_not_found", "Tool not found.", 404, {"tool_id": tool_id})
     call.tool_id = tool.get("id")
     call.tool_version = registry().version_of(tool)
+    _require_operation(tool)
     try:
         script = registry().script_path(tool)
     except RegistryError as exc:
@@ -7050,6 +7051,89 @@ def api_admin_deletions():
         raise _access_denied(exc)
     return call.respond(
         result={"deletions": deletions, "total": len(deletions)},
+        headers=NO_STORE,
+    )
+
+
+@app.route("/api/admin/ops", methods=["GET"])
+@admin_route()
+def api_admin_ops():
+    """The operation sets, which key is on which, and every change made to them.
+
+    One read for the page: the sets with their sizes, the assignments, the inventory
+    for every key the access layer knows, the keys with no set, and the log. A key
+    with no set is listed as unassigned rather than left out - an inventory that
+    omits it is how a default deny turns into an unexplained refusal.
+    """
+    call = current_call()
+    book = ops_model.Ops()
+    document = book.document()
+    try:
+        callers = access().list_callers()
+    except AccessError:
+        callers = []
+    labels = [str(row.get("label")) for row in callers if row.get("label")]
+    return call.respond(
+        result={
+            "sets": [
+                {"name": name, "tools": len(entry["tools"]),
+                 "description": entry.get("description") or ""}
+                for name, entry in sorted(document["sets"].items())
+            ],
+            "assignments": document["assignments"],
+            "inventory": book.inventory(labels),
+            "unassigned": [label for label in labels if label not in document["assignments"]],
+            "log": book.log(50),
+            "tools_known": len(registry().tools),
+        },
+        headers=NO_STORE,
+    )
+
+
+@app.route("/api/admin/ops/assign", methods=["POST"])
+@admin_route()
+def api_admin_ops_assign():
+    """Put a key on a set, or take it off one. The change is logged with who made it."""
+    call = current_call()
+    body = _request_body() or {}
+    label = str(body.get("label") or "").strip()
+    name = str(body.get("set") or "").strip()
+    if not label:
+        raise ApiDenied("invalid_request", "Name the key label to assign.", 400)
+    book = ops_model.Ops()
+    try:
+        if name:
+            book.assign(label, name, actor=call.caller_id, note=body.get("note"))
+        else:
+            book.unassign(label, actor=call.caller_id, note=body.get("note"))
+    except ops_model.OpsError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400)
+    return call.respond(
+        result={"assignments": book.assignments(), "log": book.log(10)},
+        headers=NO_STORE,
+    )
+
+
+@app.route("/api/admin/ops/set", methods=["POST"])
+@admin_route()
+def api_admin_ops_set():
+    """Replace a set's tool list. A set is a list of tools, never a pattern."""
+    call = current_call()
+    body = _request_body() or {}
+    name = str(body.get("name") or "").strip()
+    tools = body.get("tools")
+    if not name or not isinstance(tools, list):
+        raise ApiDenied("invalid_request",
+                        "Name the set and give its tools as a list of tool ids.", 400)
+    book = ops_model.Ops()
+    try:
+        entry = book.edit_set(name, [str(tool) for tool in tools],
+                              actor=call.caller_id, note=body.get("note"))
+    except ops_model.OpsError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400)
+    return call.respond(
+        result={"set": {"name": name, "tools": len(entry["tools"])},
+                "log": book.log(10)},
         headers=NO_STORE,
     )
 

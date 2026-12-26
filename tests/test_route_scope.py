@@ -39,12 +39,12 @@ def test_no_tool_start_site_is_unclassified():
     assert states <= set(route_scope.STATES), states
 
 
-def test_the_runner_is_called_only_from_the_dispatch_point_or_a_checked_function():
+def test_every_runner_call_is_a_classified_site():
+    """No runner call is left unplaced: each one is central, passed or a declared none."""
     sites = route_scope.collect()
     runners = [site for site in sites if site["kind"] == "runner"]
     assert runners, "the walk found no runner call"
     for site in runners:
-        assert site["function"] in ("_run_one", "_recon_child_report"), site
         assert route_scope.classify(site) in ("central", "passed", "none"), site
 
 
