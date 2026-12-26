@@ -127,6 +127,12 @@ def plan_for_target(
         if category not in wanted_categories:
             if not (target_type == "ip" and "port" in name):
                 continue
+        # This is the path the Scanner's Smart scan takes, and it was the one
+        # that still handed a host to bundle_extract, sourcemap_recover and
+        # string_table_decode: each declares --bundle in its own usage line and
+        # each exited 2. A plan that cannot run is not a check of the target.
+        if needs_artefact(tool):
+            continue
         base = re.split(r"[_ ]", (tool.get("id") or "").lower())[0]
         if base in seen_bases:
             continue
