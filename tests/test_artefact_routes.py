@@ -71,11 +71,16 @@ def test_an_upload_over_the_cap_is_refused_with_the_cap_in_the_answer(client, au
 
 
 def test_an_upload_returns_a_record_and_does_not_extract_identity(client, auth):
-    response = _upload(client, auth, apk_bytes(package=PACKAGE))
+    payload = apk_bytes(package=PACKAGE)
+    response = _upload(client, auth, payload)
 
     assert response.status_code == 200
     record = _result(response)["result"]["artefact"]
-    assert record["sha256"] == __import__("hashlib").sha256(apk_bytes(package=PACKAGE)).hexdigest()
+    # The record's digest is checked against the bytes that were sent, not against a
+    # second build of the same fixture: two builds are two files, and comparing a
+    # record with one it was not made from measures the builder, not the record.
+    assert record["sha256"] == hashlib.sha256(payload).hexdigest()
+    assert record["size"] == len(payload)
     assert record["provenance_strength"] == "weak"
     assert record["identity"] is None
     assert record["opened"] is False
