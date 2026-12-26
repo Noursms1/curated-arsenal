@@ -52,6 +52,7 @@ understood gets deleted.
 from __future__ import annotations
 
 import datetime
+import hmac
 import json
 import os
 import re
@@ -73,6 +74,17 @@ STATUS_SUSPENDED = "suspended"
 CALLER_STATUSES = (STATUS_PENDING, STATUS_ACTIVE, STATUS_SUSPENDED)
 
 REQUEST_PENDING = "pending"
+
+#: An invitation's own states. `expired` is not stored: it is read from the clock, so a
+#: link that outlives its window cannot look live just because nobody wrote to it.
+INVITE_PENDING = "pending"
+INVITE_SENT = "sent"
+INVITE_FAILED = "failed"
+INVITE_REDEEMED = "redeemed"
+INVITE_REVOKED = "revoked"
+INVITE_EXPIRED = "expired"
+INVITE_STATUSES = (INVITE_PENDING, INVITE_SENT, INVITE_FAILED, INVITE_REDEEMED,
+                   INVITE_REVOKED, INVITE_EXPIRED)
 REQUEST_APPROVED = "approved"
 REQUEST_REJECTED = "rejected"
 REQUEST_STATUSES = (REQUEST_PENDING, REQUEST_APPROVED, REQUEST_REJECTED)
@@ -80,8 +92,9 @@ REQUEST_STATUSES = (REQUEST_PENDING, REQUEST_APPROVED, REQUEST_REJECTED)
 # The document's version. Every shape this build has written is in STATE_SCHEMAS
 # below; a document that carries a version this build does not know is refused
 # rather than read in part, and every save writes the current version.
-STATE_VERSION = 5
+STATE_VERSION = 6
 MAX_EVENTS = 500
+MAX_INVITATIONS = 200
 
 # The actions the event list records. A closed set: an event a reader cannot look
 # up is a line in an audit trail that answers no question.
@@ -118,8 +131,12 @@ STATE_SCHEMAS = {
     3: ("callers", "requests", "revoked_digests", "events"),
     4: ("callers", "requests", "revoked_digests", "deletions", "events"),
     5: ("callers", "requests", "revoked_digests", "deletions", "events"),
+    6: ("callers", "requests", "revoked_digests", "deletions", "events", "invitations"),
 }
 
+# Version 6 adds ``invitations``: an invitation is its own object, not a request, because
+# it exists before anyone has asked for anything and outlives the request it becomes.
+#
 # Version 5 adds no list: it adds the ``settings`` map, and with it a ``notification``
 # on each request. The version moved because a v4 build reading a v5 document would
 # drop both on its next save - which is the one thing this versioning exists to stop.
@@ -610,6 +627,33 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "actor": entry.get("actor") or "system",
             }
         )
+    invitations: List[Dict[str, Any]] = []
+    for entry in _field(payload, "invitations", version):
+        if not isinstance(entry, dict):
+            continue
+        invitation_id = str(entry.get("id") or "").strip()
+        digest = str(entry.get("digest") or "").strip()
+        address = str(entry.get("email") or "").strip()
+        if not invitation_id or not digest or not address:
+            continue
+        status = str(entry.get("status") or INVITE_PENDING).strip().lower()
+        invitations.append({
+            "id": invitation_id,
+            "email": address,
+            "name": entry.get("name"),
+            "digest": digest,
+            "status": status if status in INVITE_STATUSES else INVITE_PENDING,
+            "created_at": entry.get("created_at"),
+            "expires_at": entry.get("expires_at"),
+            "issued_by": entry.get("issued_by") or "admin",
+            "sent_at": entry.get("sent_at"),
+            "redeemed_at": entry.get("redeemed_at"),
+            "caller_id": entry.get("caller_id"),
+            "revoked_at": entry.get("revoked_at"),
+            "attempts": entry.get("attempts"),
+            "last_error": entry.get("last_error"),
+            "note": entry.get("note"),
+        })
     deletions: List[Dict[str, Any]] = []
     for entry in _field(payload, "deletions", version):
         if not isinstance(entry, dict):
@@ -633,7 +677,8 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
     # deletion with no event rather than one with a made-up actor and time.
     return {"version": STATE_VERSION, "callers": callers, "requests": requests,
             "revoked_digests": revoked, "deletions": deletions,
-            "events": events[-MAX_EVENTS:], "settings": _map_field(payload, "settings", version)}
+            "events": events[-MAX_EVENTS:], "settings": _map_field(payload, "settings", version),
+            "invitations": invitations[-MAX_INVITATIONS:]}
 
 
 class AccessControl:
@@ -778,7 +823,8 @@ class AccessControl:
                 }
             )
         return {"version": STATE_VERSION, "callers": callers, "requests": [],
-                "revoked_digests": [], "deletions": [], "events": [], "settings": {}}
+                "revoked_digests": [], "deletions": [], "events": [], "settings": {},
+                "invitations": []}
 
     def _save(self, state: Dict[str, Any]) -> None:
         state["version"] = STATE_VERSION
@@ -1329,6 +1375,80 @@ class AccessControl:
         settings[str(name)] = value
         state["settings"] = settings
         self._save(state)
+
+    # ------------------------------------------------------------ invitations
+    def invitations(self) -> List[Dict[str, Any]]:
+        """Newest first, as the page reads them."""
+        return _newest_first(list(self._state().get("invitations") or []))
+
+    def invitation(self, invitation_id: str) -> Dict[str, Any]:
+        for entry in self._state().get("invitations") or []:
+            if entry["id"] == invitation_id:
+                return entry
+        raise AccessError("No such invitation.", http_status=404, reason="invitation_not_found")
+
+    def invitation_by_digest(self, digest: str) -> Optional[Dict[str, Any]]:
+        """The invitation whose token hashes to this digest, compared without early exit."""
+        found = None
+        for entry in self._state().get("invitations") or []:
+            if hmac.compare_digest(entry.get("digest") or "", digest):
+                found = entry
+        return found
+
+    def add_invitation(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        state = self._state()
+        state.setdefault("invitations", []).append(record)
+        self._save(state)
+        return record
+
+    def update_invitation(self, invitation_id: str, **fields: Any) -> Dict[str, Any]:
+        state = self._state()
+        for entry in state.get("invitations") or []:
+            if entry["id"] == invitation_id:
+                entry.update(fields)
+                self._save(state)
+                return entry
+        raise AccessError("No such invitation.", http_status=404, reason="invitation_not_found")
+
+    def claim_invitation(self, invitation_id: str) -> Optional[Dict[str, Any]]:
+        """Spend an invitation, in one read-and-write. None means somebody else already did.
+
+        The transition is the lock: a redemption that loses the race gets None here rather
+        than a second key, so single use does not depend on the order two requests arrive.
+        """
+        state = self._state()
+        for entry in state.get("invitations") or []:
+            if entry["id"] != invitation_id:
+                continue
+            if entry.get("status") in (INVITE_REDEEMED, INVITE_REVOKED):
+                return None
+            entry["status"] = INVITE_REDEEMED
+            entry["redeemed_at"] = _now()
+            self._save(state)
+            return entry
+        return None
+
+    def request_from_invitation(self, name: Any, email: Any, invitation_id: str) -> Dict[str, Any]:
+        """The pending request a redemption becomes, so the caller has a recorded origin."""
+        fields = normalise_request_fields(name, email, "invited from the admin page")
+        state = self._state()
+        record = {
+            "id": new_id("req_"),
+            "name": fields["name"],
+            "email": fields["email"],
+            "use_case": fields["use_case"],
+            "status": REQUEST_PENDING,
+            "created_at": _now(),
+            "decided_at": None,
+            "decided_note": None,
+            "caller_id": None,
+            "address_hash": None,
+            "notification": None,
+            "origin": "invitation:" + str(invitation_id),
+        }
+        state["requests"].append(record)
+        self._save(state)
+        return record
 
     def request(self, request_id: str) -> Dict[str, Any]:
         """One request by id, as stored. A missing id is a 404, not an empty record."""

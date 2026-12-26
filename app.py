@@ -55,6 +55,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     usage as usage_model)
 from engine.access import AccessControl, AccessError
 from engine import access_notifications
+from engine import invitations
 from engine import policy_read
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -69,6 +70,7 @@ from engine.security import (
     admin_configured,
     admin_route,
     client_ip,
+    LIMITER,
     ADMIN_ACTOR,
     current_call,
     form_route,
@@ -7384,6 +7386,153 @@ def api_admin_request_notify(request_id: str):
     state = access_notifications.notify(
         store, record, notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"))
     return call.respond(result={"request": record, "notification": state}, headers=NO_STORE)
+
+
+@app.route("/api/admin/invitations", methods=["GET"])
+@admin_route()
+def api_admin_invitations():
+    """Every invitation, newest first, with the state a reader should see."""
+    call = current_call()
+    rows = []
+    for invitation in access().invitations():
+        row = dict(invitation)
+        row.pop("digest", None)          # a digest never leaves the store
+        row["state"] = invitations.state_of(invitation)
+        rows.append(row)
+    return call.respond(result={"invitations": rows,
+                                "expiry_days": invitations.EXPIRY_DAYS,
+                                "redeem_per_minute": invitations.REDEEM_PER_MINUTE},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/invitations/send", methods=["POST"])
+@admin_route()
+def api_admin_invitation_send():
+    """Mint an invitation and email its link. The token is never returned to the page."""
+    call = current_call()
+    body = _json_body()
+    address = str(body.get("email") or "").strip()
+    name = str(body.get("name") or "").strip() or None
+    if not access_notifications.looks_like_an_address(address):
+        raise ApiDenied("invalid_request",
+                        "That is not an email address, so nothing was sent.",
+                        400, {"reason": "destination_invalid"})
+    existing = [caller for caller in access().list_callers()
+                if str(caller.get("account") or "").lower() == address.lower()]
+    if existing:
+        raise ApiDenied("invalid_request",
+                        "That address already has a caller (%s). Reissue that key instead of "
+                        "inviting it again." % existing[0]["label"], 409,
+                        {"reason": "caller_exists"})
+    minted = invitations.mint(access(), address, name=name, issuer="admin")
+    token = minted["token"]
+    event = access_notifications.event_for(
+        access_notifications.INVITATION, request_id=minted["invitation"]["id"],
+        name=name or address, email=address, arrived_at=minted["invitation"]["created_at"],
+        audience="invited from the admin page")
+    event["link"] = invitations.link_for(token)
+    state = access_notifications.announce(
+        event, notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"), store=access(),
+        destination=address)
+    if state.get("state") == access_notifications.NOTIFY_SENT:
+        invitations.mark_sent(access(), minted["invitation"]["id"])
+    else:
+        invitations.mark_failed(access(), minted["invitation"]["id"],
+                                state.get("last_error") or "the email was not sent")
+    row = dict(access().invitation(minted["invitation"]["id"]))
+    row.pop("digest", None)
+    row["state"] = invitations.state_of(row)
+    return call.respond(result={"invitation": row, "email": state}, headers=NO_STORE)
+
+
+@app.route("/api/admin/invitations/<invitation_id>/resend", methods=["POST"])
+@admin_route()
+def api_admin_invitation_resend(invitation_id: str):
+    """Send the invitation again. The old link dies here: only a digest is stored."""
+    call = current_call()
+    store = access()
+    try:
+        current = store.invitation(invitation_id)
+        if invitations.state_of(current) in ("redeemed", "revoked", "expired"):
+            raise ApiDenied("invalid_request",
+                            "That invitation is %s, so it cannot be sent again. Send a new one."
+                            % invitations.state_of(current), 409,
+                            {"reason": "invitation_not_live"})
+        rotated = invitations.mint(store, current["email"], name=current.get("name"))
+        store.update_invitation(invitation_id, status="revoked", revoked_at=current.get("created_at"))
+    except AccessError as exc:
+        raise _access_denied(exc)
+    event = access_notifications.event_for(
+        access_notifications.INVITATION, request_id=rotated["invitation"]["id"],
+        name=current.get("name") or current["email"], email=current["email"],
+        arrived_at=rotated["invitation"]["created_at"], audience="invited from the admin page")
+    event["link"] = invitations.link_for(rotated["token"])
+    state = access_notifications.announce(
+        event, notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"), store=store,
+        destination=current["email"])
+    if state.get("state") == access_notifications.NOTIFY_SENT:
+        invitations.mark_sent(store, rotated["invitation"]["id"])
+    else:
+        invitations.mark_failed(store, rotated["invitation"]["id"],
+                                state.get("last_error") or "the email was not sent")
+    row = dict(store.invitation(rotated["invitation"]["id"]))
+    row.pop("digest", None)
+    row["state"] = invitations.state_of(row)
+    return call.respond(result={"invitation": row, "email": state}, headers=NO_STORE)
+
+
+@app.route("/api/admin/invitations/<invitation_id>/revoke", methods=["POST"])
+@admin_route()
+def api_admin_invitation_revoke(invitation_id: str):
+    """Withdraw an unused invitation. A redeemed one is spent, not revocable."""
+    call = current_call()
+    try:
+        invitation = invitations.revoke(access(), invitation_id)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    row = dict(invitation)
+    row.pop("digest", None)
+    row["state"] = invitations.state_of(row)
+    return call.respond(result={"invitation": row}, headers=NO_STORE)
+
+
+@app.route("/invite/<token>", methods=["GET"])
+def invite_page(token: str):
+    """The page a person opens from the link. It issues nothing until they press the button."""
+    store = access()
+    invitation = invitations.find(store, token)
+    if invitation is None:
+        return render_template("invite.html", state="unknown",
+                               sentence=invitations.REFUSALS["unknown"]), 404
+    state = invitations.state_of(invitation)
+    if state not in ("pending", "sent", "failed"):
+        sentence = invitations.REFUSALS.get(state, invitations.REFUSALS["unknown"])
+        return render_template("invite.html", state=state, sentence=sentence), 410
+    return render_template("invite.html", state="live", token=token,
+                           email=invitation.get("email"),
+                           name=invitation.get("name"),
+                           expires_at=invitations.human_date(invitation.get("expires_at")))
+
+
+@app.route("/invite/<token>", methods=["POST"])
+@open_route(limit=60)
+def invite_redeem(token: str):
+    """Spend the invitation and show the key once, to the person who redeemed it."""
+    allowed, _remaining, retry_after = LIMITER.hit(
+        "invite|" + _address_hash(), invitations.REDEEM_PER_MINUTE)
+    if not allowed:
+        return render_template(
+            "invite.html", state="throttled",
+            sentence="Too many attempts from this address. Wait %d seconds and try again."
+                     % retry_after), 429
+    try:
+        result = invitations.redeem(access(), token)
+    except AccessError as exc:
+        state = getattr(exc, "reason", "") or "unknown"
+        status = exc.http_status if exc.http_status in (404, 409, 410) else 400
+        return render_template("invite.html", state=state, sentence=exc.message), status
+    return render_template("invite.html", state="redeemed", key=result["key"],
+                           label=result["caller"]["label"])
 
 
 @app.route("/api/admin/callers/<caller_id>/plan", methods=["POST"])

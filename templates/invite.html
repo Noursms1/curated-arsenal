@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | An invitation</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header>
+        <h1>An invitation</h1>
+    </header>
+
+    <main class="access-box">
+        {% if state == "redeemed" %}
+        <h3>This key is yours. It is shown once.</h3>
+        <p class="access-hint">
+            Caller <code>{{ label }}</code>. Copy the key now: only its hash is stored, so it
+            cannot be shown again. It is not in the email and not in this address bar.
+        </p>
+        <pre class="access-key" id="key">{{ key }}</pre>
+        <p class="access-hint">
+            Send it as the <code>X-Arsenal-Key</code> header. If it is lost, ask for a new
+            invitation; this link is spent.
+        </p>
+        {% elif state == "live" %}
+        <h3>You have been invited</h3>
+        <p class="access-hint">
+            This link was made for {{ email }}{% if name %} ({{ name }}){% endif %} and expires
+            on {{ expires_at }}. It works once: pressing the button creates your caller and
+            shows a key, once.
+        </p>
+        <form method="post" action="/invite/{{ token }}">
+            <button type="submit" class="term-btn">Create my key</button>
+        </form>
+        {% else %}
+        <h3>This link cannot be used</h3>
+        <p class="access-message bad" role="alert">{{ sentence }}</p>
+        {% endif %}
+    </main>
+</body>
+</html>

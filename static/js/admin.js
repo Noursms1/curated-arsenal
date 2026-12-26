@@ -1606,6 +1606,112 @@
             });
     }
 
+    /* Invitations: mint, resend, revoke, and say which state each one is in. */
+    function renderInvitations() {
+        var body = el('inviteTable').querySelector('tbody');
+        var rows = state.invitations || [];
+        body.innerHTML = '';
+        el('inviteSummary').textContent = rows.length
+            ? rows.length + (rows.length === 1 ? ' invitation' : ' invitations')
+            : 'none yet';
+        if (!rows.length) {
+            var empty = document.createElement('tr');
+            var cell = textCell(empty, 'No invitation has been sent yet.', 'access-muted');
+            cell.colSpan = 5;
+            body.appendChild(empty);
+            return;
+        }
+        rows.forEach(function (item) {
+            var row = document.createElement('tr');
+            row.setAttribute('data-invitation-id', item.id);
+            var when = textCell(row, whenShort(item.created_at));
+            when.title = item.created_at || '';
+            textCell(row, item.email);
+            var expires = textCell(row, whenShort(item.expires_at));
+            expires.title = item.expires_at || '';
+            /* Expired and failed are things that went wrong; revoked is something the owner
+             * did on purpose, so it reads as a plain state, not an alarm. */
+            var bad = ['expired', 'failed'].indexOf(item.state) >= 0;
+            textCell(row, item.state, bad ? 'access-bad' : 'access-muted');
+            var live = ['pending', 'sent', 'failed'].indexOf(item.state) >= 0;
+            var buttons = [];
+            if (live) {
+                buttons.push(actionButton('Send again', 'invite-resend', { id: item.id }));
+                buttons.push(actionButton('Revoke', 'invite-revoke', { id: item.id }));
+            }
+            var actions = document.createElement('td');
+            if (buttons.length) {
+                actions.appendChild(node('div', { class: 'admin-row-actions' }, buttons));
+            }
+            row.appendChild(actions);
+            /* A row with nothing to do gets no heading over an empty cell. */
+            labelCells(row, ['When', 'Address', 'Expires', 'State',
+                             buttons.length ? 'Actions' : '']);
+            body.appendChild(row);
+        });
+    }
+
+    function loadInvitations() {
+        return api('/api/admin/invitations').then(function (result) {
+            state.invitations = result.invitations || [];
+            renderInvitations();
+            el('inviteNote').textContent = 'A link works once and expires after ' +
+                result.expiry_days + ' days; redemption is limited to ' +
+                result.redeem_per_minute + ' attempts a minute per address.';
+        }).catch(function (error) {
+            el('inviteNote').textContent = error.message;
+        });
+    }
+
+    function sendInvitation() {
+        var address = (el('inviteEmail').value || '').trim();
+        var name = (el('inviteName').value || '').trim();
+        return api('/api/admin/invitations/send', { method: 'POST', body: { email: address, name: name } })
+            .then(function (result) {
+                var sent = (result.email || {}).state === 'sent';
+                say(banner, sent ? 'Invitation sent to ' + result.invitation.email + '.'
+                    : 'The invitation was created but the email failed: ' +
+                      ((result.email || {}).last_error || 'no reason given'),
+                    sent ? 'good' : 'bad');
+                el('inviteEmail').value = '';
+                el('inviteName').value = '';
+                return loadInvitations();
+            }).catch(function (error) {
+                el('inviteNote').textContent = error.message;
+                handleError(error);
+            });
+    }
+
+    function resendInvitation(id, row) {
+        if (row) { rowBusy(row, true); rowState(row, 'Sending\u2026', 'is-working'); }
+        return api('/api/admin/invitations/' + encodeURIComponent(id) + '/resend', { method: 'POST' })
+            .then(function (result) {
+                var sent = (result.email || {}).state === 'sent';
+                var text = sent ? 'A new link was sent; the old one no longer works.'
+                    : 'The email failed: ' + ((result.email || {}).last_error || 'no reason given');
+                if (row) { rowBusy(row, false); rowState(row, text, sent ? 'is-good' : 'is-bad'); }
+                say(banner, text, sent ? 'good' : 'bad');
+                return loadInvitations();
+            }).catch(function (error) {
+                if (row) { rowBusy(row, false); rowState(row, error.message, 'is-bad'); }
+                handleError(error);
+            });
+    }
+
+    function revokeInvitation(id, row) {
+        if (row) { rowBusy(row, true); rowState(row, 'Withdrawing\u2026', 'is-working'); }
+        return api('/api/admin/invitations/' + encodeURIComponent(id) + '/revoke', { method: 'POST' })
+            .then(function (result) {
+                var text = 'Invitation ' + result.invitation.state + '.';
+                if (row) { rowBusy(row, false); rowState(row, text, 'is-good'); }
+                say(banner, text, 'good');
+                return loadInvitations();
+            }).catch(function (error) {
+                if (row) { rowBusy(row, false); rowState(row, error.message, 'is-bad'); }
+                handleError(error);
+            });
+    }
+
     /* Where the announcements go, and whether they could go at all. The credential is
      * reported as configured or not, never as a value. */
     function loadNotifyEmail() {
@@ -1885,6 +1991,10 @@
         } else if (action === 'caller-page') {
             state.view.callerPage = Number(target.getAttribute('data-page')) || 1;
             renderCallers();
+        } else if (action === 'invite-resend') {
+            resendInvitation(target.getAttribute('data-id'), row);
+        } else if (action === 'invite-revoke') {
+            revokeInvitation(target.getAttribute('data-id'), row);
         } else if (action === 'request-notify') {
             retryRequestEmail(target.getAttribute('data-id'), row);
         } else if (action === 'pilot-notify') {
@@ -2158,6 +2268,7 @@
     el('migrateBtn').addEventListener('click', migrateLimits);
     el('telegramChat').addEventListener('click', readTelegramChat);
     el('notifyEmailSave').addEventListener('click', saveNotifyEmail);
+    el('inviteSend').addEventListener('click', sendInvitation);
     el('decidePending').addEventListener('click', function () {
         state.view.reqMode = 'waiting';
         renderRequests();
@@ -2226,6 +2337,7 @@
             loginBox.hidden = true;
             panels.hidden = false;
             loadNotifyEmail();
+            loadInvitations();
             return load();
         }).catch(function (error) {
             // A tab that comes back to a locked screen with no sentence is a tab whose

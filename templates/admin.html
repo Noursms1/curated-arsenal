@@ -116,6 +116,34 @@
                 <p class="access-hint" id="requestsNote"></p>
 
                 <div class="admin-subhead">
+                    <h3>Invitations</h3>
+                    <span id="inviteSummary" class="access-muted"></span>
+                </div>
+                <p class="access-hint">
+                    An invitation is a single-use link bound to one address. Opening it and
+                    pressing the button creates the caller and shows a key, once, to the person
+                    who opened it: the key is never in the email and never in a link. A link
+                    expires, can be withdrawn before it is used, and a resend mints a new link
+                    because only a digest of the old one is stored.
+                </p>
+                <div class="access-row">
+                    <input id="inviteEmail" class="access-input" type="email" maxlength="254"
+                           autocomplete="off" placeholder="address to invite" aria-label="Address to invite">
+                    <input id="inviteName" class="access-input" type="text" maxlength="80"
+                           autocomplete="off" placeholder="name (optional)" aria-label="Name for the invitation">
+                    <button type="button" class="term-btn" id="inviteSend">Send the invitation</button>
+                </div>
+                <div class="access-table-wrap">
+                    <table class="access-table" id="inviteTable">
+                        <thead>
+                            <tr><th>When</th><th>Address</th><th>Expires</th><th>State</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="access-hint" id="inviteNote"></p>
+
+                <div class="admin-subhead">
                     <h3>Email announcements</h3>
                     <span id="notifyEmailOut" class="access-muted"></span>
                 </div>

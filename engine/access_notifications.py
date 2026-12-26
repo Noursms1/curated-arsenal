@@ -66,6 +66,7 @@ ENDPOINT_DEFAULT = "https://api.resend.com/emails"
 #: The link the announcement points at. The same variable the pilot announcement uses,
 #: because it is the same page; a second name for one fact is how the two drift apart.
 ADMIN_URL_ENV = "ARSENAL_PILOT_ADMIN_URL"
+PUBLIC_URL_ENV = "ARSENAL_PUBLIC_URL"
 
 NOTIFY_PENDING = "pending"
 NOTIFY_SENT = "sent"
@@ -167,9 +168,11 @@ def _one_line(value: Any) -> str:
 #: transports render it differently and that difference is deliberate, not drift.
 ACCESS_REQUEST = "access_request"
 PILOT_REQUEST = "pilot_request"
+INVITATION = "invitation"
 KIND_TITLES = {
     ACCESS_REQUEST: "access request",
     PILOT_REQUEST: "proof-pack request",
+    INVITATION: "invitation",
 }
 
 
@@ -186,7 +189,15 @@ def event_for(kind: str, *, request_id: Any, name: Any = None, email: Any = None
 
 
 def message_for(event: Dict[str, Any], admin_url_value: Optional[str]) -> Dict[str, str]:
-    """The subject and the plain-text body for one event, and nothing else."""
+    """The subject and the plain-text body for one event, and nothing else.
+
+    An invitation is the one event whose reader is not the owner, so it has its own body:
+    the link, and what the link does. It never carries the owner's /admin address, which
+    the other kinds append, because that address is the owner's door and not the
+    invitee's.
+    """
+    if event.get("kind") == INVITATION:
+        return _invitation_message(event)
     title = KIND_TITLES.get(event.get("kind"), "request")
     name = _one_line(event.get("name")) or "(no name given)"
     address = _one_line(event.get("email"))
@@ -204,6 +215,9 @@ def message_for(event: Dict[str, Any], admin_url_value: Optional[str]) -> Dict[s
     ]
     if event.get("audience"):
         lines.append("Asking as: " + _one_line(event["audience"]))
+    if event.get("link"):
+        lines += ["", "Open it: " + str(event["link"])]
+        lines.append("The link works once and expires; it is not a key, and it carries none.")
     if admin_url_value:
         lines += ["", "Open /admin: " + admin_url_value]
     lines += [
@@ -212,6 +226,29 @@ def message_for(event: Dict[str, Any], admin_url_value: Optional[str]) -> Dict[s
         "the announcement.",
     ]
     return {"subject": subject, "text": "\n".join(lines)}
+
+
+def _invitation_message(event: Dict[str, Any]) -> Dict[str, str]:
+    """What the invited person reads: their link, and the two facts about it."""
+    name = _one_line(event.get("name")) or "there"
+    link = _one_line(event.get("link"))
+    expires = _one_line(event.get("expires_at"))
+    lines = [
+        "Hello " + name + ",",
+        "",
+        "You have been invited to Curated Arsenal. This link is yours alone and it works "
+        "once: opening it asks for one press of a button, and then shows a key.",
+        "",
+        "Open it: " + link,
+        "",
+    ]
+    if expires:
+        lines.append("It expires " + expires + ".")
+    lines += [
+        "The link is not a key and carries none. If you were not expecting this, ignore it "
+        "and nothing happens.",
+    ]
+    return {"subject": "Your invitation to Curated Arsenal", "text": "\n".join(lines)}
 
 
 def _post_json(url: str, payload: Dict[str, Any], key: str) -> None:
@@ -250,22 +287,29 @@ def notifier_from_env(env: Optional[Dict[str, str]] = None):
 
 
 def announce(event: Dict[str, Any], notifier=None, env: Optional[Dict[str, str]] = None,
-             store=None, previous: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Render one event, send it to the stored destination, and return the state.
+             store=None, previous: Optional[Dict[str, Any]] = None,
+             destination: Optional[str] = None) -> Dict[str, Any]:
+    """Render one event, send it, and return the state.
 
     It persists nothing: the caller owns its own record, so the access request keeps
     its state on the access record and a pilot case keeps its own on the case. What is
     shared is the event, the destination and the state machine - not a second store.
+
+    `destination` overrides the owner's stored address for the one kind of message that
+    is addressed to somebody else: an invitation goes to the person invited, and the
+    owner's /admin address stays out of it.
     """
     resolved = resolve_destination(env, store)
-    destination = resolved["address"]
+    outward = str(destination or "").strip()
+    destination = outward or resolved["address"]
     send = notifier if notifier is not None else notifier_from_env(env)
     # The attempt count is the record's history, not this call's: a retry that said
     # "1" every time would hide how many times it has been tried.
     earlier = dict(previous or {})
     state: Dict[str, Any] = {"attempts": int(earlier.get("attempts") or 0),
                              "destination": destination,
-                             "destination_source": resolved["source"], "kind": event.get("kind")}
+                             "destination_source": ("invitation" if outward else resolved["source"]),
+                             "kind": event.get("kind")}
 
     if send is None:
         state.update({"state": NOTIFY_FAILED,
@@ -273,12 +317,15 @@ def announce(event: Dict[str, Any], notifier=None, env: Optional[Dict[str, str]]
     elif not looks_like_an_address(destination):
         state.update({"state": NOTIFY_FAILED,
                       "last_error": "the destination is not an email address: " + destination})
-    elif not admin_url(env):
+    elif outward and not str(event.get("link") or "").strip():
+        state.update({"state": NOTIFY_FAILED,
+                      "last_error": "the invitation link is not configured: set " + PUBLIC_URL_ENV})
+    elif not outward and not admin_url(env):
         state.update({"state": NOTIFY_FAILED,
                       "last_error": "the /admin link is not configured: set " + ADMIN_URL_ENV})
     else:
         try:
-            send(message_for(event, admin_url(env)), destination)
+            send(message_for(event, None if outward else admin_url(env)), destination)
         except Exception as exc:  # noqa: BLE001 - the sentence is the payload
             state.update({"state": NOTIFY_FAILED, "last_error": str(exc) or exc.__class__.__name__})
             state["attempts"] = int(state.get("attempts") or 0) + 1
