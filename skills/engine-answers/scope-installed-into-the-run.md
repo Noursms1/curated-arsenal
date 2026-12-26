@@ -1,3 +1,17 @@
+> **Superseded on 2026-12-26. Read `docs/ROUTE-SCOPE.md` instead.**
+>
+> The counts below - 79 start sites, 19 passing the scope, 60 without - were measured
+> by `blackbox routes` at Arsenal `9e833da` on 23 December, which is 191 commits behind
+> this tree, and they are kept here as the record of that measurement rather than as a
+> current figure. They are not to be quoted as current anywhere.
+>
+> The current inventory is generated from this tree's own syntax tree by
+> `scripts/route_scope.py` and written to `docs/ROUTE-SCOPE.md` with the sha it was
+> measured at. At `c789873` it reports five sites that start a tool: three `central`
+> (scope enforced in the one dispatch point), two `passed`, none `none`, none
+> `unknown`. The states, and the guard that fails on `unknown`, are in that document;
+> `python scripts/route_scope.py --check` fails when this tree and it disagree.
+
 ---
 name: scope-installed-into-the-run
 question: for every route that starts a tool is the scope it authorised actually installed into the process that will make the requests and would anything fail if it were not
