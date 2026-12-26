@@ -116,6 +116,67 @@
                 <p class="access-hint" id="requestsNote"></p>
 
                 <div class="admin-subhead">
+                    <h3>Invitations</h3>
+                    <span id="inviteSummary" class="access-muted"></span>
+                </div>
+                <p class="access-hint">
+                    An invitation is a single-use link bound to one address. Opening it and
+                    pressing the button creates the caller and shows a key, once, to the person
+                    who opened it: the key is never in the email and never in a link. A link
+                    expires, can be withdrawn before it is used, and a resend mints a new link
+                    because only a digest of the old one is stored.
+                </p>
+                <div class="access-row">
+                    <input id="inviteEmail" class="access-input" type="email" maxlength="254"
+                           autocomplete="off" placeholder="address to invite" aria-label="Address to invite">
+                    <input id="inviteName" class="access-input" type="text" maxlength="80"
+                           autocomplete="off" placeholder="name (optional)" aria-label="Name for the invitation">
+                </div>
+                <div class="access-row" style="flex-wrap:wrap">
+                    <input id="inviteReason" class="access-input" type="text" maxlength="200"
+                           autocomplete="off" style="flex:1 1 100%;min-width:100%"
+                           placeholder="why this person - sent in the email and kept on the record"
+                           aria-label="Why this person is being invited">
+                    <button type="button" class="term-btn" id="inviteSend">Send the invitation</button>
+                </div>
+                <div class="access-table-wrap">
+                    <table class="access-table" id="inviteTable">
+                        <thead>
+                            <tr><th>When</th><th>Address</th><th>Why</th><th>Expires</th><th>State</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="access-hint" id="inviteNote"></p>
+                <p class="access-hint" id="inviteCaps"></p>
+
+                <div class="admin-subhead">
+                    <h3>Email announcements</h3>
+                    <span id="notifyEmailOut" class="access-muted"></span>
+                </div>
+                <p class="access-hint">
+                    A new request is emailed here as well as announced on Telegram, and it is
+                    the same event: an access request or a proof-pack request that carried an
+                    address. The address is kept in this deployment's own store, so a change
+                    needs no redeploy; <code>ARSENAL_ACCESS_NOTIFY_EMAIL</code> set in the
+                    environment wins over it. The credential is read where it is used and
+                    never stored or shown: <code>SMTP_USER</code> and <code>SMTP_PASS</code>
+                    (an app password) send through that mailbox over
+                    <code>smtp.gmail.com</code>, and when they are not set
+                    <code>RESEND_API_KEY</code> is used instead. One transport per
+                    deployment, chosen by what is configured. A send that fails leaves the
+                    request stored and its row says so.
+                </p>
+                <div class="access-row">
+                    <input id="notifyEmail" class="access-input" type="email" maxlength="254"
+                           autocomplete="off" aria-label="Address for request announcements">
+                    <input id="notifyPostal" class="access-input" type="text" maxlength="200"
+                           autocomplete="off" aria-label="Postal address for invitations"
+                           placeholder="postal address (work address or PO box)">
+                    <button type="button" class="term-btn" id="notifyEmailSave">Save</button>
+                </div>
+
+                <div class="admin-subhead">
                     <h3>Pilot requests</h3>
                     <span id="pilotSummary" class="access-muted"></span>
                     <button type="button" class="term-btn" id="telegramChat">Read the bot's chat id</button>

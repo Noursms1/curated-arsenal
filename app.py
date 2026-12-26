@@ -53,7 +53,10 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     idempotency as idempotency_model,
                     ops as ops_model,
                     usage as usage_model)
+from engine import access as access_module
 from engine.access import AccessControl, AccessError
+from engine import access_notifications
+from engine import invitations
 from engine import policy_read
 from engine.engagements import EngagementError, EngagementStore, normalise_program
 from engine.keys import KeyStore
@@ -68,6 +71,7 @@ from engine.security import (
     admin_configured,
     admin_route,
     client_ip,
+    LIMITER,
     ADMIN_ACTOR,
     current_call,
     form_route,
@@ -6893,11 +6897,19 @@ def _address_hash() -> str:
 
 
 def _access_denied(exc: AccessError) -> ApiDenied:
+    detail = dict(getattr(exc, "detail", None) or {})
+    if exc.reason:
+        detail.setdefault("reason", exc.reason)
+    headers = {}
+    wait = detail.get("retry_after_seconds")
+    if isinstance(wait, int) and wait > 0:
+        headers["Retry-After"] = str(wait)
     return ApiDenied(
         exc.code,
         exc.message,
         exc.http_status,
-        {"reason": exc.reason} if exc.reason else None,
+        detail or None,
+        headers or None,
         party=exc.party,
     )
 
@@ -6933,7 +6945,18 @@ def api_access_request():
         )
     except AccessError as exc:
         raise _access_denied(exc)
-    return call.respond(result=result, headers=NO_STORE)
+    # Stored first, announced after, and the announcement cannot change the answer:
+    # a request that was recorded is a received request whether or not the mail left.
+    # The state it leaves behind is on the request, and /admin offers the retry.
+    record = result.get("request")
+    if record:
+        try:
+            access_notifications.notify(
+                access(), record,
+                notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"))
+        except Exception:  # noqa: BLE001 - the visitor is never told about the mail
+            pass
+    return call.respond(result={"received": True}, headers=NO_STORE)
 
 
 PILOT_FORMS = {
@@ -7015,8 +7038,10 @@ def _pilot_post(audience: str):
     values["claims"] = claim_fields
     values["evidence_kinds"] = request.form.getlist("evidence_kinds")
     try:
-        record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash(),
-                                     audience=audience)
+        record = pilot_module.submit(
+            values, pilot_book(), address_hash=_address_hash(), audience=audience,
+            email_notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"),
+            email_settings_store=access())
     except pilot_module.PilotError as exc:
         if _prefers_html():
             return _render_pilot(values=values, error=exc.message, status=exc.http_status,
@@ -7117,7 +7142,10 @@ def api_admin_pilot_notify(case_id: str):
     """Try the announcement again for one request. The request itself is not touched."""
     call = current_call()
     try:
-        record = pilot_module.retry_notification(case_id, pilot_book())
+        record = pilot_module.retry_notification(
+            case_id, pilot_book(),
+            email_notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"),
+            email_settings_store=access())
     except pilot_module.PilotError as exc:
         raise ApiDenied("not_found" if exc.http_status == 404 else "internal_error",
                         exc.message, exc.http_status, {"reason": "pilot_notify"})
@@ -7305,6 +7333,291 @@ def api_admin_reject(request_id: str):
     except AccessError as exc:
         raise _access_denied(exc)
     return call.respond(result={"request": request_record}, headers=NO_STORE)
+
+
+@app.route("/api/admin/access-notification", methods=["GET"])
+@admin_route()
+def api_admin_access_notification():
+    """Where a new access request is announced, and whether it could be.
+
+    It reports the credential as configured or not, never its value, so the page can
+    say "set RESEND_API_KEY" rather than leaving a failed send unexplained.
+    """
+    call = current_call()
+    store = access()
+    resolved = access_notifications.resolve_destination(store=store)
+    transport = access_notifications.transport_name()
+    settings = access_notifications.smtp_settings()
+    return call.respond(result={
+        "destination": resolved["address"],
+        "source": resolved["source"],
+        "stored": resolved["stored"],
+        "conflict": resolved["conflict"],
+        "default": access_notifications.DEFAULT_DESTINATION,
+        "variable": access_notifications.DESTINATION_ENV,
+        "transport": transport,
+        # Which variable to name depends on which transport was chosen: naming the
+        # other one sends the owner to a dashboard that would not change anything.
+        "credential_variable": (access_notifications.SMTP_PASS_ENV if transport == "smtp"
+                                else access_notifications.API_KEY_ENV),
+        "credential_configured": transport != "none",
+        "sender": (settings["user"] if settings else access_notifications.sender()),
+        "smtp_user": settings["user"] if settings else None,
+        "smtp_host": settings["host"] if settings else None,
+        "smtp_port": settings["port"] if settings else None,
+        "app_password_note": (access_notifications.SMTP_CAVEAT if settings else None),
+        "admin_url_configured": access_notifications.admin_url() is not None,
+        "postal_address": access_notifications.postal_address(store=store),
+        "postal_variable": access_notifications.POSTAL_ADDRESS_ENV,
+        "sends_today": len([item for item in store.invitation_sends()
+                            if float(item.get("epoch") or 0) > time.time() - 86400]),
+        "sends_limit": access_module.MAX_INVITATION_SENDS_PER_DAY,
+        "suppressed": len(store.suppressions()),
+    }, headers=NO_STORE)
+
+
+@app.route("/api/admin/access-notification/save", methods=["POST"])
+@admin_route()
+def api_admin_set_access_notification():
+    """Save the destination the page will use. The deployment's variable still wins."""
+    call = current_call()
+    body = _json_body()
+    address = str(body.get("email") or "").strip()
+    if not access_notifications.looks_like_an_address(address):
+        raise ApiDenied("invalid_request",
+                        "That is not an email address, so nothing was saved. A wrong "
+                        "destination is worse than none: it fails silently in an inbox "
+                        "nobody reads.", 400, {"reason": "destination_invalid"})
+    postal = " ".join(str(body.get("postal_address") or "").split())
+    if postal and (len(postal) < 8 or len(postal) > 200 or "@" in postal):
+        raise ApiDenied("invalid_request",
+                        "A postal address is one line, 8 to 200 characters, with no email "
+                        "address in it. It is published in every invitation, so use a work "
+                        "address or a PO box rather than a home address.", 400,
+                        {"reason": "postal_address_invalid"})
+    store = access()
+    try:
+        store.set_setting(access_notifications.ACCESS_NOTIFICATION_SETTING, address)
+        if postal:
+            store.set_setting(access_notifications.POSTAL_ADDRESS_SETTING, postal)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    resolved = access_notifications.resolve_destination(store=store)
+    return call.respond(result={"destination": resolved["address"],
+                                "source": resolved["source"],
+                                "stored": resolved["stored"],
+                                "conflict": resolved["conflict"]},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/requests/<request_id>/notify", methods=["POST"])
+@admin_route()
+def api_admin_request_notify(request_id: str):
+    """Try one request's announcement again. The request itself is not touched."""
+    call = current_call()
+    store = access()
+    record = store.request(request_id)
+    state = access_notifications.notify(
+        store, record, notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"))
+    return call.respond(result={"request": record, "notification": state}, headers=NO_STORE)
+
+
+@app.route("/api/admin/invitations", methods=["GET"])
+@admin_route()
+def api_admin_invitations():
+    """Every invitation, newest first, with the state a reader should see."""
+    call = current_call()
+    rows = []
+    for invitation in access().invitations():
+        row = dict(invitation)
+        row.pop("digest", None)          # a digest never leaves the store
+        row["state"] = invitations.state_of(invitation)
+        rows.append(row)
+    return call.respond(result={"invitations": rows,
+                                "expiry_days": invitations.EXPIRY_DAYS,
+                                "redeem_per_minute": invitations.REDEEM_PER_MINUTE},
+                        headers=NO_STORE)
+
+
+@app.route("/api/admin/invitations/send", methods=["POST"])
+@admin_route()
+def api_admin_invitation_send():
+    """Mint an invitation and email its link. The token is never returned to the page."""
+    call = current_call()
+    body = _json_body()
+    address = str(body.get("email") or "").strip()
+    name = str(body.get("name") or "").strip() or None
+    reason = " ".join(str(body.get("reason") or "").split())
+    if not access_notifications.looks_like_an_address(address):
+        raise ApiDenied("invalid_request",
+                        "That is not an email address, so nothing was sent.",
+                        400, {"reason": "destination_invalid"})
+    if len(reason) < invitations.MIN_REASON:
+        raise ApiDenied(
+            "invalid_request",
+            "Say why this person is being invited: one line, at least %d characters. It is "
+            "carried in the email, so the recipient reads the reason you had to give."
+            % invitations.MIN_REASON, 400, {"reason": "reason_required"})
+    existing = [caller for caller in access().list_callers()
+                if str(caller.get("account") or "").lower() == address.lower()]
+    if existing:
+        raise ApiDenied("invalid_request",
+                        "That address already has a caller (%s). Reissue that key instead of "
+                        "inviting it again." % existing[0]["label"], 409,
+                        {"reason": "caller_exists"})
+    try:
+        minted = invitations.mint(access(), address, name=name, reason=reason, issuer="admin")
+    except AccessError as exc:
+        raise _access_denied(exc)
+    token = minted["token"]
+    event = access_notifications.event_for(
+        access_notifications.INVITATION, request_id=minted["invitation"]["id"],
+        name=name or address, email=address, arrived_at=minted["invitation"]["created_at"],
+        audience="invited from the admin page")
+    event["link"] = invitations.link_for(token)
+    event["reason"] = reason
+    event["unsubscribe"] = invitations.unsubscribe_link(address)
+    event["postal_address"] = access_notifications.postal_address(store=access())
+    state = access_notifications.announce(
+        event, notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"), store=access(),
+        destination=address)
+    if state.get("state") == access_notifications.NOTIFY_SENT:
+        invitations.mark_sent(access(), minted["invitation"]["id"])
+    else:
+        invitations.mark_failed(access(), minted["invitation"]["id"],
+                                state.get("last_error") or "the email was not sent")
+    row = dict(access().invitation(minted["invitation"]["id"]))
+    row.pop("digest", None)
+    row["state"] = invitations.state_of(row)
+    return call.respond(result={"invitation": row, "email": state}, headers=NO_STORE)
+
+
+@app.route("/api/admin/invitations/<invitation_id>/resend", methods=["POST"])
+@admin_route()
+def api_admin_invitation_resend(invitation_id: str):
+    """Send the invitation again. The old link dies here: only a digest is stored."""
+    call = current_call()
+    store = access()
+    try:
+        current = store.invitation(invitation_id)
+        if invitations.state_of(current) in ("redeemed", "revoked", "expired"):
+            raise ApiDenied("invalid_request",
+                            "That invitation is %s, so it cannot be sent again. Send a new one."
+                            % invitations.state_of(current), 409,
+                            {"reason": "invitation_not_live"})
+        rotated = invitations.build(current["email"], name=current.get("name"),
+                                    reason=current.get("reason"), issuer="admin")
+        try:
+            store.replace_invitation(invitation_id, rotated["invitation"], kind="resend")
+        except AccessError as exc:
+            raise _access_denied(exc)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    event = access_notifications.event_for(
+        access_notifications.INVITATION, request_id=rotated["invitation"]["id"],
+        name=current.get("name") or current["email"], email=current["email"],
+        arrived_at=rotated["invitation"]["created_at"], audience="invited from the admin page")
+    event["link"] = invitations.link_for(rotated["token"])
+    event["reason"] = current.get("reason")
+    event["unsubscribe"] = invitations.unsubscribe_link(current["email"])
+    event["postal_address"] = access_notifications.postal_address(store=store)
+    state = access_notifications.announce(
+        event, notifier=current_app.config.get("ARSENAL_ACCESS_NOTIFIER"), store=store,
+        destination=current["email"])
+    if state.get("state") == access_notifications.NOTIFY_SENT:
+        invitations.mark_sent(store, rotated["invitation"]["id"])
+    else:
+        invitations.mark_failed(store, rotated["invitation"]["id"],
+                                state.get("last_error") or "the email was not sent")
+    row = dict(store.invitation(rotated["invitation"]["id"]))
+    row.pop("digest", None)
+    row["state"] = invitations.state_of(row)
+    return call.respond(result={"invitation": row, "email": state}, headers=NO_STORE)
+
+
+@app.route("/api/admin/invitations/<invitation_id>/revoke", methods=["POST"])
+@admin_route()
+def api_admin_invitation_revoke(invitation_id: str):
+    """Withdraw an unused invitation. A redeemed one is spent, not revocable."""
+    call = current_call()
+    try:
+        invitation = invitations.revoke(access(), invitation_id)
+    except AccessError as exc:
+        raise _access_denied(exc)
+    row = dict(invitation)
+    row.pop("digest", None)
+    row["state"] = invitations.state_of(row)
+    return call.respond(result={"invitation": row}, headers=NO_STORE)
+
+
+@app.route("/invite/<token>", methods=["GET"])
+def invite_page(token: str):
+    """The page a person opens from the link. It issues nothing until they press the button."""
+    store = access()
+    invitation = invitations.find(store, token)
+    if invitation is None:
+        return render_template("invite.html", state="unknown",
+                               sentence=invitations.REFUSALS["unknown"]), 404
+    state = invitations.state_of(invitation)
+    if state not in ("pending", "sent", "failed"):
+        sentence = invitations.REFUSALS.get(state, invitations.REFUSALS["unknown"])
+        return render_template("invite.html", state=state, sentence=sentence), 410
+    return render_template("invite.html", state="live", token=token,
+                           email=invitation.get("email"),
+                           name=invitation.get("name"),
+                           expires_at=invitations.human_date(invitation.get("expires_at")))
+
+
+@app.route("/invite/<token>", methods=["POST"])
+@open_route(limit=60)
+def invite_redeem(token: str):
+    """Spend the invitation and show the key once, to the person who redeemed it."""
+    allowed, _remaining, retry_after = LIMITER.hit(
+        "invite|" + _address_hash(), invitations.REDEEM_PER_MINUTE)
+    if not allowed:
+        return render_template(
+            "invite.html", state="throttled",
+            sentence="Too many attempts from this address. Wait %d seconds and try again."
+                     % retry_after), 429
+    try:
+        result = invitations.redeem(access(), token)
+    except AccessError as exc:
+        state = getattr(exc, "reason", "") or "unknown"
+        status = exc.http_status if exc.http_status in (404, 409, 410) else 400
+        return render_template("invite.html", state=state, sentence=exc.message), status
+    return render_template("invite.html", state="redeemed", key=result["key"],
+                           label=result["caller"]["label"])
+
+
+@app.route("/unsubscribe/<token>", methods=["GET"])
+def unsubscribe_page(token: str):
+    """The page an unsubscribe link opens. It changes nothing: a GET is what a scanner does.
+
+    A mail client that follows every link in a message must not be able to unsubscribe
+    somebody, so the GET only asks, and the POST beside it is the only thing that writes.
+    """
+    address = invitations.unsubscribe_address(token)
+    if address is None:
+        return render_template(
+            "unsubscribe.html", state="unknown",
+            sentence="That link is not one this deployment signed, so nothing was changed. "
+                     "If you want no more invitations, reply to the invitation you received."
+        ), 404
+    return render_template("unsubscribe.html", state="confirm", address=address, token=token)
+
+
+@app.route("/unsubscribe/<token>", methods=["POST"])
+@open_route(limit=60)
+def unsubscribe_confirm(token: str):
+    """The press that writes the suppression."""
+    address = invitations.unsubscribe_address(token)
+    if address is None:
+        return render_template(
+            "unsubscribe.html", state="unknown",
+            sentence="That link is not one this deployment signed, so nothing was changed."
+        ), 404
+    access().suppress(address, source="unsubscribe link")
+    return render_template("unsubscribe.html", state="done", address=address)
 
 
 @app.route("/api/admin/callers/<caller_id>/plan", methods=["POST"])

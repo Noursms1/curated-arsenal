@@ -22,6 +22,7 @@ from conftest import BASE_DIR
 
 from engine.access import (
     CAS_SCRIPT,
+    REQUEST_PENDING,
     EVENT_PLAN_CHANGED,
     EVENT_REACTIVATED,
     EVENT_SUSPENDED,
@@ -264,7 +265,8 @@ def test_the_revision_lives_beside_the_document_and_not_inside_it(tmp_path):
                                                        "recon on domains I own", "aaa")
 
     document = json.loads(path.read_text(encoding="utf-8"))
-    assert sorted(document) == sorted(STATE_SCHEMAS[STATE_VERSION] + ("version",))
+    assert sorted(document) == sorted(STATE_SCHEMAS[STATE_VERSION]
+                                      + ("version", "settings"))
     sidecar = path.with_name(path.name + ".revision")
     assert sidecar.exists()
     assert json.loads(sidecar.read_text())["revision"] == 1
@@ -526,9 +528,11 @@ def test_every_public_writer_is_under_the_same_protection():
             writers.add(name)
 
     assert writers == {
-        "approve", "clear_limits", "delete_caller", "delete_request", "migrate_null_limits",
-        "reactivate", "reissue", "reject", "set_limits", "set_plan", "submit_request",
-        "suspend",
+        "add_invitation", "approve", "claim_invitation", "clear_limits", "create_invitation",
+        "delete_caller", "delete_request", "migrate_null_limits", "reactivate",
+        "record_notification", "redeem_invitation", "reissue", "reject",
+        "replace_invitation", "request_from_invitation", "set_limits", "set_plan",
+        "set_setting", "submit_request", "suppress", "suspend", "update_invitation",
     }, writers
     for name in writers:
         method = getattr(module.AccessControl, name)
@@ -555,3 +559,59 @@ def test_a_conflict_reaches_a_caller_through_a_route(access_client, access, monk
     assert error["code"] == "state_conflict"
     assert error["detail"]["reason"] == "state_conflict"
     assert "try this one again" in error["message"]
+
+
+def test_a_missing_document_does_not_lose_a_race_against_its_own_revision(tmp_path):
+    """A document that was removed leaves its revision behind; the first write must land."""
+    path = tmp_path / "state.json"
+    control = _control(FileStateStore(str(path)))
+    control.submit_request("Ada", "ada@example.test", "recon on domains I own", "aaa")
+    assert json.loads(path.with_name(path.name + ".revision").read_text())["revision"] == 1
+
+    path.unlink()          # the document goes; the revision beside it does not
+
+    control = _control(FileStateStore(str(path)))
+    control.submit_request("Grace", "grace@example.test", "recon on domains I own", "bbb")
+
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert _requests(document) == ["grace@example.test"]
+
+
+class _SkewingStore(FileStateStore):
+    """A writer lands between the two reads a writer makes, the way a real one can.
+
+    It is the interleaving that matters, not the clock: the store writes the document
+    first, then lets another writer move the revision and write, and only then reports
+    the revision it is asked for.
+    """
+
+    def __init__(self, path):
+        super().__init__(path)
+        self.skewed = False
+
+    def load_doc(self):
+        document = super().load_doc()
+        if not self.skewed:
+            self.skewed = True
+            other = FileStateStore(self.path)
+            fresh, revision = other.load_with_revision()
+            fresh.setdefault("requests", []).append({
+                "id": "req_skew", "name": "Grace", "email": "grace@example.test",
+                "use_case": "recon on domains I own", "status": REQUEST_PENDING,
+                "created_at": "2026-01-01T00:00:01Z",
+            })
+            assert other.compare_and_set(fresh, revision)
+        return document
+
+
+def test_a_write_does_not_pair_an_old_document_with_a_new_revision(tmp_path):
+    """The revision is read before the document, so a change that lands between the two
+    reads is refused rather than written over."""
+    path = tmp_path / "state.json"
+    _a_caller(path)
+
+    skewing = _control(_SkewingStore(str(path)))
+    skewing.submit_request("Omar", "omar@example.test", "recon on domains I own", "ccc")
+
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert _requests(document) == ["ada@example.test", "grace@example.test", "omar@example.test"]

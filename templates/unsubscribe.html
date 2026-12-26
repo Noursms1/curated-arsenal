@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | No more invitations</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header>
+        <h1>No more invitations</h1>
+    </header>
+
+    <main class="access-box">
+        {% if state == "confirm" %}
+        <h3>Stop invitations to {{ address }}?</h3>
+        <p class="access-hint">
+            Pressing the button adds this address to the list that is checked before any
+            invitation is made or sent again. Nothing else changes, and no key you hold is
+            affected.
+        </p>
+        <form method="post" action="/unsubscribe/{{ token }}">
+            <button type="submit" class="term-btn">Stop inviting this address</button>
+        </form>
+        {% elif state == "done" %}
+        <h3>Done. {{ address }} will not be invited again.</h3>
+        <p class="access-hint">
+            If you receive another invitation, it was sent before this took effect. Ignore
+            it: the link in it is the only thing it can do.
+        </p>
+        {% else %}
+        <h3>This link cannot be used</h3>
+        <p class="access-message bad" role="alert">{{ sentence }}</p>
+        {% endif %}
+    </main>
+</body>
+</html>

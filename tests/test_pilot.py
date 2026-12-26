@@ -69,12 +69,14 @@ def test_a_request_issues_nothing(book):
     record = pilot.submit(payload(), book)
     # One shape, whichever of the three forms it came through: the audience is part of the
     # record, and the audience's own answers live in one block that is always there.
+    # `notification` is the Telegram announcement's state and `email_notification` the
+    # email's: one event, two destinations, each keeping its own state on the same case.
     assert set(record) == {"audience", "audience_label", "requester", "organisation",
                            "billing", "reason", "program", "package_name", "claims",
                            "evidence_kinds",
                            "evidence_labels", "authorisation", "needed_by", "note",
                            "case_id", "submitted_at", "status", "address_hash",
-                           "idempotency_key", "notification", "next"}
+                           "idempotency_key", "notification", "email_notification", "next"}
     assert "key" not in record and "caller" not in record
 
 

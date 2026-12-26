@@ -182,6 +182,17 @@ counter charges. A route added without regenerating this block fails
 | `GET /api/admin/callers` | admin |  |
 | `POST /api/admin/requests/<request_id>/approve` | admin |  |
 | `POST /api/admin/requests/<request_id>/reject` | admin |  |
+| `GET /api/admin/access-notification` | admin |  |
+| `POST /api/admin/access-notification/save` | admin |  |
+| `POST /api/admin/requests/<request_id>/notify` | admin |  |
+| `GET /api/admin/invitations` | admin |  |
+| `POST /api/admin/invitations/send` | admin |  |
+| `POST /api/admin/invitations/<invitation_id>/resend` | admin |  |
+| `POST /api/admin/invitations/<invitation_id>/revoke` | admin |  |
+| `GET /invite/<token>` | none |  |
+| `POST /invite/<token>` | open |  |
+| `GET /unsubscribe/<token>` | none |  |
+| `POST /unsubscribe/<token>` | open |  |
 | `POST /api/admin/callers/<caller_id>/plan` | admin |  |
 | `POST /api/admin/callers/<caller_id>/limits` | admin |  |
 | `POST /api/admin/callers/<caller_id>/limits/clear` | admin |  |
@@ -201,7 +212,7 @@ counter charges. A route added without regenerating this block fails
 | `GET /api/admin/usage` | admin |  |
 | `POST /api/admin/callers/<caller_id>/reactivate` | admin |  |
 
-92 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
+103 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
 running `python scripts/api_routes.py --write` fails `tests/test_api_routes_documented.py`.
 
 <!-- routes:end -->

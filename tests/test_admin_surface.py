@@ -105,10 +105,13 @@ def test_every_admin_route_has_a_control_on_the_page():
 
 
 def test_the_guard_counts_the_routes_it_says_it_counts():
-    """Twenty-nine routes: twenty-eight since the ops panel landed, plus the intake's own
-    per-claim decision, which is one route and is on the page as the claim select."""
+    """Thirty-six routes: twenty-nine before the email announcements, three for that feature
+    (read the destination, save it, retry one request's email) and four for invitations (list,
+    send, resend, revoke). Every one is on the page: the panels save and send, and each row
+    carries its own action. Paths are one per route because this guard keeps one path per
+    route, which is what lets it say which control a path has."""
     routes = _routes()
-    assert len(routes) == 29, "%d admin routes" % len(routes)
+    assert len(routes) == 36, "%d admin routes" % len(routes)
     assert len([route for route in routes if route[0] == "DELETE"]) == 3
 
 

@@ -619,6 +619,7 @@
         var buttons = node('div', { class: 'access-decide-actions' }, [
             actionButton('Approve', 'approve', { id: item.id }, 'access-primary'),
             actionButton('Reject', 'reject', { id: item.id }),
+            actionButton('Email again', 'request-notify', { id: item.id }),
             menuButton({ id: item.id, kind: 'request' })
         ]);
         decide.appendChild(node('div', { class: 'access-decide' }, [
@@ -648,6 +649,7 @@
             decision.appendChild(node('div', { class: 'admin-note', text: item.decided_note }));
         }
         decision.appendChild(node('div', { class: 'admin-row-actions' }, [
+            actionButton('Email again', 'request-notify', { id: item.id }),
             menuButton({ id: item.id, kind: 'request' })
         ]));
         row.appendChild(decision);
@@ -1576,6 +1578,221 @@
     }
 
     // ---------------------------------------------------------------- pilot actions
+    /* One request's email announcement, tried again. The request is not touched: only the
+     * announcement's state moves, and the row says which of the two happened. */
+    function retryRequestEmail(id, row) {
+        if (row) {
+            rowBusy(row, true);
+            rowState(row, 'Sending the email\u2026', 'is-working');
+        }
+        return api('/api/admin/requests/' + encodeURIComponent(id) + '/notify', { method: 'POST' })
+            .then(function (result) {
+                var notice = result.notification || {};
+                var text = notice.state === 'sent'
+                    ? 'Email sent to ' + (notice.destination || 'the saved address') + '.'
+                    : 'The email failed: ' + (notice.last_error || 'no reason given');
+                if (row) {
+                    rowBusy(row, false);
+                    rowState(row, text, notice.state === 'sent' ? 'is-good' : 'is-bad');
+                }
+                say(banner, text, notice.state === 'sent' ? 'good' : 'bad');
+                return load();
+            }).catch(function (error) {
+                if (row) {
+                    rowBusy(row, false);
+                    rowState(row, error.message, 'is-bad');
+                }
+                handleError(error);
+            });
+    }
+
+    /* Invitations: mint, resend, revoke, and say which state each one is in. */
+    function renderInvitations() {
+        var body = el('inviteTable').querySelector('tbody');
+        var rows = state.invitations || [];
+        body.innerHTML = '';
+        el('inviteSummary').textContent = rows.length
+            ? rows.length + (rows.length === 1 ? ' invitation' : ' invitations')
+            : 'none yet';
+        if (!rows.length) {
+            var empty = document.createElement('tr');
+            var cell = textCell(empty, 'No invitation has been sent yet.', 'access-muted');
+            cell.colSpan = 6;
+            body.appendChild(empty);
+            return;
+        }
+        rows.forEach(function (item) {
+            var row = document.createElement('tr');
+            row.setAttribute('data-invitation-id', item.id);
+            var when = textCell(row, whenShort(item.created_at));
+            when.title = item.created_at || '';
+            var address = textCell(row, item.email);
+            address.title = item.email || '';
+            /* The reason is required when the invitation is minted, so it is shown here
+             * rather than hidden in a tooltip: it is the record of why this person. */
+            var why = textCell(row, item.reason || '', item.reason ? '' : 'access-muted');
+            why.title = (item.reason || 'no reason recorded') +
+                (item.invited_by ? ' - invited by ' + item.invited_by : '');
+            var expires = textCell(row, whenShort(item.expires_at));
+            expires.title = item.expires_at || '';
+            /* Expired and failed are things that went wrong; revoked is something the owner
+             * did on purpose, so it reads as a plain state, not an alarm. */
+            var bad = ['expired', 'failed'].indexOf(item.state) >= 0;
+            textCell(row, item.state, bad ? 'access-bad' : 'access-muted');
+            var live = ['pending', 'sent', 'failed'].indexOf(item.state) >= 0;
+            var buttons = [];
+            if (live) {
+                buttons.push(actionButton('Send again', 'invite-resend', { id: item.id }));
+                buttons.push(actionButton('Revoke', 'invite-revoke', { id: item.id }));
+            }
+            var actions = document.createElement('td');
+            if (buttons.length) {
+                actions.appendChild(node('div', { class: 'admin-row-actions' }, buttons));
+            }
+            row.appendChild(actions);
+            /* A row with nothing to do gets no heading over an empty cell. */
+            labelCells(row, ['When', 'Address', 'Why', 'Expires', 'State',
+                             buttons.length ? 'Actions' : '']);
+            body.appendChild(row);
+        });
+    }
+
+    function loadInvitations() {
+        return api('/api/admin/invitations').then(function (result) {
+            state.invitations = result.invitations || [];
+            renderInvitations();
+            el('inviteNote').textContent = 'A link works once and expires after ' +
+                result.expiry_days + ' days; redemption is limited to ' +
+                result.redeem_per_minute + ' attempts a minute per address.';
+        }).catch(function (error) {
+            el('inviteNote').textContent = error.message;
+        });
+    }
+
+    function sendInvitation() {
+        var address = (el('inviteEmail').value || '').trim();
+        var name = (el('inviteName').value || '').trim();
+        var reason = (el('inviteReason').value || '').trim();
+        return api('/api/admin/invitations/send',
+                   { method: 'POST', body: { email: address, name: name, reason: reason } })
+            .then(function (result) {
+                var sent = (result.email || {}).state === 'sent';
+                say(banner, sent ? 'Invitation sent to ' + result.invitation.email + '.'
+                    : 'The invitation was created but the email failed: ' +
+                      ((result.email || {}).last_error || 'no reason given'),
+                    sent ? 'good' : 'bad');
+                el('inviteEmail').value = '';
+                el('inviteName').value = '';
+                el('inviteReason').value = '';
+                return loadInvitations();
+            }).catch(function (error) {
+                el('inviteNote').textContent = error.message;
+                handleError(error);
+            });
+    }
+
+    function resendInvitation(id, row) {
+        if (row) { rowBusy(row, true); rowState(row, 'Sending\u2026', 'is-working'); }
+        return api('/api/admin/invitations/' + encodeURIComponent(id) + '/resend', { method: 'POST' })
+            .then(function (result) {
+                var sent = (result.email || {}).state === 'sent';
+                var text = sent ? 'A new link was sent; the old one no longer works.'
+                    : 'The email failed: ' + ((result.email || {}).last_error || 'no reason given');
+                if (row) { rowBusy(row, false); rowState(row, text, sent ? 'is-good' : 'is-bad'); }
+                say(banner, text, sent ? 'good' : 'bad');
+                return loadInvitations();
+            }).catch(function (error) {
+                if (row) { rowBusy(row, false); rowState(row, error.message, 'is-bad'); }
+                handleError(error);
+            });
+    }
+
+    function revokeInvitation(id, row) {
+        if (row) { rowBusy(row, true); rowState(row, 'Withdrawing\u2026', 'is-working'); }
+        return api('/api/admin/invitations/' + encodeURIComponent(id) + '/revoke', { method: 'POST' })
+            .then(function (result) {
+                var text = 'Invitation ' + result.invitation.state + '.';
+                if (row) { rowBusy(row, false); rowState(row, text, 'is-good'); }
+                say(banner, text, 'good');
+                return loadInvitations();
+            }).catch(function (error) {
+                if (row) { rowBusy(row, false); rowState(row, error.message, 'is-bad'); }
+                handleError(error);
+            });
+    }
+
+    /* Where the announcements go, and whether they could go at all. The credential is
+     * reported as configured or not, never as a value. */
+    function loadNotifyEmail() {
+        var out = el('notifyEmailOut');
+        if (!out) { return; }
+        return api('/api/admin/access-notification').then(function (result) {
+            var input = el('notifyEmail');
+            if (input && !input.value) { input.value = result.destination; }
+            var line = 'going to ' + result.destination + ' (' + result.source + ')';
+            var how = { smtp: 'sending over SMTP as ' + result.sender,
+                        resend: 'sending through Resend as ' + result.sender,
+                        none: '' }[result.transport] || '';
+            if (how) { line += ' - ' + how; }
+            if (!result.credential_configured) {
+                line += ' - no sending credential: set SMTP_USER and SMTP_PASS, or ' +
+                    result.credential_variable;
+                out.className = 'access-danger';
+            } else if (!result.admin_url_configured) {
+                line += ' - the /admin link is not set, so nothing can be sent';
+                out.className = 'access-danger';
+            } else if (result.conflict) {
+                line += ' - ' + result.variable + ' is set in the deployment and wins';
+                out.className = 'access-danger';
+            } else {
+                out.className = 'access-muted';
+            }
+            /* An app password dies when the Google account's password changes, and the
+             * failure looks like a bug. Say it where the failure will be read. */
+            if (result.app_password_note) {
+                line += '. ' + result.app_password_note;
+            }
+            out.textContent = line;
+            var postal = el('notifyPostal');
+            if (postal && !postal.value) { postal.value = result.postal_address || ''; }
+            var invites = el('inviteCaps');
+            if (invites && result.sends_limit) {
+                invites.textContent = 'Invitations sent in the last 24 hours: ' +
+                    result.sends_today + ' of ' + result.sends_limit +
+                    '. Addresses that asked not to be invited: ' + result.suppressed +
+                    '. ' + (result.postal_address
+                        ? 'The postal address on every invitation is: ' + result.postal_address
+                        : 'No postal address is set, so invitations cannot be sent: set ' +
+                          result.postal_variable + ' or save one above.');
+            }
+        }).catch(function (error) {
+            out.textContent = error.message;
+            out.className = 'access-danger';
+        });
+    }
+
+    function saveNotifyEmail() {
+        var out = el('notifyEmailOut');
+        var address = (el('notifyEmail').value || '').trim();
+        var postal = (el('notifyPostal').value || '').trim();
+        return api('/api/admin/access-notification/save',
+                   { method: 'POST', body: { email: address, postal_address: postal } })
+            .then(function (result) {
+                say(banner, 'Announcements will go to ' + result.destination + '.', 'good');
+                if (out) {
+                    out.textContent = 'going to ' + result.destination + ' (' + result.source + ')';
+                    out.className = 'access-muted';
+                }
+                return loadNotifyEmail();
+            }).catch(function (error) {
+                if (out) {
+                    out.textContent = error.message;
+                    out.className = 'access-danger';
+                }
+                handleError(error);
+            });
+    }
+
     function retryAnnouncement(caseId, row) {
         if (row) {
             rowBusy(row, true);
@@ -1807,6 +2024,12 @@
         } else if (action === 'caller-page') {
             state.view.callerPage = Number(target.getAttribute('data-page')) || 1;
             renderCallers();
+        } else if (action === 'invite-resend') {
+            resendInvitation(target.getAttribute('data-id'), row);
+        } else if (action === 'invite-revoke') {
+            revokeInvitation(target.getAttribute('data-id'), row);
+        } else if (action === 'request-notify') {
+            retryRequestEmail(target.getAttribute('data-id'), row);
         } else if (action === 'pilot-notify') {
             retryAnnouncement(target.getAttribute('data-case'), row);
         } else if (action === 'pilot-answer') {
@@ -2077,6 +2300,8 @@
     el('claimRunsBtn').addEventListener('click', claimRuns);
     el('migrateBtn').addEventListener('click', migrateLimits);
     el('telegramChat').addEventListener('click', readTelegramChat);
+    el('notifyEmailSave').addEventListener('click', saveNotifyEmail);
+    el('inviteSend').addEventListener('click', sendInvitation);
     el('decidePending').addEventListener('click', function () {
         state.view.reqMode = 'waiting';
         renderRequests();
@@ -2144,6 +2369,8 @@
         api('/api/admin/session').then(function () {
             loginBox.hidden = true;
             panels.hidden = false;
+            loadNotifyEmail();
+            loadInvitations();
             return load();
         }).catch(function (error) {
             // A tab that comes back to a locked screen with no sentence is a tab whose
