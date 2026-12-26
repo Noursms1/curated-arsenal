@@ -115,6 +115,23 @@ one store production uses.
 
 ## 2026-12-26
 
+### `verify_tools` reaches the runner with the fixture host as its scope
+carried by the commit titled "verify_tools: the run reaches the runner with the fixture host as
+its scope" - `scripts/verify_tools.py`, `tests/test_verify_tools_runner_call.py`,
+`docs/ROUTE-SCOPE.md`.
+
+`run_one` called `runner.run_tool` with no `scope_hosts` at all, while every fixture it verifies
+against is served on loopback. A call that passes nothing is a call the guard refuses every
+connection for, so a network tool verified by this script read as broken when the guard was doing
+what it was told - and nothing caught it, because the runner was always stubbed above that line.
+
+The call now passes the host the fixtures are bound to, named once as `FIXTURE_HOST` and used by
+both the servers and the scope list so the two cannot drift, with `net_guard.TARGET_LIST` as the
+list name. Three tests walk the line with the runner stubbed: the call is reached with that list,
+the list is the host the servers bind, and the retry after a timeout is scoped the same way. The
+precedent is `tests/test_benchmark_runner_call.py`, written for the same defect one script over -
+a runner call nothing walked.
+
 ### The idempotency record moves to `running` where the tool actually starts
 carried by the commit titled "idempotency: the record moves to running where the tool starts" -
 `engine/idempotency.py`, `app.py`, `tests/test_run_tool_idempotency.py`,
