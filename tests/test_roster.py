@@ -69,10 +69,30 @@ def authorization_for(program: str = "amazonvrp", entry: str = "amazon.com",
         scope_stored_at="2026-12-26T00:00:00Z")
 
 
+OWNER = "owner-agent"
+
+
+def a_session(gate: roster.Gate, agent: str = OWNER) -> roster.Session:
+    return gate.open_session(agent)
+
+
+def a_plan(gate: roster.Gate, steps=("dns_enum",)) -> roster.Plan:
+    return gate.seal_plan(list(steps))
+
+
+def a_grant(gate: roster.Gate, role_key: str = "executor", program: str = "amazonvrp",
+            target: str = "amazon.com", agent: str = "agent-x",
+            session=None) -> roster.Permission:
+    return gate.grant(role_key=role_key, program=program, target=target,
+                      for_agent=agent, session=session or a_session(gate))
+
+
 def gate_and_stamp(role_key: str = "executor", program: str = "amazonvrp",
                    target: str = "amazon.com", text: str = "", agent: str = "agent-x"):
     gate = roster.Gate()
-    permission = gate.grant(role_key=role_key, program=program, target=target)
+    session = a_session(gate)
+    a_plan(gate)
+    permission = a_grant(gate, role_key, program, target, agent, session)
     one = step_for(program=program, target=target)
     reading = reading_for(text or AMAZON, **one)
     stamp = gate.enter(role_key=role_key, agent=agent, step=one, permission=permission,
@@ -176,7 +196,7 @@ def test_the_shared_names_not_raised_here_are_the_ones_this_product_cannot_check
 
 def test_a_step_without_a_policy_sentence_never_enters() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.com")
+    permission = a_grant(gate, "executor", "amazonvrp", "amazon.com")
     with refuses(roster.POLICY_SENTENCE_MISSING):
         gate.enter(role_key="executor", agent="agent-x", step=step_for(),
                    permission=permission, authorization=authorization_for(), reading=None)
@@ -185,7 +205,7 @@ def test_a_step_without_a_policy_sentence_never_enters() -> None:
 
 def test_a_forbidden_program_refuses_the_step_with_its_own_sentence() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="vimeo", target="vimeo.com")
+    permission = a_grant(gate, "executor", "vimeo", "vimeo.com")
     one = step_for(program="vimeo", target="vimeo.com")
     reading = reading_for(VIMEO, **one)
     assert reading["verdict"] == step_policy.VERDICT_FORBIDDEN
@@ -198,7 +218,7 @@ def test_a_forbidden_program_refuses_the_step_with_its_own_sentence() -> None:
 
 def test_silence_is_not_permission() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="silent", target="silent.test")
+    permission = a_grant(gate, "executor", "silent", "silent.test")
     one = step_for(program="silent", target="silent.test")
     reading = reading_for(SILENT, **one)
     assert reading["verdict"] == step_policy.VERDICT_NOT_STATED
@@ -209,7 +229,7 @@ def test_silence_is_not_permission() -> None:
 
 def test_a_reading_taken_for_another_step_is_refused() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.com")
+    permission = a_grant(gate, "executor", "amazonvrp", "amazon.com")
     other = step_for(id="other_step")
     reading = reading_for(AMAZON, **other)
     with refuses(roster.POLICY_SENTENCE_FOR_ANOTHER_STEP):
@@ -239,7 +259,7 @@ def test_a_hand_made_permission_is_refused() -> None:
 
 def test_a_permission_for_another_role_is_refused() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="planner", program="amazonvrp", target="amazon.com")
+    permission = a_grant(gate, "planner", "amazonvrp", "amazon.com")
     one = step_for()
     reading = reading_for(AMAZON, **one)
     with refuses(roster.PERMISSION_NOT_FOR_THIS_ROLE):
@@ -249,7 +269,7 @@ def test_a_permission_for_another_role_is_refused() -> None:
 
 def test_a_permission_for_another_scope_is_refused() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.co.uk")
+    permission = a_grant(gate, "executor", "amazonvrp", "amazon.co.uk")
     one = step_for()
     reading = reading_for(AMAZON, **one)
     with refuses(roster.PERMISSION_SCOPE_MISMATCH):
@@ -259,7 +279,7 @@ def test_a_permission_for_another_scope_is_refused() -> None:
 
 def test_no_authorization_is_a_named_refusal() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.com")
+    permission = a_grant(gate, "executor", "amazonvrp", "amazon.com")
     one = step_for()
     reading = reading_for(AMAZON, **one)
     with refuses(roster.SCOPE_MISSING):
@@ -269,7 +289,7 @@ def test_no_authorization_is_a_named_refusal() -> None:
 
 def test_an_authorization_without_its_verification_word_is_refused() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.com")
+    permission = a_grant(gate, "executor", "amazonvrp", "amazon.com")
     one = step_for()
     reading = reading_for(AMAZON, **one)
     with refuses(roster.SCOPE_MISSING):
@@ -279,7 +299,7 @@ def test_an_authorization_without_its_verification_word_is_refused() -> None:
 
 def test_a_target_outside_the_authorised_entry_is_refused() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.co.uk")
+    permission = a_grant(gate, "executor", "amazonvrp", "amazon.co.uk")
     one = step_for(target="amazon.co.uk")
     reading = reading_for(AMAZON, **one)
     with refuses(roster.SCOPE_TARGET_MISMATCH):
@@ -289,7 +309,7 @@ def test_a_target_outside_the_authorised_entry_is_refused() -> None:
 
 def test_an_authorization_for_another_program_is_refused() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.com")
+    permission = a_grant(gate, "executor", "amazonvrp", "amazon.com")
     one = step_for()
     reading = reading_for(AMAZON, **one)
     with refuses(roster.SCOPE_TARGET_MISMATCH):
@@ -299,7 +319,7 @@ def test_an_authorization_for_another_program_is_refused() -> None:
 
 def test_an_input_without_an_identity_is_refused() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.com")
+    permission = a_grant(gate, "executor", "amazonvrp", "amazon.com")
     one = step_for(id=None)
     reading = reading_for(AMAZON, **one)
     with refuses(roster.INPUT_IDENTITY_MISSING):
@@ -316,7 +336,7 @@ def test_a_role_outside_the_roster_is_refused() -> None:
 
 def test_the_applier_is_refused_by_name_because_this_product_has_nothing_to_apply() -> None:
     gate = roster.Gate()
-    permission = gate.grant(role_key="applier", program="amazonvrp", target="amazon.com")
+    permission = a_grant(gate, "applier", "amazonvrp", "amazon.com")
     one = step_for()
     reading = reading_for(AMAZON, **one)
     with refuses(roster.ROLE_NOT_BOUND_IN_THIS_PRODUCT):
@@ -576,59 +596,153 @@ def test_the_roster_is_not_live_until_the_recorder_is_owned() -> None:
                                      "grant_mint_outside_the_agent_process"]
 
 
-def test_a_grant_minted_by_the_role_it_grants_is_refused() -> None:
+def test_a_grant_minted_by_the_agent_it_grants_is_refused() -> None:
     gate = roster.Gate()
+    session = gate.open_session("agent-x")
     with refuses(roster.SELF_GRANTED_PERMISSION):
         gate.grant(role_key="executor", program="amazonvrp", target="amazon.com",
-                   minted_by="executor")
-    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.com")
-    assert permission.minted_by == "owner"
-    gate, stamp = gate_and_stamp()
-    entered = [entry for entry in gate.record() if entry["kind"] == "enter"]
-    assert entered[0]["minted_by"] == "owner"
+                   for_agent="agent-x", session=session)
+    # The same agent under a second role is the same identity, and it is the
+    # identity this compares.
+    with refuses(roster.SELF_GRANTED_PERMISSION):
+        gate.grant(role_key="planner", program="amazonvrp", target="amazon.com",
+                   for_agent="agent-x", session=session)
+    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.com",
+                            for_agent="agent-y", session=session)
+    assert permission.minted_by == "agent-x"
+    assert permission.agent == "agent-y"
+    assert permission.session == session.id
 
 
-def test_a_step_with_no_entrance_is_named_against_the_plan() -> None:
-    gate, _stamp = gate_and_stamp()
+def test_a_grant_that_is_not_minted_by_a_session_is_refused() -> None:
+    gate = roster.Gate()
+    with refuses(roster.MINTING_IDENTITY_NOT_A_CAPABILITY):
+        gate.grant(role_key="executor", program="amazonvrp", target="amazon.com",
+                   for_agent="agent-y", session="owner")
+
+
+def test_a_permission_for_another_agent_is_refused() -> None:
+    gate = roster.Gate()
+    session = a_session(gate)
+    a_plan(gate)
+    permission = a_grant(gate, agent="agent-y", session=session)
+    one = step_for()
+    reading = reading_for(AMAZON, **one)
+    with refuses(roster.PERMISSION_NOT_FOR_THIS_AGENT):
+        gate.enter(role_key="executor", agent="agent-x", step=one, permission=permission,
+                   authorization=authorization_for(), reading=reading)
+
+
+def test_a_step_entered_before_the_plan_is_sealed_is_refused() -> None:
+    gate = roster.Gate()
+    session = a_session(gate)
+    permission = a_grant(gate, session=session)
+    one = step_for()
+    reading = reading_for(AMAZON, **one)
+    with refuses(roster.PLAN_NOT_SEALED):
+        gate.enter(role_key="executor", agent="agent-x", step=one, permission=permission,
+                   authorization=authorization_for(), reading=reading)
+
+
+def test_a_step_outside_the_sealed_plan_is_refused() -> None:
+    gate = roster.Gate()
+    session = a_session(gate)
+    a_plan(gate, ["other_step"])
+    permission = a_grant(gate, session=session)
+    one = step_for()
+    reading = reading_for(AMAZON, **one)
+    with refuses(roster.STEP_NOT_IN_THE_SEALED_PLAN):
+        gate.enter(role_key="executor", agent="agent-x", step=one, permission=permission,
+                   authorization=authorization_for(), reading=reading)
+
+
+def test_a_step_with_no_entrance_is_named_against_the_sealed_plan() -> None:
+    gate = roster.Gate()
+    session = a_session(gate)
+    plan = gate.seal_plan(["dns_enum", "http_probe"])
+    permission = a_grant(gate, session=session)
+    one = step_for()
+    reading = reading_for(AMAZON, **one)
+    gate.enter(role_key="executor", agent="agent-x", step=one, permission=permission,
+               authorization=authorization_for(), reading=reading)
     with pytest.raises(roster.RosterRefusal) as caught:
-        gate.verify_record(expected_steps=["dns_enum", "http_probe"])
+        gate.verify_record()
     assert caught.value.code == roster.STEP_WITHOUT_ENTRANCE
     assert "http_probe" in str(caught.value)
-    assert gate.verify_record(expected_steps=["dns_enum"])["entries"] == len(gate.record())
+    assert plan.id in str(caught.value)
 
 
-def test_the_anchor_shows_an_entrance_removed_from_the_tail() -> None:
+def test_the_anchor_is_taken_on_the_sealed_plan_and_the_record_head() -> None:
     gate, stamp = gate_and_stamp()
     gate.leave(stamp, an_output("executor"))
     anchor = gate.anchor()
+    assert anchor["plan"] == gate.plan().id
     entries = gate.record()[:-1]
-    roster.verify_record(entries)  # the shortened record is still internally consistent
+    roster.verify_record(entries, plan=gate.plan())  # the shortened record is consistent
     with pytest.raises(roster.RosterRefusal) as caught:
-        roster.verify_record(entries, anchor=anchor)
+        roster.verify_record(entries, plan=gate.plan(), anchor=anchor)
     assert caught.value.code == roster.RECORD_ANCHOR_MISMATCH
+    other = roster.Plan(id="sha256:" + "2" * 64, steps=("dns_enum",), sealed_at="")
+    with pytest.raises(roster.RosterRefusal) as elsewhere:
+        roster.verify_record(gate.record(), plan=other, anchor=anchor)
+    assert elsewhere.value.code == roster.RECORD_ANCHOR_MISMATCH
 
 
-def test_a_supported_claim_needs_an_independent_verification() -> None:
+def test_a_judged_claim_needs_a_verification_by_another_agent() -> None:
     gate, stamp = gate_and_stamp(role_key="claim_builder")
-    claim = roster.Claim(id="c1", text="the host is exposed",
-                         state=claims_mod.SUPPORTED, evidence=("e1",))
-    without = an_output("claim_builder", claims=(claim,), evidence=(a_fact(),))
-    with refuses(roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION):
+    for state in (claims_mod.SUPPORTED, claims_mod.UNSUPPORTED):
+        claim = roster.Claim(id="c1", text="the host is exposed", state=state,
+                             evidence=("e1",))
+        bare = an_output("claim_builder", claims=(claim,), evidence=(a_fact(),))
+        with refuses(roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION):
+            gate.publish(gate.leave(stamp, bare), channel="report")
+        same_agent = an_output(
+            "claim_builder", claims=(claim,), evidence=(a_fact(),),
+            verification=roster.Verification(claim_id="c1", verifier="agent-x",
+                                             state=state,
+                                             evidence_hash=bare.pack_hash()))
+        with refuses(roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION):
+            gate.publish(gate.leave(stamp, same_agent), channel="report")
+        other_state = an_output(
+            "claim_builder", claims=(claim,), evidence=(a_fact(),),
+            verification=roster.Verification(
+                claim_id="c1", verifier="verifier-agent",
+                state=(claims_mod.SUPPORTED if state == claims_mod.UNSUPPORTED
+                       else claims_mod.UNSUPPORTED),
+                evidence_hash=bare.pack_hash()))
+        with refuses(roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION):
+            gate.publish(gate.leave(stamp, other_state), channel="report")
+        wrong_pack = an_output(
+            "claim_builder", claims=(claim,), evidence=(a_fact(),),
+            verification=roster.Verification(claim_id="c1", verifier="verifier-agent",
+                                             state=state,
+                                             evidence_hash="sha256:" + "3" * 64))
+        with refuses(roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION):
+            gate.publish(gate.leave(stamp, wrong_pack), channel="report")
+        verified = an_output(
+            "claim_builder", claims=(claim,), evidence=(a_fact(),),
+            verification=roster.Verification(claim_id="c1", verifier="verifier-agent",
+                                             state=state,
+                                             evidence_hash=bare.pack_hash()))
+        assert gate.publish(gate.leave(stamp, verified), channel="report")["kind"] == "publish"
+
+
+def test_a_cannot_determine_claim_publishes_with_its_gap_named() -> None:
+    gate, stamp = gate_and_stamp(role_key="claim_builder")
+    silent = roster.Claim(id="c1", text="could not be determined",
+                          state=claims_mod.CANNOT_DETERMINE)
+    without = an_output("claim_builder", claims=(silent,), evidence=(a_fact(),))
+    with refuses(roster.UNKNOWN_WITHOUT_A_NAMED_GAP):
         gate.publish(gate.leave(stamp, without), channel="report")
-    by_itself = an_output(
-        "claim_builder", claims=(claim,), evidence=(a_fact(),),
-        verification=roster.Verification(claim_id="c1", verifier_role="claim_builder"))
-    with refuses(roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION):
-        gate.publish(gate.leave(stamp, by_itself), channel="report")
-    verified = an_output(
-        "claim_builder", claims=(claim,), evidence=(a_fact(),),
-        verification=roster.Verification(claim_id="c1",
-                                         verifier_role="independent_verifier"))
-    published = gate.publish(gate.leave(stamp, verified), channel="report")
-    assert published["kind"] == "publish"
+    with_gap = roster.Claim(id="c1", text="could not be determined",
+                            state=claims_mod.CANNOT_DETERMINE,
+                            gap="the control did not fire, so nothing separates a "
+                                "missing effect from a missing check")
+    named = an_output("claim_builder", claims=(with_gap,), evidence=(a_fact(),))
+    assert gate.publish(gate.leave(stamp, named), channel="report")["kind"] == "publish"
 
 
-def test_the_document_states_the_refusal_denominators() -> None:
+def test_the_refusal_table_is_a_partition() -> None:
     text = DOCUMENT.read_text(encoding="utf-8")
     stated = dict(re.findall(
         r"^- (total|raised and fixtured here|shared applier codes not raised here|"
@@ -638,19 +752,22 @@ def test_the_document_states_the_refusal_denominators() -> None:
                "proposer_is_the_applier", "proposer_not_recorded"}
     inventory = {"status_unknown", "agent_duplicate", "stopped_agent_moved_silently"}
     upstream = {"policy_sentence_not_in_scope"}
-    assert set(stated) == {"total", "raised and fixtured here",
-                           "shared applier codes not raised here",
-                           "waiting on an agent inventory",
-                           "refused upstream by the policy reader"}
-    assert int(stated["total"]) == len(set(roster.REFUSALS) | set(roster.NOT_RAISED_HERE))
-    assert int(stated["raised and fixtured here"]) == len(roster.REFUSALS)
-    assert int(stated["shared applier codes not raised here"]) == len(
-        applier & set(roster.NOT_RAISED_HERE))
-    assert int(stated["waiting on an agent inventory"]) == len(
-        inventory & set(roster.NOT_RAISED_HERE))
-    assert int(stated["refused upstream by the policy reader"]) == len(
-        upstream & set(roster.NOT_RAISED_HERE))
+    groups = {
+        "raised and fixtured here": set(roster.REFUSALS),
+        "shared applier codes not raised here": applier & set(roster.NOT_RAISED_HERE),
+        "waiting on an agent inventory": inventory & set(roster.NOT_RAISED_HERE),
+        "refused upstream by the policy reader": upstream & set(roster.NOT_RAISED_HERE),
+    }
+    names = list(groups)
+    for position, left in enumerate(names):
+        for right in names[position + 1:]:
+            assert not (groups[left] & groups[right]), (left, right)
     assert (applier | inventory | upstream) == set(roster.NOT_RAISED_HERE)
+    assert set().union(*groups.values()) == set(roster.REFUSALS) | set(roster.NOT_RAISED_HERE)
+    assert set(stated) == {"total"} | set(names)
+    assert int(stated["total"]) == sum(int(stated[name]) for name in names)
+    for name in names:
+        assert int(stated[name]) == len(groups[name]), name
 
 
 # --------------------------------------------------------------------------
@@ -691,11 +808,20 @@ FIXTURES = {
     roster.STAMP_DOES_NOT_MATCH_OUTPUT: test_a_stamp_does_not_cover_bytes_that_changed_after_it,
     roster.INTERNAL_OUTPUT_PUBLISHED: test_a_plan_is_never_published_externally,
     roster.RECORDER_IS_THE_EXECUTOR: test_the_recorder_cannot_be_the_executor,
-    roster.SELF_GRANTED_PERMISSION: test_a_grant_minted_by_the_role_it_grants_is_refused,
-    roster.STEP_WITHOUT_ENTRANCE: test_a_step_with_no_entrance_is_named_against_the_plan,
-    roster.RECORD_ANCHOR_MISMATCH: test_the_anchor_shows_an_entrance_removed_from_the_tail,
+    roster.SELF_GRANTED_PERMISSION: test_a_grant_minted_by_the_agent_it_grants_is_refused,
+    roster.MINTING_IDENTITY_NOT_A_CAPABILITY:
+        test_a_grant_that_is_not_minted_by_a_session_is_refused,
+    roster.PERMISSION_NOT_FOR_THIS_AGENT: test_a_permission_for_another_agent_is_refused,
+    roster.PLAN_NOT_SEALED: test_a_step_entered_before_the_plan_is_sealed_is_refused,
+    roster.STEP_NOT_IN_THE_SEALED_PLAN: test_a_step_outside_the_sealed_plan_is_refused,
+    roster.STEP_WITHOUT_ENTRANCE:
+        test_a_step_with_no_entrance_is_named_against_the_sealed_plan,
+    roster.RECORD_ANCHOR_MISMATCH:
+        test_the_anchor_is_taken_on_the_sealed_plan_and_the_record_head,
     roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION:
-        test_a_supported_claim_needs_an_independent_verification,
+        test_a_judged_claim_needs_a_verification_by_another_agent,
+    roster.UNKNOWN_WITHOUT_A_NAMED_GAP:
+        test_a_cannot_determine_claim_publishes_with_its_gap_named,
     roster.RECORD_IS_APPEND_ONLY: test_the_record_cannot_be_rewritten,
     roster.RECORD_CHAIN_BROKEN: test_the_record_is_a_hash_chain_and_an_edit_breaks_it,
 }

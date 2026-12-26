@@ -78,13 +78,20 @@ Four things are required before anything moves: **a grant, an authorization, a
 policy sentence, and an input identity**. Missing any one is a named refusal,
 raised before the step runs.
 
-The grant is minted by the gate (`Gate.grant`) and it records the party that minted
-it. A `Permission` an agent builds itself is refused as `permission_missing`, a grant
-whose minting party is the role it grants is refused as `self_granted_permission`, and
-a grant for another role or another program and target is refused rather than
-stretched. That check sees the self-grant that arrives as a field. It cannot see a role
-that calls `Gate.grant` directly, because the function is a callable in the same
-process; the section below says what that leaves open and what closes it.
+The grant is minted by the gate (`Gate.grant`) against a **session** the gate issued to
+one agent, and it names the agent it is for. A `Permission` an agent builds itself is
+refused as `permission_missing`; a grant whose minting party is a string rather than a
+session is refused as `minting_identity_not_a_capability`; a grant whose minting
+session belongs to the agent it is given to is refused as `self_granted_permission`,
+compared on the **agent identity**, because the same agent can wear two roles and a
+role comparison would miss exactly the case that matters; a grant for another role,
+another agent, or another program and target is refused rather than stretched.
+
+That check names a **declared** self-grant: the minting session says who minted, and
+the grant says who it is for. It does not catch a grant carrying a disguised minting
+identity - a session opened for another agent, or a capability obtained from one - and
+it does not establish the absence of a self-grant. It establishes that this one was
+declared, and the section below says what is still open.
 
 The authorization is the product's own `engine.scope.Authorization`: it must say
 how the target was checked (`verified` or `attested`) and the step's target must
@@ -121,7 +128,12 @@ Every exit condition is a check, and every check has a name:
 | cannot_determine is never counted as a success | `unknown_turned_into_success` |
 | cannot_determine stays visible in the output | `unknown_hidden` |
 | a finding carries all seven parts of the evidence contract | `finding_contract_incomplete` |
-| a supported claim carries a verification by another role | `claim_without_independent_verification` |
+| a judged claim carries a verification by another agent | `claim_without_independent_verification` |
+| a cannot_determine claim names no gap | `unknown_without_a_named_gap` |
+| the permission names another agent | `permission_not_for_this_agent` |
+| a grant's minting party is a string, not a session | `minting_identity_not_a_capability` |
+| a step entered before any plan was sealed | `plan_not_sealed` |
+| a step entered that the sealed plan does not contain | `step_not_in_the_sealed_plan` |
 | an external output carries the gate's stamp | `external_output_without_stamp` |
 | the stamp covers the bytes actually published | `stamp_does_not_match_output` |
 | what leaves is a report or a finding, not the working | `internal_output_published` |
@@ -156,6 +168,20 @@ leave is a narrative or a claim; a plan, a trace, an evidence pack, a
 verification, a proposal and the record are the working and are refused as
 `internal_output_published`.
 
+A **judged** claim needs a verification by another agent before it leaves, and judged
+means both directions: a wrong claim can be a false negative as much as a false
+positive, so `unsupported` is verified like `supported`. The `Verification` binds the
+claim's identity, the state it reached and the evidence pack's hash, and its
+`verifier` is an agent identity rather than a role, because the same agent may wear two
+roles and a verifier that is the builder under another role has verified nothing.
+Anything else is `claim_without_independent_verification`. A `cannot_determine` claim
+is not a judgement: it leaves without a verification and with its gap named
+(`unknown_without_a_named_gap` when it names none), because what could not be
+determined is part of the record.
+`test_a_judged_claim_needs_a_verification_by_another_agent` holds both states, the same
+agent under another role, a state that disagrees and a pack that does not match, and
+`test_a_cannot_determine_claim_publishes_with_its_gap_named` holds the other side.
+
 ### The record
 
 Every entrance, stamp, publication, assignment and refusal is recorded with the
@@ -174,37 +200,45 @@ edits an entry in place and proves the chain breaks at entry 2.
 
 Two things close the absence, and both need something from outside the record:
 
-- **an expected sequence.** `verify_record(expected_steps=...)` takes the plan's steps
-  and names the step that has no entrance, refused as `step_without_entrance`. A
-  missing entrance is then visible against the plan rather than against the record
-  that is missing it, which is the only comparison that can show it.
-  `test_a_step_with_no_entrance_is_named_against_the_plan` removes a step's entrance
-  and proves the step is named.
-- **an external anchor.** `Gate.anchor()` returns the head digest and the entry count
-  to publish outside the process, into the run record. A record truncated at the tail
-  still verifies on its own; against the anchor it fails as
-  `record_anchor_mismatch`. `test_the_anchor_shows_an_entrance_removed_from_the_tail`
-  removes the tail and proves the chain still verifies and the anchor does not.
+- **a plan sealed before the first step.** `Gate.seal_plan(steps)` seals the plan and
+  its hash before anything runs, and `Gate.enter` refuses a step that is not in it
+  (`step_not_in_the_sealed_plan`) or any step before a plan exists (`plan_not_sealed`).
+  `verify_record` then compares the entrances against the sealed plan in both
+  directions: a plan step with no entrance is `step_without_entrance`, and an entrance
+  the plan does not contain is `step_not_in_the_sealed_plan`.
+  `test_a_step_with_no_entrance_is_named_against_the_sealed_plan` seals a two-step plan,
+  enters one step and proves the other is named.
+- **an external anchor taken on the plan and on the head.** `Gate.anchor()` returns the
+  sealed plan's hash, the entry count and the record head to publish outside the
+  process, into the run record. Taken on both, because a head written at the end by the
+  same process proves the final chain and reveals nothing that was deleted before it was
+  written; the plan was sealed first, so a deleted step is still named by it. A record
+  truncated at the tail still verifies on its own; against the anchor it fails as
+  `record_anchor_mismatch`.
+  `test_the_anchor_is_taken_on_the_sealed_plan_and_the_record_head` removes the tail and
+  proves the chain still verifies and the anchor does not, and that an anchor from
+  another plan is refused too.
 
 ## Refusal denominators
 
-One table and one denominator: the shared vocabulary of 36 names plus the 7 names this
-product adds, 43 in all. The five numbers below are the sets in `engine/roster.py`, and
-`test_the_document_states_the_refusal_denominators` fails when this page and the sets
-disagree.
+One table, one partition: the shared vocabulary of 41 names plus the 7 names this
+product adds, 48 in all. Every code sits in exactly one group, the four groups cover the
+48, and the total is their sum. `test_the_refusal_table_is_a_partition` fails when this
+page and the sets disagree, when a code sits in two groups, or when the total stops
+being the sum of the groups.
 
-- total: 43
-- raised and fixtured here: 35
+- total: 48
+- raised and fixtured here: 40
 - shared applier codes not raised here: 4
 - waiting on an agent inventory: 3
 - refused upstream by the policy reader: 1
 
 | group | codes | count | of the total |
 | --- | --- | --- | --- |
-| raised and fixtured in this repository | `roster.REFUSALS` | 35 | 43 |
-| the applier's four, not raised here | `replacement_not_a_kind`, `apply_without_bound_verification`, `proposer_is_the_applier`, `proposer_not_recorded` | 4 | 43 |
-| waiting on an agent inventory | `status_unknown`, `agent_duplicate`, `stopped_agent_moved_silently` | 3 | 43 |
-| refused upstream by the policy reader | `policy_sentence_not_in_scope` | 1 | 43 |
+| raised and fixtured in this repository | `roster.REFUSALS` | 40 | 48 |
+| the applier's four, not raised here | `replacement_not_a_kind`, `apply_without_bound_verification`, `proposer_is_the_applier`, `proposer_not_recorded` | 4 | 48 |
+| waiting on an agent inventory | `status_unknown`, `agent_duplicate`, `stopped_agent_moved_silently` | 3 | 48 |
+| refused upstream by the policy reader | `policy_sentence_not_in_scope` | 1 | 48 |
 
 ## The acceptance tests
 
@@ -224,10 +258,16 @@ disagree.
 | a role had a boundary that named nothing | `test_every_boundary_names_a_symbol_that_exists_and_is_callable` |
 | the two repositories drifted into two contracts | `test_the_role_table_is_the_one_the_other_repository_pins` |
 | a role granted itself the permission it acts on | `test_a_grant_minted_by_the_role_it_grants_is_refused` |
-| a step in the plan never passed the gate | `test_a_step_with_no_entrance_is_named_against_the_plan` |
-| the tail of the record was removed | `test_the_anchor_shows_an_entrance_removed_from_the_tail` |
-| a supported claim left without an independent verification | `test_a_supported_claim_needs_an_independent_verification` |
-| this page's refusal numbers drifted from the sets | `test_the_document_states_the_refusal_denominators` |
+| a step in the sealed plan never passed the gate | `test_a_step_with_no_entrance_is_named_against_the_sealed_plan` |
+| the tail of the record was removed | `test_the_anchor_is_taken_on_the_sealed_plan_and_the_record_head` |
+| a judged claim left without a verification by another agent | `test_a_judged_claim_needs_a_verification_by_another_agent` |
+| a cannot_determine claim left without its gap named | `test_a_cannot_determine_claim_publishes_with_its_gap_named` |
+| a grant compared roles instead of identities | `test_a_grant_minted_by_the_agent_it_grants_is_refused` |
+| a grant's minting party was a string | `test_a_grant_that_is_not_minted_by_a_session_is_refused` |
+| a permission for one agent was used by another | `test_a_permission_for_another_agent_is_refused` |
+| a step entered before the plan was sealed | `test_a_step_entered_before_the_plan_is_sealed_is_refused` |
+| a step entered outside the sealed plan | `test_a_step_outside_the_sealed_plan_is_refused` |
+| this page's refusal groups stopped partitioning the set | `test_the_refusal_table_is_a_partition` |
 
 ## What this gate is, and what it is not
 
@@ -238,13 +278,17 @@ go around every check here - it can import the module and not call it, build its
 own stamp-shaped object, write its own record, or open a socket in one line.
 
 **The grant is minted by a callable in this process.** `Gate.grant` is a function that
-an agent able to import this module can call, so it cannot stop a role from minting its
-own permission. What it stops is the forgotten grant, the borrowed one, and the grant
-that arrives naming the role it grants. Until the mint lives in a coordinator process
-outside the agent's process, a grant is a record of who stood behind it, not a
-boundary. That coordinator is the named requirement for wiring the framework to a
-provider, and `ready_for_live()` reports `grant_mint_outside_the_agent_process` until
-it exists.
+an agent able to import this module can call, and the session it requires is issued by
+`Gate.open_session` in the same process. So the check cannot stop a role from minting
+its own permission; what it stops is the forgotten grant, the borrowed one, the grant
+that names a string instead of a session, and the grant whose minting session belongs to
+the agent it is given to. That last one is a **declared** self-grant: a session opened
+for another agent, or a capability obtained from one, is a disguised minting identity
+and this check does not catch it, and no run of it establishes the absence of a
+self-grant. Until the mint lives in a coordinator process outside the agent's process, a
+grant is a record of who stood behind it, not a boundary. That coordinator is the named
+requirement for wiring the framework to a provider, and `ready_for_live()` reports
+`grant_mint_outside_the_agent_process` until it exists.
 What the roster prevents is **accidental transgression**: the step that forgot
 its policy sentence, the narrative that invented a number, the claim with no
 evidence, the secret pasted into an output. What it does is **name deliberate

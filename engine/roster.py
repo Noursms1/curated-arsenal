@@ -260,6 +260,11 @@ SELF_GRANTED_PERMISSION = "self_granted_permission"
 STEP_WITHOUT_ENTRANCE = "step_without_entrance"
 RECORD_ANCHOR_MISMATCH = "record_anchor_mismatch"
 CLAIM_WITHOUT_INDEPENDENT_VERIFICATION = "claim_without_independent_verification"
+PERMISSION_NOT_FOR_THIS_AGENT = "permission_not_for_this_agent"
+MINTING_IDENTITY_NOT_A_CAPABILITY = "minting_identity_not_a_capability"
+PLAN_NOT_SEALED = "plan_not_sealed"
+STEP_NOT_IN_THE_SEALED_PLAN = "step_not_in_the_sealed_plan"
+UNKNOWN_WITHOUT_A_NAMED_GAP = "unknown_without_a_named_gap"
 RECORDER_IS_THE_EXECUTOR = "recorder_is_the_executor"
 RECORD_IS_APPEND_ONLY = "record_is_append_only"
 RECORD_CHAIN_BROKEN = "record_chain_broken"
@@ -304,6 +309,11 @@ SHARED_VOCABULARY: frozenset = frozenset({
     "step_without_entrance",
     "record_anchor_mismatch",
     "claim_without_independent_verification",
+    "permission_not_for_this_agent",
+    "minting_identity_not_a_capability",
+    "plan_not_sealed",
+    "step_not_in_the_sealed_plan",
+    "unknown_without_a_named_gap",
 })
 
 # Names this product needs and Blackbox does not: the policy reading it has, the
@@ -351,6 +361,11 @@ REFUSALS: frozenset = frozenset({
     STEP_WITHOUT_ENTRANCE,
     RECORD_ANCHOR_MISMATCH,
     CLAIM_WITHOUT_INDEPENDENT_VERIFICATION,
+    PERMISSION_NOT_FOR_THIS_AGENT,
+    MINTING_IDENTITY_NOT_A_CAPABILITY,
+    PLAN_NOT_SEALED,
+    STEP_NOT_IN_THE_SEALED_PLAN,
+    UNKNOWN_WITHOUT_A_NAMED_GAP,
     RECORDER_IS_THE_EXECUTOR,
     RECORD_IS_APPEND_ONLY,
     RECORD_CHAIN_BROKEN,
@@ -451,7 +466,26 @@ class Permission:
     role: str
     program: str
     target: str
+    agent: str = ""
     minted_by: str = ""
+    session: str = ""
+
+
+@dataclass(frozen=True)
+class Session:
+    """A capability the gate issued to one agent. Only a session mints a grant."""
+
+    id: str
+    agent: str
+
+
+@dataclass(frozen=True)
+class Plan:
+    """The steps, sealed with their hash before the first one runs."""
+
+    id: str
+    steps: Tuple[str, ...]
+    sealed_at: str
 
 
 @dataclass(frozen=True)
@@ -473,6 +507,7 @@ class Claim:
     state: str
     evidence: Tuple[str, ...] = ()
     counted_as_success: bool = False
+    gap: str = ""
 
 
 @dataclass(frozen=True)
@@ -485,10 +520,16 @@ class Sentence:
 
 @dataclass(frozen=True)
 class Verification:
-    """A verifier's output: the claim identity it judged and the role that judged it."""
+    """A verifier's output: the claim it judged, who judged it, the state and the pack.
+
+    `verifier` is an agent identity, not a role: the same agent may wear two roles,
+    and a verifier that is the builder under another role has verified nothing.
+    """
 
     claim_id: str
-    verifier_role: str
+    verifier: str
+    state: str
+    evidence_hash: str
 
 
 @dataclass(frozen=True)
@@ -510,6 +551,12 @@ class Output:
 
     def evidence_ids(self) -> Tuple[str, ...]:
         return tuple(item.id for item in self.evidence)
+
+    def pack_hash(self) -> str:
+        """The hash a verification covers: the pack's items, in their one canonical shape."""
+
+        return canonical.digest([{"id": item.id, "kind": item.kind, "step": item.step,
+                                  "value": item.value} for item in self.evidence])
 
 
 @dataclass(frozen=True)
@@ -550,14 +597,17 @@ def _output_payload(output: Output) -> Dict[str, Any]:
                       for item in output.sentences],
         "claims": [{"id": item.id, "text": item.text, "state": item.state,
                     "evidence": list(item.evidence),
-                    "counted_as_success": item.counted_as_success}
+                    "counted_as_success": item.counted_as_success,
+                    "gap": item.gap}
                    for item in output.claims],
         "evidence": [{"id": item.id, "kind": item.kind, "step": item.step,
                       "value": item.value} for item in output.evidence],
         "finding": output.finding,
         "verification": (None if output.verification is None else
                          {"claim_id": output.verification.claim_id,
-                          "verifier_role": output.verification.verifier_role}),
+                          "verifier": output.verification.verifier,
+                          "state": output.verification.state,
+                          "evidence_hash": output.verification.evidence_hash}),
         "withheld": list(output.withheld),
     }
 
@@ -594,14 +644,42 @@ class Gate:
 
     def __init__(self) -> None:
         self._granted: Dict[str, Permission] = {}
+        self._sessions: Dict[str, Session] = {}
+        self._plan: Optional[Plan] = None
         self._minted: set = set()
         self._record: List[Dict[str, Any]] = []
         self._owners: Dict[str, str] = {}
 
     # -- what the owner grants ---------------------------------------------
 
-    def grant(self, *, role_key: str, program: str, target: str,
-              minted_by: str = "owner") -> Permission:
+    def open_session(self, agent: str) -> Session:
+        """Issue one agent a capability. A grant is minted by a session, not a string."""
+
+        session = Session(
+            id=canonical.digest({"agent": str(agent), "n": len(self._sessions) + 1}),
+            agent=str(agent))
+        self._sessions[session.id] = session
+        return session
+
+    def seal_plan(self, steps: Sequence[str]) -> Plan:
+        """Seal the plan's steps before the first one runs, so a missing entrance shows."""
+
+        ordered = [str(step) for step in steps]
+        if not ordered:
+            raise ValueError("a plan with no steps cannot be sealed")
+        if len(set(ordered)) != len(ordered):
+            raise ValueError("a step appears twice in the plan: %r" % (ordered,))
+        plan = Plan(id=canonical.digest({"steps": ordered}), steps=tuple(ordered),
+                    sealed_at=_now())
+        self._plan = plan
+        self._record_entry("plan_sealed", plan=plan.id, steps=ordered)
+        return plan
+
+    def plan(self) -> Optional[Plan]:
+        return self._plan
+
+    def grant(self, *, role_key: str, program: str, target: str, for_agent: str,
+              session: Session) -> Permission:
         """Mint one grant, naming the party that stands behind it.
 
         An agent that builds its own `Permission` has none. A grant whose minting
@@ -612,19 +690,29 @@ class Gate:
         """
 
         found = role(role_key)
-        if str(minted_by or "") == found.key:
+        issued = self._sessions.get(getattr(session, "id", "") or "")
+        if issued is None:
+            raise RosterRefusal(
+                MINTING_IDENTITY_NOT_A_CAPABILITY,
+                "the grant names %r as its minting party, and that is a string rather "
+                "than a session this gate issued: a declared identity is not a capability"
+                % (getattr(session, "agent", None) or session,), role_key=found.key)
+        if issued.agent == str(for_agent):
             raise RosterRefusal(
                 SELF_GRANTED_PERMISSION,
-                "the grant for %r names %r as the party that minted it: a role does not "
-                "grant itself" % (found.key, minted_by), role_key=found.key)
+                "agent %r minted the grant it is itself given for %r: the same agent may "
+                "wear two roles, and the identity is what this compares"
+                % (issued.agent, found.key), role_key=found.key)
         permission = Permission(
             id=canonical.digest({"role": found.key, "program": program, "target": target,
-                                 "minted_by": str(minted_by or ""),
+                                 "agent": str(for_agent), "minted_by": issued.agent,
                                  "n": len(self._granted) + 1}),
             role=found.key,
             program=str(program or ""),
             target=str(target or ""),
-            minted_by=str(minted_by or ""),
+            agent=str(for_agent),
+            minted_by=issued.agent,
+            session=issued.id,
         )
         self._granted[permission.id] = permission
         return permission
@@ -693,6 +781,11 @@ class Gate:
             raise RosterRefusal(
                 PERMISSION_NOT_FOR_THIS_ROLE,
                 "the grant is for %r and the step is %r" % (granted.role, found.key),
+                role_key=found.key)
+        if granted.agent != str(agent):
+            raise RosterRefusal(
+                PERMISSION_NOT_FOR_THIS_AGENT,
+                "the grant is for agent %r and this agent is %r" % (granted.agent, agent),
                 role_key=found.key)
 
         one_step = dict(step or {})
@@ -769,6 +862,17 @@ class Gate:
             raise RosterRefusal(POLICY_SENTENCE_MISSING,
                                 "the reading permits the step and carries no sentence "
                                 "to cite", role_key=found.key)
+
+        if self._plan is None:
+            raise RosterRefusal(
+                PLAN_NOT_SEALED,
+                "no plan is sealed, so a missing entrance could not be shown against it",
+                role_key=found.key)
+        if str(one_step.get("id")) not in self._plan.steps:
+            raise RosterRefusal(
+                STEP_NOT_IN_THE_SEALED_PLAN,
+                "step %r is not in the sealed plan %r"
+                % (one_step.get("id"), list(self._plan.steps)), role_key=found.key)
 
         body = {
             "role": found.key,
@@ -925,22 +1029,43 @@ class Gate:
     # -- out ---------------------------------------------------------------
 
     def _check_independent_verification(self, output: Output) -> None:
-        """A supported claim leaves only with a verification that is not its author's."""
+        """A judged claim leaves only with a verification by another agent.
 
+        Both directions need it: a wrong claim can be a false positive as much as a
+        false negative, so `unsupported` is verified like `supported`. A
+        cannot_determine claim is not a judgement, so it leaves without a verification
+        and with its gap named instead.
+        """
+
+        pack = output.pack_hash()
         for claim in output.claims:
-            if claim.state != claims_mod.SUPPORTED:
+            if claim.state == claims_mod.CANNOT_DETERMINE:
+                if not str(claim.gap or "").strip():
+                    raise RosterRefusal(
+                        UNKNOWN_WITHOUT_A_NAMED_GAP,
+                        "%r is cannot_determine and names no gap: what could not be "
+                        "determined is the record, not a silence" % (claim.id,))
                 continue
             verification = output.verification
             if verification is None or verification.claim_id != claim.id:
                 raise RosterRefusal(
                     CLAIM_WITHOUT_INDEPENDENT_VERIFICATION,
-                    "%r is supported and no verification names it" % (claim.id,))
-            if verification.verifier_role == "claim_builder":
+                    "%r is %s and no verification names it" % (claim.id, claim.state))
+            if verification.state != claim.state:
                 raise RosterRefusal(
                     CLAIM_WITHOUT_INDEPENDENT_VERIFICATION,
-                    "%r was verified by the role that built it: the verifier is another "
-                    "role, or the verification is the builder agreeing with itself"
-                    % (claim.id,))
+                    "%r is %s and its verification says %r"
+                    % (claim.id, claim.state, verification.state))
+            if verification.evidence_hash != pack:
+                raise RosterRefusal(
+                    CLAIM_WITHOUT_INDEPENDENT_VERIFICATION,
+                    "%r was verified against another evidence pack: the verification "
+                    "covers the pack's hash, not the pack's name" % (claim.id,))
+            if verification.verifier == output.agent:
+                raise RosterRefusal(
+                    CLAIM_WITHOUT_INDEPENDENT_VERIFICATION,
+                    "%r was verified by %r, which is the agent that built it: another "
+                    "role is not another agent" % (claim.id, verification.verifier))
 
     def publish(self, stamped: Stamped, *, channel: str) -> Dict[str, Any]:
         """The only road out. Nothing but a stamped, matching output leaves."""
@@ -991,14 +1116,19 @@ class Gate:
     def record(self) -> List[Dict[str, Any]]:
         return [dict(entry) for entry in self._record]
 
-    def verify_record(self, *, expected_steps: Optional[Sequence[str]] = None,
-                      anchor: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
-        return verify_record(self._record, expected_steps=expected_steps, anchor=anchor)
+    def verify_record(self, *, anchor: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+        return verify_record(self._record, plan=self._plan, anchor=anchor)
 
     def anchor(self) -> Dict[str, Any]:
-        """The head digest to publish outside this process, into the run record."""
+        """What is published outside this process: the sealed plan and the record head.
 
-        return {"entries": len(self._record),
+        Taken on both, because a head alone proves the final chain and says nothing
+        about what was removed before it was written. The plan was sealed before the
+        first step ran, so a step deleted from the record is still named by it.
+        """
+
+        return {"plan": self._plan.id if self._plan is not None else "",
+                "entries": len(self._record),
                 "head": self._record[-1]["hash"] if self._record else ""}
 
     def rewrite(self, *args: Any, **kwargs: Any) -> None:
@@ -1009,7 +1139,7 @@ class Gate:
 
 
 def verify_record(entries: Sequence[Dict[str, Any]], *,
-                  expected_steps: Optional[Sequence[str]] = None,
+                  plan: Optional[Plan] = None,
                   anchor: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     """Walk the chain, then check what the chain cannot see by itself.
 
@@ -1035,6 +1165,11 @@ def verify_record(entries: Sequence[Dict[str, Any]], *,
                 % (position,))
         previous = str(entry.get("hash") or "")
     if anchor is not None:
+        if str(anchor.get("plan") or "") != (plan.id if plan is not None else ""):
+            raise RosterRefusal(
+                RECORD_ANCHOR_MISMATCH,
+                "the anchor was taken on plan %r and this record is judged against %r"
+                % (anchor.get("plan"), plan.id if plan is not None else None))
         if str(anchor.get("head") or "") != previous:
             raise RosterRefusal(
                 RECORD_ANCHOR_MISMATCH,
@@ -1045,14 +1180,19 @@ def verify_record(entries: Sequence[Dict[str, Any]], *,
                 RECORD_ANCHOR_MISMATCH,
                 "the record holds %d entries and the anchor says %r"
                 % (len(entries), anchor.get("entries")))
-    if expected_steps is not None:
+    if plan is not None:
         entered = {str(entry.get("step") or "") for entry in entries
                    if entry.get("kind") == "enter"}
-        for step in expected_steps:
-            if str(step) not in entered:
+        for step in plan.steps:
+            if step not in entered:
                 raise RosterRefusal(
                     STEP_WITHOUT_ENTRANCE,
-                    "step %r is in the plan and has no entrance in the record: a step "
-                    "that never passed the gate leaves absence, and the plan is what "
-                    "makes it visible" % (step,))
+                    "step %r is in the sealed plan %r and has no entrance in the record: "
+                    "a step that never passed the gate leaves absence, and the plan is "
+                    "what makes it visible" % (step, plan.id))
+        for step in sorted(entered - set(plan.steps)):
+            raise RosterRefusal(
+                STEP_NOT_IN_THE_SEALED_PLAN,
+                "the record holds an entrance for %r, which the sealed plan does not "
+                "contain" % (step,))
     return {"entries": len(entries), "head": previous}

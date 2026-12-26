@@ -84,6 +84,49 @@ approved contract and the test runs against it: a test that passes what the cont
 forbids is the defect, and so is one that fails what it requires. Changing the contract
 is the owner's decision.
 
+### The roster's four tightenings
+`engine/roster.py`, `tests/test_roster.py`, `docs/AGENT-ROSTER.md`.
+
+The owner tightened four of the six corrections; all four are in, and the count moved
+from 55 tests to 60.
+
+**The self-grant check compares agents, not roles.** A grant is minted against a
+`Session` the gate issued to one agent, the permission names the agent it is for, and a
+grant whose minting session belongs to that agent is refused as
+`self_granted_permission`. The same agent under a second role is the same identity, and
+the test holds that case. A grant minted against a string is
+`minting_identity_not_a_capability`, and a permission for one agent used by another is
+`permission_not_for_this_agent`. The page states the limit: this names a declared
+self-grant, not a disguised one, and no run of it establishes the absence of a self-grant.
+
+**The plan is sealed before the first step, and the anchor is taken on the plan and the
+head.** `Gate.seal_plan(steps)` fixes the plan and its hash before anything runs;
+`Gate.enter` refuses a step outside it (`step_not_in_the_sealed_plan`) or any step before
+a plan exists (`plan_not_sealed`), and `verify_record` compares the entrances against the
+sealed plan in both directions. `Gate.anchor()` now carries the plan's hash beside the
+entry count and the head, so a step deleted before the head was written is still named by
+the plan, and an anchor from another plan is refused as `record_anchor_mismatch`.
+
+**Bound verification covers both judgements, by another agent.** `unsupported` is
+verified like `supported`, because a wrong claim can be a false negative as much as a
+false positive. The `Verification` binds the claim's identity, its state and the
+evidence pack's hash, and its verifier is an agent identity rather than a role: the same
+agent under another role has verified nothing. A `cannot_determine` claim is not a
+judgement, so it leaves without a verification and with its gap named
+(`unknown_without_a_named_gap` when it names none).
+
+**The refusal table is a partition.** 48 codes in four disjoint groups that sum to the
+total: 40 raised and fixtured here, 4 shared applier codes not raised here, 3 waiting on
+an agent inventory, 1 refused upstream. `test_the_refusal_table_is_a_partition` asserts
+the equation and the disjointness rather than only the numbers the page states.
+
+**The generated route-scope document is regenerated, not edited.** Adding
+`engine/roster.py` and `tests/test_roster.py` changes the tree hash
+`scripts/route_scope.py` computes over every `.py` file, so `docs/ROUTE-SCOPE.md` went
+out of date and `tests/test_route_scope.py` failed two tests. It is written by
+`python scripts/route_scope.py --write` from the tree this commit carries, and the
+eleven tests in that file pass.
+
 ## Unreleased - branch `admin-merge-reconciliation`
 
 ### A preview deployment reads its own store, holds no real key, and says it is a preview
