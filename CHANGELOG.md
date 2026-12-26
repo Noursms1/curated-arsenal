@@ -9,6 +9,17 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The route count in this changelog was wrong, and this is the correction
+carried by the commit titled "changelog: the route count, corrected" - `CHANGELOG.md`.
+
+The entry for `1016480` said the old `docs/API.md` table "listed 46 of the app's 85 routes". 46
+does not reproduce. The old `## Routes` table is 15 rows that pack several routes each, and
+extracting every distinct `METHOD /path` from those rows gives 24; `app.py` at `891d61b` carries
+exactly 85 `@app.route` decorators, so that half was right. The finding is unchanged - the table
+was materially incomplete and nothing failed when it drifted - but the figure attached to it was
+wrong, and it was published here before it was checked. Same defect as the ones this review is
+about, in the review's own paperwork.
+
 ### A docstring that said "the tag is the whole product" listed seven of the eight
 `813214c` - `engine/proof_pack.py`.
 
@@ -41,7 +52,8 @@ and the test fails when a tool moves family or a total stops agreeing with the C
 ### The API document's route table is generated from the routes
 `1016480` - `docs/API.md`, `scripts/api_routes.py`, `tests/test_api_routes_documented.py`.
 
-The table listed 46 of the app's 85 routes; all six Bugcrowd routes, the artefacts surface,
+The table named 24 distinct routes of the app's 85 (the 85 is the count of `@app.route` decorators
+in `app.py`); all six Bugcrowd routes, the artefacts surface,
 validate, history, sessions, the step routes and `/api/counts` were absent, and nothing
 failed. `scripts/api_routes.py` writes the table from `app.py`'s decorators, with each route's
 gate and whether it spends quota, and the test fails when a route is added and the block is not
