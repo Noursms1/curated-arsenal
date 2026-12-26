@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Curated Arsenal | Request a proof review</title>
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
+</head>
+<body class="door-page">
+    <header class="site-head">
+        <p class="eyebrow">Curated Arsenal</p>
+        <h1 class="site-title">Who is asking?</h1>
+        <p class="lede">
+            Three forms, because an individual, a team and a company have different questions to
+            answer. Each one takes a minute, and the case itself is asked the same way on all
+            three.
+        </p>
+        <p class="price">
+            <strong>499 EUR for one build, up to three claims.</strong> A fourth claim or a
+            second build is a quote. Requesting a review costs nothing and commits you to
+            nothing.
+        </p>
+    </header>
+
+    <main class="site-main">
+        <section class="section">
+            <ul class="pilot-picks">
+                {% for value, label, line in audiences %}
+                <li class="pilot-pick">
+                    <h2 class="pilot-pick-title">{{ label }}</h2>
+                    <p>{{ line }}.</p>
+                    <p class="pilot-pick-note">
+                        {% if value == 'individual' %}Asks for your name, an optional practice
+                        name, your email, and the case. No company is required.
+                        {% elif value == 'team' %}Adds who else reads the pack and who approves
+                        the fee, so the answer is written for them too.
+                        {% else %}Adds the entity that pays, who to invoice, and how many builds
+                        this covers, because that decides between an invoice and a quote.
+                        {% endif %}
+                    </p>
+                    <a class="btn btn-primary" href="/pilot/{{ value }}">{{ label }} form</a>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="section">
+            <h2 class="section-title">What every form asks</h2>
+            <p>
+                The case is the same three things on all three forms: the build's package name,
+                the claim in one sentence, and the evidence you already hold. Nothing is sent at
+                this stage, no file and no credential, and the right to test is recorded as your
+                own statement rather than as something checked.
+            </p>
+            <p>
+                <a href="/sample" style="color:var(--accent);">Read the sample pack</a> first if
+                you want to see what an answer looks like.
+            </p>
+        </section>
+    </main>
+</body>
+</html>

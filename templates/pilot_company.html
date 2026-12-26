@@ -1,0 +1,46 @@
+{% extends "pilot_base.html" %}
+{% block title %}Curated Arsenal | Request a proof review for a company{% endblock %}
+{% block heading %}Request a proof review for a company{% endblock %}
+{% block lede %}A company buying on behalf of its clients. The form asks for the entity that
+   pays, who to invoice, and how many builds this is about, because those change what the
+   answer is rather than how it is worded.{% endblock %}
+{% block who %}
+                <label for="organisation">Company (legal name)</label>
+                <input type="text" id="organisation" name="organisation"{% if bad == "organisation" %} class="field-error"{% endif %} maxlength="160" required
+                       value="{{ values.get('organisation', '') }}">
+                {% if bad == 'organisation' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">The entity that pays, as it should appear on the invoice.</p>
+
+                <label for="name">Your name</label>
+                <input type="text" id="name" name="name"{% if bad == "name" %} class="field-error"{% endif %} maxlength="120" required autocomplete="name"
+                       value="{{ values.get('name', '') }}">
+                {% if bad == 'name' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label for="role">Your role (optional)</label>
+                <input type="text" id="role" name="role"{% if bad == "role" %} class="field-error"{% endif %} maxlength="120"
+                       placeholder="e.g. Security lead" value="{{ values.get('role', '') }}">
+                {% if bad == 'role' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label for="email">Your email</label>
+                <input type="email" id="email" name="email"{% if bad == "email" %} class="field-error"{% endif %} maxlength="254" required
+                       autocomplete="email" value="{{ values.get('email', '') }}">
+                {% if bad == 'email' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label for="builds">How many builds is this about?</label>
+                <select id="builds" name="builds" required{% if bad == "builds" %} class="field-error"{% endif %}>
+                    {% for value, label in builds %}
+                    <option value="{{ value }}"{% if values.get('builds', 'one') == value %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                {% if bad == 'builds' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">One build covers up to three claims. A fourth claim or a
+                   second build is a quote, and this is the answer that says which of the two
+                   you need.</p>
+
+                <label for="billing">Who pays, and does the invoice need a PO number? (optional)</label>
+                <textarea id="billing" name="billing" rows="2" maxlength="300">{{ values.get('billing', '') }}</textarea>
+                <p class="access-hint">A billing contact, and a purchase-order reference if one is
+                   required before an invoice can be paid. Nothing about your client is needed
+                   here: the engagement is confirmed in writing at the handover, not on this
+                   page, which is a public form.</p>
+{% endblock %}

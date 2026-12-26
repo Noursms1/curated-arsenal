@@ -1,0 +1,23 @@
+{% extends "pilot_base.html" %}
+{% block title %}Curated Arsenal | Request a proof review{% endblock %}
+{% block heading %}Request a proof review{% endblock %}
+{% block lede %}One person, working alone. This form asks what one person can answer about their
+   own build, or a build a client has authorised them to test.{% endblock %}
+{% block who %}
+                <label for="name">Your name</label>
+                <input type="text" id="name" name="name"{% if bad == "name" %} class="field-error"{% endif %} maxlength="120" required autocomplete="name"
+                       value="{{ values.get('name', '') }}">
+                {% if bad == 'name' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+
+                <label for="practice">Practice or trading name (optional)</label>
+                <input type="text" id="practice" name="practice"{% if bad == "practice" %} class="field-error"{% endif %} maxlength="160"
+                       value="{{ values.get('practice') or values.get('company', '') }}">
+                {% if bad == 'practice' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+                <p class="access-hint">Only if you work under a name. It goes on the pack and the
+                   invoice; a person working alone does not have to name a company.</p>
+
+                <label for="email">Professional email</label>
+                <input type="email" id="email" name="email"{% if bad == "email" %} class="field-error"{% endif %} maxlength="254" required
+                       autocomplete="email" value="{{ values.get('email', '') }}">
+                {% if bad == 'email' %}<p class="field-error-text">{{ error }}</p>{% endif %}
+{% endblock %}

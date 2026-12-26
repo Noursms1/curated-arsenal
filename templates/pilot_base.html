@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Curated Arsenal | Request a proof review{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/style.css?v={{ static_version }}">
+</head>
+<body>
+    <header>
+        <h1>⚔️ {% block heading %}Request a proof review{% endblock %}</h1>
+        <p>{% block lede %}A proof pack is made from your build, the policy that authorises your
+           testing, and the evidence you collected. This page is the request, not the handover.{% endblock %}</p>
+        <p style="font-size:13px;"><a href="/sample" style="color:var(--accent);">Read the sample pack</a> · <a href="/" style="color:var(--accent);">What a pack is</a></p>
+        <p class="pilot-switch">
+            Asking as
+            {% for value, label, line in audiences %}{% if value == audience %}<strong>{{ label }}</strong>{% else %}<a href="/pilot/{{ value }}">{{ label }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}
+            · <a href="/pilot">Which form is mine?</a>
+        </p>
+    </header>
+
+    <main>
+        <div class="access-box">
+            <h3>Do not send files yet</h3>
+            <p class="access-hint">
+                <strong>Do not send an APK, an API key or token, customer data, or any third
+                party's personal data on this page, or by email.</strong> This page takes no
+                file and there is nothing here to attach one to. The name and professional
+                email it asks for are yours, and they are used to answer your request.
+            </p>
+            <p class="access-hint">
+                The build, the policy document and the evidence are handed over only after the
+                case is accepted, the terms are agreed, and you have attested in writing to the
+                basis of your right to hand them over. Arsenal records that attestation; it does
+                not verify the basis. Then the transfer is agreed person to person, and you get
+                a receipt naming every file with its size and its SHA-256.
+            </p>
+        </div>
+
+        <div class="access-box">
+            <h3>{% block form_title %}Tell us the case{% endblock %}</h3>
+            {% if error %}
+            <p class="access-message bad" role="alert">{{ error }}</p>
+            {% endif %}
+
+            {% set bad = error_field or '' %}
+            <form method="post" action="/pilot/{{ audience }}">
+                <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+                {% block who %}{% endblock %}
+                {% include "_pilot_case_fields.html" %}
+            </form>
+        </div>
+    </main>
+</body>
+</html>

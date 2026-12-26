@@ -59,8 +59,11 @@ def test_a_request_records_the_case_and_the_claimed_right(book):
 
 def test_a_request_issues_nothing(book):
     record = pilot.submit(payload(), book)
-    assert set(record) == {"requester", "package_name", "claim_sentence", "claim_type",
-                           "claim_label", "evidence_kinds", "evidence_labels", "authorisation",
+    # One shape, whichever of the three forms it came through: the audience is part of the
+    # record, and the audience's own answers live in one block that is always there.
+    assert set(record) == {"audience", "audience_label", "requester", "organisation",
+                           "package_name", "claim_sentence", "claim_type", "claim_label",
+                           "evidence_kinds", "evidence_labels", "authorisation",
                            "needed_by", "note", "case_id", "submitted_at", "status",
                            "address_hash", "idempotency_key", "notification", "next"}
     assert "key" not in record and "caller" not in record
@@ -79,7 +82,6 @@ def test_the_answer_names_the_case_and_the_claimed_basis(book):
     ("name", ""),
     ("claim_sentence", ""),
     ("claim_sentence", "it leaks"),
-    ("company", ""),
     ("email", "ada"),
     ("package_name", "Northwind Tickets"),
     ("claim_type", "everything"),
@@ -92,6 +94,15 @@ def test_a_bad_field_is_refused_and_names_itself(field, value):
     with pytest.raises(pilot.PilotError) as refused:
         pilot.normalise(payload(**{field: value}))
     assert refused.value.field == field
+
+
+def test_an_individual_does_not_have_to_name_a_company():
+    # The old form made a person working alone name a company. It is optional now, and an
+    # empty one is stored as empty rather than as an invented name.
+    record = pilot.normalise(payload(company=""), audience="individual")
+    assert record["organisation"]["name"] == ""
+    assert record["requester"]["company"] == ""
+    assert record["audience"] == "individual"
 
 
 def test_nothing_yet_cannot_be_chosen_with_something_you_have():
@@ -123,8 +134,9 @@ def pilot_book(client):
     app.config.pop("ARSENAL_PILOT_BOOK", None)
 
 
-def test_the_page_takes_no_file_and_says_so(client):
-    page = client.get("/pilot").get_data(as_text=True)
+@pytest.mark.parametrize("path", ["/pilot/individual", "/pilot/team", "/pilot/company"])
+def test_the_page_takes_no_file_and_says_so(client, path):
+    page = client.get(path).get_data(as_text=True)
     assert "Do not send an APK" in page
     assert 'type="file"' not in page
     assert 'enctype="multipart/form-data"' not in page
@@ -144,7 +156,7 @@ def test_a_request_gets_an_answer_with_its_case_id(client, pilot_book):
 
 
 def test_a_bad_field_comes_back_on_the_page_with_the_value_kept(client, pilot_book):
-    response = client.post("/pilot", data=payload(package_name="Not A Package"),
+    response = client.post("/pilot/individual", data=payload(package_name="Not A Package"),
                            headers={"Accept": "text/html"})
     assert response.status_code == 400
     page = response.get_data(as_text=True)
@@ -269,7 +281,7 @@ def test_a_submission_with_no_durable_store_gets_503_and_no_record(client, monke
 
 
 def test_the_claim_sentence_is_required_on_the_page(client):
-    page = client.get("/pilot").get_data(as_text=True)
+    page = client.get("/pilot/individual").get_data(as_text=True)
     assert 'name="claim_sentence"' in page
     assert "The claim, in one sentence" in page
     # near the top: before the claim type and the evidence list
@@ -278,7 +290,7 @@ def test_the_claim_sentence_is_required_on_the_page(client):
 
 
 def test_the_price_is_one_number_with_its_scope(client):
-    for path in ("/", "/pilot", "/sample"):
+    for path in ("/", "/pilot", "/pilot/individual", "/pilot/team", "/pilot/company", "/sample"):
         page = client.get(path).get_data(as_text=True)
         assert "499 EUR for one build, up to three claims" in page, path
         assert "the quote follows" not in page, path

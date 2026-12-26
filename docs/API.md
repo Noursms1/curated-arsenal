@@ -166,7 +166,9 @@ counter charges. A route added without regenerating this block fails
 | `GET /request-access` | none |  |
 | `POST /api/access/request` | form |  |
 | `GET /pilot` | none |  |
+| `GET /pilot/<audience>` | none |  |
 | `POST /pilot` | form |  |
+| `POST /pilot/<audience>` | form |  |
 | `GET /api/admin/pilot` | admin |  |
 | `GET /api/admin/pilot/<case_id>/answer` | admin |  |
 | `GET /api/admin/pilot/telegram-chat-id` | admin |  |
@@ -197,7 +199,7 @@ counter charges. A route added without regenerating this block fails
 | `GET /api/admin/usage` | admin |  |
 | `POST /api/admin/callers/<caller_id>/reactivate` | admin |  |
 
-88 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
+90 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
 running `python scripts/api_routes.py --write` fails `tests/test_api_routes_documented.py`.
 
 <!-- routes:end -->

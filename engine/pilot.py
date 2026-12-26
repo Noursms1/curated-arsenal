@@ -107,6 +107,44 @@ class PilotError(Exception):
         self.http_status = http_status
 
 
+# ---------------------------------------------------------------- who is asking
+# The same case, asked three ways. A person working alone is not a company, a team is not a
+# procurement department, and a company buying on behalf of clients has questions the other
+# two do not. The audience is part of the record and it comes from the route that served the
+# form, never from a field a visitor can set: what a form asks is not a claim about who filled
+# it in.
+AUDIENCES = (
+    ("individual", "Individual", "One person, working alone"),
+    ("team", "Team", "A team inside one organisation"),
+    ("company", "Company", "A company buying on behalf of its clients"),
+)
+AUDIENCE_LABELS = dict((value, label) for value, label, _line in AUDIENCES)
+DEFAULT_AUDIENCE = "individual"
+
+# The fields only one audience is asked. Every other field is the same on all three forms and
+# in every record, so a request keeps one shape whatever door it came through. An answer to a
+# field the serving form did not ask is not read: it is not evidence of anything.
+AUDIENCE_FIELDS = {
+    "individual": (),
+    "team": ("role", "readers", "approver"),
+    "company": ("role", "billing", "builds"),
+}
+
+MAX_ROLE = 120
+MAX_READERS = 300
+MAX_APPROVER = 200
+MAX_BILLING = 300
+
+# How many builds a company is asking about. It is the one company answer that changes the
+# price rather than the paperwork, so it is asked and never assumed: silence is not "one".
+BUILDS = (
+    ("one", "One build, up to three claims"),
+    ("two_or_three", "Two or three builds"),
+    ("more", "More than three builds"),
+)
+BUILDS_LABELS = dict(BUILDS)
+
+
 # ---------------------------------------------------------------- fields
 def _clean(value: Any, limit: int) -> str:
     if value is None:
@@ -141,14 +179,37 @@ def _needed_by(value: Any, today: Optional[datetime.date] = None) -> str:
 
 
 def normalise(payload: Dict[str, Any],
-              today: Optional[datetime.date] = None) -> Dict[str, Any]:
-    """The request as the record holds it, or a refusal that names the field."""
+              today: Optional[datetime.date] = None,
+              audience: str = DEFAULT_AUDIENCE) -> Dict[str, Any]:
+    """The request as the record holds it, or a refusal that names the field.
+
+    `audience` is which form the visitor filled in, and it is passed in by the route rather
+    than read from the payload. Everything below the organisation block is the same question
+    on every form, asked in the same words, so the record keeps one shape.
+    """
+    if audience not in AUDIENCE_LABELS:
+        raise PilotError("audience", "That is not one of the forms this page serves.")
+
     name = _clean(payload.get("name"), MAX_NAME)
     if len(name) < 2:
         raise PilotError("name", "Tell us who is asking.")
-    company = _clean(payload.get("company"), MAX_COMPANY)
-    if len(company) < 2:
-        raise PilotError("company", "Tell us the company or practice you are asking for.")
+
+    # Who the request is from. A person working alone used to have to name a company, which
+    # made them invent one; what they may give instead is a practice or trading name, and it
+    # is optional. A team names the team, a company names the legal entity, and both are
+    # asked for because the answer reaches a different place in each case.
+    if audience == "individual":
+        organisation_name = _clean(payload.get("practice") or payload.get("company"),
+                                   MAX_COMPANY)
+    else:
+        organisation_name = _clean(payload.get("organisation"), MAX_COMPANY)
+        if len(organisation_name) < 2:
+            if audience == "team":
+                raise PilotError("organisation", "Tell us the team or department the review "
+                                                 "is for, and the organisation it sits in.")
+            raise PilotError("organisation", "Tell us the legal name of the company buying "
+                                             "the review.")
+
     email = _clean(payload.get("email"), MAX_EMAIL)
     if not EMAIL_RE.match(email):
         raise PilotError("email", "That email address does not look like one. It is how the "
@@ -188,8 +249,29 @@ def normalise(payload: Dict[str, Any],
         raise PilotError("evidence_kinds", "\"Nothing yet\" cannot be chosen with something "
                                            "you do have.")
 
+    # The audience's own questions. Read only on the form that asks them, and stored in one
+    # block that is the same shape whatever the audience, so the admin side reads it the same
+    # way three times rather than guessing which form produced the row.
+    detail = {"kind": audience, "name": organisation_name, "role": "", "readers": "",
+              "approver": "", "billing": "", "builds": "", "builds_label": ""}
+    asked = AUDIENCE_FIELDS[audience]
+    if "role" in asked:
+        detail["role"] = _clean(payload.get("role"), MAX_ROLE)
+    if "readers" in asked:
+        detail["readers"] = _clean(payload.get("readers"), MAX_READERS)
+    if "approver" in asked:
+        detail["approver"] = _clean(payload.get("approver"), MAX_APPROVER)
+    if "billing" in asked:
+        detail["billing"] = _clean(payload.get("billing"), MAX_BILLING)
+    if "builds" in asked:
+        detail["builds"] = _choice(payload.get("builds"), BUILDS, "builds", "builds")
+        detail["builds_label"] = BUILDS_LABELS[detail["builds"]]
+
     return {
-        "requester": {"name": name, "company": company, "email": email},
+        "audience": audience,
+        "audience_label": AUDIENCE_LABELS[audience],
+        "requester": {"name": name, "company": organisation_name, "email": email},
+        "organisation": detail,
         "package_name": package_name,
         "claim_sentence": claim_sentence,
         "claim_type": claim_type,
@@ -799,9 +881,10 @@ NOT_RECORDED = ("The request could not be recorded, so it was not taken. Nothing
 
 def submit(payload: Dict[str, Any], book, *, address_hash: Optional[str] = None,
            now: Optional[float] = None, notifier=None,
-           env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+           env: Optional[Dict[str, str]] = None,
+           audience: str = DEFAULT_AUDIENCE) -> Dict[str, Any]:
     """Record a request, then announce it. It issues nothing: no case work, no pack, no access."""
-    record = normalise(payload)
+    record = normalise(payload, audience=audience)
     key = str(payload.get("idempotency_key") or "").strip()[:64]
     if key:
         try:
@@ -899,12 +982,27 @@ def render_answer(record: Dict[str, Any]) -> str:
     """The answer a person sends, as plain text: what was asked and what happens next."""
     requester = record.get("requester") or {}
     authorisation = record.get("authorisation") or {}
+    organisation = record.get("organisation") or {}
+    sender = ", ".join(part for part in (requester.get("name"), requester.get("company")) if part)
     lines = [
         "Pilot request %s" % record.get("case_id", ""),
         "",
         "Received %s" % record.get("submitted_at", ""),
-        "From %s, %s <%s>" % (requester.get("name", ""), requester.get("company", ""),
-                              requester.get("email", "")),
+        "Asking as: %s (%s)" % (record.get("audience_label") or "Individual",
+                                organisation.get("kind") or record.get("audience") or ""),
+        "From %s <%s>" % (sender or "(no name given)", requester.get("email", "")),
+    ]
+    if organisation.get("role"):
+        lines.append("Their role: %s" % organisation["role"])
+    if organisation.get("readers"):
+        lines.append("Who else reads the pack: %s" % organisation["readers"])
+    if organisation.get("approver"):
+        lines.append("Approves the fee: %s" % organisation["approver"])
+    if organisation.get("billing"):
+        lines.append("Billing: %s" % organisation["billing"])
+    if organisation.get("builds_label"):
+        lines.append("Scope asked for: %s" % organisation["builds_label"])
+    lines += [
         "Build: %s" % record.get("package_name", ""),
         "Claim: %s" % record.get("claim_sentence", ""),
         "Kind of claim: %s" % record.get("claim_label", ""),

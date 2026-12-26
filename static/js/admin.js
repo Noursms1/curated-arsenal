@@ -104,8 +104,9 @@
                           'Decide'];
     var CALLER_LABELS = ['Label', 'Plan', 'Limits', 'Status', 'Created', 'Last used', 'Origin',
                          'Actions'];
-    var PILOT_LABELS = ['Received', 'From', 'Build', 'Claim', 'Evidence they have',
-                        'Right to test', 'Needed by', 'Announcement', 'Actions'];
+    var PILOT_LABELS = ['Received', 'Asking as', 'From', 'Build', 'Claim',
+                        'Evidence they have', 'Right to test', 'Needed by', 'Announcement',
+                        'Actions'];
     var OPS_LABELS = ['Key', 'Set', 'Tools', 'Change'];
 
     function labelCells(row, labels) {
@@ -521,13 +522,37 @@
         if (!requests || !requests.length) {
             var empty = document.createElement('tr');
             textCell(empty, 'No pilot requests yet.', 'access-muted');
-            empty.firstChild.colSpan = 10;
+            empty.firstChild.colSpan = PILOT_LABELS.length + 1;
             pilotBody.appendChild(empty);
             return;
         }
         requests.forEach(function (item) {
             var row = document.createElement('tr');
             textCell(row, (item.submitted_at || '').replace('T', ' ').replace('Z', ''));
+            /* Which of the three forms it came through, and the answers only that form asks.
+               Read first, because it decides what the answer to this request has to cover. */
+            var asking = item.organisation || {};
+            var audience = document.createElement('td');
+            var audienceWord = document.createElement('span');
+            audienceWord.textContent = item.audience_label || 'Individual';
+            audience.appendChild(audienceWord);
+            var extras = [
+                asking.name && item.audience !== 'individual' ? asking.name : '',
+                asking.role,
+                asking.readers ? 'reads: ' + asking.readers : '',
+                asking.approver ? 'approves: ' + asking.approver : '',
+                asking.billing ? 'billing: ' + asking.billing : '',
+                asking.builds_label
+            ].filter(Boolean);
+            if (extras.length) {
+                var extraLine = document.createElement('span');
+                extraLine.className = 'access-muted';
+                extraLine.style.display = 'block';
+                extraLine.style.fontSize = '11px';
+                extraLine.textContent = extras.join(' · ');
+                audience.appendChild(extraLine);
+            }
+            row.appendChild(audience);
             var who = item.requester || {};
             textCell(row, [who.name, who.company, who.email].filter(Boolean).join(' · '));
             textCell(row, item.package_name);

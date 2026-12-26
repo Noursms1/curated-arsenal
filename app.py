@@ -35,8 +35,8 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional
 
-from flask import (Flask, abort, current_app, g, has_app_context, render_template,
-                    request, send_file,
+from flask import (Flask, abort, current_app, g, has_app_context, redirect,
+                    render_template, request, send_file,
                    send_from_directory)
 from engine.refusal import APP_GUARD, PROGRAM_SCOPE
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
@@ -6746,25 +6746,6 @@ def _prefers_html() -> bool:
     return request.accept_mimetypes["text/html"] >= request.accept_mimetypes["application/json"]
 
 
-def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,
-                  error_field: str = ""):
-    """The form, with a refusal rendered beside the field it is about.
-
-    The idempotency key is made here, once, and travels with the submission: a resend after a
-    timeout resolves to the request that already exists instead of making a second one.
-    """
-    return render_template(
-        "pilot.html",
-        idempotency_key=secrets.token_hex(16),
-        claim_types=pilot_module.CLAIM_TYPES,
-        evidence_kinds=pilot_module.EVIDENCE_KINDS,
-        bases=pilot_module.AUTHORISATION_BASES,
-        values=values or {},
-        error=error,
-        error_field=error_field,
-    ), status
-
-
 @app.route("/request-access")
 def request_access_page():
     """The public form. It issues nothing: it writes a request and stops."""
@@ -6786,32 +6767,101 @@ def api_access_request():
     return call.respond(result=result, headers=NO_STORE)
 
 
+PILOT_FORMS = {
+    "individual": "pilot_individual.html",
+    "team": "pilot_team.html",
+    "company": "pilot_company.html",
+}
+PILOT_AUDIENCES = tuple(PILOT_FORMS)
+
+PILOT_FORM_FIELDS = ("name", "company", "practice", "organisation", "role", "readers",
+                     "approver", "billing", "builds", "email", "package_name",
+                     "claim_sentence", "claim_type", "authorisation_basis",
+                     "authorisation_detail", "needed_by", "note", "idempotency_key")
+
+
+def _render_pilot(values=None, error: Optional[str] = None, status: int = 200,
+                  error_field: str = "", audience: str = pilot_module.DEFAULT_AUDIENCE):
+    """One of the three forms, with a refusal rendered beside the field it is about.
+
+    The template is chosen from the audience and the audience is passed to the record from the
+    same value, so the form a visitor filled in and the audience written down are one fact
+    read once, not a field the page asked them to confirm.
+
+    The idempotency key is made here, once, and travels with the submission: a resend after a
+    timeout resolves to the request that already exists instead of making a second one.
+    """
+    if audience not in PILOT_FORMS:
+        audience = pilot_module.DEFAULT_AUDIENCE
+    return render_template(
+        PILOT_FORMS[audience],
+        audience=audience,
+        audience_label=pilot_module.AUDIENCE_LABELS.get(audience),
+        audiences=pilot_module.AUDIENCES,
+        builds=pilot_module.BUILDS,
+        idempotency_key=secrets.token_hex(16),
+        claim_types=pilot_module.CLAIM_TYPES,
+        evidence_kinds=pilot_module.EVIDENCE_KINDS,
+        bases=pilot_module.AUTHORISATION_BASES,
+        values=values or {},
+        error=error,
+        error_field=error_field,
+    ), status
+
+
 @app.route("/pilot")
 def pilot_page():
-    """The public way in: a request, and it takes no file."""
-    return _render_pilot()
+    """The three doors. Who is asking decides which form is the short one."""
+    return render_template("pilot_choose.html", audiences=pilot_module.AUDIENCES)
 
 
-@app.route("/pilot", methods=["POST"])
-@form_route(bucket="pilot-request")
-def pilot_submit():
-    """Record a pilot request. It issues nothing: no case work, no pack, no access."""
-    values = {name: request.form.get(name) or ""
-              for name in ("name", "company", "email", "package_name", "claim_sentence",
-                           "claim_type", "authorisation_basis", "authorisation_detail",
-                           "needed_by", "note", "idempotency_key")}
+@app.route("/pilot/<audience>")
+def pilot_form_page(audience: str):
+    """One form, at its own address, so a link can carry the audience.
+
+    The audience is the path and nothing else. No query parameter is read here, which is why
+    a link with a campaign's tracking on the end lands on the same form as the bare one.
+    """
+    if audience not in PILOT_AUDIENCES:
+        return redirect("/pilot")
+    return _render_pilot(audience=audience)
+
+
+def _pilot_post(audience: str):
+    """Record one request from one form. It issues nothing: no case work, no pack, no access."""
+    values = {name: request.form.get(name) or "" for name in PILOT_FORM_FIELDS}
     values["evidence_kinds"] = request.form.getlist("evidence_kinds")
     try:
-        record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash())
+        record = pilot_module.submit(values, pilot_book(), address_hash=_address_hash(),
+                                     audience=audience)
     except pilot_module.PilotError as exc:
         if _prefers_html():
             return _render_pilot(values=values, error=exc.message, status=exc.http_status,
-                                 error_field=exc.field)
+                                 error_field=exc.field, audience=audience)
         raise ApiDenied("invalid_request", exc.message, exc.http_status,
                         {"field": exc.field} if exc.field else None)
     if _prefers_html():
         return render_template("pilot_received.html", record=record), 201
     return current_call().respond(result={"request": record}, http_status=201, headers=NO_STORE)
+
+
+@app.route("/pilot", methods=["POST"])
+@form_route(bucket="pilot-request")
+def pilot_submit():
+    """The old address, kept working: a link already shared still files a request.
+
+    It records the individual form, which is the one /pilot used to serve.
+    """
+    return _pilot_post(pilot_module.DEFAULT_AUDIENCE)
+
+
+@app.route("/pilot/<audience>", methods=["POST"])
+@form_route(bucket="pilot-request")
+def pilot_submit_form(audience: str):
+    """A submission is accepted only at the address of the form that asks those questions."""
+    if audience not in PILOT_AUDIENCES:
+        abort(404)
+    return _pilot_post(audience)
 
 
 @app.route("/api/admin/pilot", methods=["GET"])

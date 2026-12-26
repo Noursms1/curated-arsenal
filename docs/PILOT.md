@@ -7,13 +7,41 @@ the whole design.
 
 | field | why |
 | --- | --- |
-| name, company or practice, professional email | a case belongs to a person and a business, and the answer has to reach them |
+| name and professional email | a case belongs to a person, and the answer has to reach them |
+| a practice, team or company name | it goes on the pack and the invoice. It is optional for a person working alone and required for a team and a company, because those two are buying as one |
 | **the claim in one sentence** | the pack judges the evidence against a sentence. Classification, evidence and the right to test do not say what is being claimed, so the sentence is required and it is asked for near the top |
 | the app's package name | the build is identified before it is ever sent, so the case can be checked against what the customer says it is |
 | the kind of claim | one answer from a fixed list, so the record says something a person can act on |
 | which evidence the customer already has | a case with no evidence is a case whose verdict will be `cannot_determine`, and it is better to say so at the door |
 | what the right to test the build rests on | recorded as the customer's statement, tagged `client_attested` |
 | the date the answer is needed | so the queue is ordered by something other than arrival |
+
+## Three forms, one record
+
+The intake is one page per audience, because the questions are not the same questions:
+
+| form | who it is for | what it adds to the case |
+| --- | --- | --- |
+| `/pilot/individual` | one person, working alone | nothing. A practice or trading name is optional, and no company is required |
+| `/pilot/team` | a team inside one organisation | the team and the organisation it sits in, the contact's role, who else reads the pack, who approves the fee |
+| `/pilot/company` | a company buying on behalf of its clients | the legal entity, the contact's role, how many builds this covers, and who pays and needs a purchase order |
+
+The case itself is the same on all three: the package name, the claim in one sentence, the
+kind of claim, the evidence held, the right to test, the date and the note. Those keep one
+name, one order and one wording, and `tests/test_pilot_forms.py` compares the three rendered
+forms so that a change to one has to be a change to all three. A request keeps one shape
+whatever door it came through: the audience and the audience's own answers sit in blocks that
+are always present, empty where the serving form did not ask.
+
+**The audience comes from the address, never from a field.** `/pilot/<audience>` serves the
+form and writes the audience into the record from the same value, so a submission cannot file
+itself as a different audience than the form it filled in, and an answer to a question the
+serving form did not ask is not stored. `/pilot` is the chooser, and `POST /pilot` is still
+accepted as the individual form because links to it were shared before the split.
+
+No query parameter is read on this path. A link carrying a campaign's tracking parameter
+(`fbclid`) lands on the same form as the bare one, and nothing in the URL can change what is
+stored, who is notified, or which form is served.
 
 ## What it refuses to take
 
