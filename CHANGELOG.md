@@ -9,6 +9,39 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The guard, corrected: the population is stated, no sha is claimed, and the pipeline asks
+`d14ac8d` - `scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`, `engine/ops.py`,
+`engine/pipeline.py`, `engine/security.py`, `app.py`, `tests/test_route_scope.py`.
+
+Three corrections to `297d1da`/`c789873`, all of them found by reading the generated file rather
+than the report of it. The document claimed a sha it could not know - the generator recorded
+the commit it was generated *from*, so every sha in it was one behind the numbers it described;
+it now names no commit and says why, and the changelog entry is where a commit is named. The
+population was unstated: the table is the *request path* (`app.py` and `engine/`), not the
+whole repository, and it now says so in the same breath as the numbers, with the sites outside
+it counted under the table (five files in `scripts/`) rather than left to be inferred from a
+small number. And the walk now covers `engine/`, which found two starts nobody had placed: the
+pipeline's `one`, which hands the runner no scope list - declared as debt rather than counted as
+covered - and the simulator's default `run`, which is checked at its route.
+
+At `d14ac8d`, from the generated file: seven sites in the request path - 4 `central`, 1
+`passed`, 2 `none`, 0 `unknown`; four `runner.run_tool` calls, in `_run_one`,
+`_recon_child_report`, the pipeline's `one` and the simulator's `run`. The pipeline now calls
+`ops.require`, which reads the key label the route decorator sets on a context variable, so a
+helper deep in a run asks the same question the route asked.
+
+### The operation set, visible and editable from the admin page
+`d14ac8d` - `app.py`, `templates/admin.html`, `static/js/admin.js`,
+`tests/test_admin_ops.py`.
+
+The page reads `/api/admin/ops` - the sets with their sizes, the assignments, the inventory for
+every key, the keys with no set, and the log - and changes an assignment with
+`/api/admin/ops/assign` and a set with `/api/admin/ops/set`. Every change is logged with the
+actor and the time, like the other key actions, and a key with no set is listed as unassigned
+rather than omitted. Before this commit neither route existed: `git show 5d7c9b1:app.py` has no
+`/api/admin/ops` at all. Six tests, including one that reads the served page and the script to
+prove the controls are wired, because the review found eleven admin endpoints with no control.
+
 ### The guard: four states, measured at a sha, and the scope check at the dispatch point
 `297d1da`, `c789873` - `scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`,
 `tests/test_route_scope.py`, `app.py`, `engine/contract.py`.
