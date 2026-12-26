@@ -10,8 +10,10 @@ Dates are the day the work landed on `main`. Entries are newest first.
 ## 2026-12-26
 
 ### The cross-check is removed, because it compared two different questions
-`b0a2dde` - `scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`,
-`tests/test_route_scope.py`.
+carried by the commit titled "guard: remove the cross-check, which compared two different
+questions" - `scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`, `tests/test_route_scope.py`.
+No sha here: an entry cannot name the commit it lands in, and the title is what a reader can
+find.
 
 `--cross-check` compared this generator's count with `blackbox routes <path> --install <fn>`,
 and those are not the same measurement: that tool asks whether an install function reaches a
