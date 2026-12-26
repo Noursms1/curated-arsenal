@@ -44,6 +44,15 @@
                 </div>
                 <p class="settings-help" id="wb-status"></p>
             </div>
+            <div id="wb-lines" hidden>
+                <p class="workbench-lines-sentence" id="wb-lines-sentence"></p>
+                <table class="workbench-lines" id="wb-lines-table">
+                    <thead>
+                        <tr><th>Tool</th><th>Decision</th><th>Why, in the tool's words</th><th>Examined</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
             <pre class="workbench-out" id="wb-out" hidden></pre>
         </section>
 
@@ -150,10 +159,35 @@
                     ((data.error && data.error.message) || (data.result && data.result.status) || '');
                 out.hidden = false;
                 out.textContent = JSON.stringify(data, null, 2);
+                renderLines(data);
             } catch (error) {
                 status.textContent = label + ': ' + error.message;
             }
         };
+        /* One row per tool: what it was, what it decided, and why in its own
+         * words. The sentence above the table is the server's, read from the
+         * verdict tally - the page never decides what a run supports. */
+        function renderLines(data) {
+            var box = document.getElementById('wb-lines');
+            var sentence = document.getElementById('wb-lines-sentence');
+            var body = document.querySelector('#wb-lines-table tbody');
+            var result = (data && data.result) || {};
+            var lines = result.tool_lines || [];
+            body.textContent = '';
+            if (!lines.length) { box.hidden = true; return; }
+            box.hidden = false;
+            sentence.textContent = result.tool_line_sentence || result.supports || '';
+            lines.forEach(function (line) {
+                var row = document.createElement('tr');
+                [line.tool, line.decision, line.reason || '', line.evidence || '']
+                    .forEach(function (value, index) {
+                        var cell = document.createElement(index === 0 ? 'th' : 'td');
+                        cell.textContent = String(value);
+                        row.appendChild(cell);
+                    });
+                body.appendChild(row);
+            });
+        }
         document.getElementById('wb-recon').addEventListener('click', function () { post('/api/workflow/recon', 'Auto Recon'); });
         document.getElementById('wb-smart').addEventListener('click', function () { post('/api/smart_scan', 'Smart scan'); });
     });

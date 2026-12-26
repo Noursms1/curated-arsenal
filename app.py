@@ -47,6 +47,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     refusals as refusals_module, step_log, step_policy,
                     runner, scan_planner, sessions, validation, container,
                     verdict as verdict_model,
+                    tool_lines as tool_lines_model,
                     billing as billing_model, first_result as first_result_model,
                     limits as limits_model, quota as quota_model,
                     idempotency as idempotency_model,
@@ -5167,6 +5168,11 @@ def api_smart_scan():
     billing = billing_model.order(
         [billing_model.line(item.get("tool_id"), item.get("verdict")) for item in results],
         target=target)
+    # One line per tool: what it decided, in its own words, and what the run
+    # therefore supports. Built from the results and the verdict tally, never
+    # from a decision of its own - engine/tool_lines.py is a reading, not a
+    # second verdict engine.
+    lines = tool_lines_model.build(results, verdicts)
     decorated = sessions.scrub_document(
         _decorate_result({"findings": collected, "results": results}, "the scan"),
         _session_secrets(call), _session_keep(call))
@@ -5191,6 +5197,10 @@ def api_smart_scan():
             "checks_not_run": sum(
                 1 for item in results if item.get("status") == "not_checked"
             ),
+            "tool_lines": lines["lines"],
+            "tool_counts": lines["counts"],
+            "supports": lines["supports"],
+            "tool_line_sentence": lines["sentence"],
             "verdicts": verdicts,
             "billing": billing,
             "results": results,

@@ -1212,3 +1212,15 @@ tr.is-expanded td { border-bottom: none; }
 .admin-ops-log summary { cursor: pointer; font-size: 12px; color: #8b949e; }
 .admin-ops-log ul { margin: 8px 0 0; padding-left: 18px; }
 .admin-ops-log li { font-size: 12px; line-height: 1.6; }
+
+/* One row per tool: what it decided, in its own words. The sentence above the
+   table is the run's own answer to "what does this support", read from the
+   verdict tally on the server, never decided here. */
+.workbench-lines-sentence { margin: 12px 0 6px; font-size: 13px; color: #c9d1d9; }
+.workbench-lines { width: 100%; border-collapse: collapse; font-size: 12px; }
+.workbench-lines th, .workbench-lines td {
+    border: 1px solid #30363d; padding: 6px 8px; text-align: left; vertical-align: top;
+    color: #c9d1d9; word-break: break-word;
+}
+.workbench-lines thead th { background: #161b22; font-weight: 600; }
+.workbench-lines tbody th { font-weight: 500; white-space: nowrap; }
