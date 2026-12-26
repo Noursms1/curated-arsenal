@@ -191,8 +191,14 @@ def _request(url, payload):
 
 
 def discover_endpoints(base_url):
-    """Probe common GraphQL paths and return a list of responsive endpoints."""
+    """Probe common GraphQL paths.
+
+    Returns {"found", "probed", "answered"}. `answered` counts the probes that
+    got an HTTP answer of any kind, which is what separates a check that ran and
+    found no GraphQL endpoint from a check that could not run at all.
+    """
     found = []
+    answered = 0
     prepared = [dict(replay.request("POST", urljoin(base_url, path),
                                     headers=_graphql_headers(),
                                     body=json.dumps({"query": "{ __typename }"})),
@@ -202,10 +208,13 @@ def discover_endpoints(base_url):
                                  timeout=10, fetcher=_fetch)
     for attempt in walked["attempts"]:
         full_url = attempt.get("label") or ""
-        result = _result(attempt["response"], full_url)
+        response = attempt.get("response") or {}
+        if response.get("status") or response.get("body") or response.get("error"):
+            answered += 1
+        result = _result(response, full_url)
         if "data" in result and result["data"].get("__typename"):
             found.append(full_url)
-    return found
+    return {"found": found, "probed": len(prepared), "answered": answered}
 
 
 def run_introspection(endpoint):
@@ -292,7 +301,8 @@ def test_idor(endpoint, mutations):
     return findings
 
 
-def generate_report(target, endpoints, introspection, idor_findings):
+def generate_report(target, endpoints, introspection, idor_findings,
+                    probed=0, answered=0):
     findings = []
     diagnostics = []
 
@@ -360,7 +370,10 @@ def generate_report(target, endpoints, introspection, idor_findings):
             "message": "no mutation taking an id argument was found, so IDOR was not tested",
         })
 
-    tested = bool(endpoints)
+    # A probe that got an answer and found no GraphQL endpoint has run: the answer
+    # is "none here", which is a result. Only a probe that reached nothing at all
+    # could not check, and only then is the run not_checked.
+    tested = bool(endpoints) or answered > 0
     # The schema is the biggest thing this tool prints. It goes in trimmed, with
     # a count, so the report stays readable.
     schema_text, schema_note = _contract.cap_text(json.dumps(introspection), 3000)
@@ -372,10 +385,15 @@ def generate_report(target, endpoints, introspection, idor_findings):
                  % (target, len(endpoints),
                     "was open" if introspection else "did not return a schema",
                     len(findings))
-                 if tested else
-                 "Not checked: no GraphQL endpoint answered on %s." % target),
+                 if endpoints else
+                 ("%s: the check ran on %d path(s) and no GraphQL endpoint answered, so "
+                  "there is nothing to test here." % (target, probed)
+                  if tested else
+                  "Not checked: no probe reached %s, so no path was examined." % target)),
         findings=findings,
         results={
+            "paths_probed": probed,
+            "paths_answered": answered,
             "endpoints": endpoints,
             "introspection_schema": schema_text,
             "introspection_note": schema_note,
@@ -383,7 +401,7 @@ def generate_report(target, endpoints, introspection, idor_findings):
             "idor_findings": idor_findings,
         },
         diagnostics=diagnostics,
-        error=None if tested else "no GraphQL endpoint answered",
+        error=None if tested else "no probe reached the target",
         extra={"version": VERSION, "technologies": ["GraphQL"]},
     )
 
@@ -440,11 +458,13 @@ def self_test():
     try:
         target = "http://127.0.0.1:%d" % server.server_port
         del REQUEST_ERRORS[:]
-        endpoints = discover_endpoints(target)
+        probe = discover_endpoints(target)
+        endpoints = probe["found"]
         introspection = run_introspection(endpoints[0]) if endpoints else None
         mutations = extract_mutations(introspection) if introspection else []
         idor_findings = test_idor(endpoints[0], mutations) if mutations else []
-        report = generate_report(target, endpoints, introspection, idor_findings)
+        report = generate_report(target, endpoints, introspection, idor_findings,
+                                 probed=probe["probed"], answered=probe["answered"])
     finally:
         server.shutdown()
         server.server_close()
@@ -474,7 +494,8 @@ def main():
             tool=TOOL_NAME, target=None, reason="no target URL was given", check="input"))
 
     target = args.target.rstrip("/")
-    endpoints = discover_endpoints(target)
+    probe = discover_endpoints(target)
+    endpoints = probe["found"]
 
     introspection = None
     idor_findings = []
@@ -485,7 +506,9 @@ def main():
             if mutations:
                 idor_findings = test_idor(endpoints[0], mutations)
 
-    report = generate_report(target, endpoints, introspection, idor_findings)
+    report = generate_report(target, endpoints, introspection, idor_findings,
+
+                             probed=probe["probed"], answered=probe["answered"])
     _contract.emit(report)
 
 

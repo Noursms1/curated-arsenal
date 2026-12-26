@@ -228,6 +228,33 @@ def _auth_marker(text: str) -> Optional[str]:
     return None
 
 
+# A target that answers 403 (or 429, or a 5xx) is not a tool that failed: the
+# check ran and the target refused it, which is a fact about the target. The
+# markers above need a phrase; a scanner often prints only the status, so the
+# status is read where a word beside it says it is a status and nowhere else -
+# a bare "403" in a byte count or a port number is not a refusal.
+_STATUS_CONTEXT = re.compile(
+    r"(?:HTTP(?:/\d(?:\.\d)?)?|status(?:[ _-]?code)?|response|returned|answered|got|code)"
+    r"\s*[:=]?\s*(401|403|429|500|502|503|504)\b", re.IGNORECASE)
+_STATUS_NAMED = re.compile(
+    r"\b(401|403|429|500|502|503|504)\s+(?:Forbidden|Unauthorized|Too Many Requests|"
+    r"Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out)\b",
+    re.IGNORECASE)
+
+
+def target_refused(text: Optional[str]) -> Optional[int]:
+    """The status a target answered with, when the output says a status at all."""
+    if not text:
+        return None
+    match = _STATUS_CONTEXT.search(text) or _STATUS_NAMED.search(text)
+    if not match:
+        return None
+    try:
+        return int(match.group(1))
+    except (TypeError, ValueError):
+        return None
+
+
 def _http_status(text: str) -> Optional[int]:
     for code in (429, 502, 503, 504, 403, 401, 500):
         if str(code) in text:
@@ -306,10 +333,17 @@ def diagnose(*, tool: Optional[Dict[str, Any]] = None, status: str = "ok",
         if block_marker:
             code = _http_status(block_text)
             refusal = ("HTTP %d" % code) if code else block_marker
+            # A status in the output means the target answered and refused; the
+            # sentence says that, rather than "could not read it", which reads as
+            # something wrong on this side of the wire.
+            answered = _http_status(block_text) is not None
             return {
                 "category": "source_blocked",
-                "message": "The source refused the request (%s): %s could not read it, "
-                           "which is not the same as finding nothing." % (refusal, name),
+                "message": ("The target refused the request (%s): %s reached it and was "
+                            "turned away, which is not the same as finding nothing."
+                            % (refusal, name)) if answered else
+                           ("The source refused the request (%s): %s could not read it, "
+                            "which is not the same as finding nothing." % (refusal, name)),
                 "detail": cause_line,
                 "hint": "Nothing to fix on this side; the provider blocked the request.",
             }
@@ -325,6 +359,21 @@ def diagnose(*, tool: Optional[Dict[str, Any]] = None, status: str = "ok",
             "hint": "",
         }
 
+    # Before a failed run is called a tool failure: if its output carries the
+    # status the target answered with, the check ran and the target refused it.
+    # A tool that could not start never reached a target and prints no status,
+    # so it still falls through to non_zero_exit.
+    if status in ("error", "failed") or (exit_code not in (None, 0)):
+        refused = target_refused(combined)
+        if refused:
+            return {
+                "category": "source_blocked",
+                "message": "The target refused the request (HTTP %d): %s reached it and "
+                           "was turned away, which is not the same as finding nothing."
+                           % (refused, name),
+                "detail": cause_line,
+                "hint": "Nothing to fix on this side; the target answered and refused.",
+            }
     if status in ("error", "failed") or (exit_code not in (None, 0)):
         code = exit_code if exit_code is not None else parsed.get("exit_code")
         if cause_line:
