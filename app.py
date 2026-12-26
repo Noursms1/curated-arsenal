@@ -1916,6 +1916,56 @@ def _with_callback_evidence(findings: List[Dict[str, Any]],
     return upgraded
 
 
+def _require_scope(tool: Dict[str, Any], argv: List[str], scope_hosts: Optional[List[str]]) -> None:
+    """The host this run names has to be inside the list the run was approved for.
+
+    Two refusals, and they are different: a run that reaches a host and was handed no
+    list at all, and a run whose host is not on the list it was handed. Checking only
+    that an argument arrived would accept a run whose list says one host and whose
+    arguments say another, which is the gap this closes. An offline tool reaches no
+    host, so it has nothing to place on a list.
+    """
+    if not has_app_context():
+        return
+    from engine import program_rules
+
+    if program_rules.tool_class(tool.get("id")) == program_rules.CLASS_OFFLINE:
+        return
+    hosts: List[str] = []
+    for target in _targets_in(argv or []):
+        try:
+            host = extract_host(target)
+        except ScopeError:
+            continue
+        if host and host not in hosts:
+            hosts.append(host)
+    if not hosts:
+        # Nothing that reads as a host: the tool decides what it reaches, and the
+        # guard in the child refuses every connection rather than reading an absent
+        # list as no limit. There is nothing here to place on a list.
+        return
+    approved = [str(entry) for entry in (scope_hosts or [])]
+    if not approved:
+        raise ApiDenied(
+            "scope_not_approved",
+            "This run names a host and was handed no approved scope list, so there is "
+            "nothing for the guard to allow. A run that reaches a host is approved for "
+            "that host before it starts.",
+            403,
+            {"tool_id": tool.get("id"), "hosts": hosts},
+        )
+    outside = [host for host in hosts if host not in approved]
+    if outside:
+        raise ApiDenied(
+            "scope_not_approved",
+            "This run names %s, which is not on the scope list it was approved for."
+            % ", ".join(outside),
+            403,
+            {"tool_id": tool.get("id"), "hosts": hosts, "outside": outside,
+             "approved": approved},
+        )
+
+
 def _require_operation(tool: Dict[str, Any]) -> None:
     """A key may run the tools its operation set names, and nothing else.
 
@@ -1943,6 +1993,7 @@ def _run_one(
     scope_list_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     _require_operation(tool)
+    _require_scope(tool, argv, scope_hosts)
     try:
         script = registry().script_path(tool)
     except RegistryError as exc:

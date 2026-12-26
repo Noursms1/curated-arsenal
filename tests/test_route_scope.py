@@ -27,13 +27,16 @@ sys.path.insert(0, os.path.join(BASE_DIR, "scripts"))
 import route_scope  # noqa: E402
 
 
-def test_every_site_that_starts_a_tool_consults_the_operation_set():
+def test_no_tool_start_site_is_unclassified():
+    """The four states, and the one that fails: a start nobody placed."""
     sites = route_scope.collect()
     assert sites, "the walk found no tool-start site at all"
-    uncovered = [site for site in sites if route_scope._covered(site) == "no"]
-    assert not uncovered, (
-        "a tool starts without the operation-set check: %s"
-        % ", ".join("app.py:%d in %s" % (site["line"], site["function"]) for site in uncovered))
+    unknown = [site for site in sites if route_scope.classify(site) == "unknown"]
+    assert not unknown, (
+        "a tool starts and nobody classified it: %s"
+        % ", ".join("app.py:%d in %s" % (site["line"], site["function"]) for site in unknown))
+    states = {route_scope.classify(site) for site in sites}
+    assert states <= set(route_scope.STATES), states
 
 
 def test_the_runner_is_called_only_from_the_dispatch_point_or_a_checked_function():
@@ -42,7 +45,7 @@ def test_the_runner_is_called_only_from_the_dispatch_point_or_a_checked_function
     assert runners, "the walk found no runner call"
     for site in runners:
         assert site["function"] in ("_run_one", "_recon_child_report"), site
-        assert route_scope._covered(site) != "no", site
+        assert route_scope.classify(site) in ("central", "passed", "none"), site
 
 
 def test_the_inventory_is_current():
@@ -65,5 +68,22 @@ def test_the_guard_bites_on_an_unchecked_start(tmp_path):
     path = tmp_path / "fake_app.py"
     path.write_text(source, encoding="utf-8")
     sites = route_scope.collect(str(path))
-    uncovered = [site for site in sites if route_scope._covered(site) == "no"]
-    assert [site["function"] for site in uncovered] == ["a_route_that_forgot"]
+    unknown = [site for site in sites if route_scope.classify(site) == "unknown"]
+    assert [site["function"] for site in unknown] == ["a_route_that_forgot"]
+
+
+def test_a_disagreement_with_an_outside_measurement_is_a_named_refusal(tmp_path):
+    """Two counts that disagree are a question, not two numbers kept side by side."""
+    import json
+
+    sites = route_scope.collect()
+    counts = route_scope.summary(sites)
+    path = tmp_path / "cross.json"
+    path.write_text(json.dumps({"dispatch_sites": counts["dispatch_sites"] + 1,
+                                "sha": "abc1234"}), encoding="utf-8")
+    problems = route_scope.cross_check(counts, str(path))
+    assert problems, "a different count was accepted"
+    assert "abc1234" in problems[0]
+    path.write_text(json.dumps({"dispatch_sites": counts["dispatch_sites"],
+                                "sha": "abc1234"}), encoding="utf-8")
+    assert route_scope.cross_check(counts, str(path)) == []

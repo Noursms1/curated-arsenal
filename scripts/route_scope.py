@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import os
 import sys
 
@@ -30,6 +31,27 @@ APP_FILE = os.path.join(BASE_DIR, "app.py")
 DOC_FILE = os.path.join(BASE_DIR, "docs", "ROUTE-SCOPE.md")
 
 BEGIN = "<!-- BEGIN generated: tool-start sites -->"
+
+# The four states, and what each one claims. A site that is not classified is
+# `unknown`, and the guard fails on it: a new start nobody placed is the thing this
+# file exists to catch.
+STATES = {
+    "central": "scope enforced centrally, in the one dispatch point",
+    "passed": "scope passed at the site, and the operation set checked there",
+    "none": "no scope list, declared below and reviewed",
+    "unknown": "not classified - the guard fails on this",
+}
+
+# A site that passes no scope list says so here, in one line, with the reason. It is
+# a declaration a person makes and a reviewer reads, not an inference from a missing
+# keyword: an inference would quietly classify tomorrow's mistake as yesterday's
+# decision.
+DECLARED_NO_SCOPE = {
+    "_recon_child_report": (
+        "the chain runs in a child and its scope starts empty on purpose: every host it "
+        "fetches is declared first and the program's scope answers, so the list it is "
+        "handed is empty by design and the declarations are the control"),
+}
 END = "<!-- END generated: tool-start sites -->"
 
 DISPATCH = "_run_one"
@@ -60,6 +82,11 @@ def _passes_scope(call):
     """Whether this call hands the run a list of hosts it may reach."""
     for keyword in call.keywords:
         if keyword.arg == "scope_hosts":
+            # An empty literal is not a scope: passing `[]` says the run may reach
+            # nothing, and calling that "passed" is how the older count mistook the
+            # argument for its contents.
+            if isinstance(keyword.value, (ast.List, ast.Tuple)) and not keyword.value.elts:
+                return False
             return True
         if keyword.arg and "scope" in keyword.arg:
             return True
@@ -69,17 +96,17 @@ def _passes_scope(call):
     return False
 
 
-def _covered(site):
-    """How this site's operation-set check happens, or `no`.
-
-    A site that calls `_run_one` is covered by that function, which refuses before it
-    starts anything. A site that calls the runner directly is covered only when its own
-    function consults the set first - which is what the recon chain does, because its
-    child starts the tools and a refusal after the child is running is too late.
-    """
-    if site["kind"] == "dispatch":
-        return "by `%s`" % DISPATCH
-    return "in this function" if site["checks_ops"] else "no"
+def classify(site):
+    """Which of the four states this site is in, and why."""
+    if site["kind"] == "dispatch" or site["function"] == DISPATCH:
+        return "central"
+    if not site["checks_ops"]:
+        return "unknown"
+    if site["passes_scope"]:
+        return "passed"
+    if site["function"] in DECLARED_NO_SCOPE:
+        return "none"
+    return "unknown"
 
 
 def _checks_ops(function_node):
@@ -145,24 +172,41 @@ def summary(sites):
         "with_scope": len(with_scope),
         "without_scope": len(dispatch) - len(with_scope),
         "routed": len([site for site in dispatch if site["route"]]),
-        "without_ops_check": [site for site in sites if _covered(site) == "no"],
+        "unknown": [site for site in sites if classify(site) == "unknown"],
+        "by_state": {state: len([site for site in sites if classify(site) == state])
+                     for state in STATES},
         "runner_functions": sorted({site["function"] for site in runners}),
     }
 
 
-def render(sites):
+def measured_at():
+    """The commit these numbers were measured at, or `unknown` outside a checkout."""
+    import subprocess
+
+    try:
+        result = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=BASE_DIR,
+                                capture_output=True, text=True)
+    except OSError:
+        return "unknown"
+    sha = (result.stdout or "").strip()
+    return sha if result.returncode == 0 and sha else "unknown"
+
+
+def render(sites, sha=None):
     counts = summary(sites)
     lines = [BEGIN, ""]
+    lines.append("Measured at `%s`, by `scripts/route_scope.py`." % (sha or measured_at()))
+    lines.append("")
     lines.append("## Every place a tool is started")
     lines.append("")
-    lines.append("| line | function | route | kind | passes a scope list | checks the operation set |")
+    lines.append("| line | function | route | kind | passes a scope list | state |")
     lines.append("| --- | --- | --- | --- | --- | --- |")
     for site in sites:
         lines.append("| `app.py:%d` | `%s` | %s | %s | %s | %s |" % (
             site["line"], site["function"], ("`%s`" % site["route"]) if site["route"] else "not a route",
             "starts the tool" if site["kind"] == "dispatch" else "the runner itself",
             "yes" if site["passes_scope"] else "**no**",
-            _covered(site) if _covered(site) != "no" else "**no**"))
+            "`%s`" % classify(site) if classify(site) != "unknown" else "**unknown**"))
     lines.append("")
     lines.append("## The counts, from that table")
     lines.append("")
@@ -179,15 +223,22 @@ def render(sites):
                      counts["runner_sites"],
                      ", ".join("`%s`" % name for name in counts["runner_functions"]) or "none",
                      DISPATCH))
-    if counts["without_ops_check"]:
-        lines.append("- **%d site(s) start a tool without consulting the operation set: %s.**" % (
-            len(counts["without_ops_check"]),
+    lines.append("")
+    lines.append("| state | sites | what it claims |")
+    lines.append("| --- | --- | --- |")
+    for state in ("central", "passed", "none", "unknown"):
+        lines.append("| `%s` | %d | %s |" % (state, counts["by_state"][state], STATES[state]))
+    lines.append("")
+    if counts["unknown"]:
+        lines.append("- **%d site(s) are unclassified, and the guard fails on them: %s.**" % (
+            len(counts["unknown"]),
             ", ".join("`app.py:%d` in `%s`" % (site["line"], site["function"])
-                      for site in counts["without_ops_check"])))
+                      for site in counts["unknown"])))
     else:
-        lines.append("- Every site that starts a tool is covered by the operation-set check, "
-                 "either because it goes through `%s` or because its own function filters the "
-                 "list the child is given." % DISPATCH)
+        lines.append("- No site is unclassified. A new tool-start site that nobody places "
+                     "lands in `unknown` and fails the guard.")
+    for name, reason in sorted(DECLARED_NO_SCOPE.items()):
+        lines.append("- `%s` passes no scope list, declared: %s." % (name, reason))
     lines.append("")
     lines.append("A start that passes no scope list is not a defect on its own: an offline "
                  "tool reads a file and reaches no host. It is a fact this table states so "
@@ -212,10 +263,42 @@ def write(sites):
         handle.write(text)
 
 
+def cross_check(counts, path):
+    """Compare this count with an outside measurement, and refuse to average them.
+
+    `blackbox routes` recomputes the same figure from outside the repository. When a
+    measurement is supplied, a difference is a named refusal: the build stops and says
+    which number came from where and at which commit, rather than carrying two numbers
+    that disagree.
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            other = json.load(handle)
+    except (OSError, ValueError) as exc:
+        return ["the cross-check file could not be read: %s" % exc]
+    problems = []
+    theirs = other.get("dispatch_sites")
+    if theirs is not None and int(theirs) != counts["dispatch_sites"]:
+        problems.append(
+            "the generator counts %d dispatch site(s) at %s; the outside measurement counts "
+            "%s at %s. A difference is a question to answer, not two numbers to keep."
+            % (counts["dispatch_sites"], measured_at(), theirs, other.get("sha") or "an unnamed commit"))
+    their_state = other.get("by_state")
+    if isinstance(their_state, dict):
+        for state, ours in counts["by_state"].items():
+            if state in their_state and int(their_state[state]) != ours:
+                problems.append(
+                    "state `%s`: the generator counts %d, the outside measurement counts %s."
+                    % (state, ours, their_state[state]))
+    return problems
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--cross-check", metavar="PATH",
+                        help="an outside measurement to compare against")
     args = parser.parse_args(argv)
     sites = collect()
     if args.write:
@@ -225,13 +308,22 @@ def main(argv=None):
             os.path.relpath(DOC_FILE, BASE_DIR), counts["dispatch_sites"], counts["with_scope"],
             counts["without_scope"], counts["runner_sites"]))
         return 0
+    if args.cross_check:
+        problems = cross_check(summary(sites), args.cross_check)
+        for problem in problems:
+            print(problem)
+        return 1 if problems else 0
     if args.check:
         try:
             with open(DOC_FILE, encoding="utf-8") as handle:
                 text = handle.read()
         except OSError:
             text = ""
-        if render(sites).strip() not in text:
+        carried = measured_at()
+        marker = "Measured at `"
+        if marker in text:
+            carried = text.split(marker, 1)[1].split("`", 1)[0]
+        if render(sites, carried).strip() not in text:
             print("out of date: docs/ROUTE-SCOPE.md")
             print("run: python scripts/route_scope.py --write")
             return 1

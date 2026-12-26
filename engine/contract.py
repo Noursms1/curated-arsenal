@@ -79,6 +79,7 @@ ERROR_CODES = (
     # (the key was never given one, so it runs nothing) and a tool the set does not
     # name. Separate because one asks for an assignment and the other asks for a
     # tool to be added to a set that exists.
+    "scope_not_approved",
     "ops_not_assigned",
     "ops_not_allowed",
     "idempotency_conflict",
