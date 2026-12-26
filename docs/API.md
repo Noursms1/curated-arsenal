@@ -139,6 +139,7 @@ counter charges. A route added without regenerating this block fails
 | `GET /api/intigriti/programs/<program_id>` | key | no |
 | `GET /api/intigriti/activities` | key | no |
 | `POST /api/intigriti/submission` | key | no |
+| `POST /api/intigriti/attestation` | key | no |
 | `GET /api/intigriti/check` | key | no |
 | `GET /api/bugcrowd/engagements` | key | no |
 | `GET /api/bugcrowd/engagements/<engagement_id>` | key | no |
@@ -200,7 +201,7 @@ counter charges. A route added without regenerating this block fails
 | `GET /api/admin/usage` | admin |  |
 | `POST /api/admin/callers/<caller_id>/reactivate` | admin |  |
 
-91 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
+92 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
 running `python scripts/api_routes.py --write` fails `tests/test_api_routes_documented.py`.
 
 <!-- routes:end -->

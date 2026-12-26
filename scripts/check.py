@@ -42,11 +42,26 @@ def _run(argv, label):
 
 
 def gates():
+    # Every generated document here has a script that renders it and a test that
+    # compares the two. Each script with no --write is that check, and they belong
+    # here rather than only in the suite: a route added without regenerating
+    # docs/API.md is the same class of defect as a tool script edited without
+    # re-sealing, and it fails fastest right here.
     for argv, label in (
         ([sys.executable, "scripts/seal_tool_hashes.py", "--check"],
          "seal check: every record matches the script on disk"),
         ([sys.executable, "scripts/route_scope.py", "--check"],
          "route scope: the inventory matches the code"),
+        ([sys.executable, "scripts/api_routes.py"],
+         "docs/API.md: the route table is the routes app.py registers"),
+        ([sys.executable, "scripts/invariants_doc.py"],
+         "docs/INVARIANTS.md: the invariants are the ones the code enforces"),
+        ([sys.executable, "scripts/readme_sample_table.py"],
+         "README: the sample table is what the samples say"),
+        ([sys.executable, "scripts/tally.py"],
+         "docs/TALLY.md: the counts add up"),
+        ([sys.executable, "scripts/tool_matrix.py"],
+         "docs/TOOL-MATRIX.md: the matrix is the registry"),
     ):
         code = _run(argv, label)
         if code:
