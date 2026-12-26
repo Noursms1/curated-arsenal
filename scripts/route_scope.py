@@ -442,18 +442,27 @@ def render(sites, sha=None):
     lines.append("")
     lines.append("")
     lines.append("**The comparison with `blackbox routes`, in its own units.** Its run at "
-                 "this tree: 282 process-start calls, of which 234 carry an identity and 48 do "
-                 "not (their call is not inside a function, so there is no `path::function` to "
-                 "key on - a class of its own, not folded into \"one side sees what the other "
-                 "does not\"). Those 234 rows reduce to **196 `path::function` pairs: 149 in "
-                 "`tests/` and 47 outside**. This generator's 21 call sites reduce to **14 "
-                 "functions**. Compared at function level: **8 seen by both, 6 by this walk "
-                 "only, 39 by the tool only** - and the 39 are all outside `tests/`.")
+                 "this tree, and this walk, side by side:")
     lines.append("")
-    lines.append("**Two 21s that are not the same 21.** The tool's run reports \"21 covered\"; "
-                 "this document reports 21 call sites. They are different measurements that "
-                 "happen to share a number, and nothing here compares them. The units above are "
-                 "the ones to quote.")
+    lines.append("| measurement | count |")
+    lines.append("| --- | --- |")
+    lines.append("| process-start calls in its run | 282 |")
+    lines.append("| rows that carry an identity | 234 |")
+    lines.append("| rows whose call is not inside a function, so no `path::function` | 48 |")
+    lines.append("| `path::function` pairs from those rows | 196 |")
+    lines.append("| of those, in `tests/` | 149 |")
+    lines.append("| of those, outside `tests/` | 47 |")
+    lines.append("| call sites this walk counts | 21 |")
+    lines.append("| functions those call sites reduce to | 14 |")
+    lines.append("| pairs seen by both | 8 |")
+    lines.append("| pairs only this walk sees | 6 |")
+    lines.append("| pairs only the tool sees, outside `tests/` | 39 |")
+    lines.append("")
+    lines.append("The rows without an identity are a class of their own - a site that exists "
+                 "and cannot be named - and are not folded into \"one instrument sees what the "
+                 "other does not\". The tool's own report of \"covered\" sites and this "
+                 "document's call-site count are different measurements that happen to share a "
+                 "number; nothing here compares them, and the table above is what to quote.")
     lines.append("")
     lines.append("**What the comparison is at, and what it is not.** It is at function level: a "
                  "function with two calls in different scopes counts once, so a difference of "

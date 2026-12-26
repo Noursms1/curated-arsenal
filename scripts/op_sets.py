@@ -68,7 +68,7 @@ def build():
     except OSError:
         current = {}
     sets = current.get("sets") or {}
-    owner = sets.get("legacy_full_ops") or sets.get("owner-all") or {}
+    owner = sets.get("legacy_full_ops") or {}
     owner_tools = list(owner.get("tools") or [])
     for tool_id in ids:
         if tool_id not in owner_tools:
@@ -97,7 +97,8 @@ def build():
         },
         "assignments": dict(current.get("assignments") or {}),
     }
-    # Any other set a person created is kept as it is; only owner-all is regenerated.
+    # Any other set a person created is kept as it is; only legacy_full_ops is
+    # regenerated from the registry.
     for name, entry in sets.items():
         if name == "legacy_full_ops":
             continue
@@ -153,8 +154,6 @@ def render(document, ids):
                  "happens to fail. A key on a set that does not name the tool it asked for "
                  "is refused as `ops_not_allowed`, naming the set and the tool.")
     lines.append("")
-    lines.append("The registry holds %d tools, and `owner-all` names %d of them." % (
-        len(ids), len(document["sets"]["legacy_full_ops"]["tools"])))
     lines.append("")
     lines.append(END)
     return "\n".join(lines) + "\n"
