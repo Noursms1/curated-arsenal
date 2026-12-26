@@ -406,13 +406,21 @@ def render(sites, sha=None):
     lines.append("")
     lines.append("**What the `none` count is made of.** %d site(s): %d in the request path (%s) "
                  "and %d in `scripts/`, each of which is an operator tool named below with the "
-                 "authority it runs under. They are not %d equal debts: the request-path one is a "
-                 "deliberate empty list with a declaration, and the script ones are people "
-                 "running tools by hand with repository access, outside any key and any route." % (
+                 "authority it runs under. %s" % (
                      counts["by_state"]["none"], len(request_none),
                      ", ".join("`%s::%s`" % (site["file"], site["function"]) for site in request_none)
                      or "none",
-                     len(script_none), counts["by_state"]["none"]))
+                     len(script_none),
+                     # The sentence has to follow the count. While the recon child passed no
+                     # scope list this explained why; with the program's scope passed at every
+                     # request-path site it would be describing a site that is not there.
+                     ("They are not %d equal debts: the request-path one is a deliberate empty "
+                      "list with a declaration, and the script ones are people running tools by "
+                      "hand with repository access, outside any key and any route."
+                      % counts["by_state"]["none"]) if request_none else
+                     ("The request path passes a scope list at every site that starts a tool; "
+                      "the script ones are people running tools by hand with repository access, "
+                      "outside any key and any route.")))
     lines.append("")
     lines.append("**Scripts that start tools, and under whose authority.**")
     lines.append("")

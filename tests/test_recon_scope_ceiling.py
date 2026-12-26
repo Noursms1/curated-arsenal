@@ -58,7 +58,7 @@ def test_a_target_outside_the_ceiling_is_named_rather_than_refused_silently(caps
     assert "guard_scope_disagrees_with_target" in capsys.readouterr().err
 
 
-def test_the_route_still_hands_the_child_no_ceiling(monkeypatch):
+def test_the_route_hands_the_child_the_programs_scope_as_its_ceiling(monkeypatch):
     """The call site passes the program's assets, not an empty list."""
     captured = {}
 
@@ -75,6 +75,5 @@ def test_the_route_still_hands_the_child_no_ceiling(monkeypatch):
             SimpleNamespace(fields={}, key_label="test-caller"), "in-scope.test", PROGRAM,
             scope=scope, asset_types=[], max_hosts=5, body={}, run_profile=None,
             run_headers={}, handle=None, allow_attested=False)
-    assert captured["scope_hosts"] == [], (
-        "the call site still passes no ceiling; the guard now reads wildcards, so the "
-        "ceiling is the next change and this assertion moves with it")
+    assert captured["scope_hosts"] == ["in-scope.test", "*.wild.test"], (
+        "the child's ceiling is the program's scope, read as the guard's entries")

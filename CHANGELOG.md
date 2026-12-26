@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The recon child runs inside the program's scope
+carried by the commit titled "recon: the child's ceiling is the program's scope, read by the
+shared matcher" - `app.py`, `scripts/route_scope.py`,
+`tests/test_recon_scope_ceiling.py`, `docs/ROUTE-SCOPE.md`.
+
+The recon chain's child was installed with no ceiling at all, so the guard's refusal to widen a
+scope could not fire on that path: the declaration channel was the only thing standing between
+a discovered host and a request. The child is now installed with the program's own in-scope
+assets as its ceiling - read as the guard's entries, through the matcher the scope check that
+admitted the run used. It still starts at its own target and grows one host per allowed
+declaration; what the ceiling adds is the refusal, so a declaration naming a host the program
+does not cover meets `ScopeWidened` and is named rather than being answered by the channel
+alone.
+
+`_program_scope_hosts` was the function for this and had never been called. Its docstring
+claimed a wildcard zone was matched by the guard when the guard could not read one, and it read
+each asset's bare value - so a wildcard would have installed `example.com`, covering the apex
+and missing every subdomain the chain exists to find. It is corrected, called, and proved
+through the child's real door.
+
+The inventory row follows: `_recon_child_report` moves from `none` to `passed`, the request
+path's `none` count is now zero, and the paragraph that explained a deliberate empty list now
+says what is true instead - the generator's sentence follows the count rather than the other way
+round.
+
 ### One matcher for the scope check, the ceiling and the guard
 carried by the commit titled "hostmatch: the scope check, the ceiling and the guard read one
 rule" - `engine/hostmatch.py`, `engine/scope.py`, `engine/net_guard.py`, `engine/pipeline.py`,

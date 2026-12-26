@@ -4506,15 +4506,29 @@ def _program_scope_hosts(scope: Any) -> List[str]:
     """The program's in-scope entries, as the guard reads them.
 
     The values are the assets the engagement record holds - a host, a wildcard zone, a
-    CIDR - which is what `net_guard` matches against. An engagement with no assets is
-    already a refusal at load time, so an empty list here means the scope could not be
-    read, and the guard then refuses every host rather than accepting them.
+    CIDR - which is what the guard matches against, through `engine.hostmatch`. The
+    reading is the same one the scope check that admitted the run made, so a host the
+    program covers is a host the guard admits and a host it does not cover is refused by
+    name. An engagement with no assets is already a refusal at load time, so an empty
+    list here means the scope could not be read, and the guard then refuses every host
+    rather than accepting them.
     """
     hosts: List[str] = []
     for asset in (getattr(scope, "assets", None) or []):
+        kind = str(getattr(asset, "kind", "") or "")
         value = str(getattr(asset, "value", "") or "").strip()
-        if value and value not in hosts:
-            hosts.append(value)
+        # A wildcard is written `*.example.com` for the guard, the same way the program
+        # published it. Read without the star it would cover the apex and miss every
+        # subdomain, which is the opposite of the entry it came from.
+        label = getattr(asset, "label", None)
+        if not label:
+            if kind == "wildcard" and value:
+                label = value if value.startswith("*.") else "*." + value
+            else:
+                label = value
+        label = str(label or "").strip()
+        if label and label not in hosts:
+            hosts.append(label)
     return hosts
 
 
@@ -4569,15 +4583,15 @@ def _recon_child_report(call, target: str, program: str, *, scope: Any,
         stdin_data=json.dumps(job),
         hackerone_handle=handle,
         program_headers=run_headers,
-        # Still empty, and the reason is now measured rather than asserted: a ceiling
-        # built from the program's assets cannot hold a wildcard zone, because
-        # `net_guard._within` compares entries literally (`engine/net_guard.py:472`) and
-        # `deep.wild.test` is not the string `*.wild.test`. Installed with that ceiling,
-        # every subdomain the chain discovers would be refused - the discovery this
-        # channel exists for. The ceiling becomes usable when the guard's widening check
-        # matches the way it matches connections (`_in_scope`, wildcards and CIDR); until
-        # then the declaration channel is the authority here and this list stays empty.
-        scope_hosts=[],
+        # The program's own scope, read as the guard's entries and installed as this
+        # child's ceiling. The child still starts at its own target and grows one host per
+        # allowed declaration; what the ceiling adds is the refusal - a declaration naming
+        # a host the program does not cover meets `ScopeWidened` and is named, instead of
+        # relying on the declaration channel alone to be the authority. The ceiling is read
+        # by `engine.hostmatch`, the same judgement the scope check that admitted this run
+        # made, so a wildcard zone in the program's scope covers the hosts under it here
+        # for the same reason a connection to one is allowed there.
+        scope_hosts=_program_scope_hosts(scope),
         # The chain's list is the program's scope, answered one declaration at a
         # time: a refusal there is the program's, not the run's target list.
         scope_list_name=_net_guard().PROGRAM_SCOPE_LIST,
