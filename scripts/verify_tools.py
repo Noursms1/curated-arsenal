@@ -66,6 +66,7 @@ import urllib.parse
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
+from engine import net_guard  # noqa: E402
 from engine import runner  # noqa: E402
 
 TOOLS_JSON = os.path.join(BASE_DIR, "data", "tools.json")
@@ -212,6 +213,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def do_PUT(self):
         self._serve("PUT")
+
+
+# The host the fixtures are served on, named once: the servers bind it and the run's
+# scope list is built from it, so the two cannot drift apart.
+FIXTURE_HOST = "127.0.0.1"
 
 
 class Target:
@@ -946,7 +952,7 @@ def expand(values, mapping):
     return out
 
 
-def run_one(tool, spec_entry, mapping):
+def run_one(tool, spec_entry, mapping, scope_hosts=None):
     if spec_entry.get("status") == "untested":
         return {
             "tool_id": tool["id"],
@@ -965,6 +971,12 @@ def run_one(tool, spec_entry, mapping):
             timeout=TOOL_TIMEOUT,
             extra_env=hermetic_env(),
             stdin_data=stdin_data,
+            # The fixtures are served on loopback, so this run has a scope and says so:
+            # a call that passes nothing is a call the guard refuses every connection
+            # for, and a network tool then reads as "broken" when the guard was doing
+            # its job. The list is the fixture host, not the open internet.
+            scope_hosts=list(scope_hosts or []),
+            scope_list_name=net_guard.TARGET_LIST,
         )
     except runner.ArgError as exc:
         return {
@@ -985,6 +997,8 @@ def run_one(tool, spec_entry, mapping):
             timeout=TOOL_TIMEOUT,
             extra_env=hermetic_env(),
             stdin_data=stdin_data,
+            scope_hosts=list(scope_hosts or []),
+            scope_list_name=net_guard.TARGET_LIST,
         )
         if not alone["timed_out"]:
             result = alone
@@ -1037,7 +1051,8 @@ def verify(tools, spec, only=None):
         results = []
         with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
             futures = {
-                pool.submit(run_one, tool, spec.get(tool["id"], {}), mapping): tool
+                pool.submit(run_one, tool, spec.get(tool["id"], {}), mapping,
+                            [FIXTURE_HOST]): tool
                 for tool in selected
             }
             for future in concurrent.futures.as_completed(futures):

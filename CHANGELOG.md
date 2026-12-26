@@ -147,6 +147,67 @@ one store production uses.
 
 ## 2026-12-26
 
+### The route inventory classifies a script by what its call passes
+carried by the commit titled "route_scope: a script is classified by its call, not its file" -
+`scripts/route_scope.py`, `tests/test_route_scope.py`, `docs/ROUTE-SCOPE.md`.
+
+`classify` decided a script's state by **file membership** in `DECLARED_OPERATOR_TOOLS`, not by
+reading the call. So six sites that hand the runner a real scope list were reported as having
+none, and the number that says how much of the tree is unscoped was wider than its evidence - the
+worst place for that to happen, because the number is the guard.
+
+It now reads the call. A site that passes a scope list is `passed`, whether or not its file is
+also named as an operator tool; a site that passes nothing and whose file is declared is
+`declared`; a site that passes nothing and is not declared stays `unknown` and fails the guard.
+`DECLARED_OPERATOR_TOOLS` is kept, as its own population rather than standing in for a
+measurement: it is what is left when the call says nothing, and it is still a declaration a
+person makes and a reviewer reads.
+
+**Measured on the same tree, before and after this change:** the whole tree goes from 4
+`central`, 3 `passed`, 14 `none`, 0 `unknown` to 4 `central`, 11 `passed`, 6 `declared`, 0
+`unknown`, over the same 21 sites. The request path is unchanged at 4, 3, 0, 0. Of the six now
+declared, four are the proof-pack build step running three APK tools over a sandboxed file and
+two are the secrets fixture control reading planted files: none opens a socket, which is what
+makes declaring them honest rather than convenient.
+
+The test that keeps it honest is `test_classify_reads_the_call_and_not_the_file`: it hands
+`classify` a site whose file is declared and whose call passes a scope list, and fails if the
+answer goes back to `declared`.
+
+### `verify_tools` reaches the runner with the fixture host as its scope
+carried by the commit titled "verify_tools: the run reaches the runner with the fixture host as
+its scope" - `scripts/verify_tools.py`, `tests/test_verify_tools_runner_call.py`,
+`docs/ROUTE-SCOPE.md`.
+
+`run_one` called `runner.run_tool` with no `scope_hosts` at all, while every fixture it verifies
+against is served on loopback. A call that passes nothing is a call the guard refuses every
+connection for, so a network tool verified by this script read as broken when the guard was doing
+what it was told - and nothing caught it, because the runner was always stubbed above that line.
+
+The call now passes the host the fixtures are bound to, named once as `FIXTURE_HOST` and used by
+both the servers and the scope list so the two cannot drift, with `net_guard.TARGET_LIST` as the
+list name. Three tests walk the line with the runner stubbed: the call is reached with that list,
+the list is the host the servers bind, and the retry after a timeout is scoped the same way. The
+precedent is `tests/test_benchmark_runner_call.py`, written for the same defect one script over -
+a runner call nothing walked.
+
+### The idempotency record moves to `running` where the tool actually starts
+carried by the commit titled "idempotency: the record moves to running where the tool starts" -
+`engine/idempotency.py`, `app.py`, `tests/test_run_tool_idempotency.py`,
+`docs/ROUTE-SCOPE.md`.
+
+`engine/idempotency.py` declares four stored states and explains them: `accepted` is a record
+whose run has not started, `running` is a run that started. Only three were ever written - the
+record was created `accepted` and finished `done` or `failed` - so the distinction the module's
+own docstring draws could not be read off any record, and a retry could not tell "nothing was
+ever sent" from "a process started the work and died". `start()` is now called where the tool
+starts, and a record left `accepted` keeps meaning what it says. Both states still read as
+`UNKNOWN` once stale; which one it was is the fact that tells a retry whether traffic may already
+have gone out.
+
+Two tests: one through the route that the record finishes `done` with a `started_at`, and one at
+the module that a record left `accepted` is not reported as running until `start()` moves it.
+
 ### The route document is regenerated after the record change
 carried by the commit titled "docs: regenerate the route inventory after the record change" -
 `docs/ROUTE-SCOPE.md`.

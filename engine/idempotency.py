@@ -255,6 +255,28 @@ class Idempotency:
             return "unknown", entry
         return "in_progress", entry
 
+    def start(self, *, caller_id: str, key: str) -> Optional[Dict[str, Any]]:
+        """Mark the record `running`, at the point the tool is about to start.
+
+        `accepted` and `running` are different facts and a reader acts differently on
+        them: a record left `accepted` is a request that never reached a tool, and one
+        left `running` is a process that started the work and died. Both read as UNKNOWN
+        once they go stale, but which one it was is what tells a retry whether traffic
+        may already have gone out - so the state is written where the fact happens, not
+        only declared in this module's own docstring.
+        """
+        doc = self._load()
+        wanted = key_digest(key)
+        for row in doc["entries"]:
+            if row.get("key_sha256") == wanted and row.get("caller_id") == caller_id:
+                if str(row.get("state") or "") == "accepted":
+                    row["state"] = "running"
+                    row["started_at"] = _now()
+                    row["updated_at"] = row["started_at"]
+                    self._save(doc)
+                return row
+        return None
+
     def finish(self, *, caller_id: str, key: str, state: str,
                run_id: Optional[str] = None, status: Optional[str] = None,
                verdict: Optional[str] = None,
