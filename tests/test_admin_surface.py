@@ -105,9 +105,10 @@ def test_every_admin_route_has_a_control_on_the_page():
 
 
 def test_the_guard_counts_the_routes_it_says_it_counts():
-    """Twenty-eight routes since the ops panel landed; the correction is not undone later."""
+    """Twenty-nine routes: twenty-eight since the ops panel landed, plus the intake's own
+    per-claim decision, which is one route and is on the page as the claim select."""
     routes = _routes()
-    assert len(routes) == 28, "%d admin routes" % len(routes)
+    assert len(routes) == 29, "%d admin routes" % len(routes)
     assert len([route for route in routes if route[0] == "DELETE"]) == 3
 
 
