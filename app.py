@@ -962,7 +962,7 @@ def _intigriti_attestation_gate(profile: Dict[str, Any], record: Any,
         raise ApiDenied(
             "unauthorized",
             "This run carries no verified operator identity, so there is nobody to attest.",
-            403, {"reason": "operator_unknown"})
+            403, {"reason": "operator_unknown"}, party=APP_GUARD)
     material = _intigriti_attestation_material(profile, record)
     api = attestation_model.Attestations()
     try:
@@ -972,14 +972,14 @@ def _intigriti_attestation_gate(profile: Dict[str, Any], record: Any,
         raise ApiDenied(
             "attestation_store_unavailable",
             "The attestation store is down, so this run cannot prove what it stands on: %s"
-            % exc, 503, {"reason": "store_unavailable"})
+            % exc, 503, {"reason": "store_unavailable"}, party=APP_GUARD)
     if result.get("status") != attestation_model.VALID:
         raise ApiDenied(
             "attestation_required", str(result.get("sentence") or "An attestation is required."),
             403,
             {"layer": result.get("layer"), "reason": result.get("reason"),
              "changed": result.get("changed") or [],
-             "operator": operator, "program": program})
+             "operator": operator, "program": program}, party=APP_GUARD)
     return {
         "operator": operator,
         "layer": attestation_model.PROGRAM,
@@ -5811,7 +5811,7 @@ def api_intigriti_attestation():
     if not operator:
         raise ApiDenied("unauthorized",
                         "This request carries no verified operator identity.", 403,
-                        {"reason": "operator_unknown"})
+                        {"reason": "operator_unknown"}, party=APP_GUARD)
     body = _request_body()
     layer = str(body.get("layer") or "").strip().lower()
     if layer not in attestation_model.LAYERS:
@@ -5860,7 +5860,7 @@ def api_intigriti_attestation():
     except attestation_model.StoreUnavailable as exc:
         raise ApiDenied("attestation_store_unavailable",
                         "The attestation store is down, so nothing was recorded: %s" % exc,
-                        503, {"reason": "store_unavailable"})
+                        503, {"reason": "store_unavailable"}, party=APP_GUARD)
     return call.respond(result={
         "operator": entry["operator"],
         "layer": entry["layer"],
