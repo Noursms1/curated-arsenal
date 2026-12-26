@@ -256,3 +256,46 @@ def test_a_record_in_flight_answers_with_the_original_scan_id_and_state(client, 
     assert error["detail"]["expires_at"].endswith("Z")
     assert original_scan in error["message"]
     assert len(runs) == 1, "a run in flight was started a second time"
+
+
+def test_the_record_moves_to_running_where_the_tool_starts(client, auth, runs):
+    """`accepted` must keep meaning "never reached a tool", so `running` is written.
+
+    The two states are different facts: one says no traffic can have gone out, the other
+    says a process started the work. A module that declares `running` and never writes it
+    leaves a reader unable to tell them apart.
+    """
+    import app as app_module
+    from engine import idempotency as idem_model
+
+    first = post(client, auth, key="running-key-0123456789")
+    assert first.status_code == 200, first.get_data(as_text=True)
+    wanted = idem_model.key_digest("running-key-0123456789")
+    record = [row for row in app_module.idempotency_book().entries()
+              if row.get("key_sha256") == wanted][0]
+    assert record["state"] == "done"
+    assert record.get("started_at"), "the record never said when the run started"
+
+
+def test_a_record_left_accepted_is_not_reported_as_running():
+    """A request that never started keeps its own state, and a stale one reads UNKNOWN."""
+    from engine import idempotency as idem
+
+    class _Store:
+        def __init__(self):
+            self.doc = {"version": idem.DOC_VERSION, "entries": [{
+                "key_sha256": idem.key_digest("k-0123456789"), "caller_id": "c1",
+                "digest": "d", "tool": "t", "scan_id": "s", "state": "accepted",
+                "at": idem._now(), "updated_at": idem._now()}]}
+
+        def load_doc(self):
+            return self.doc
+
+        def save_doc(self, doc):
+            self.doc = doc
+
+    book = idem.Idempotency(store=_Store())
+    assert book.state_of(book.lookup("c1", "k-0123456789")) == "accepted"
+    book.start(caller_id="c1", key="k-0123456789")
+    assert book.lookup("c1", "k-0123456789")["state"] == "running"
+    assert book.lookup("c1", "k-0123456789").get("started_at")

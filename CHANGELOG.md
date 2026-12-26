@@ -126,6 +126,37 @@ the equation and the disjointness rather than only the numbers the page states.
 out of date and `tests/test_route_scope.py` failed two tests. It is written by
 `python scripts/route_scope.py --write` from the tree this commit carries, and the
 eleven tests in that file pass.
+## Unreleased - branch `test/artefact-fixture-reproducible`
+
+### The APK fixture is one file, and the upload record is checked against the bytes that were sent
+`tests/artefact_fixtures.py`, `tests/test_artefact_routes.py`. Commits `1c55696`, `ccbfa97`.
+
+`test_an_upload_returns_a_record_and_does_not_extract_identity` failed in the python 3.12
+pull_request job on 2026-12-24 and passed on every other run of the same commit, including
+the push run of the identical job. Two digests were compared:
+`8cd3e649...86678e` in the record, `b96b0d8c...1cfb4d5` expected.
+
+The record was not the thing that varied. Its digest is `sha256_of(data)` over the bytes
+the route was handed, so it has no input that can differ between one machine and another.
+The fixture did: `apk_bytes` passed a string name to `zipfile.writestr`, which dates the
+entry with `time.localtime(time.time())`, and the test built the fixture a second time to
+compute the digest it expected. In that job the two builds landed either side of a
+two-second DOS tick, 18:05:20Z and 18:05:22Z, and the two files differ in two bytes, both
+of them the entry's time field. Everything else is identical, including the CRC, the
+compressed size and the deflate output. A local run uploads and rebuilds inside one tick,
+which is why it never failed here.
+
+The entry now carries the DOS epoch, so a build is the same file at any time on any
+machine, and the test compares the record with the payload it uploaded rather than with a
+second build of it. Two tests hold that:
+`test_the_apk_fixture_is_the_same_bytes_whatever_the_clock_says` builds at the two seconds
+that failed and asserts one file, and
+`test_the_record_hash_is_the_digest_of_the_bytes_that_were_sent` uploads at one tick and
+rebuilds at the next. Both fail on the fixture as it was and pass on the fixture as it is.
+
+Nothing in the product changed. `engine/artefacts.py` hashes exactly the bytes it receives,
+so an artefact identity is the same on any machine; it was the test that could not tell a
+correct build from a broken one.
 
 ## Unreleased - branch `admin-merge-reconciliation`
 
@@ -233,6 +264,67 @@ Protection or pointed at a state document of its own, because the page reads and
 one store production uses.
 
 ## 2026-12-26
+
+### The route inventory classifies a script by what its call passes
+carried by the commit titled "route_scope: a script is classified by its call, not its file" -
+`scripts/route_scope.py`, `tests/test_route_scope.py`, `docs/ROUTE-SCOPE.md`.
+
+`classify` decided a script's state by **file membership** in `DECLARED_OPERATOR_TOOLS`, not by
+reading the call. So six sites that hand the runner a real scope list were reported as having
+none, and the number that says how much of the tree is unscoped was wider than its evidence - the
+worst place for that to happen, because the number is the guard.
+
+It now reads the call. A site that passes a scope list is `passed`, whether or not its file is
+also named as an operator tool; a site that passes nothing and whose file is declared is
+`declared`; a site that passes nothing and is not declared stays `unknown` and fails the guard.
+`DECLARED_OPERATOR_TOOLS` is kept, as its own population rather than standing in for a
+measurement: it is what is left when the call says nothing, and it is still a declaration a
+person makes and a reviewer reads.
+
+**Measured on the same tree, before and after this change:** the whole tree goes from 4
+`central`, 3 `passed`, 14 `none`, 0 `unknown` to 4 `central`, 11 `passed`, 6 `declared`, 0
+`unknown`, over the same 21 sites. The request path is unchanged at 4, 3, 0, 0. Of the six now
+declared, four are the proof-pack build step running three APK tools over a sandboxed file and
+two are the secrets fixture control reading planted files: none opens a socket, which is what
+makes declaring them honest rather than convenient.
+
+The test that keeps it honest is `test_classify_reads_the_call_and_not_the_file`: it hands
+`classify` a site whose file is declared and whose call passes a scope list, and fails if the
+answer goes back to `declared`.
+
+### `verify_tools` reaches the runner with the fixture host as its scope
+carried by the commit titled "verify_tools: the run reaches the runner with the fixture host as
+its scope" - `scripts/verify_tools.py`, `tests/test_verify_tools_runner_call.py`,
+`docs/ROUTE-SCOPE.md`.
+
+`run_one` called `runner.run_tool` with no `scope_hosts` at all, while every fixture it verifies
+against is served on loopback. A call that passes nothing is a call the guard refuses every
+connection for, so a network tool verified by this script read as broken when the guard was doing
+what it was told - and nothing caught it, because the runner was always stubbed above that line.
+
+The call now passes the host the fixtures are bound to, named once as `FIXTURE_HOST` and used by
+both the servers and the scope list so the two cannot drift, with `net_guard.TARGET_LIST` as the
+list name. Three tests walk the line with the runner stubbed: the call is reached with that list,
+the list is the host the servers bind, and the retry after a timeout is scoped the same way. The
+precedent is `tests/test_benchmark_runner_call.py`, written for the same defect one script over -
+a runner call nothing walked.
+
+### The idempotency record moves to `running` where the tool actually starts
+carried by the commit titled "idempotency: the record moves to running where the tool starts" -
+`engine/idempotency.py`, `app.py`, `tests/test_run_tool_idempotency.py`,
+`docs/ROUTE-SCOPE.md`.
+
+`engine/idempotency.py` declares four stored states and explains them: `accepted` is a record
+whose run has not started, `running` is a run that started. Only three were ever written - the
+record was created `accepted` and finished `done` or `failed` - so the distinction the module's
+own docstring draws could not be read off any record, and a retry could not tell "nothing was
+ever sent" from "a process started the work and died". `start()` is now called where the tool
+starts, and a record left `accepted` keeps meaning what it says. Both states still read as
+`UNKNOWN` once stale; which one it was is the fact that tells a retry whether traffic may already
+have gone out.
+
+Two tests: one through the route that the record finishes `done` with a `started_at`, and one at
+the module that a record left `accepted` is not reported as running until `start()` moves it.
 
 ### The route document is regenerated after the record change
 carried by the commit titled "docs: regenerate the route inventory after the record change" -
