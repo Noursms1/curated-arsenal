@@ -250,7 +250,10 @@ def test_the_run_hands_the_headers_to_the_runner():
         seen["headers"] = kwargs.get("program_headers")
         return {"status": "ok", "stdout": '{"findings": []}', "exit_code": 0}
 
-    outcome = pipeline.run(planned, runner_fn=fake_runner, script_for=lambda _id: "/tmp/tool.py")
+    # The route hands the pipeline its approval; a run with none refuses every host it
+    # names, so the runner would never be called and this test would measure nothing.
+    outcome = pipeline.run(planned, approved_hosts=["api.acme.example"],
+                           runner_fn=fake_runner, script_for=lambda _id: "/tmp/tool.py")
     assert outcome["state"] == "ran"
     assert seen["headers"] == {"X-Bug-Bounty": "Intigriti-nour"}
     assert outcome["rate"]["source"] == "profile"

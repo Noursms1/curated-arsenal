@@ -19,6 +19,12 @@ TOOLS = [
     {"id": "retired_tool", "name": "Retired", "category": "Web", "deprecated": True},
 ]
 
+# The approval the route hands the pipeline: `app.py` passes the run's target, read as a
+# host. A run with no approval refuses every host it names, so a test that expects a check
+# to run has to pass the list the route would pass - and `tests/test_pipeline_scope.py`
+# pins the refusal for the run that has none.
+APPROVED = ["app.example"]
+
 CONTRACTS = {
     "xss_stored": {
         "inputs": [
@@ -173,7 +179,7 @@ def test_a_run_merges_findings_and_a_failed_check_becomes_a_diagnostic():
     )
     assert planned["planned"] == 2
 
-    def fake_runner(script, argv, timeout=None):
+    def fake_runner(script, argv, timeout=None, **kwargs):
         if "idor_test" in script:
             return {"status": "error", "exit_code": 1, "stdout": "", "stderr": "boom",
                     "timed_out": False, "duration_ms": 5}
@@ -186,7 +192,8 @@ def test_a_run_merges_findings_and_a_failed_check_becomes_a_diagnostic():
         }
 
     outcome = pipeline.run(
-        planned, target="app.example",
+        planned,
+        approved_hosts=APPROVED, target="app.example",
         runner_fn=fake_runner,
         script_for=lambda tool_id: "/fake/%s.py" % tool_id,
         sleeper=lambda seconds: None,
@@ -202,7 +209,8 @@ def test_a_run_merges_findings_and_a_failed_check_becomes_a_diagnostic():
 def test_a_check_whose_script_is_missing_is_not_checked_not_clean():
     planned = _plan(_report([_entry()]), TOOLS, contracts=CONTRACTS, detection_only=False)
     outcome = pipeline.run(
-        planned, target="app.example",
+        planned,
+        approved_hosts=APPROVED, target="app.example",
         runner_fn=lambda *a, **k: pytest.fail("a missing script must not be run"),
         script_for=lambda tool_id: None,
         sleeper=lambda seconds: None,
@@ -219,12 +227,13 @@ def test_checks_against_one_host_are_spaced_by_the_rate():
     )
     waits = []
 
-    def fake_runner(script, argv, timeout=None):
+    def fake_runner(script, argv, timeout=None, **kwargs):
         return {"status": "ok", "stdout": json.dumps({"findings": []}), "stderr": "",
                 "exit_code": 0, "timed_out": False, "duration_ms": 1}
 
     pipeline.run(
-        planned, target="app.example", runner_fn=fake_runner,
+        planned,
+        approved_hosts=APPROVED, target="app.example", runner_fn=fake_runner,
         script_for=lambda tool_id: "/fake/x.py",
         sleeper=waits.append,
     )
@@ -238,7 +247,8 @@ def test_checks_against_one_host_are_spaced_by_the_rate():
 def test_a_refused_plan_runs_nothing():
     planned = _plan(_report([_entry()]), TOOLS, profile=_profile(), contracts=CONTRACTS, detection_only=False)
     outcome = pipeline.run(
-        planned, runner_fn=lambda *a, **k: pytest.fail("a refused plan must not run"),
+        planned,
+        approved_hosts=APPROVED, runner_fn=lambda *a, **k: pytest.fail("a refused plan must not run"),
         sleeper=lambda seconds: None,
     )
     assert outcome["state"] == "refused"
@@ -276,11 +286,11 @@ def test_the_recon_route_returns_the_plan_before_it_runs(client, auth, monkeypat
 def test_a_tool_that_counts_says_so_and_the_run_sums_it():
     planned = _plan(_report([_entry()]), TOOLS, contracts=CONTRACTS, detection_only=False)
 
-    def fake_runner(script, argv, timeout=None):
+    def fake_runner(script, argv, timeout=None, **kwargs):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 4,
                 "stdout": json.dumps({"findings": [], "requests_sent": 7}), "stderr": ""}
 
-    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+    outcome = pipeline.run(planned, approved_hosts=APPROVED, target="app.example", runner_fn=fake_runner,
                            script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
     assert outcome["requests"]["sent"] == 7
     assert outcome["requests"]["counted"]["reported"] == 1
@@ -298,11 +308,11 @@ def test_a_connection_only_tool_counts_as_one_and_the_sentence_says_which():
     planned = _plan(_report([_entry(tool_id="port_scanner", parameter=None)]), tools,
                             contracts=contracts)
 
-    def fake_runner(script, argv, timeout=None):
+    def fake_runner(script, argv, timeout=None, **kwargs):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 2,
                 "stdout": json.dumps({"findings": []}), "stderr": ""}
 
-    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+    outcome = pipeline.run(planned, approved_hosts=APPROVED, target="app.example", runner_fn=fake_runner,
                            script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
     assert outcome["requests"]["sent"] == 1
     assert outcome["requests"]["counted"]["one_connection"] == 1
@@ -314,11 +324,11 @@ def test_the_request_cap_stops_the_run_and_names_what_was_not_started():
     planned = _plan(_report(entries), TOOLS, max_requests=5, workers=1,
                             contracts=CONTRACTS, detection_only=False)
 
-    def fake_runner(script, argv, timeout=None):
+    def fake_runner(script, argv, timeout=None, **kwargs):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
                 "stdout": json.dumps({"findings": [], "requests_sent": 3}), "stderr": ""}
 
-    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+    outcome = pipeline.run(planned, approved_hosts=APPROVED, target="app.example", runner_fn=fake_runner,
                            script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
     # The first check reports three requests. The next would take the run to six
     # against a cap of five, so it is never started: the cap is paid before a
@@ -334,11 +344,11 @@ def test_a_check_that_crosses_the_cap_is_named_with_what_it_sent():
     planned = _plan(_report(entries), TOOLS, max_requests=4, workers=1,
                             contracts=CONTRACTS, detection_only=False)
 
-    def fake_runner(script, argv, timeout=None):
+    def fake_runner(script, argv, timeout=None, **kwargs):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
                 "stdout": json.dumps({"findings": [], "requests_sent": 9}), "stderr": ""}
 
-    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+    outcome = pipeline.run(planned, approved_hosts=APPROVED, target="app.example", runner_fn=fake_runner,
                            script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
     assert outcome["requests"]["sent"] == 9
     assert outcome["requests"]["over_cap"] == 5
@@ -388,7 +398,7 @@ def test_only_one_unmeasured_check_is_in_flight_at_a_time():
     overlap = {"now": 0, "most": 0}
     lock = threading.Lock()
 
-    def fake_runner(script, argv, timeout=None):
+    def fake_runner(script, argv, timeout=None, **kwargs):
         with lock:
             overlap["now"] += 1
             overlap["most"] = max(overlap["most"], overlap["now"])
@@ -399,7 +409,7 @@ def test_only_one_unmeasured_check_is_in_flight_at_a_time():
             with lock:
                 overlap["now"] -= 1
 
-    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+    outcome = pipeline.run(planned, approved_hosts=APPROVED, target="app.example", runner_fn=fake_runner,
                            script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
     assert overlap["most"] == 1, overlap
     assert outcome["requests"]["sent"] == 9
@@ -432,7 +442,7 @@ def test_a_negative_result_keeps_what_the_tool_said(monkeypatch):
                             contracts=CONTRACTS, detection_only=False, max_requests=0,
                             script_for=lambda tool_id: "/fake/x.py")
 
-    def fake_runner(script, argv, timeout=None):
+    def fake_runner(script, argv, timeout=None, **kwargs):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
                 "stdout": json.dumps({
                     "status": "completed",
@@ -442,7 +452,7 @@ def test_a_negative_result_keeps_what_the_tool_said(monkeypatch):
                     "findings": [],
                 }), "stderr": ""}
 
-    outcome = pipeline.run(planned, target="app.example", runner_fn=fake_runner,
+    outcome = pipeline.run(planned, approved_hosts=APPROVED, target="app.example", runner_fn=fake_runner,
                            script_for=lambda tool_id: "/fake/x.py", sleeper=lambda s: None)
     said = outcome["results"][0]["tool_said"]
     assert said["summary"] == "1 parameter(s) tested, 0 reflected"
@@ -543,13 +553,14 @@ def test_a_named_class_runs_through_the_plan_and_the_run():
         status, body = table[cookie]
         return {"status": status, "body": body, "bytes": len(body)}
 
-    def fake_runner(script, argv, timeout=None):
+    def fake_runner(script, argv, timeout=None, **kwargs):
         return {"status": "ok", "exit_code": 0, "timed_out": False, "duration_ms": 1,
                 "stdout": json.dumps({"status": "completed", "summary": "0", "requests_sent": 1,
                                       "results": {}, "findings": []}), "stderr": ""}
 
     outcome = pipeline.run(
         planned,
+        approved_hosts=APPROVED,
         target="app.example",
         runner_fn=fake_runner,
         script_for=lambda tool_id: "/fake/x.py",
