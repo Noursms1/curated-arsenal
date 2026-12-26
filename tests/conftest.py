@@ -167,37 +167,20 @@ def clean_env(monkeypatch, tmp_path):
     # with "an absent scope is not an authorisation" - a property of the suite, not of the
     # guard. Each test gets the state it started with, and a test that wants a scope sets
     # its own.
-    import http.client
-
     from engine import net_guard
 
-    ceiling_before = dict(net_guard._CEILING)
-    current_before = dict(net_guard._CURRENT)
-    list_before = dict(net_guard._LIST)
-    expected_before = dict(net_guard._EXPECTED)
-    # install() patches http.client once per process and keeps the first list, so the patch
-    # outlives the test that asked for it and every later in-process connection is judged
-    # against a scope nobody in that test set. Restoring the two methods is what makes the
-    # suite order-independent; a test that wants the guard installs it itself.
-    connect_before = http.client.HTTPConnection.connect
-    putheader_before = http.client.HTTPConnection.putheader
+    # The guard is process-wide on purpose - one install serves every request in the
+    # process - so a test that installs it hands its scope to every test after it. That
+    # leak made eleven files fail in a single-process run while each passed alone: a plain
+    # GET to a local server was refused with "an absent scope is not an authorisation",
+    # and `requests` was refused by the urllib3 subclass even after the stdlib class was
+    # put back. `net_guard.snapshot()` and `restore()` exist for this: they cover the
+    # stdlib class, the urllib3 subclasses, the ceiling, the current scope, the list name
+    # and the expected hosts. Each test starts with the state it started with, and a test
+    # that wants a scope installs its own.
+    guard_state = net_guard.snapshot()
     yield
-    http.client.HTTPConnection.connect = connect_before
-    http.client.HTTPConnection.putheader = putheader_before
-    for method in (connect_before, putheader_before):
-        if hasattr(method, "_arsenal_net_guard"):
-            try:
-                delattr(method, "_arsenal_net_guard")
-            except AttributeError:
-                pass
-    net_guard._CEILING.clear()
-    net_guard._CEILING.update(ceiling_before)
-    net_guard._CURRENT.clear()
-    net_guard._CURRENT.update(current_before)
-    net_guard._LIST.clear()
-    net_guard._LIST.update(list_before)
-    net_guard._EXPECTED.clear()
-    net_guard._EXPECTED.update(expected_before)
+    net_guard.restore(guard_state)
     security.LIMITER.reset()
     security.FORM_LIMITER.reset()
     quota.QUOTA.reset()

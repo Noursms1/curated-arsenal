@@ -9,6 +9,31 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The guard state is restored between tests, and the six have their cause
+carried by the commit titled "tests: the guard state is restored with net_guard's own
+snapshot" - `tests/conftest.py`.
+
+The cause of the six remaining failures is established, and it is not the guard's contract:
+`install()` patches the stdlib `HTTPConnection.connect` **and** the `urllib3` subclasses that
+`requests` uses, and it is idempotent in a way that keeps the first list it was given. Restoring
+the stdlib methods alone left the urllib3 patch in place, so a later test's plain `requests.get`
+to a local server was refused by a closure still holding the empty list from an earlier install -
+"the list this run's guard was given, which is empty". That is why the first test in
+`test_requests_sent.py` failed inside a selection and passed alone.
+
+`net_guard.snapshot()` and `restore()` already exist for exactly this, and its docstring names
+the eleven-file leak. `tests/conftest.py` now calls them instead of restoring the stdlib class by
+hand, so a test starts with the ceiling, current scope, list name, expected hosts and every
+patched connect method it started with. The five files that were red - `test_requests_sent`,
+`test_xss_pair`, `test_session_verification`, `test_redirect_locale_twin` and the recon ceiling
+tests that install a ceiling - pass in the order that used to break them.
+
+**What this does not fix, and is recorded as its own item rather than as greening CI:** in a
+long-lived process the first `install()` can keep governing runs after the one that installed it,
+because the guard's scope is process-wide and fixed at install time. The tests now restore state
+between tests; production needs the scope bound to the current run and read when the connection
+is made. That is a run-isolation gap and is not closed by a green suite.
+
 ### Each test gets the guard state it started with - and two files are still red
 carried by the commit titled "tests: each test starts with the guard state it was given" -
 `tests/conftest.py`.
