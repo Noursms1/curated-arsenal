@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import sys
@@ -31,6 +32,12 @@ APP_FILE = os.path.join(BASE_DIR, "app.py")
 DOC_FILE = os.path.join(BASE_DIR, "docs", "ROUTE-SCOPE.md")
 
 BEGIN = "<!-- BEGIN generated: tool-start sites -->"
+
+# Bumped when the walk changes in a way that changes what the numbers mean. It is
+# written into the document beside the tree hash, so a reader can tell a different
+# measurement from a different tree.
+GENERATOR_VERSION = "2"
+
 
 # The four states, and what each one claims. A site that is not classified is
 # `unknown`, and the guard fails on it: a new start nobody placed is the thing this
@@ -48,6 +55,17 @@ STATES = {
 # decision.
 # A site whose tool list is checked by the route that calls it, rather than in the
 # function itself. Declared here with the route named, so the claim can be read.
+# Scripts that start tools. Each one says what it is and under whose authority, so a
+# script is not left as a permanent "not covered": either it is an operator tool a
+# person runs with repository access, or it is a path that belongs in the guard.
+DECLARED_OPERATOR_TOOLS = {
+    "scripts/benchmark.py": "operator tool: run by a person with repository access, no key",
+    "scripts/build_proof_pack_sample.py": "build step for the committed sample pack",
+    "scripts/local_header_scope_run.py": "operator tool: a local run against a test server",
+    "scripts/secrets_fixture_control.py": "test fixture control, run by hand",
+    "scripts/verify_tools.py": "operator tool: verifies every tool starts",
+}
+
 DECLARED_CHECKED_AT_CALLER = {
     "run": "the simulator's default runner (engine/tool_simulator.py): "
            "/api/simulate/<tool_id> checks the key's operation set before it calls this",
@@ -112,6 +130,9 @@ def _passes_scope(call):
 
 def classify(site):
     """Which of the four states this site is in, and why."""
+    outside_repo = str(site["file"]).startswith("..")
+    if not outside_repo and not is_request_path(site["file"]):
+        return "none" if site["file"] in DECLARED_OPERATOR_TOOLS else "unknown"
     if site["kind"] == "dispatch" or site["function"] == DISPATCH:
         return "central"
     if site["function"] in DECLARED_CHECKED_AT_CALLER:
@@ -140,20 +161,47 @@ def _checks_ops(function_node):
     return False
 
 
-def request_path_files():
-    """The files a request runs through: app.py and engine/, nothing else.
+SKIP_DIRS = {"tests", "__pycache__", ".git", "data", "cases", "docker", "harness"}
 
-    Stated here rather than implied: the older count measured the whole repository and
-    this one measures the request path, and the two are not the same population. What
-    sits outside - scripts/, the tool modules - is counted separately by
-    `outside_request_path`, so a small number here cannot read as the debt being gone.
+
+def walked_files():
+    """Every Python file in the tree that can start a tool, tests excluded.
+
+    The denominator is the repository's tool-start sites, not one layer's: `blackbox
+    routes` counts the whole tree, and a comparison between two counts is only worth
+    anything when both are counting the same population. The request path - `app.py`
+    and `engine/` - is marked inside this walk rather than being the whole of it.
     """
-    files = [APP_FILE]
-    engine_dir = os.path.join(BASE_DIR, "engine")
-    for name in sorted(os.listdir(engine_dir)):
-        if name.endswith(".py"):
-            files.append(os.path.join(engine_dir, name))
+    files = []
+    for root, dirs, names in os.walk(BASE_DIR):
+        dirs[:] = sorted(name for name in dirs
+                         if name not in SKIP_DIRS and not name.startswith("."))
+        for name in sorted(names):
+            if name.endswith(".py"):
+                files.append(os.path.join(root, name))
     return files
+
+
+def is_request_path(relative: str) -> bool:
+    return relative == "app.py" or relative.startswith("engine/")
+
+
+def tree_hash(paths=None):
+    """A hash of the source this document was measured from.
+
+    Not a commit: a file cannot name the commit it lands in, and the sha of the tree it
+    was generated from is a fact the file *can* carry. Same files, same bytes, same
+    hash, whichever commit they are in.
+    """
+    digest = hashlib.sha256()
+    for path in sorted(paths or walked_files()):
+        with open(path, "rb") as handle:
+            body = handle.read()
+        digest.update(os.path.relpath(path, BASE_DIR).encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(hashlib.sha256(body).hexdigest().encode("utf-8"))
+        digest.update(b"\n")
+    return digest.hexdigest()[:16]
 
 
 def outside_request_path():
@@ -185,7 +233,7 @@ def outside_request_path():
 
 def collect(path=None):
     """Every tool-start site in the request path, with the route it lives on."""
-    paths = [path] if path else request_path_files()
+    paths = [path] if path else walked_files()
     sites = []
     for one in paths:
         sites.extend(_collect_file(one))
@@ -245,6 +293,9 @@ def summary(sites):
         "unknown": [site for site in sites if classify(site) == "unknown"],
         "by_state": {state: len([site for site in sites if classify(site) == state])
                      for state in STATES},
+        "request_path": len([site for site in sites if is_request_path(site["file"])]),
+        "outside": len([site for site in sites if not is_request_path(site["file"])]),
+        "total": len(sites),
         "runner_functions": sorted({site["function"] for site in runners}),
     }
 
@@ -265,14 +316,22 @@ def measured_at():
 def render(sites, sha=None):
     counts = summary(sites)
     lines = [BEGIN, ""]
-    lines.append("Generated by `scripts/route_scope.py`. This document names no commit: the "
-                 "commit that carries it is the one its changelog entry names, and a file "
-                 "cannot write the sha of the commit it is inside.")
+    files = walked_files()
+    lines.append("Generated by `scripts/route_scope.py`, generator version `%s`, from the "
+                 "source tree whose hash is `%s`." % (GENERATOR_VERSION, tree_hash(files)))
     lines.append("")
-    lines.append("**Population.** The table below is the *request path*: `app.py` and every "
-                 "module in `engine/`. It is not a whole-repository count, and it is not "
-                 "comparable with one. What sits outside the request path is counted under "
-                 "the table so that a small number here cannot read as the debt being gone.")
+    lines.append("A tree hash rather than a commit: a file cannot name the commit it lands "
+                 "in, and a sha of a parent is a false sentence however good the intention. "
+                 "The hash is over the files walked, so the same bytes give the same hash "
+                 "whichever commit they sit in, and the changelog entry is where a commit is "
+                 "named.")
+    lines.append("")
+    lines.append("**Population: the whole tree.** Every Python file outside `tests/`, `data/`, "
+                 "`cases/`, `docker/` and `harness/`. The denominator is the repository's "
+                 "tool-start sites, because the outside measurement that arbitrates it counts "
+                 "the whole tree, and two counts are only comparable when they count the same "
+                 "thing. %d sites here: %d in the request path (`app.py` and `engine/`) and %d "
+                 "outside it." % (counts["total"], counts["request_path"], counts["outside"]))
     lines.append("## Every place a tool is started")
     lines.append("")
     lines.append("| file:line | function | route | kind | passes a scope list | state |")
@@ -324,6 +383,11 @@ def render(sites, sha=None):
                          ", ".join("`%s`" % name for name in sorted(debt))))
     for name, reason in sorted(DECLARED_CHECKED_AT_CALLER.items()):
         lines.append("- `%s` is checked at its caller, declared: %s." % (name, reason))
+    lines.append("")
+    lines.append("**Scripts that start tools, and under whose authority.**")
+    lines.append("")
+    for name, reason in sorted(DECLARED_OPERATOR_TOOLS.items()):
+        lines.append("- `%s` - %s." % (name, reason))
     outside = outside_request_path()
     lines.append("")
     lines.append("**Outside the request path, not covered by this guard.** %d file(s) start a "
@@ -369,10 +433,49 @@ def write(sites):
         handle.write(text)
 
 
+def cross_check(counts, path):
+    """Compare this count with the outside measurement, population against population.
+
+    `blackbox routes` counts tool-start sites across the tree and asks, for an install
+    path, whether it reaches them. Its count is the arbiter of the denominator; this
+    generator's count is comparable to it only because both now walk the whole tree.
+    A difference is a named refusal: the build stops and says which number came from
+    where, at which tree hash and commit, rather than carrying two numbers that
+    disagree. The two are not averaged and neither is adjusted to match.
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            other = json.load(handle)
+    except (OSError, ValueError) as exc:
+        return ["the cross-check file could not be read: %s" % exc]
+    problems = []
+    theirs = other.get("sites", other.get("start_sites"))
+    if theirs is not None and int(theirs) != counts["total"]:
+        problems.append(
+            "the generator counts %d tool-start site(s) in the tree at hash %s; the outside "
+            "measurement counts %s at %s. A difference is a question to answer, not two "
+            "numbers to keep." % (counts["total"], tree_hash(), theirs,
+                                  other.get("sha") or other.get("tree_hash")
+                                  or "an unnamed tree"))
+    for key, label in (("request_path", "request path"), ("outside", "outside the request path")):
+        if other.get(key) is not None and int(other[key]) != counts[key]:
+            problems.append("%s: the generator counts %d, the outside measurement counts %s."
+                            % (label, counts[key], other[key]))
+    their_state = other.get("by_state")
+    if isinstance(their_state, dict):
+        for state, ours in counts["by_state"].items():
+            if state in their_state and int(their_state[state]) != ours:
+                problems.append("state `%s`: the generator counts %d, the outside "
+                                "measurement counts %s." % (state, ours, their_state[state]))
+    return problems
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--cross-check", metavar="PATH",
+                        help="the outside measurement to compare against")
     args = parser.parse_args(argv)
     sites = collect()
     if args.write:
@@ -381,6 +484,14 @@ def main(argv=None):
         print("wrote %s: %d dispatch site(s), %d with scope, %d without, %d runner call(s)" % (
             os.path.relpath(DOC_FILE, BASE_DIR), counts["dispatch_sites"], counts["with_scope"],
             counts["without_scope"], counts["runner_sites"]))
+        return 0
+    if args.cross_check:
+        problems = cross_check(summary(sites), args.cross_check)
+        for problem in problems:
+            print(problem)
+        if problems:
+            return 1
+        print("the two counts agree: %d site(s) in the tree" % summary(sites)["total"])
         return 0
     if args.check:
         try:

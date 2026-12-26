@@ -25,6 +25,7 @@
     var opsBody = document.getElementById('opsBody');
     var opsLog = document.getElementById('opsLog');
     var opsSetsLine = document.getElementById('opsSetsLine');
+    var opsSetsBody = document.getElementById('opsSetsBody');
 
     var state = { secret: '', plans: [], defaultPlan: 'free' };
 
@@ -623,6 +624,36 @@
             labelCells(tr, OPS_LABELS);
             opsBody.appendChild(tr);
         });
+        if (opsSetsBody) {
+            opsSetsBody.innerHTML = '';
+            (ops.sets || []).forEach(function (entry) {
+                var tr = document.createElement('tr');
+                textCell(tr, entry.name);
+                textCell(tr, String(entry.tools));
+                textCell(tr, entry.review_by || 'no date');
+                var cell = document.createElement('td');
+                var field = document.createElement('input');
+                field.type = 'text';
+                field.className = 'access-select';
+                field.value = (entry.tool_ids || []).join(', ');
+                cell.appendChild(field);
+                cell.appendChild(button('Save set', '', function () {
+                    var tools = field.value.split(',')
+                        .map(function (value) { return value.trim(); })
+                        .filter(function (value) { return value.length > 0; });
+                    api('/api/admin/ops/set', { method: 'POST',
+                        body: { name: entry.name, tools: tools } })
+                        .then(function (result) {
+                            say(banner, entry.name + ' now names ' + result.set.tools +
+                                ' tool(s).', 'good');
+                            return load();
+                        }).catch(function (error) { say(banner, error.message, 'bad'); });
+                }));
+                tr.appendChild(cell);
+                labelCells(tr, ['Set', 'Tools', 'Review by', 'Tool ids']);
+                opsSetsBody.appendChild(tr);
+            });
+        }
         if (opsSetsLine) {
             opsSetsLine.textContent = (ops.sets || []).map(function (entry) {
                 return entry.name + ' (' + entry.tools + ' tools)';

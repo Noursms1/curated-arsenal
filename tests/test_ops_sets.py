@@ -119,24 +119,24 @@ def test_an_assignment_to_an_unknown_set_is_refused():
 def test_an_assignment_is_logged_with_who_and_when(tmp_path):
     book = ops_model.Ops(store=FileStateStore(str(tmp_path / "ops.json")),
                          base_dir=BASE_DIR)
-    book.assign("someone", "owner-all", actor="nour", note="the laptop key")
+    book.assign("someone", "legacy_full_ops", actor="nour", note="the laptop key")
     entries = book.log()
     assert entries[-1]["action"] == "assign"
     assert entries[-1]["actor"] == "nour"
     assert entries[-1]["subject"] == "someone"
     assert entries[-1]["at"].endswith("Z")
-    assert entries[-1]["detail"]["to"] == "owner-all"
+    assert entries[-1]["detail"]["to"] == "legacy_full_ops"
 
 
 def test_editing_a_set_names_what_moved(tmp_path):
     book = ops_model.Ops(store=FileStateStore(str(tmp_path / "ops.json")),
                          base_dir=BASE_DIR)
-    book.edit_set("owner-all", ["cidr_subnet_calculator"], actor="nour")
+    book.edit_set("legacy_full_ops", ["cidr_subnet_calculator"], actor="nour")
     entry = book.log()[-1]
     assert entry["action"] == "edit_set"
     assert entry["detail"]["added"] == [], "the tool was already on the set"
     assert len(entry["detail"]["removed"]) > 100
-    assert book.sets()["owner-all"]["tools"] == ["cidr_subnet_calculator"]
+    assert book.sets()["legacy_full_ops"]["tools"] == ["cidr_subnet_calculator"]
 
 
 # ---------------------------------------------------------------- the migration
@@ -145,14 +145,14 @@ def test_the_seed_assigns_the_live_keys_by_name():
         document = json.load(handle)
     assignments = document["assignments"]
     # The two active keys, by name. Not a wildcard, not a default.
-    assert assignments.get("nour-laptop") == "owner-all"
-    assert assignments.get("nour-phone") == "owner-all"
+    assert assignments.get("nour-laptop") == "legacy_full_ops"
+    assert assignments.get("nour-phone") == "legacy_full_ops"
     for name, entry in document["sets"].items():
         assert "*" not in entry["tools"], name
     with open(os.path.join(BASE_DIR, "data", "tools.json"), encoding="utf-8") as handle:
         catalogue = json.load(handle)
     tools = catalogue["tools"] if isinstance(catalogue, dict) else catalogue
-    assert len(document["sets"]["owner-all"]["tools"]) == len({t["id"] for t in tools})
+    assert len(document["sets"]["legacy_full_ops"]["tools"]) == len({t["id"] for t in tools})
 
 
 def test_the_generated_inventory_is_current():

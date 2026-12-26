@@ -70,3 +70,55 @@ def test_the_guard_bites_on_an_unchecked_start(tmp_path):
     sites = route_scope.collect(str(path))
     unknown = [site for site in sites if route_scope.classify(site) == "unknown"]
     assert [site["function"] for site in unknown] == ["a_route_that_forgot"]
+
+
+def test_the_tree_hash_is_the_same_for_the_same_tree(tmp_path):
+    """The document carries a hash of the bytes it measured, not a commit it cannot know."""
+    first = route_scope.tree_hash()
+    assert len(first) == 16 and all(character in "0123456789abcdef" for character in first)
+    assert route_scope.tree_hash() == first, "the hash is not a function of the tree"
+
+
+def test_the_document_states_its_population_and_its_hash():
+    text = open(os.path.join(BASE_DIR, "docs", "ROUTE-SCOPE.md"), encoding="utf-8").read()
+    counts = route_scope.summary(route_scope.collect())
+    assert "generator version" in text
+    assert route_scope.tree_hash() in text
+    assert "the whole tree" in text
+    assert "%d sites here" % counts["total"] in text
+
+
+def test_a_disagreement_with_the_outside_measurement_is_a_named_refusal(tmp_path):
+    """Two counts that disagree are a question, not two numbers kept side by side."""
+    import json
+
+    counts = route_scope.summary(route_scope.collect())
+    path = tmp_path / "cross.json"
+    path.write_text(json.dumps({"sites": counts["total"] + 1, "sha": "abc1234"}),
+                    encoding="utf-8")
+    problems = route_scope.cross_check(counts, str(path))
+    assert problems, "a different count was accepted"
+    assert "abc1234" in problems[0]
+    path.write_text(json.dumps({"sites": counts["total"], "sha": "abc1234"}), encoding="utf-8")
+    assert route_scope.cross_check(counts, str(path)) == []
+
+
+def test_the_pipeline_reads_the_hosts_its_plan_names():
+    """The pipeline's start hands the child a scope list read from its own arguments.
+
+    The debt the walk named was that nothing held during a pipeline run: the plan's
+    checks ran before the tool started. `scope_hosts_for` is the reading, and the
+    generator's classification of that site as `passed` is what proves the call site
+    hands it over - a test that only called the helper would not.
+    """
+    from engine import pipeline
+
+    assert pipeline.scope_hosts_for(["https://in-scope.test/x"]) == ["in-scope.test"]
+    assert pipeline.scope_hosts_for(["one.test", "https://two.test/x"]) == ["one.test", "two.test"]
+    assert pipeline.scope_hosts_for([]) == []
+    assert pipeline.scope_hosts_for(["./local-file.apk"]) == []
+
+    site = [row for row in route_scope.collect()
+            if row["file"] == "engine/pipeline.py" and row["kind"] == "runner"]
+    assert site, "the pipeline's start is not in the walk"
+    assert route_scope.classify(site[0]) == "passed", site[0]

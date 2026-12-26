@@ -228,3 +228,31 @@ def test_the_digest_covers_what_makes_a_request_different():
     both = dict(base)
     both["targets"] = ["one.test", "two.test"]
     assert idempotency_model.digest_of(**reordered) == idempotency_model.digest_of(**both)
+
+
+def test_a_record_in_flight_answers_with_the_original_scan_id_and_state(client, auth, runs):
+    """A client whose connection dropped can follow the run it started.
+
+    The refusal is not a bare "no": it carries the scan id, the state and the moment the
+    key stops answering for it, so the caller can follow that run instead of guessing
+    whether one exists.
+    """
+    post(client, auth, key="retry-0006")
+    doc = json.load(open(records_path(), encoding="utf-8"))
+    for entry in doc["entries"]:
+        entry["state"] = "running"
+        entry["updated_at"] = idempotency_model._now()
+    with open(records_path(), "w", encoding="utf-8") as handle:
+        json.dump(doc, handle)
+    original_scan = doc["entries"][0]["scan_id"]
+
+    answer = post(client, auth, key="retry-0006")
+    assert answer.status_code == 409, answer.get_data(as_text=True)
+    error = answer.get_json()["error"]
+    assert error["code"] == "idempotency_in_progress"
+    assert error["detail"]["scan_id"] == original_scan
+    assert error["detail"]["state"] == "running"
+    assert error["detail"]["expiry_policy"] == "idempotency-key-ttl"
+    assert error["detail"]["expires_at"].endswith("Z")
+    assert original_scan in error["message"]
+    assert len(runs) == 1, "a run in flight was started a second time"

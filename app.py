@@ -2066,28 +2066,41 @@ def _idempotent_denied(decision: str, record: Dict[str, Any], key: str,
     if decision == "unknown":
         return ApiDenied(
             "idempotency_unknown",
-            "This %s was accepted for this request and nothing recorded how it ended, so "
-            "whether it ran is unknown. Resend with a new key to run it again, and know "
-            "that the first attempt may have sent traffic."
-            % idempotency_model.HEADER,
+            "This %s was accepted for this request as %s and nothing recorded how it ended, "
+            "so whether it ran is unknown. The run it started is %s; nothing here re-runs it "
+            "until that state is settled, and the key stops answering for it at %s under the "
+            "idempotency-key-ttl policy. Resend with a new key only if you accept that the "
+            "first attempt may have sent traffic."
+            % (idempotency_model.HEADER, record.get("scan_id") or "a scan",
+               record.get("scan_id") or "unknown", idempotency_model.expires_at(record) or "expiry"),
             409,
             {
                 "key_fingerprint": fingerprint,
                 "scan_id": record.get("scan_id"),
+                "run_id": record.get("run_id"),
                 "accepted_at": record.get("at"),
                 "state": idempotency_model.UNKNOWN,
+                "expiry_policy": "idempotency-key-ttl",
+                "expires_at": idempotency_model.expires_at(record),
             },
         )
     return ApiDenied(
         "idempotency_in_progress",
-        "This %s is running for this request now (%s). Wait for it rather than "
-        "starting a second run." % (idempotency_model.HEADER, record.get("scan_id") or "a scan"),
+        "This %s is running for this request now: the run is %s, its state is %s, and it "
+        "started at %s. Follow that run rather than starting a second one; the key stops "
+        "answering for it at %s under the idempotency-key-ttl policy."
+        % (idempotency_model.HEADER, record.get("scan_id") or "unknown",
+           record.get("state") or "accepted", record.get("at") or "unknown",
+           idempotency_model.expires_at(record) or "expiry"),
         409,
         {
             "key_fingerprint": fingerprint,
             "scan_id": record.get("scan_id"),
+            "run_id": record.get("run_id"),
             "accepted_at": record.get("at"),
             "state": record.get("state"),
+            "expiry_policy": "idempotency-key-ttl",
+            "expires_at": idempotency_model.expires_at(record),
         },
     )
 
@@ -7077,6 +7090,8 @@ def api_admin_ops():
         result={
             "sets": [
                 {"name": name, "tools": len(entry["tools"]),
+                 "tool_ids": entry["tools"],
+                 "review_by": entry.get("review_by") or "",
                  "description": entry.get("description") or ""}
                 for name, entry in sorted(document["sets"].items())
             ],

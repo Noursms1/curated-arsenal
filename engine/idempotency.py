@@ -93,6 +93,25 @@ def _age_seconds(stamp: Optional[str]) -> Optional[float]:
     return (datetime.datetime.now(datetime.timezone.utc) - then).total_seconds()
 
 
+def expires_at(record: Optional[Dict[str, Any]]) -> Optional[str]:
+    """When this key stops answering for this request, under a policy with a name.
+
+    A record that never expires is a record nobody has decided about, so the window is
+    a named policy rather than an implementation detail: `idempotency-key-ttl`, the
+    retention above. After it, the same key and the same request are a new request.
+    """
+    if not record:
+        return None
+    age = _age_seconds(record.get("at"))
+    if age is None:
+        return None
+    remaining = RETENTION_SECONDS - age
+    if remaining <= 0:
+        return None
+    moment = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=remaining)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
 def key_digest(key: str) -> str:
     """The key itself is never stored: it is the caller's word, not our record."""
     return hashlib.sha256(str(key).encode("utf-8")).hexdigest()

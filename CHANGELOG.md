@@ -9,6 +9,46 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The pipeline hands the child its scope, and the instruments widen to the whole tree
+carried by the commit titled "pipeline: the child gets the hosts the plan names; the walk
+widens to the whole tree" - `engine/pipeline.py`, `engine/ops.py`, `app.py`,
+`config/op_sets.json`, `docs/OP-SETS.md`, `docs/ROUTE-SCOPE.md`, `scripts/route_scope.py`,
+`scripts/op_sets.py`, `static/js/admin.js`, `templates/admin.html`,
+`tests/test_scope_at_dispatch.py`, `tests/test_admin_controls.py`,
+`tests/test_error_codes_reachable.py`, `tests/test_run_tool_idempotency.py`,
+`tests/test_route_scope.py`, `tests/test_ops_sets.py`.
+
+The pipeline was the debt the walk found: it built a plan's argv and handed the runner no
+scope list, so the guard in the child had nothing to allow and the plan's own checks were
+the only control during the run. `scope_hosts_for` now reads the hosts from the check's own
+arguments and the child is given them, so a tool that follows a redirect or discovers a
+host is refused by name. The dispatch point refuses a run whose host is not on the list it
+was handed, and one that names a host and was handed none, as `scope_not_approved`. Debt
+first, then the instrument.
+
+The instrument now walks the whole tree - production code and `scripts/`, with the
+exclusions written in the document and each given its reason - and states the denominator
+with them. It carries a hash of the source it measured and a generator version instead of a
+commit it cannot know, and `--check` fails when the document is not what the code produces.
+`--cross-check` compares this count with the outside measurement and refuses, naming both
+numbers and the tree each was measured at, when they differ.
+
+Item 1's refusal now carries the original identity: `idempotency_in_progress` and
+`idempotency_unknown` answer with the original scan id, its state and when the key stops
+answering for it under the named `idempotency-key-ttl` policy, so a client whose connection
+dropped can follow the run it started instead of guessing whether one exists. Item 2's
+175-id set is named `legacy_full_ops`, described as temporary compatibility rather than a
+considered grant, given a review date of 2027-01-25, and narrowed from the usage record at
+that review; the inventory lists every key with its operation count and review date.
+
+Item 4's proof: the page shows the sets with an editor per set and an assignment control per
+key, every change is logged with actor and time, and `tests/test_admin_controls.py` reads the
+routes from `app.py` and the calls from the page script, failing on a route with no control
+and on a declared debt that has since been fixed. Nine admin routes remain declared unwired,
+named one by one. `tests/test_error_codes_reachable.py` binds every code in the enum to a
+test that names it and declares the nine with no door yet, so a new code cannot arrive
+without one.
+
 ### The cross-check is removed, because it compared two different questions
 carried by the commit titled "guard: remove the cross-check, which compared two different
 questions" - `scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`, `tests/test_route_scope.py`.

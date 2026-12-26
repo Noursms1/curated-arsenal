@@ -28,6 +28,8 @@ import re
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor
 from concurrent.futures import wait as futures_wait
+
+from . import scope as scope_model
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from engine import callbacks as callbacks_model
@@ -962,7 +964,14 @@ def run(
                 "result": {"status": "not_checked", "error_code": "tool_file_missing"},
                 "reason": "the tool's script is not on this deployment",
             }
-        outcome = run_tool(script, check["argv"], timeout=timeout, **_tool_extras(planned))
+        # The hosts this check is allowed to reach, read from its own arguments, and
+        # handed to the child so the guard there refuses any other host by name. A
+        # plan that names one host and a tool that follows a redirect to another is
+        # the case this closes: the plan's own checks ran before the tool started,
+        # and the guard is what holds during it.
+        outcome = run_tool(script, check["argv"], timeout=timeout,
+                           scope_hosts=scope_hosts_for(check.get("argv")),
+                           **_tool_extras(planned))
         return {"check": check, "result": outcome, "reason": None}
 
     request_cap = int(limits.get("max_requests") or DEFAULT_MAX_REQUESTS)
@@ -1441,6 +1450,25 @@ def _says_empty(parsed: Any) -> bool:
 
 def _now_iso() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def scope_hosts_for(argv: Optional[Sequence[str]]) -> List[str]:
+    """The hosts a check's own arguments name, as hosts.
+
+    The child's guard allows these and refuses every other host by name, so a tool
+    that follows a redirect or discovers a host of its own is stopped there rather
+    than trusted to stay where its plan said. Reading the list from the arguments is
+    the same reading the scope check made when it admitted the plan.
+    """
+    hosts: List[str] = []
+    for token in argv or []:
+        try:
+            host = scope_model.extract_host(str(token))
+        except Exception:  # noqa: BLE001 - a token that is not a host is not one
+            host = None
+        if host and host not in hosts:
+            hosts.append(host)
+    return hosts
 
 
 def _tool_extras(planned: Dict[str, Any]) -> Dict[str, Any]:

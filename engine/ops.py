@@ -136,6 +136,8 @@ def validate(payload: Any) -> Dict[str, Any]:
         clean_sets[name] = {
             "tools": cleaned,
             "description": str((entry or {}).get("description") or "") if isinstance(entry, dict) else "",
+            "review_by": str((entry or {}).get("review_by") or "") if isinstance(entry, dict) else "",
+            "narrowing": str((entry or {}).get("narrowing") or "") if isinstance(entry, dict) else "",
         }
     assignments = payload.get("assignments") or {}
     if not isinstance(assignments, dict):
@@ -297,6 +299,7 @@ class Ops:
                 "key_label": label,
                 "set": name,
                 "tools": len(doc["sets"][name]["tools"]) if name else 0,
+                "review_by": (doc["sets"][name].get("review_by") if name else "") or None,
                 "assigned": bool(name),
             })
         return rows
