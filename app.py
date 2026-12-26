@@ -927,6 +927,69 @@ def _intigriti_attestation(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _intigriti_attestation_material(profile: Dict[str, Any], record: Any) -> Dict[str, Any]:
+    """What the operator read before this run: the program's policy, its automation
+    rules, and its scope. Built here so the gate and the recording route hash the
+    same three things."""
+    from engine import attestations as attestation_model
+
+    rules = getattr(record, "rules", None)
+    requirements = getattr(rules, "requirements", None)
+    headers = ((profile or {}).get("required_headers") or {}).get("headers") or {}
+    header_text = " ".join("%s: %s" % (name, value) for name, value in sorted(headers.items()))
+    return attestation_model.program_material(
+        policy=getattr(rules, "description", "") or "",
+        automation={
+            "sentence": ((profile or {}).get("automation") or {}).get("sentence") or "",
+            "rate": getattr(requirements, "automated_tooling", None),
+            "header": header_text,
+        },
+        scope=[{"type": getattr(domain, "type_name", "") or "",
+                "endpoint": getattr(domain, "identifier", "") or "",
+                "in_scope": True}
+               for domain in (getattr(record, "domains", ()) or ())],
+    )
+
+
+def _intigriti_attestation_gate(profile: Dict[str, Any], record: Any,
+                                program: str) -> Dict[str, Any]:
+    """The two attestations a run stands on, or the refusal that names the missing one."""
+    from engine import attestations as attestation_model
+
+    call = current_call()
+    operator = str(getattr(call, "key_label", "") or "").strip()
+    if not operator:
+        raise ApiDenied(
+            "unauthorized",
+            "This run carries no verified operator identity, so there is nobody to attest.",
+            403, {"reason": "operator_unknown"})
+    material = _intigriti_attestation_material(profile, record)
+    api = attestation_model.Attestations()
+    try:
+        result = api.check(operator=operator, program=program,
+                           program_material_current=material)
+    except attestation_model.StoreUnavailable as exc:
+        raise ApiDenied(
+            "attestation_store_unavailable",
+            "The attestation store is down, so this run cannot prove what it stands on: %s"
+            % exc, 503, {"reason": "store_unavailable"})
+    if result.get("status") != attestation_model.VALID:
+        raise ApiDenied(
+            "attestation_required", str(result.get("sentence") or "An attestation is required."),
+            403,
+            {"layer": result.get("layer"), "reason": result.get("reason"),
+             "changed": result.get("changed") or [],
+             "operator": operator, "program": program})
+    return {
+        "operator": operator,
+        "layer": attestation_model.PROGRAM,
+        "platform_version": (result.get("platform") or {}).get("version"),
+        "platform_made_at": (result.get("platform") or {}).get("made_at"),
+        "program_version": (result.get("program") or {}).get("version"),
+        "program_made_at": (result.get("program") or {}).get("made_at"),
+    }
+
+
 def _intigriti_conduct_or_deny(body: Dict[str, Any],
                                program: Optional[str]) -> Optional[Dict[str, Any]]:
     """Ask Intigriti's code-of-conduct questions before an Intigriti run starts.
@@ -948,6 +1011,13 @@ def _intigriti_conduct_or_deny(body: Dict[str, Any],
     if not intigriti_conduct.is_intigriti(profile):
         return None
     result = intigriti_conduct.verdict(_intigriti_attestation(body))
+    if result.get("status") == intigriti_conduct.ALLOWED:
+        # The answers are right; whether they are the answers this operator gave
+        # for this version of this program is a second question, and the run does
+        # not start until both hold.
+        reference = _intigriti_attestation_gate(profile, _record, program or "")
+        if reference:
+            result = dict(result, attestation=reference)
     if result.get("status") != intigriti_conduct.ALLOWED:
         raise ApiDenied(
             "scope_denied",
@@ -5719,6 +5789,77 @@ def api_intigriti_submission():
         "versions": inventory.get("versions"),
         "submission": "composed here; Intigriti's researcher API has no submission endpoint, so "
                       "this is text for the web form",
+    })
+
+
+@app.route("/api/intigriti/attestation", methods=["POST"])
+@tool_route(engagements, keys, access, costly=False)
+def api_intigriti_attestation():
+    """Record one attestation: the code of conduct once, or a program once.
+
+    The answers are the operator's, and the record names the operator as this app
+    can actually verify them - the holder of the key that made the request - and
+    never a name it cannot check. The version covered is a digest of the material
+    it was taken over, and the material is stored with it, so the digest can be
+    recomputed offline long after the source is out of reach.
+    """
+    from engine import attestations as attestation_model, intigriti_api, intigriti_profile
+
+    call = current_call()
+    operator = str(getattr(call, "key_label", "") or "").strip()
+    if not operator:
+        raise ApiDenied("unauthorized",
+                        "This request carries no verified operator identity.", 403,
+                        {"reason": "operator_unknown"})
+    body = _request_body()
+    layer = str(body.get("layer") or "").strip().lower()
+    if layer not in attestation_model.LAYERS:
+        raise ApiDenied("invalid_request", "layer must be platform or program.", 400,
+                        {"reason": "layer_required"})
+    answers = body.get("attestation") if isinstance(body.get("attestation"), dict) else body.get("answers")
+    if not isinstance(answers, dict):
+        raise ApiDenied("invalid_request", "answers is required: the code of conduct's answers.",
+                        400, {"reason": "answers_required"})
+
+    program = str(body.get("program_id") or body.get("program") or "").strip()
+    source = {"recorded_from": str(body.get("recorded_from") or "operator_panel")}
+    if layer == attestation_model.PLATFORM:
+        material = attestation_model.code_material()
+        source.update({"source_url": (material.get("source") or {}).get("url"),
+                       "source_retrieved": (material.get("source") or {}).get("retrieved")})
+    else:
+        if not program:
+            raise ApiDenied("invalid_request",
+                            "program is required: a program attestation names the program it covers.",
+                            400, {"reason": "program_required"})
+        pat, username = _require_intigriti_credentials()
+        try:
+            record = intigriti_api.fetch_program(program, pat)
+        except intigriti_api.IntigritiError as exc:
+            raise _intigriti_failure(exc)
+        profile = intigriti_profile.build_profile(record, username=username)
+        material = _intigriti_attestation_material(profile, record)
+        source.update({"program_id": getattr(record, "program_id", program),
+                       "handle": getattr(record, "handle", "")})
+
+    api = attestation_model.Attestations()
+    try:
+        entry = api.record(operator=operator, layer=layer, answers=answers,
+                           material=material, program=program or None, source=source)
+    except attestation_model.StoreUnavailable as exc:
+        raise ApiDenied("attestation_store_unavailable",
+                        "The attestation store is down, so nothing was recorded: %s" % exc,
+                        503, {"reason": "store_unavailable"})
+    return call.respond(result={
+        "operator": entry["operator"],
+        "layer": entry["layer"],
+        "program": entry["program"],
+        "version": entry["version"],
+        "made_at": entry["made_at"],
+        "source": entry["source"],
+        "covers": (["the code of conduct this build carries"] if layer == attestation_model.PLATFORM
+                   else ["the program's policy", "its automation rules", "its scope"]),
+        "verified_as": "the holder of the key labelled %s attested, by possession of that key" % operator,
     })
 
 

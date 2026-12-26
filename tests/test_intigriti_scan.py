@@ -36,6 +36,23 @@ POLICY = "Automated scanning of the in-scope assets is permitted."
 
 
 @pytest.fixture(autouse=True)
+def _attested(monkeypatch):
+    """These tests are about the platform, the header and the scope, not the
+    attestation. The gate is exercised where it lives - the module tests in
+    tests/test_attestations.py and one route-level refusal there - so here it
+    answers as a valid one would and the subject stays the subject."""
+    from engine import attestations as attestation_model
+
+    def valid(self, **kwargs):
+        return {"status": attestation_model.VALID, "layer": attestation_model.PROGRAM,
+                "reason": "attested", "sentence": "Attested.",
+                "platform": {"version": "p", "made_at": "2026-12-26T00:00:00.000Z"},
+                "program": {"version": "q", "made_at": "2026-12-26T00:00:00.000Z"}}
+
+    monkeypatch.setattr(attestation_model.Attestations, "check", valid)
+
+
+@pytest.fixture(autouse=True)
 def _fresh_scope_cache():
     """A scope cache shared by every test would answer for another test's program."""
     intigriti_api.CACHE.clear()

@@ -87,3 +87,32 @@ def test_five_tools_read_as_one_sentence():
     assert built["sentence"] == (
         "5 tools invoked: 2 examined, 1 refused by the target, 2 could not check. "
         "The run supports 1 finding.")
+
+
+def test_the_scan_response_carries_one_line_per_tool(client, auth, monkeypatch):
+    """Through the real route: a scan answers what each tool did, not a count."""
+    import json
+
+    from app import runner
+    from conftest import PROGRAM, SCOPE_HOST
+
+    def fake_run(script_path, args=None, **kwargs):
+        return {"status": "ok", "exit_code": 0, "duration_ms": 3, "stderr": "",
+                "stdout": json.dumps({"status": "completed", "findings": [],
+                                      "diagnostics": [], "requests_sent": 4})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+    response = client.post("/api/smart_scan",
+                           json={"target": SCOPE_HOST, "program": PROGRAM,
+                                 "allow_attested": True}, headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+
+    assert result["tools_run"] >= 1
+    assert len(result["tool_lines"]) == result["tools_run"]
+    for line in result["tool_lines"]:
+        assert line["decision"] in tool_lines.DECISIONS
+        assert line["reason"], "every line carries a reason, never a bare not_checked"
+        assert line["evidence"] in ("4 requests sent", None)
+    assert result["tool_line_sentence"].startswith("%d tool" % result["tools_run"])
+    assert result["supports"].startswith("the run supports ")

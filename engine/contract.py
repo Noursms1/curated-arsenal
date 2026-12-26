@@ -63,6 +63,12 @@ ERROR_CODES = (
     "approval_not_stored",
     "session_refused",
     "session_unavailable",
+    # The attestation a run stands on: none was made for this operator and program,
+    # the one that exists covers an older version of the rules, or there is no
+    # verified operator to attest at all. And the store that holds those records
+    # being down is its own refusal, never a reason to let a run through.
+    "attestation_required",
+    "attestation_store_unavailable",
     "rate_limited",
     # The two refusals a costly operation can meet that a cheap one cannot: the
     # day's quota is gone, or the key already has its one run in flight. Separate
