@@ -38,7 +38,6 @@ from typing import Any, Dict, List, Optional
 from flask import (Flask, abort, current_app, g, has_app_context, render_template,
                     request, send_file,
                    send_from_directory)
-
 from engine.refusal import APP_GUARD, PROGRAM_SCOPE
 from engine import (artefacts, audit, binding, contract, tally as tally_module, failures,
                     findings as findings_model, history, identity, pilot as pilot_module,
@@ -50,6 +49,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     billing as billing_model, first_result as first_result_model,
                     limits as limits_model, quota as quota_model,
                     idempotency as idempotency_model,
+                    ops as ops_model,
                     usage as usage_model)
 from engine.access import AccessControl, AccessError
 from engine import policy_read
@@ -1916,6 +1916,25 @@ def _with_callback_evidence(findings: List[Dict[str, Any]],
     return upgraded
 
 
+def _require_operation(tool: Dict[str, Any]) -> None:
+    """A key may run the tools its operation set names, and nothing else.
+
+    The check sits in `_run_one` because that function is the one place a registered
+    tool is started: every route that runs a tool reaches it, so a route added
+    tomorrow inherits the check rather than having to remember it. A caller with no
+    request context - a script, or a test calling the runner directly - has no key,
+    and a key's set is not a rule about processes.
+    """
+    if not has_app_context():
+        return
+    call = g.get("api_call")
+    if call is None:
+        return
+    denial = ops_model.Ops().denial(getattr(call, "key_label", None), tool.get("id"))
+    if denial:
+        raise ApiDenied(denial["code"], denial["message"], 403, denial["detail"])
+
+
 def _run_one(
     tool: Dict[str, Any], argv: List[str], hackerone_handle: Optional[str] = None,
     extra_env: Optional[Dict[str, str]] = None,
@@ -1923,6 +1942,7 @@ def _run_one(
     scope_hosts: Optional[List[str]] = None,
     scope_list_name: Optional[str] = None,
 ) -> Dict[str, Any]:
+    _require_operation(tool)
     try:
         script = registry().script_path(tool)
     except RegistryError as exc:

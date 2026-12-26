@@ -75,6 +75,12 @@ ERROR_CODES = (
     # accepted and nothing recorded how it ended (unknown). Three codes because the
     # caller does something different with each: send a new key, wait, or decide
     # whether to risk a second run.
+    # A key may run the tools its operation set names. Two refusals: no set at all
+    # (the key was never given one, so it runs nothing) and a tool the set does not
+    # name. Separate because one asks for an assignment and the other asks for a
+    # tool to be added to a set that exists.
+    "ops_not_assigned",
+    "ops_not_allowed",
     "idempotency_conflict",
     "idempotency_in_progress",
     "idempotency_unknown",

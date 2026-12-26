@@ -221,6 +221,48 @@ def store(engagements_dir):
     return EngagementStore(engagements_dir)
 
 
+REAL_TOOLS_FOR = None
+REAL_DENIAL = None
+
+
+@pytest.fixture(autouse=True)
+def operation_sets_cover_the_catalogue(monkeypatch):
+    """The test deployment's keys may run the catalogue, unless a test says otherwise.
+
+    In production a key runs only the tools its operation set names, and a key with no
+    set runs nothing (engine/ops.py). Every test here issues keys with labels of its
+    own, and each would otherwise be refused before it reached the thing it is about,
+    so this fixture stands in for the assignment a deployment would have made.
+
+    A test about operation sets takes `real_operation_sets`, which puts the real
+    resolution back and seeds a document of its own. Nothing in production takes this
+    path: the stand-in exists only in this file.
+    """
+    global REAL_TOOLS_FOR, REAL_DENIAL
+    from engine import ops as ops_model
+
+    REAL_TOOLS_FOR = ops_model.Ops.tools_for
+    REAL_DENIAL = ops_model.Ops.denial
+    with open(os.path.join(BASE_DIR, "data", "tools.json"), encoding="utf-8") as handle:
+        payload = json.load(handle)
+    rows = payload["tools"] if isinstance(payload, dict) else payload
+    catalogue = {row["id"] for row in rows}
+    monkeypatch.setattr(ops_model.Ops, "tools_for", lambda self, label: set(catalogue))
+    monkeypatch.setattr(ops_model.Ops, "denial", lambda self, label, tool_id: None)
+    yield
+
+
+@pytest.fixture
+def real_operation_sets(monkeypatch):
+    """The real operation-set resolution, for a test that is about it."""
+    from engine import ops as ops_model
+
+    assert REAL_TOOLS_FOR is not None, "the stand-in fixture did not run"
+    monkeypatch.setattr(ops_model.Ops, "tools_for", REAL_TOOLS_FOR)
+    monkeypatch.setattr(ops_model.Ops, "denial", REAL_DENIAL)
+    return ops_model
+
+
 @pytest.fixture
 def client(engagements_dir, key_store):
     from app import app
