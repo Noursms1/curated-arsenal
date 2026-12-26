@@ -9,6 +9,19 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The cross-check compares the set of sites, not two counts
+carried by the commit titled "guard: compare the set of sites, not two counts" -
+`scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`, `tests/test_route_scope.py`.
+
+Two instruments answering different questions cannot be compared by their counts: whether an
+install path reaches a call site is not how a site is classified. What is comparable is the set
+of sites. `--emit` writes this generator's sites under a stable identity - path, function, call
+target and an ordinal, never a line number, because a line number drifts and a set keyed on one
+disagrees with itself every time a line is added above it - and `--cross-check` compares two
+such lists member by member. A site in one and not the other is a named discrepancy to verify;
+once the sets agree, each row carries both judgements, and a site classified `central` that the
+install path does not reach is a result rather than a measurement difference.
+
 ### The pipeline hands the child its scope, and the instruments widen to the whole tree
 carried by the commit titled "pipeline: the child gets the hosts the plan names; the walk
 widens to the whole tree" - `engine/pipeline.py`, `engine/ops.py`, `app.py`,

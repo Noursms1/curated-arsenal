@@ -265,8 +265,17 @@ def _collect_file(path):
                 kind = "runner"
             if kind:
                 enclosing = stack[-1] if stack else None
+                # A function may start a tool more than once; the ordinal keeps those
+                # apart without using a line number, which drifts.
+                base_identity = "%s::%s::%s" % (
+                    os.path.relpath(path, BASE_DIR),
+                    enclosing.name if enclosing else "<module>",
+                    name)
+                ordinal = len([row for row in sites
+                               if row["identity"].startswith(base_identity + "#")]) + 1
                 sites.append({
                     "kind": kind,
+                    "identity": "%s#%d" % (base_identity, ordinal),
                     "file": os.path.relpath(path, BASE_DIR),
                     "line": node.lineno,
                     "function": enclosing.name if enclosing else "<module>",
@@ -399,16 +408,16 @@ def render(sites, sha=None):
                      or "none"))
     lines.append("")
     lines.append("")
-    lines.append("**Why there is no cross-check against `blackbox routes`.** That tool answers a "
-                 "different question: given an install path such as "
-                 "`engine.net_guard.install`, does the install reach this call site from a "
-                 "route. This document answers which sites start a tool and how each is "
-                 "classified. Comparing the two counts would compare a reachability question "
-                 "with a classification question, so a difference between them would mean "
-                 "nothing - and a guard that can never legitimately pass is worse than no "
-                 "guard, because the first thing anyone does with it is silence it. The two "
-                 "measurements are kept as what they are: this one here, and that one in the "
-                 "tree that runs it.")
+    lines.append("**The cross-check, and what is comparable.** `blackbox routes --install <fn>` "
+                 "asks whether an install path reaches a call site; this document asks how "
+                 "each site is classified. Those are two judgements, so comparing counts would "
+                 "compare two answers to different questions. What is comparable is the set of "
+                 "sites: `--emit` writes them under a stable identity - path, function, call "
+                 "target and an ordinal, never a line number - and `--cross-check` compares two "
+                 "such lists member by member. A site in one and not the other is a named "
+                 "discrepancy to verify. Once the sets agree, each row carries both judgements, "
+                 "and a site classified `central` that the install path does not reach is a "
+                 "result rather than a difference.")
     lines.append("")
     lines.append("A start that passes no scope list is not a defect on its own: an offline "
                  "tool reads a file and reaches no host. It is a fact this table states so "
@@ -433,7 +442,54 @@ def write(sites):
         handle.write(text)
 
 
-def cross_check(counts, path):
+def emit(sites, path):
+    """Write the sites under their stable identity, for a comparison that is not a count.
+
+    The identity is path, function and call target - never a line number, because a line
+    number drifts when a line is added above it and a set keyed on one disagrees with
+    itself for no reason.
+    """
+    document = {
+        "generator_version": GENERATOR_VERSION,
+        "tree_hash": tree_hash(),
+        "sites": [{"identity": site["identity"], "file": site["file"],
+                   "function": site["function"], "target": site["identity"].rsplit("::", 1)[1],
+                   "state": classify(site)} for site in sites],
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(document, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    return document
+
+
+def compare_sets(ours, theirs, their_name="the outside measurement"):
+    """Compare two lists of sites by identity, and name every difference.
+
+    A site in one list and not the other is a named discrepancy: it means one instrument
+    sees a start the other does not, and that is a question about the code or about the
+    instrument, never a number to average. Once the sets agree, each row carries both
+    judgements - what this generator classified it as, and whether the outside
+    measurement's install path reaches it - and a `central` site the guard does not reach
+    is a result rather than a difference.
+    """
+    mine = {row["identity"]: row for row in ours}
+    other = {row["identity"]: row for row in theirs}
+    missing_there = sorted(set(mine) - set(other))
+    missing_here = sorted(set(other) - set(mine))
+    problems = []
+    for identity in missing_there:
+        problems.append("only the generator sees this start: `%s` (classified `%s`)"
+                        % (identity, mine[identity].get("state")))
+    for identity in missing_here:
+        problems.append("only %s sees this start: `%s`" % (their_name, identity))
+    rows = []
+    for identity in sorted(set(mine) & set(other)):
+        rows.append({"identity": identity, "state": mine[identity].get("state"),
+                     "reached": other[identity].get("reached")})
+    return problems, rows
+
+
+def cross_check(counts, path, sites_for_compare=None):
     """Compare this count with the outside measurement, population against population.
 
     `blackbox routes` counts tool-start sites across the tree and asks, for an install
@@ -449,6 +505,11 @@ def cross_check(counts, path):
     except (OSError, ValueError) as exc:
         return ["the cross-check file could not be read: %s" % exc]
     problems = []
+    if isinstance(other.get("sites"), list) and other["sites"]:
+        ours = [{"identity": site["identity"], "state": classify(site)} for site in sites_for_compare]
+        problems, _rows = compare_sets(ours, other["sites"],
+                                       other.get("name") or "the outside measurement")
+        return problems
     theirs = other.get("sites", other.get("start_sites"))
     if theirs is not None and int(theirs) != counts["total"]:
         problems.append(
@@ -476,6 +537,8 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--cross-check", metavar="PATH",
                         help="the outside measurement to compare against")
+    parser.add_argument("--emit", metavar="PATH",
+                        help="write this generator's sites under their stable identity")
     args = parser.parse_args(argv)
     sites = collect()
     if args.write:
@@ -485,8 +548,12 @@ def main(argv=None):
             os.path.relpath(DOC_FILE, BASE_DIR), counts["dispatch_sites"], counts["with_scope"],
             counts["without_scope"], counts["runner_sites"]))
         return 0
+    if args.emit:
+        document = emit(sites, args.emit)
+        print("wrote %d site(s) with identity to %s" % (len(document["sites"]), args.emit))
+        return 0
     if args.cross_check:
-        problems = cross_check(summary(sites), args.cross_check)
+        problems = cross_check(summary(sites), args.cross_check, sites)
         for problem in problems:
             print(problem)
         if problems:

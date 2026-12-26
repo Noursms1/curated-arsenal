@@ -122,3 +122,38 @@ def test_the_pipeline_reads_the_hosts_its_plan_names():
             if row["file"] == "engine/pipeline.py" and row["kind"] == "runner"]
     assert site, "the pipeline's start is not in the walk"
     assert route_scope.classify(site[0]) == "passed", site[0]
+
+
+def test_every_site_has_its_own_identity():
+    """Path, function and call target, with an ordinal: never a line number."""
+    sites = route_scope.collect()
+    identities = [site["identity"] for site in sites]
+    assert len(identities) == len(set(identities)), "two sites share an identity"
+    for site in sites:
+        assert "::" in site["identity"]
+        assert str(site["line"]) not in site["identity"].split("::")[0]
+
+
+def test_the_set_comparison_names_a_site_only_one_instrument_sees(tmp_path):
+    """A site present in one list and absent from the other is a named discrepancy."""
+    sites = route_scope.collect()
+    ours = [{"identity": site["identity"], "state": route_scope.classify(site)} for site in sites]
+    theirs = [dict(row) for row in ours[:-1]]
+    theirs.append({"identity": "engine/elsewhere.py::other::run_tool#1", "reached": True})
+    problems, rows = route_scope.compare_sets(ours, theirs, "blackbox routes")
+    assert any("only blackbox routes sees this start" in problem for problem in problems)
+    assert any("only the generator sees this start" in problem for problem in problems)
+    assert len(rows) == len(ours) - 1
+
+    clean, rows = route_scope.compare_sets(ours, ours, "blackbox routes")
+    assert clean == [] and len(rows) == len(ours)
+
+
+def test_the_emitted_sites_carry_the_classification_and_the_identity(tmp_path):
+    sites = route_scope.collect()
+    path = tmp_path / "sites.json"
+    document = route_scope.emit(sites, str(path))
+    assert len(document["sites"]) == len(sites)
+    assert all(row["state"] in route_scope.STATES for row in document["sites"])
+    assert document["generator_version"] == route_scope.GENERATOR_VERSION
+    assert document["tree_hash"] == route_scope.tree_hash()
