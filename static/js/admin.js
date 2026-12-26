@@ -1626,7 +1626,8 @@
             row.setAttribute('data-invitation-id', item.id);
             var when = textCell(row, whenShort(item.created_at));
             when.title = item.created_at || '';
-            textCell(row, item.email);
+            var address = textCell(row, item.email);
+            if (item.reason) { address.title = 'Why: ' + item.reason; }
             var expires = textCell(row, whenShort(item.expires_at));
             expires.title = item.expires_at || '';
             /* Expired and failed are things that went wrong; revoked is something the owner
@@ -1666,7 +1667,9 @@
     function sendInvitation() {
         var address = (el('inviteEmail').value || '').trim();
         var name = (el('inviteName').value || '').trim();
-        return api('/api/admin/invitations/send', { method: 'POST', body: { email: address, name: name } })
+        var reason = (el('inviteReason').value || '').trim();
+        return api('/api/admin/invitations/send',
+                   { method: 'POST', body: { email: address, name: name, reason: reason } })
             .then(function (result) {
                 var sent = (result.email || {}).state === 'sent';
                 say(banner, sent ? 'Invitation sent to ' + result.invitation.email + '.'
@@ -1675,6 +1678,7 @@
                     sent ? 'good' : 'bad');
                 el('inviteEmail').value = '';
                 el('inviteName').value = '';
+                el('inviteReason').value = '';
                 return loadInvitations();
             }).catch(function (error) {
                 el('inviteNote').textContent = error.message;
@@ -1744,6 +1748,18 @@
                 line += '. ' + result.app_password_note;
             }
             out.textContent = line;
+            var postal = el('notifyPostal');
+            if (postal && !postal.value) { postal.value = result.postal_address || ''; }
+            var invites = el('inviteNote');
+            if (invites && result.sends_limit) {
+                invites.textContent = 'Invitations sent in the last 24 hours: ' +
+                    result.sends_today + ' of ' + result.sends_limit +
+                    '. Addresses that asked not to be invited: ' + result.suppressed +
+                    '. ' + (result.postal_address
+                        ? 'The postal address on every invitation is: ' + result.postal_address
+                        : 'No postal address is set, so invitations cannot be sent: set ' +
+                          result.postal_variable + ' or save one above.');
+            }
         }).catch(function (error) {
             out.textContent = error.message;
             out.className = 'access-danger';
@@ -1753,7 +1769,9 @@
     function saveNotifyEmail() {
         var out = el('notifyEmailOut');
         var address = (el('notifyEmail').value || '').trim();
-        return api('/api/admin/access-notification/save', { method: 'POST', body: { email: address } })
+        var postal = (el('notifyPostal').value || '').trim();
+        return api('/api/admin/access-notification/save',
+                   { method: 'POST', body: { email: address, postal_address: postal } })
             .then(function (result) {
                 say(banner, 'Announcements will go to ' + result.destination + '.', 'good');
                 if (out) {

@@ -131,6 +131,9 @@
                            autocomplete="off" placeholder="address to invite" aria-label="Address to invite">
                     <input id="inviteName" class="access-input" type="text" maxlength="80"
                            autocomplete="off" placeholder="name (optional)" aria-label="Name for the invitation">
+                    <input id="inviteReason" class="access-input" type="text" maxlength="200"
+                           autocomplete="off" placeholder="why this person (sent in the email)"
+                           aria-label="Why this person is being invited">
                     <button type="button" class="term-btn" id="inviteSend">Send the invitation</button>
                 </div>
                 <div class="access-table-wrap">
@@ -163,7 +166,10 @@
                 <div class="access-row">
                     <input id="notifyEmail" class="access-input" type="email" maxlength="254"
                            autocomplete="off" aria-label="Address for request announcements">
-                    <button type="button" class="term-btn" id="notifyEmailSave">Save the address</button>
+                    <input id="notifyPostal" class="access-input" type="text" maxlength="200"
+                           autocomplete="off" aria-label="Postal address for invitations"
+                           placeholder="postal address (work address or PO box)">
+                    <button type="button" class="term-btn" id="notifyEmailSave">Save</button>
                 </div>
 
                 <div class="admin-subhead">

@@ -19,6 +19,7 @@ dead link needs to know which kind of dead it is: unknown, expired, revoked, red
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import os
@@ -45,6 +46,10 @@ TOKEN_BYTES = 32
 #: How long a link lives. Seven days is long enough to survive a weekend and a spam
 #: filter, and short enough that a link forwarded twice is not a standing key.
 EXPIRY_DAYS = 7
+
+#: The shortest "why this person" line that is a reason rather than a keystroke.
+MIN_REASON = 8
+MAX_REASON = 200
 
 #: Redemption attempts allowed per address per minute. A token with 32 bytes of entropy
 #: cannot be guessed, so this is not the defence against guessing; it is the defence
@@ -103,13 +108,27 @@ def state_of(invitation: Dict[str, Any], now: Optional[float] = None) -> str:
     return status
 
 
-def mint(store, address: str, name: Optional[str] = None, issuer: str = "admin",
-         days: int = EXPIRY_DAYS) -> Dict[str, Any]:
+def build(address: str, name: Optional[str] = None, reason: Optional[str] = None,
+          issuer: str = "admin", days: int = EXPIRY_DAYS) -> Dict[str, Any]:
+    """The invitation record and its token, built but not stored.
+
+    Kept apart from mint so a resend can build a replacement and hand it to the store in
+    the same write that retires the old one.
+    """
     """Create an invitation and return it with its token, once.
 
     The token is returned to the caller and stored only as a digest: nothing here keeps
     the plaintext, so it cannot leak from the store and cannot be re-sent.
+
+    The reason is part of the record and not a nicety: an invitation is unsolicited mail
+    the owner chose to send, so who invited whom and why is written down beside the link
+    and carried in the email, where the recipient reads it.
     """
+    clean_reason = " ".join(str(reason or "").split())
+    if len(clean_reason) < MIN_REASON:
+        raise AccessError(
+            "An invitation needs a line saying why this person is being invited. Nothing "
+            "was sent.", http_status=400, reason="reason_required")
     moment = _now()
     token = secrets.token_urlsafe(TOKEN_BYTES)
     record = {
@@ -121,6 +140,9 @@ def mint(store, address: str, name: Optional[str] = None, issuer: str = "admin",
         "created_at": _iso(moment),
         "expires_at": _iso(moment + days * 86400),
         "issued_by": issuer,
+        "invited_by": str(issuer or "admin"),
+        "invited_at": _iso(moment),
+        "reason": clean_reason[:MAX_REASON],
         "sent_at": None,
         "redeemed_at": None,
         "caller_id": None,
@@ -129,8 +151,17 @@ def mint(store, address: str, name: Optional[str] = None, issuer: str = "admin",
         "last_error": None,
         "note": None,
     }
-    store.add_invitation(record)
     return {"invitation": record, "token": token}
+
+
+def mint(store, address: str, name: Optional[str] = None, reason: Optional[str] = None,
+         issuer: str = "admin", days: int = EXPIRY_DAYS) -> Dict[str, Any]:
+    """Build an invitation and store it, with its send counted, in one write."""
+    built = build(address, name=name, reason=reason, issuer=issuer, days=days)
+    # One write: the caps and the suppression list are decided against the same document
+    # this record is written into, so two requests cannot both pass on one allowance.
+    store.create_invitation(built["invitation"], kind="mint")
+    return built
 
 
 def find(store, token: str) -> Optional[Dict[str, Any]]:
@@ -138,6 +169,58 @@ def find(store, token: str) -> Optional[Dict[str, Any]]:
     if not token:
         return None
     return store.invitation_by_digest(token_digest(token))
+
+
+#: Where the unsubscribe link is signed from. The deployment's own admin secret, with a
+#: domain separator, so this needs no new variable and cannot be forged by anyone who has
+#: not got that secret. Rotating it retires every unsubscribe link already sent, which is
+#: the honest cost of deriving it rather than storing a second secret.
+UNSUBSCRIBE_SECRET_ENV = "ARSENAL_ADMIN_SECRET"
+UNSUBSCRIBE_SALT = b"arsenal-unsubscribe:"
+
+
+def _unsubscribe_key(env: Optional[Dict[str, str]] = None) -> Optional[bytes]:
+    secret = ((env or os.environ).get(UNSUBSCRIBE_SECRET_ENV) or "").strip()
+    if not secret:
+        return None
+    return hashlib.sha256(UNSUBSCRIBE_SALT + secret.encode("utf-8")).digest()
+
+
+def unsubscribe_token(address: Any, env: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """A signed token naming one address, or None when there is no secret to sign with."""
+    key = _unsubscribe_key(env)
+    if key is None:
+        return None
+    wanted = str(address or "").strip().lower()
+    if not wanted:
+        return None
+    signature = hmac.new(key, wanted.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+    encoded = base64.urlsafe_b64encode(wanted.encode("utf-8")).decode("ascii").rstrip("=")
+    return encoded + "." + signature
+
+
+def unsubscribe_address(token: str, env: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """The address a token names, or None when it is not one this deployment signed."""
+    key = _unsubscribe_key(env)
+    if key is None or not token or "." not in str(token):
+        return None
+    encoded, _, signature = str(token).rpartition(".")
+    try:
+        address = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
+    expected = hmac.new(key, address.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+    if not hmac.compare_digest(expected, signature):
+        return None
+    return address
+
+
+def unsubscribe_link(address: Any, env: Optional[Dict[str, str]] = None) -> Optional[str]:
+    token = unsubscribe_token(address, env)
+    if token is None:
+        return None
+    base = ((env or os.environ).get("ARSENAL_PUBLIC_URL") or "").strip().rstrip("/")
+    return (base + "/unsubscribe/" + token) if base else ("/unsubscribe/" + token)
 
 
 def link_for(token: str, env: Optional[Dict[str, str]] = None) -> str:
@@ -173,11 +256,11 @@ def revoke(store, invitation_id: str) -> Dict[str, Any]:
 
 
 def redeem(store, token: str) -> Dict[str, Any]:
-    """Spend one invitation: create the caller, approve it, and return the key once.
+    """Spend one invitation and return the key once.
 
-    Single use is enforced by the status transition, not by a check-then-act: the
-    invitation is marked redeemed before the caller is created, so two requests racing
-    on one token cannot both succeed - the second reads a spent invitation.
+    The find is a read; everything that changes is one call into the store, so the claim,
+    the request, the caller and the key are one write. Single use is that write's
+    transition, not a check followed by an act.
     """
     invitation = find(store, token)
     if invitation is None:
@@ -189,22 +272,4 @@ def redeem(store, token: str) -> Dict[str, Any]:
         raise AccessError(REFUSALS["revoked"], http_status=410, reason="invitation_revoked")
     if state == INVITE_REDEEMED:
         raise AccessError(REFUSALS["redeemed"], http_status=409, reason="invitation_redeemed")
-
-    # Claim it first: whoever wins this transition owns the redemption.
-    claimed = store.claim_invitation(invitation["id"])
-    if claimed is None:
-        raise AccessError(REFUSALS["redeemed"], http_status=409, reason="invitation_redeemed")
-
-    email = invitation.get("email") or ""
-    name = invitation.get("name") or (email.split("@")[0] if email else "invited caller")
-    try:
-        request = store.request_from_invitation(name, email, invitation["id"])
-        caller, key = store.approve(request["id"], note="redeemed invitation " + invitation["id"])
-    except AccessError:
-        # The invitation is spent; a failure here is reported, not hidden, and the owner
-        # can mint another. Nothing was issued.
-        store.update_invitation(invitation["id"], note="redemption failed")
-        raise
-    store.update_invitation(invitation["id"], status=INVITE_REDEEMED,
-                            redeemed_at=_iso(_now()), caller_id=caller["id"])
-    return {"caller": caller, "key": key, "invitation": store.invitation(invitation["id"])}
+    return store.redeem_invitation(invitation["id"])

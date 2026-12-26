@@ -191,6 +191,8 @@ counter charges. A route added without regenerating this block fails
 | `POST /api/admin/invitations/<invitation_id>/revoke` | admin |  |
 | `GET /invite/<token>` | none |  |
 | `POST /invite/<token>` | open |  |
+| `GET /unsubscribe/<token>` | none |  |
+| `POST /unsubscribe/<token>` | open |  |
 | `POST /api/admin/callers/<caller_id>/plan` | admin |  |
 | `POST /api/admin/callers/<caller_id>/limits` | admin |  |
 | `POST /api/admin/callers/<caller_id>/limits/clear` | admin |  |
@@ -210,7 +212,7 @@ counter charges. A route added without regenerating this block fails
 | `GET /api/admin/usage` | admin |  |
 | `POST /api/admin/callers/<caller_id>/reactivate` | admin |  |
 
-101 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
+103 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
 running `python scripts/api_routes.py --write` fails `tests/test_api_routes_documented.py`.
 
 <!-- routes:end -->

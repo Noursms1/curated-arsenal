@@ -83,7 +83,7 @@ def test_productions_shape_converts_to_the_current_version_with_empty_new_fields
                       "created_at": "2026-12-15T12:00:00.000Z"}],
         "revoked_digests": ["b" * 64],
     })
-    assert converted["version"] == STATE_VERSION == 6
+    assert converted["version"] == STATE_VERSION == 7
     assert converted["settings"] == {}
     assert [item["id"] for item in converted["callers"]] == ["cal_abc"]
     assert [item["id"] for item in converted["requests"]] == ["req_1"]
@@ -98,7 +98,7 @@ def test_the_delete_branchs_shape_keeps_its_deletions():
         "version": 2, "callers": [], "requests": [], "revoked_digests": [],
         "deletions": [deletion_record()],
     })
-    assert converted["version"] == STATE_VERSION == 6
+    assert converted["version"] == STATE_VERSION == 7
     assert converted["settings"] == {}
     assert [item["id"] for item in converted["deletions"]] == ["del_1"]
     assert converted["events"] == []
@@ -110,7 +110,7 @@ def test_the_limits_branchs_shape_keeps_its_events():
         "version": 3, "callers": [caller_record()], "requests": [], "revoked_digests": [],
         "events": [event_record()],
     })
-    assert converted["version"] == STATE_VERSION == 6
+    assert converted["version"] == STATE_VERSION == 7
     assert converted["settings"] == {}
     assert [item["id"] for item in converted["events"]] == ["evt_1"]
     assert converted["deletions"] == []
@@ -123,7 +123,7 @@ def test_a_version_four_document_keeps_every_field_when_it_converts():
         "deletions": [deletion_record()], "events": [event_record()],
     }
     converted = _normalise_state(document)
-    assert converted["version"] == STATE_VERSION == 6
+    assert converted["version"] == STATE_VERSION == 7
     assert converted["settings"] == {}
     assert len(converted["callers"]) == 1
     assert len(converted["deletions"]) == 1
@@ -142,7 +142,7 @@ def test_a_version_five_document_keeps_its_settings_and_its_notification():
         "deletions": [], "events": [],
         "settings": {"access_notification_email": "owner@example.test", "n": 3},
     })
-    assert converted["version"] == STATE_VERSION == 6
+    assert converted["version"] == STATE_VERSION == 7
     assert converted["settings"]["access_notification_email"] == "owner@example.test"
     assert converted["requests"][0]["notification"]["state"] == "sent"
     # A setting is a value a reader can act on, so a nested structure is dropped
@@ -166,7 +166,7 @@ def test_a_deletion_that_predates_the_event_list_gets_no_invented_event():
 # ---------------------------------------------------------------- the refusals
 @pytest.mark.parametrize("document", [
     {"callers": [], "requests": []},
-    {"version": 7, "callers": [], "requests": []},
+    {"version": 8, "callers": [], "requests": []},
     {"version": 1, "callers": [], "requests": []},
     {"version": "4", "callers": [], "requests": []},
     {"version": 4.0, "callers": [], "requests": []},
@@ -226,12 +226,12 @@ def test_every_save_writes_the_current_version(access):
     access.store.save_doc(document)
     access.set_plan("laptop", "pro")
     stored = access.store.load_doc()
-    assert stored["version"] == STATE_VERSION == 6
+    assert stored["version"] == STATE_VERSION == 7
     assert "deletions" in stored and "events" in stored and stored["settings"] == {}
 
 
 def test_the_shipped_schema_table_covers_every_version_the_constant_moves_through():
-    assert sorted(STATE_SCHEMAS) == [2, 3, 4, 5, 6]
+    assert sorted(STATE_SCHEMAS) == [2, 3, 4, 5, 6, 7]
     assert STATE_VERSION == max(STATE_SCHEMAS)
 
 
@@ -445,13 +445,15 @@ def _written(tmp_path):
     return path, json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_a_real_version_four_document_upgrades_to_six_without_losing_a_field(tmp_path):
-    """The document production holds today, carried to version 6 by one write."""
+def test_a_real_version_four_document_upgrades_to_the_current_version_without_losing_a_field(tmp_path):
+    """The document production holds today, carried to the current version by one write."""
     path, document = _written(tmp_path)
 
-    assert document["version"] == STATE_VERSION == 6
+    assert document["version"] == STATE_VERSION == 7
     assert document["settings"] == {}
     assert document["invitations"] == []
+    assert document["invitation_sends"] == []
+    assert document["suppressions"] == []
     # Everything version 4 held is still there, unchanged.
     assert [caller["label"] for caller in document["callers"]] == ["arsenal-own-hunt"]
     assert document["callers"][0]["declared"]["daily_quota"] == 100

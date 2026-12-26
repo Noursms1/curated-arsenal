@@ -264,7 +264,8 @@ def test_the_revision_lives_beside_the_document_and_not_inside_it(tmp_path):
                                                        "recon on domains I own", "aaa")
 
     document = json.loads(path.read_text(encoding="utf-8"))
-    assert sorted(document) == sorted(STATE_SCHEMAS[STATE_VERSION] + ("version", "settings"))
+    assert sorted(document) == sorted(STATE_SCHEMAS[STATE_VERSION]
+                                      + ("version", "settings"))
     sidecar = path.with_name(path.name + ".revision")
     assert sidecar.exists()
     assert json.loads(sidecar.read_text())["revision"] == 1
@@ -526,10 +527,11 @@ def test_every_public_writer_is_under_the_same_protection():
             writers.add(name)
 
     assert writers == {
-        "add_invitation", "approve", "claim_invitation", "clear_limits", "delete_caller",
-        "delete_request", "migrate_null_limits", "reactivate", "record_notification",
-        "reissue", "reject", "request_from_invitation", "set_limits", "set_plan",
-        "set_setting", "submit_request", "suspend", "update_invitation",
+        "add_invitation", "approve", "claim_invitation", "clear_limits", "create_invitation",
+        "delete_caller", "delete_request", "migrate_null_limits", "reactivate",
+        "record_notification", "redeem_invitation", "reissue", "reject",
+        "replace_invitation", "request_from_invitation", "set_limits", "set_plan",
+        "set_setting", "submit_request", "suppress", "suspend", "update_invitation",
     }, writers
     for name in writers:
         method = getattr(module.AccessControl, name)

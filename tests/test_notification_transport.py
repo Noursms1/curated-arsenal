@@ -231,6 +231,9 @@ def test_the_invitation_email_over_smtp_carries_no_admin_address(smtp_env, stub_
                              email="layla@example.test",
                              arrived_at="2026-12-26T10:00:00Z")
     event["link"] = "https://arsenal.test/invite/token-here"
+    event["reason"] = "met at the Cairo security meetup"
+    event["postal_address"] = "Curated Arsenal, PO Box 1187, Cairo"
+    event["unsubscribe"] = "https://arsenal.test/unsubscribe/token"
 
     state = notify.announce(event, notifier=notify.notifier_from_env(),
                             destination="layla@example.test")
@@ -242,6 +245,9 @@ def test_the_invitation_email_over_smtp_carries_no_admin_address(smtp_env, stub_
     assert "https://arsenal.test/invite/token-here" in body
     assert "https://arsenal.test/admin" not in body
     assert notify.DEFAULT_DESTINATION not in body
+    assert "met at the Cairo security meetup" in body
+    assert "https://arsenal.test/unsubscribe/token" in body
+    assert "PO Box 1187" in body
     assert state["destination_source"] == "invitation"
 
 
@@ -277,3 +283,21 @@ def test_the_panel_reports_the_transport_and_never_the_password(
     assert result["app_password_note"].startswith("If a send ever comes back")
     assert JOINED not in response.get_data(as_text=True)
     assert PASSWORD not in response.get_data(as_text=True)
+
+
+def test_an_invitation_without_its_postal_address_is_not_sent(smtp_env, stub_smtp, monkeypatch):
+    """The footer is required, not optional: its absence closes sending."""
+    monkeypatch.delenv("ARSENAL_POSTAL_ADDRESS", raising=False)
+    event = notify.event_for(notify.INVITATION, request_id="inv_test", name="Layla",
+                             email="layla@example.test",
+                             arrived_at="2026-12-26T10:00:00Z")
+    event["link"] = "https://arsenal.test/invite/token-here"
+    event["reason"] = "met at the Cairo security meetup"
+    event["unsubscribe"] = "https://arsenal.test/unsubscribe/token"
+
+    state = notify.announce(event, notifier=notify.notifier_from_env(),
+                            destination="layla@example.test")
+
+    assert state["state"] == notify.NOTIFY_FAILED
+    assert "ARSENAL_POSTAL_ADDRESS" in state["last_error"]
+    assert stub_smtp.instances == [] or stub_smtp.instances[0].messages == []

@@ -26,6 +26,10 @@ from engine.access import hash_key
 def admin_url(monkeypatch):
     monkeypatch.setenv("ARSENAL_PUBLIC_URL", "https://arsenal.test")
     monkeypatch.setenv("ARSENAL_PILOT_ADMIN_URL", "https://arsenal.test/admin")
+    # An invitation now carries a reason, a postal address and an unsubscribe link, and
+    # the send is refused rather than sent half-formed without them.
+    monkeypatch.setenv("ARSENAL_ADMIN_SECRET", ADMIN_SECRET)
+    monkeypatch.setenv("ARSENAL_POSTAL_ADDRESS", "Curated Arsenal, PO Box 1187, Cairo")
     return "https://arsenal.test"
 
 
@@ -50,8 +54,10 @@ def sent():
             flask_app.config["ARSENAL_ACCESS_NOTIFIER"] = previous
 
 
-def _send(client, email="client@example.test", name="A Client"):
-    return client.post("/api/admin/invitations/send", json={"email": email, "name": name},
+def _send(client, email="client@example.test", name="A Client",
+          reason="met at the Cairo security meetup"):
+    return client.post("/api/admin/invitations/send",
+                       json={"email": email, "name": name, "reason": reason},
                        headers={"X-Arsenal-Admin": ADMIN_SECRET})
 
 

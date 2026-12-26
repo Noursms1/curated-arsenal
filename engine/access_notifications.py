@@ -97,6 +97,13 @@ ENDPOINT_DEFAULT = "https://api.resend.com/emails"
 ADMIN_URL_ENV = "ARSENAL_PILOT_ADMIN_URL"
 PUBLIC_URL_ENV = "ARSENAL_PUBLIC_URL"
 
+#: The postal address that has to appear in an invitation. A work address or a PO box,
+#: never a home address: it is published in every invitation that leaves. It is a setting
+#: on the page and an environment variable, and its absence closes sending rather than
+#: being quietly omitted, because a footer nobody notices is a footer nobody checks.
+POSTAL_ADDRESS_ENV = "ARSENAL_POSTAL_ADDRESS"
+POSTAL_ADDRESS_SETTING = "access_notification_postal_address"
+
 NOTIFY_PENDING = "pending"
 NOTIFY_SENT = "sent"
 NOTIFY_FAILED = "failed"
@@ -188,6 +195,20 @@ def credential_sentence(env: Optional[Dict[str, str]] = None) -> str:
     return ("no sending credential is configured: set " + SMTP_USER_ENV + " and "
             + SMTP_PASS_ENV + " (an app password) to send over SMTP, or " + API_KEY_ENV
             + " to send through Resend.")
+
+
+def postal_address(env: Optional[Dict[str, str]] = None, store=None) -> Optional[str]:
+    """The postal address an invitation carries, from the deployment or from the page."""
+    from_env = (_env(env).get(POSTAL_ADDRESS_ENV) or "").strip()
+    if from_env:
+        return from_env
+    getter = getattr(store, "setting", None) if store is not None else None
+    if getter is None:
+        return None
+    try:
+        return (getter(POSTAL_ADDRESS_SETTING) or "").strip() or None
+    except Exception:  # noqa: BLE001 - an unreadable setting is an absent one
+        return None
 
 
 def admin_url(env: Optional[Dict[str, str]] = None) -> Optional[str]:
@@ -318,6 +339,9 @@ def _invitation_message(event: Dict[str, Any]) -> Dict[str, str]:
     name = _one_line(event.get("name")) or "there"
     link = _one_line(event.get("link"))
     expires = _one_line(event.get("expires_at"))
+    reason = _one_line(event.get("reason"))
+    unsubscribe = _one_line(event.get("unsubscribe"))
+    postal = _one_line(event.get("postal_address"))
     lines = [
         "Hello " + name + ",",
         "",
@@ -329,10 +353,16 @@ def _invitation_message(event: Dict[str, Any]) -> Dict[str, str]:
     ]
     if expires:
         lines.append("It expires " + expires + ".")
+    if reason:
+        lines += ["", "Why you are getting this: " + reason]
     lines += [
         "The link is not a key and carries none. If you were not expecting this, ignore it "
         "and nothing happens.",
     ]
+    if unsubscribe:
+        lines += ["", "Do not invite me again: " + unsubscribe]
+    if postal:
+        lines += ["", postal]
     return {"subject": "Your invitation to Curated Arsenal", "text": "\n".join(lines)}
 
 
@@ -461,6 +491,18 @@ def announce(event: Dict[str, Any], notifier=None, env: Optional[Dict[str, str]]
     elif outward and not str(event.get("link") or "").strip():
         state.update({"state": NOTIFY_FAILED,
                       "last_error": "the invitation link is not configured: set " + PUBLIC_URL_ENV})
+    elif outward and not str(event.get("reason") or "").strip():
+        state.update({"state": NOTIFY_FAILED,
+                      "last_error": "the invitation has no reason line, and an invitation "
+                                    "without one is not sent."})
+    elif outward and not str(event.get("postal_address") or "").strip():
+        state.update({"state": NOTIFY_FAILED,
+                      "last_error": "the postal address an invitation must carry is not set: "
+                                    "set " + POSTAL_ADDRESS_ENV + " or save one on the page."})
+    elif outward and not str(event.get("unsubscribe") or "").strip():
+        state.update({"state": NOTIFY_FAILED,
+                      "last_error": "the unsubscribe link is not configured: set "
+                                    "ARSENAL_ADMIN_SECRET and ARSENAL_PUBLIC_URL."})
     elif not outward and not admin_url(env):
         state.update({"state": NOTIFY_FAILED,
                       "last_error": "the /admin link is not configured: set " + ADMIN_URL_ENV})

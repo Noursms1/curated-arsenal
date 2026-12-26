@@ -98,9 +98,23 @@ REQUEST_STATUSES = (REQUEST_PENDING, REQUEST_APPROVED, REQUEST_REJECTED)
 # The document's version. Every shape this build has written is in STATE_SCHEMAS
 # below; a document that carries a version this build does not know is refused
 # rather than read in part, and every save writes the current version.
-STATE_VERSION = 6
+STATE_VERSION = 7
 MAX_EVENTS = 500
 MAX_INVITATIONS = 200
+
+#: The send caps, in the document rather than in a process, so they survive a restart and
+#: are counted the same way by every instance. Both windows are rolling: a fixed window
+#: lets a caller send the whole allowance either side of midnight.
+MAX_INVITATION_SENDS_PER_DAY = 20
+MAX_INVITATION_SENDS_PER_ADDRESS = 2
+INVITATION_DAY_SECONDS = 24 * 60 * 60
+INVITATION_ADDRESS_WINDOW_SECONDS = 7 * 24 * 60 * 60
+#: How much of the send log is kept. Long enough for the seven-day window, and bounded so
+#: a document does not grow without a ceiling.
+MAX_INVITATION_SENDS_KEPT = 2000
+
+INVITATION_SENDS = "invitation_sends"
+SUPPRESSIONS = "suppressions"
 
 # The actions the event list records. A closed set: an event a reader cannot look
 # up is a line in an audit trail that answers no question.
@@ -138,8 +152,15 @@ STATE_SCHEMAS = {
     4: ("callers", "requests", "revoked_digests", "deletions", "events"),
     5: ("callers", "requests", "revoked_digests", "deletions", "events"),
     6: ("callers", "requests", "revoked_digests", "deletions", "events", "invitations"),
+    7: ("callers", "requests", "revoked_digests", "deletions", "events", "invitations",
+        "invitation_sends", "suppressions"),
 }
 
+# Version 7 adds ``invitation_sends`` and ``suppressions``: the log the send caps are
+# counted from, and the list an unsubscribe writes. Both belong in the same document as
+# the invitation they are checked against, because a cap decided from a separate read is
+# a cap two requests can both pass.
+#
 # Version 6 adds ``invitations``: an invitation is its own object, not a request, because
 # it exists before anyone has asked for anything and outlives the request it becomes.
 #
@@ -216,12 +237,16 @@ class AccessError(Exception):
         http_status: int = 400,
         reason: Optional[str] = None,
         party: Optional[str] = None,
+        detail: Optional[Dict[str, Any]] = None,
     ):
         super().__init__(message)
         self.message = message
         self.code = code
         self.http_status = http_status
         self.reason = reason
+        # What the refusal carries beyond its sentence: a wait, a count, the thing that
+        # was refused. The route merges it into the envelope's detail.
+        self.detail = dict(detail or {})
         # The same rule the route-level denials follow: a code that carries a
         # party's decision cannot be raised without one, and a refusal whose
         # raiser knows the party can name it even when the code does not imply it.
@@ -355,6 +380,20 @@ def normalise_request_fields(name: Any, email: Any, use_case: Any) -> Dict[str, 
             reason="use_case_too_long",
         )
     return {"name": clean_name, "email": clean_email, "use_case": clean_use}
+
+
+def normalise_address(value: Any) -> str:
+    """An address as the caps and the suppression list compare it: lowercased, trimmed."""
+    return str(value or "").strip().lower()
+
+
+def _seconds_until(iso_moment: str) -> float:
+    """Seconds from now until an ISO moment written the way this file writes them."""
+    try:
+        deadline = time.mktime(time.strptime(iso_moment, "%Y-%m-%dT%H:%M:%SZ")) - time.timezone
+    except (TypeError, ValueError):
+        return float("inf")
+    return deadline - time.time()
 
 
 def default_label(email: str) -> str:
@@ -789,6 +828,9 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
             "created_at": entry.get("created_at"),
             "expires_at": entry.get("expires_at"),
             "issued_by": entry.get("issued_by") or "admin",
+            "invited_by": entry.get("invited_by") or entry.get("issued_by") or "admin",
+            "invited_at": entry.get("invited_at") or entry.get("created_at"),
+            "reason": entry.get("reason"),
             "sent_at": entry.get("sent_at"),
             "redeemed_at": entry.get("redeemed_at"),
             "caller_id": entry.get("caller_id"),
@@ -797,6 +839,29 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
             "last_error": entry.get("last_error"),
             "note": entry.get("note"),
         })
+    sends: List[Dict[str, Any]] = []
+    for entry in _field(payload, "invitation_sends", version):
+        if not isinstance(entry, dict):
+            continue
+        address = normalise_address(entry.get("email"))
+        if not address:
+            continue
+        try:
+            epoch = float(entry.get("epoch") or 0)
+        except (TypeError, ValueError):
+            epoch = 0.0
+        sends.append({"email": address, "invitation": entry.get("invitation"),
+                      "kind": str(entry.get("kind") or "mint"), "at": entry.get("at"),
+                      "epoch": epoch, "by": entry.get("by") or "admin"})
+    suppressions: List[Dict[str, Any]] = []
+    for entry in _field(payload, "suppressions", version):
+        if not isinstance(entry, dict):
+            continue
+        address = normalise_address(entry.get("email"))
+        if not address:
+            continue
+        suppressions.append({"email": address, "at": entry.get("at"),
+                             "source": str(entry.get("source") or "unsubscribe")})
     deletions: List[Dict[str, Any]] = []
     for entry in _field(payload, "deletions", version):
         if not isinstance(entry, dict):
@@ -821,7 +886,9 @@ def _normalise_state(payload: Dict[str, Any]) -> Dict[str, Any]:
     return {"version": STATE_VERSION, "callers": callers, "requests": requests,
             "revoked_digests": revoked, "deletions": deletions,
             "events": events[-MAX_EVENTS:], "settings": _map_field(payload, "settings", version),
-            "invitations": invitations[-MAX_INVITATIONS:]}
+            "invitations": invitations[-MAX_INVITATIONS:],
+            "invitation_sends": sends[-MAX_INVITATION_SENDS_KEPT:],
+            "suppressions": suppressions}
 
 
 class AccessControl:
@@ -975,7 +1042,7 @@ class AccessControl:
             )
         return {"version": STATE_VERSION, "callers": callers, "requests": [],
                 "revoked_digests": [], "deletions": [], "events": [], "settings": {},
-                "invitations": []}
+                "invitations": [], "invitation_sends": [], "suppressions": []}
 
     def _save(self, state: Dict[str, Any]) -> None:
         revision = int(state.pop(REVISION_MARKER, 0))
@@ -1614,6 +1681,195 @@ class AccessControl:
         self._save(state)
         return record
 
+    # ------------------------------------------------------------ the send caps
+    def invitation_sends(self) -> List[Dict[str, Any]]:
+        """Every send that counts against a cap, newest first."""
+        return _newest_first(list(self._state().get(INVITATION_SENDS) or []))
+
+    def suppressions(self) -> List[Dict[str, Any]]:
+        return _newest_first(list(self._state().get(SUPPRESSIONS) or []))
+
+    def is_suppressed(self, address: Any) -> bool:
+        wanted = normalise_address(address)
+        if not wanted:
+            return False
+        return any(item.get("email") == wanted for item in self._state().get(SUPPRESSIONS) or [])
+
+    def _check_invitation_caps(self, state: Dict[str, Any], address: Any) -> None:
+        """Refuse a send that would pass either window, naming the wait.
+
+        Read inside the write that would record the send, so two requests cannot both
+        count the same allowance and both pass.
+        """
+        wanted = normalise_address(address)
+        moment = time.time()
+        sends = list(state.get(INVITATION_SENDS) or [])
+        day = [item for item in sends
+               if float(item.get("epoch") or 0) > moment - INVITATION_DAY_SECONDS]
+        if len(day) >= MAX_INVITATION_SENDS_PER_DAY:
+            oldest = min(float(item.get("epoch") or 0) for item in day)
+            wait = int(oldest + INVITATION_DAY_SECONDS - moment) + 1
+            raise AccessError(
+                "That is the %dth invitation in twenty-four hours, which is the limit this "
+                "deployment sends. Try again in %d minutes." % (MAX_INVITATION_SENDS_PER_DAY,
+                                                               max(1, wait // 60)),
+                party=APP_GUARD, code="rate_limited", http_status=429,
+                reason="invitation_cap_daily",
+                detail={"retry_after_seconds": max(1, wait),
+                        "limit": MAX_INVITATION_SENDS_PER_DAY, "window_seconds":
+                        INVITATION_DAY_SECONDS})
+        same = [item for item in sends
+                if item.get("email") == wanted
+                and float(item.get("epoch") or 0) > moment - INVITATION_ADDRESS_WINDOW_SECONDS]
+        if len(same) >= MAX_INVITATION_SENDS_PER_ADDRESS:
+            oldest = min(float(item.get("epoch") or 0) for item in same)
+            wait = int(oldest + INVITATION_ADDRESS_WINDOW_SECONDS - moment) + 1
+            raise AccessError(
+                "That address has had %d invitations in seven days, which is the limit. "
+                "Try again in %d hours, or ask them directly."
+                % (MAX_INVITATION_SENDS_PER_ADDRESS, max(1, wait // 3600)),
+                party=APP_GUARD, code="rate_limited", http_status=429,
+                reason="invitation_cap_recipient",
+                detail={"retry_after_seconds": max(1, wait),
+                        "limit": MAX_INVITATION_SENDS_PER_ADDRESS,
+                        "window_seconds": INVITATION_ADDRESS_WINDOW_SECONDS})
+
+    def _record_invitation_send(self, state: Dict[str, Any], record: Dict[str, Any],
+                                kind: str) -> None:
+        """Count one send. A resend counts exactly like a mint, because it is one."""
+        moment = time.time()
+        sends = list(state.get(INVITATION_SENDS) or [])
+        sends.append({"email": normalise_address(record.get("email")),
+                      "invitation": record.get("id"), "kind": kind,
+                      "at": _now(), "epoch": moment,
+                      "by": record.get("invited_by") or "admin"})
+        state[INVITATION_SENDS] = sends[-MAX_INVITATION_SENDS_KEPT:]
+
+    @atomic_write
+    def create_invitation(self, record: Dict[str, Any], kind: str = "mint") -> Dict[str, Any]:
+        """Store one invitation and count its send, in one write.
+
+        The suppression check, both caps and the record land together: an invitation that
+        was refused leaves no record, and one that is stored has been counted.
+        """
+        state = self._state()
+        if self.is_suppressed_in(state, record.get("email")):
+            raise AccessError(
+                "That address asked not to be invited, so nothing was sent. A suppression "
+                "is permanent until it is removed from the state document.",
+                http_status=409, reason="recipient_suppressed",
+                detail={"email": normalise_address(record.get("email"))})
+        self._check_invitation_caps(state, record.get("email"))
+        state.setdefault("invitations", []).append(record)
+        self._record_invitation_send(state, record, kind)
+        self._save(state)
+        return record
+
+    @atomic_write
+    def replace_invitation(self, old_id: str, record: Dict[str, Any],
+                           kind: str = "resend") -> Dict[str, Any]:
+        """Rotate an invitation: the old one dies and the new one is counted, in one write."""
+        state = self._state()
+        if self.is_suppressed_in(state, record.get("email")):
+            raise AccessError(
+                "That address asked not to be invited, so nothing was sent.",
+                http_status=409, reason="recipient_suppressed",
+                detail={"email": normalise_address(record.get("email"))})
+        self._check_invitation_caps(state, record.get("email"))
+        replaced = False
+        for entry in state.get("invitations") or []:
+            if entry.get("id") == old_id:
+                entry["status"] = INVITE_REVOKED
+                entry["revoked_at"] = _now()
+                entry["note"] = "replaced by " + str(record.get("id"))
+                replaced = True
+        if not replaced:
+            raise AccessError("No such invitation.", http_status=404,
+                              reason="invitation_not_found")
+        state.setdefault("invitations", []).append(record)
+        self._record_invitation_send(state, record, kind)
+        self._save(state)
+        return record
+
+    def is_suppressed_in(self, state: Dict[str, Any], address: Any) -> bool:
+        wanted = normalise_address(address)
+        if not wanted:
+            return False
+        return any(item.get("email") == wanted
+                   for item in state.get(SUPPRESSIONS) or [])
+
+    @atomic_write
+    def suppress(self, address: Any, source: str = "unsubscribe") -> Dict[str, Any]:
+        """Record that an address asked not to be invited again."""
+        wanted = normalise_address(address)
+        if not wanted:
+            raise AccessError("That is not an address, so nothing was suppressed.",
+                              http_status=400, reason="destination_invalid")
+        state = self._state()
+        existing = [item for item in state.get(SUPPRESSIONS) or []
+                    if item.get("email") == wanted]
+        if existing:
+            return existing[0]
+        record = {"email": wanted, "at": _now(), "source": str(source or "unsubscribe")[:40]}
+        state.setdefault(SUPPRESSIONS, []).append(record)
+        self._save(state)
+        return record
+
+    @atomic_write
+    def redeem_invitation(self, invitation_id: str) -> Dict[str, Any]:
+        """Spend an invitation and issue the key it makes, in one write.
+
+        Claim, request, caller and key land together: there is no state where the link is
+        spent and the person has nothing, and no state where two redemptions both succeed.
+        """
+        state = self._state()
+        entry = None
+        for item in state.get("invitations") or []:
+            if item.get("id") == invitation_id:
+                entry = item
+                break
+        if entry is None:
+            raise AccessError("No such invitation.", http_status=404,
+                              reason="invitation_unknown")
+        if entry.get("status") == INVITE_REDEEMED:
+            raise AccessError("That invitation has already been used.", http_status=409,
+                              reason="invitation_redeemed")
+        if entry.get("status") == INVITE_REVOKED:
+            raise AccessError("That invitation was withdrawn before it was used.",
+                              http_status=410, reason="invitation_revoked")
+        expires = str(entry.get("expires_at") or "")
+        if expires and _seconds_until(expires) <= 0:
+            raise AccessError("That invitation has expired.", http_status=410,
+                              reason="invitation_expired")
+        entry["status"] = INVITE_REDEEMED
+        entry["redeemed_at"] = _now()
+        # An invitation may carry no name; the request still needs one, and the local part
+        # of the address is the honest fallback rather than an empty field.
+        address = str(entry.get("email") or "")
+        fallback_name = address.split("@")[0] if "@" in address else address
+        fields = normalise_request_fields(entry.get("name") or fallback_name,
+                                          address, "invited from the admin page")
+        request = {
+            "id": new_id("req_"),
+            "name": fields["name"],
+            "email": fields["email"],
+            "use_case": fields["use_case"],
+            "status": REQUEST_PENDING,
+            "created_at": _now(),
+            "decided_at": None,
+            "decided_note": None,
+            "caller_id": None,
+            "address_hash": None,
+            "notification": None,
+            "origin": "invitation:" + str(invitation_id),
+        }
+        state["requests"].append(request)
+        row, plaintext = self._approve_into(
+            state, request["id"], note="redeemed invitation " + str(invitation_id))
+        entry["caller_id"] = row.get("id")
+        self._save(state)
+        return {"caller": row, "key": plaintext, "invitation": dict(entry)}
+
     def request(self, request_id: str) -> Dict[str, Any]:
         """One request by id, as stored. A missing id is a 404, not an empty record."""
         return self._request(self._state(), request_id)
@@ -1652,6 +1908,29 @@ class AccessControl:
         account: Optional[str] = None,
     ) -> Tuple[Dict[str, Any], str]:
         """Turn a pending request into a caller and return its key, once."""
+        state = self._state()
+        row, plaintext = self._approve_into(
+            state, request_id, label=label, plan=plan, note=note, expires_at=expires_at,
+            account=account)
+        self._save(state)
+        return row, plaintext
+
+    def _approve_into(
+        self,
+        state: Dict[str, Any],
+        request_id: str,
+        label: Optional[str] = None,
+        plan: Optional[str] = None,
+        note: Optional[str] = None,
+        expires_at: Optional[str] = None,
+        account: Optional[str] = None,
+    ) -> Tuple[Dict[str, Any], str]:
+        """The change itself, against a document the caller already holds and will save.
+
+        Split out so a redemption can approve the request it just created inside the same
+        write: one document, one revision, one save, no window where the request exists
+        approved and the caller does not.
+        """
         plan_id = self.plans.normalise(plan or self.plans.default_id)
         if plan_id is None:
             raise AccessError(
@@ -1660,7 +1939,6 @@ class AccessControl:
                 http_status=400,
                 reason="unknown_plan",
             )
-        state = self._state()
         request = self._request(state, request_id)
         if request["status"] != REQUEST_PENDING:
             raise AccessError(
@@ -1715,7 +1993,6 @@ class AccessControl:
                       after={"plan": plan_id, "expires_at": expiry},
                       reason="a request was approved and one key was issued, shown once",
                       actor="admin")
-        self._save(state)
         return self.describe(self._caller_from(caller, None)), plaintext
 
     @atomic_write
