@@ -25,6 +25,7 @@ The `--self-test` flag runs a quick sanity check against a known public GraphQL 
 
 import argparse
 import json
+import re
 import sys
 import time
 from urllib.parse import urljoin
@@ -190,6 +191,45 @@ def _request(url, payload):
         return {"error": str(e)}
 
 
+REFUSAL_STATUSES = (401, 403, 429, 500, 502, 503, 504)
+REFUSAL_MARKERS = ("just a moment", "attention required", "captcha",
+                   "access denied", "request blocked", "cloudflare")
+
+
+_CODE_IN_TEXT = re.compile(r"\b([45]\d\d)\b")
+
+
+def _answer_kind(response):
+    """One probe's answer, as (kind, status).
+
+    Three outcomes, not two. A path that answered as itself was examined. A path
+    that answered 403, 429 or a challenge page was refused: the target said no,
+    which is a fact about the target and not a path that found nothing. A path
+    that got no answer at all was not reached. The failure layer makes the same
+    distinction; this makes it where the answer first arrives.
+    """
+    response = response or {}
+    body = str(response.get("body") or "")
+    error = str(response.get("error") or "")
+    code = None
+    try:
+        if response.get("status") is not None:
+            code = int(response.get("status"))
+    except (TypeError, ValueError):
+        code = None
+    if code is None:
+        match = _CODE_IN_TEXT.search(error) or _CODE_IN_TEXT.search(body)
+        if match:
+            code = int(match.group(1))
+    if code in REFUSAL_STATUSES:
+        return "refused", code
+    if any(marker in body.lower() for marker in REFUSAL_MARKERS):
+        return "refused", code
+    if code is not None:
+        return "examined", code
+    return "unreached", None
+
+
 def discover_endpoints(base_url):
     """Probe common GraphQL paths.
 
@@ -199,6 +239,9 @@ def discover_endpoints(base_url):
     """
     found = []
     answered = 0
+    examined = 0
+    refused = 0
+    refused_status = []
     prepared = [dict(replay.request("POST", urljoin(base_url, path),
                                     headers=_graphql_headers(),
                                     body=json.dumps({"query": "{ __typename }"})),
@@ -208,13 +251,22 @@ def discover_endpoints(base_url):
                                  timeout=10, fetcher=_fetch)
     for attempt in walked["attempts"]:
         full_url = attempt.get("label") or ""
-        response = attempt.get("response") or {}
-        if response.get("status") or response.get("body") or response.get("error"):
+        kind, code = _answer_kind(attempt.get("response"))
+        if kind == "refused":
+            refused += 1
+            if code not in refused_status:
+                refused_status.append(code)
+        elif kind == "examined":
+            examined += 1
+        if kind != "unreached":
             answered += 1
+        response = attempt.get("response") or {}
         result = _result(response, full_url)
         if "data" in result and result["data"].get("__typename"):
             found.append(full_url)
-    return {"found": found, "probed": len(prepared), "answered": answered}
+    return {"found": found, "probed": len(prepared), "answered": answered,
+            "examined": examined, "refused": refused,
+            "refused_status": refused_status}
 
 
 def run_introspection(endpoint):
@@ -302,15 +354,22 @@ def test_idor(endpoint, mutations):
 
 
 def generate_report(target, endpoints, introspection, idor_findings,
-                    probed=0, answered=0):
+                    probed=0, answered=0, examined=0, refused=0, refused_status=None):
     findings = []
     diagnostics = []
 
-    if not endpoints:
+    # "No endpoint here" is the answer, not a check that could not complete, so it
+    # is a result and never a diagnostic: a diagnostic is what keeps a run from
+    # ever being counted as a negative result (engine/verdict.py). The refusal is
+    # the other way round - a path the target would not let us look at is not an
+    # examined path, and it is named with the status it answered.
+    if refused:
         diagnostics.append({
             "check": "endpoint discovery",
-            "message": "none of %d common GraphQL paths answered a __typename query"
-                       % len(COMMON_PATHS),
+            "message": "%d of %d path(s) were refused by the target (%s), so those paths "
+                       "were not examined"
+                       % (refused, probed,
+                          ", ".join("HTTP %s" % s for s in (refused_status or ["unknown"]))),
         })
     if endpoints and not introspection:
         diagnostics.append({
@@ -373,27 +432,35 @@ def generate_report(target, endpoints, introspection, idor_findings,
     # A probe that got an answer and found no GraphQL endpoint has run: the answer
     # is "none here", which is a result. Only a probe that reached nothing at all
     # could not check, and only then is the run not_checked.
-    tested = bool(endpoints) or answered > 0
+    tested = bool(endpoints) or examined > 0
     # The schema is the biggest thing this tool prints. It goes in trimmed, with
     # a count, so the report stays readable.
     schema_text, schema_note = _contract.cap_text(json.dumps(introspection), 3000)
     return _contract.report(
         tool=TOOL_NAME,
         target=target,
-        status="completed" if tested else "not_checked",
+        status=("partial" if (tested and refused) else
+                "completed" if tested else "not_checked"),
         summary=("%s: %d endpoint(s) answered, introspection %s, %d finding(s)."
                  % (target, len(endpoints),
                     "was open" if introspection else "did not return a schema",
                     len(findings))
                  if endpoints else
                  ("%s: the check ran on %d path(s) and no GraphQL endpoint answered, so "
-                  "there is nothing to test here." % (target, probed)
-                  if tested else
-                  "Not checked: no probe reached %s, so no path was examined." % target)),
+                  "there is nothing to test here." % (target, examined)
+                  if examined else
+                  ("Not checked: the target refused %d of %d path(s) (%s), so nothing was "
+                   "examined." % (refused, probed,
+                                  ", ".join("HTTP %s" % s for s in (refused_status or ["unknown"])))
+                   if refused else
+                   "Not checked: no probe reached %s, so no path was examined." % target))),
         findings=findings,
         results={
             "paths_probed": probed,
             "paths_answered": answered,
+            "paths_examined": examined,
+            "paths_refused": refused,
+            "refused_status": refused_status or [],
             "endpoints": endpoints,
             "introspection_schema": schema_text,
             "introspection_note": schema_note,
@@ -401,7 +468,8 @@ def generate_report(target, endpoints, introspection, idor_findings,
             "idor_findings": idor_findings,
         },
         diagnostics=diagnostics,
-        error=None if tested else "no probe reached the target",
+        error=(None if tested else
+               ("the target refused every probe" if refused else "no probe reached the target")),
         extra={"version": VERSION, "technologies": ["GraphQL"]},
     )
 
@@ -464,7 +532,9 @@ def self_test():
         mutations = extract_mutations(introspection) if introspection else []
         idor_findings = test_idor(endpoints[0], mutations) if mutations else []
         report = generate_report(target, endpoints, introspection, idor_findings,
-                                 probed=probe["probed"], answered=probe["answered"])
+                                 probed=probe["probed"], answered=probe["answered"],
+                                 examined=probe["examined"], refused=probe["refused"],
+                                 refused_status=probe["refused_status"])
     finally:
         server.shutdown()
         server.server_close()
@@ -508,7 +578,9 @@ def main():
 
     report = generate_report(target, endpoints, introspection, idor_findings,
 
-                             probed=probe["probed"], answered=probe["answered"])
+                             probed=probe["probed"], answered=probe["answered"],
+                             examined=probe["examined"], refused=probe["refused"],
+                             refused_status=probe["refused_status"])
     _contract.emit(report)
 
 
