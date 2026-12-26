@@ -9,6 +9,26 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### Each test gets the guard state it started with - and two files are still red
+carried by the commit titled "tests: each test starts with the guard state it was given" -
+`tests/conftest.py`.
+
+The guard's scope is process-wide, and `install()` patches `http.client` once per process and
+keeps the first list it was given. A test that installed a ceiling therefore handed it to every
+test after it, and the next one's in-process connections were judged against a scope nobody in
+that test set - which is how eleven tests in the full run failed with "an absent scope is not an
+authorisation" while passing when their files ran alone. The experiment that proved it: running
+`tests/test_recon_scope_ceiling.py` before `tests/test_requests_sent.py` reproduces the CI
+failure exactly.
+
+`tests/conftest.py`'s `clean_env` now snapshots and restores the guard's ceiling, its current
+scope, its list name, its expected hosts, and the two patched `http.client` methods, so a test
+begins with what it began with. **This fixes `test_session_verification` and
+`test_redirect_locale_twin` and does not fix `test_requests_sent` or `test_xss_pair`**, which are
+still red and are the next thing to look at. Recorded rather than presented as closed: the
+remaining two are not order-dependent in the same way, and the next step is to read what they
+install and when.
+
 ### Both populations are stated, and the document stops explaining a site that changed
 carried by the commit titled "docs: both populations stated, and the route table regenerated" -
 `docs/ROUTE-SCOPE.md`, `docs/API.md`, `scripts/route_scope.py`,

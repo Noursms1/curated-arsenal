@@ -161,7 +161,43 @@ def clean_env(monkeypatch, tmp_path):
     # so one test could otherwise answer for another test's program.
     hackerone_api.CACHE.clear()
     hackerone_api._LIST_ATTRIBUTES.clear()
+    # The guard's scope is process-wide too: install() sets the ceiling and set_scope()
+    # sets what the next connection is judged against, and neither is undone by the test
+    # that set it. A ceiling left behind by one test made the next one's connections fail
+    # with "an absent scope is not an authorisation" - a property of the suite, not of the
+    # guard. Each test gets the state it started with, and a test that wants a scope sets
+    # its own.
+    import http.client
+
+    from engine import net_guard
+
+    ceiling_before = dict(net_guard._CEILING)
+    current_before = dict(net_guard._CURRENT)
+    list_before = dict(net_guard._LIST)
+    expected_before = dict(net_guard._EXPECTED)
+    # install() patches http.client once per process and keeps the first list, so the patch
+    # outlives the test that asked for it and every later in-process connection is judged
+    # against a scope nobody in that test set. Restoring the two methods is what makes the
+    # suite order-independent; a test that wants the guard installs it itself.
+    connect_before = http.client.HTTPConnection.connect
+    putheader_before = http.client.HTTPConnection.putheader
     yield
+    http.client.HTTPConnection.connect = connect_before
+    http.client.HTTPConnection.putheader = putheader_before
+    for method in (connect_before, putheader_before):
+        if hasattr(method, "_arsenal_net_guard"):
+            try:
+                delattr(method, "_arsenal_net_guard")
+            except AttributeError:
+                pass
+    net_guard._CEILING.clear()
+    net_guard._CEILING.update(ceiling_before)
+    net_guard._CURRENT.clear()
+    net_guard._CURRENT.update(current_before)
+    net_guard._LIST.clear()
+    net_guard._LIST.update(list_before)
+    net_guard._EXPECTED.clear()
+    net_guard._EXPECTED.update(expected_before)
     security.LIMITER.reset()
     security.FORM_LIMITER.reset()
     quota.QUOTA.reset()
