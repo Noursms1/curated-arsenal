@@ -9,6 +9,36 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## 2026-12-26
 
+### The guard: four states, measured at a sha, and the scope check at the dispatch point
+`297d1da`, `c789873` - `scripts/route_scope.py`, `docs/ROUTE-SCOPE.md`,
+`tests/test_route_scope.py`, `app.py`, `engine/contract.py`.
+
+A tool starts in five places in `app.py`: three routes reach `_run_one`, and `_run_one` and
+the recon chain's `_recon_child_report` call the runner themselves. The inventory is now
+generated from that syntax tree rather than written by hand, and every site carries one of
+four states - `central` (scope enforced in the one dispatch point), `passed` (the site passes
+a scope list and checks the operation set itself), `none` (declared in the generator with its
+reason, one line, reviewed), or `unknown`. `unknown` fails the guard, so a start added
+tomorrow that nobody classifies breaks the build instead of joining a table.
+
+Measured at `c789873`: 3 dispatch sites, 5 sites in total, 3 `central`, 2 `passed`, 0 `none`,
+0 `unknown`. The document records the sha its numbers were measured at, and `--check`
+compares the table while leaving that sha as it was.
+
+Two things this caught. `_recon_child_report` passes `scope_hosts=[]` on purpose - its child
+declares each host and the program's scope answers - and a naive "did the keyword arrive"
+test called that `passed`, which is exactly the mistake the older hand-count made: passing
+the argument is not passing a scope. The generator now reads an empty literal as no scope and
+requires the site to be declared. And the chain built its child's tool list from
+`registry().public_tools()` with no reference to the caller's operation set, so a key with no
+set could run the whole chain; it now filters that list and refuses when the key has no set.
+
+The scope check itself moved from the argument to the dispatch point: `_require_scope`
+refuses a run that names a host and was handed no approved list, and refuses one whose host
+is not on the list it was handed, as `scope_not_approved`. `--cross-check` compares the
+generator's count with an outside measurement and refuses when they differ, naming both
+numbers and the commit each was measured at, rather than keeping two numbers side by side.
+
 ### A key runs the tools its operation set names, and a key with no set runs nothing
 `537ffec` - `engine/ops.py`, `engine/contract.py`, `app.py`, `config/op_sets.json`,
 `docs/OP-SETS.md`, `scripts/op_sets.py`, `tests/test_ops_sets.py`, `tests/conftest.py`.
