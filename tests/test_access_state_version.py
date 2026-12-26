@@ -395,3 +395,82 @@ def test_the_badge_cache_cannot_write_into_the_access_document(tmp_path, monkeyp
                                        source=program_automation.SOURCE_PROGRAM_LIST) is True
     assert not (tmp_path / "access_state.json").exists()
     assert badge_store.load_doc()
+
+
+# ---------------------------------------------------------------- a real production document
+def production_version_four_document():
+    """A version 4 document as main writes it today: one of each thing it holds."""
+    return {
+        "version": 4,
+        "callers": [{
+            "id": "cal_4eb9fb862fed5ce4", "label": "arsenal-own-hunt", "sha256": "a" * 64,
+            "plan": "free", "status": "active", "created_at": "2026-12-20T09:00:00.000Z",
+            "origin": "baseline", "account": "nsmsos30@gmail.com", "expires_at": None,
+            "declared": {"rate_limit_per_minute": 10, "daily_quota": 100,
+                         "max_concurrency": 1, "reason": "migration", "source": "migration"},
+            "limits": None, "rate_limit_per_minute": None, "note": None,
+        }],
+        "requests": [{
+            "id": "req_abc123", "name": "Ada Lovelace", "email": "ada@example.test",
+            "use_case": "recon on domains I own", "status": "pending",
+            "created_at": "2026-12-24T11:00:00.000Z", "decided_at": None,
+            "decided_note": None, "caller_id": None, "address_hash": "0123456789abcdef",
+        }],
+        "revoked_digests": ["b" * 64],
+        "deletions": [{"id": "del_1", "at": "2026-12-23T09:00:00.000Z", "actor": "admin",
+                       "object": "caller", "label": "old-key"}],
+        "events": [{"id": "evt_1", "at": "2026-12-23T10:00:00.000Z", "action": "plan_changed",
+                    "caller": "arsenal-own-hunt", "caller_id": "cal_4eb9fb862fed5ce4",
+                    "before": {"plan": "free"}, "after": {"plan": "pro"},
+                    "reason": "moved", "actor": "admin"}],
+    }
+
+
+def _control_over(path):
+    from engine.access import FileStateStore
+
+    return AccessControl(plans=PlanCatalogue(base_dir=BASE_DIR),
+                         store_factory=lambda: FileStateStore(str(path)),
+                         base_dir=BASE_DIR)
+
+
+def _written(tmp_path):
+    """A real v4 file on disk, read by this build and written once, as production will be."""
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps(production_version_four_document(), indent=2) + "\n",
+                    encoding="utf-8")
+    control = _control_over(path)
+    control.submit_request("Grace Hopper", "grace@example.test", "my own domains",
+                           "abcdef0123456789")
+    return path, json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_a_real_version_four_document_upgrades_to_six_without_losing_a_field(tmp_path):
+    """The document production holds today, carried to version 6 by one write."""
+    path, document = _written(tmp_path)
+
+    assert document["version"] == STATE_VERSION == 6
+    assert document["settings"] == {}
+    assert document["invitations"] == []
+    # Everything version 4 held is still there, unchanged.
+    assert [caller["label"] for caller in document["callers"]] == ["arsenal-own-hunt"]
+    assert document["callers"][0]["declared"]["daily_quota"] == 100
+    assert document["revoked_digests"] == ["b" * 64]
+    assert document["deletions"][0]["id"] == "del_1"
+    assert document["events"][0]["id"] == "evt_1"
+    assert document["events"][0]["after"] == {"plan": "pro"}
+    assert [request["name"] for request in document["requests"]] == [
+        "Ada Lovelace", "Grace Hopper"]
+    assert document["requests"][0]["address_hash"] == "0123456789abcdef"
+
+
+def test_upgrading_an_upgraded_document_again_leaves_it_byte_identical(tmp_path):
+    """A second save with nothing changed writes the same bytes: the upgrade settles."""
+    path, _document = _written(tmp_path)
+    first = path.read_bytes()
+
+    control = _control_over(path)
+    control._save(control._state())
+
+    assert path.read_bytes() == first
+    assert json.loads(first.decode("utf-8"))["version"] == STATE_VERSION
