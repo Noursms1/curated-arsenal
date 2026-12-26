@@ -256,6 +256,10 @@ FINDING_CONTRACT_INCOMPLETE = "finding_contract_incomplete"
 EXTERNAL_OUTPUT_WITHOUT_STAMP = "external_output_without_stamp"
 STAMP_DOES_NOT_MATCH_OUTPUT = "stamp_does_not_match_output"
 INTERNAL_OUTPUT_PUBLISHED = "internal_output_published"
+SELF_GRANTED_PERMISSION = "self_granted_permission"
+STEP_WITHOUT_ENTRANCE = "step_without_entrance"
+RECORD_ANCHOR_MISMATCH = "record_anchor_mismatch"
+CLAIM_WITHOUT_INDEPENDENT_VERIFICATION = "claim_without_independent_verification"
 RECORDER_IS_THE_EXECUTOR = "recorder_is_the_executor"
 RECORD_IS_APPEND_ONLY = "record_is_append_only"
 RECORD_CHAIN_BROKEN = "record_chain_broken"
@@ -296,6 +300,10 @@ SHARED_VOCABULARY: frozenset = frozenset({
     "proposer_not_recorded",
     "record_chain_broken",
     "recorder_is_the_executor",
+    "self_granted_permission",
+    "step_without_entrance",
+    "record_anchor_mismatch",
+    "claim_without_independent_verification",
 })
 
 # Names this product needs and Blackbox does not: the policy reading it has, the
@@ -339,6 +347,10 @@ REFUSALS: frozenset = frozenset({
     EXTERNAL_OUTPUT_WITHOUT_STAMP,
     STAMP_DOES_NOT_MATCH_OUTPUT,
     INTERNAL_OUTPUT_PUBLISHED,
+    SELF_GRANTED_PERMISSION,
+    STEP_WITHOUT_ENTRANCE,
+    RECORD_ANCHOR_MISMATCH,
+    CLAIM_WITHOUT_INDEPENDENT_VERIFICATION,
     RECORDER_IS_THE_EXECUTOR,
     RECORD_IS_APPEND_ONLY,
     RECORD_CHAIN_BROKEN,
@@ -428,12 +440,18 @@ def numbers_in(text: str) -> List[str]:
 
 @dataclass(frozen=True)
 class Permission:
-    """One grant: this role, this program, this target. Minted by `Gate.grant`."""
+    """One grant: this role, this program, this target, and who minted it.
+
+    `minted_by` is the party that stands behind the grant, and it is checked:
+    a grant whose minting party is the role it grants is refused. It is a name,
+    not a process boundary - see the page for what that does and does not stop.
+    """
 
     id: str
     role: str
     program: str
     target: str
+    minted_by: str = ""
 
 
 @dataclass(frozen=True)
@@ -466,6 +484,14 @@ class Sentence:
 
 
 @dataclass(frozen=True)
+class Verification:
+    """A verifier's output: the claim identity it judged and the role that judged it."""
+
+    claim_id: str
+    verifier_role: str
+
+
+@dataclass(frozen=True)
 class Output:
     """What a role hands back, before the gate decides whether it is admissible."""
 
@@ -477,6 +503,7 @@ class Output:
     claims: Tuple[Claim, ...] = ()
     evidence: Tuple[Evidence, ...] = ()
     finding: Optional[Dict[str, Any]] = None
+    verification: Optional[Verification] = None
     # Claim ids the caller does not intend to show. Withholding a
     # cannot_determine claim is the one omission this roster refuses by name.
     withheld: Tuple[str, ...] = ()
@@ -528,6 +555,9 @@ def _output_payload(output: Output) -> Dict[str, Any]:
         "evidence": [{"id": item.id, "kind": item.kind, "step": item.step,
                       "value": item.value} for item in output.evidence],
         "finding": output.finding,
+        "verification": (None if output.verification is None else
+                         {"claim_id": output.verification.claim_id,
+                          "verifier_role": output.verification.verifier_role}),
         "withheld": list(output.withheld),
     }
 
@@ -570,16 +600,31 @@ class Gate:
 
     # -- what the owner grants ---------------------------------------------
 
-    def grant(self, *, role_key: str, program: str, target: str) -> Permission:
-        """Mint one grant. An agent that builds its own `Permission` has none."""
+    def grant(self, *, role_key: str, program: str, target: str,
+              minted_by: str = "owner") -> Permission:
+        """Mint one grant, naming the party that stands behind it.
+
+        An agent that builds its own `Permission` has none. A grant whose minting
+        party is the role it grants is refused: that is the self-grant this
+        function can see. What it cannot see is a role that calls this function
+        directly, because it is a callable in the same process; the page says so
+        and names the coordinator outside the process as the requirement.
+        """
 
         found = role(role_key)
+        if str(minted_by or "") == found.key:
+            raise RosterRefusal(
+                SELF_GRANTED_PERMISSION,
+                "the grant for %r names %r as the party that minted it: a role does not "
+                "grant itself" % (found.key, minted_by), role_key=found.key)
         permission = Permission(
             id=canonical.digest({"role": found.key, "program": program, "target": target,
+                                 "minted_by": str(minted_by or ""),
                                  "n": len(self._granted) + 1}),
             role=found.key,
             program=str(program or ""),
             target=str(target or ""),
+            minted_by=str(minted_by or ""),
         )
         self._granted[permission.id] = permission
         return permission
@@ -619,6 +664,10 @@ class Gate:
         for found in ROLES:
             if not found.bound:
                 reasons.append("role_unbound:%s" % found.key)
+        # The named requirement for wiring the framework to a provider: the mint
+        # has to live in a coordinator outside the agent's process, because a
+        # callable in the same process cannot refuse the caller.
+        reasons.append("grant_mint_outside_the_agent_process")
         return reasons
 
     # -- entering ----------------------------------------------------------
@@ -737,7 +786,7 @@ class Gate:
         self._minted.add(stamp.id)
         self._record_entry("enter", role=found.key, agent=str(agent),
                            step=stamp.step_id, input_hash=stamp.input_hash,
-                           stamp=stamp.id)
+                           stamp=stamp.id, minted_by=granted.minted_by)
         return stamp
 
     # -- leaving -----------------------------------------------------------
@@ -875,6 +924,24 @@ class Gate:
 
     # -- out ---------------------------------------------------------------
 
+    def _check_independent_verification(self, output: Output) -> None:
+        """A supported claim leaves only with a verification that is not its author's."""
+
+        for claim in output.claims:
+            if claim.state != claims_mod.SUPPORTED:
+                continue
+            verification = output.verification
+            if verification is None or verification.claim_id != claim.id:
+                raise RosterRefusal(
+                    CLAIM_WITHOUT_INDEPENDENT_VERIFICATION,
+                    "%r is supported and no verification names it" % (claim.id,))
+            if verification.verifier_role == "claim_builder":
+                raise RosterRefusal(
+                    CLAIM_WITHOUT_INDEPENDENT_VERIFICATION,
+                    "%r was verified by the role that built it: the verifier is another "
+                    "role, or the verification is the builder agreeing with itself"
+                    % (claim.id,))
+
     def publish(self, stamped: Stamped, *, channel: str) -> Dict[str, Any]:
         """The only road out. Nothing but a stamped, matching output leaves."""
 
@@ -894,6 +961,7 @@ class Gate:
                 INTERNAL_OUTPUT_PUBLISHED,
                 "a %r is the working, not the report: what leaves is a narrative or a "
                 "claim" % (stamped.output.kind,))
+        self._check_independent_verification(stamped.output)
         return self._record_entry(
             "publish", role=stamped.stamp.role, agent=stamped.stamp.agent,
             step=stamped.stamp.step_id, channel=str(channel or ""),
@@ -923,8 +991,15 @@ class Gate:
     def record(self) -> List[Dict[str, Any]]:
         return [dict(entry) for entry in self._record]
 
-    def verify_record(self) -> Dict[str, Any]:
-        return verify_record(self._record)
+    def verify_record(self, *, expected_steps: Optional[Sequence[str]] = None,
+                      anchor: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+        return verify_record(self._record, expected_steps=expected_steps, anchor=anchor)
+
+    def anchor(self) -> Dict[str, Any]:
+        """The head digest to publish outside this process, into the run record."""
+
+        return {"entries": len(self._record),
+                "head": self._record[-1]["hash"] if self._record else ""}
 
     def rewrite(self, *args: Any, **kwargs: Any) -> None:
         raise RosterRefusal(
@@ -933,8 +1008,17 @@ class Gate:
             "corrects")
 
 
-def verify_record(entries: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
-    """Walk the chain. The entry that does not link is named, not summarised."""
+def verify_record(entries: Sequence[Dict[str, Any]], *,
+                  expected_steps: Optional[Sequence[str]] = None,
+                  anchor: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Walk the chain, then check what the chain cannot see by itself.
+
+    The chain proves that no entry was edited. It does not prove that no entry
+    was left out: an agent that never entered leaves absence, and absence is not
+    a line. Two things close that, and both are optional because both need
+    something from outside the record - the plan's steps, and a head digest
+    published where the process cannot rewrite it.
+    """
 
     previous = ""
     for position, entry in enumerate(entries, start=1):
@@ -950,4 +1034,25 @@ def verify_record(entries: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
                 "entry %d no longer hashes to its own record: it was edited in the store"
                 % (position,))
         previous = str(entry.get("hash") or "")
+    if anchor is not None:
+        if str(anchor.get("head") or "") != previous:
+            raise RosterRefusal(
+                RECORD_ANCHOR_MISMATCH,
+                "the record ends at %r and the anchor published outside this process says "
+                "%r: entries were removed from the end" % (previous, anchor.get("head")))
+        if int(anchor.get("entries") or 0) != len(entries):
+            raise RosterRefusal(
+                RECORD_ANCHOR_MISMATCH,
+                "the record holds %d entries and the anchor says %r"
+                % (len(entries), anchor.get("entries")))
+    if expected_steps is not None:
+        entered = {str(entry.get("step") or "") for entry in entries
+                   if entry.get("kind") == "enter"}
+        for step in expected_steps:
+            if str(step) not in entered:
+                raise RosterRefusal(
+                    STEP_WITHOUT_ENTRANCE,
+                    "step %r is in the plan and has no entrance in the record: a step "
+                    "that never passed the gate leaves absence, and the plan is what "
+                    "makes it visible" % (step,))
     return {"entries": len(entries), "head": previous}

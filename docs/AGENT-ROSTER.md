@@ -5,8 +5,10 @@ roster without a gate is names. So this is a contract first. It states what each
 role owns, what it may not touch and what it emits; it states the one gate every
 agent passes in both directions; and it names the tests that fail when the
 contract is broken. The code is `engine/roster.py` and the guards are
-`tests/test_roster.py`. Where the two disagree the test is wrong, because the
-test is what runs.
+`tests/test_roster.py`. The reference is the approved contract, and the test runs
+against it: a test that passes a behaviour the contract forbids is the defect, and a
+test that fails a behaviour the contract requires is the defect too. Changing the
+contract is the owner's decision, not the test's.
 
 ## Where this sits
 
@@ -76,9 +78,13 @@ Four things are required before anything moves: **a grant, an authorization, a
 policy sentence, and an input identity**. Missing any one is a named refusal,
 raised before the step runs.
 
-The grant is minted by the gate (`Gate.grant`); a `Permission` an agent builds
-itself is refused as `permission_missing`, and a grant for another role or
-another program and target is refused rather than stretched.
+The grant is minted by the gate (`Gate.grant`) and it records the party that minted
+it. A `Permission` an agent builds itself is refused as `permission_missing`, a grant
+whose minting party is the role it grants is refused as `self_granted_permission`, and
+a grant for another role or another program and target is refused rather than
+stretched. That check sees the self-grant that arrives as a field. It cannot see a role
+that calls `Gate.grant` directly, because the function is a callable in the same
+process; the section below says what that leaves open and what closes it.
 
 The authorization is the product's own `engine.scope.Authorization`: it must say
 how the target was checked (`verified` or `attested`) and the step's target must
@@ -115,6 +121,7 @@ Every exit condition is a check, and every check has a name:
 | cannot_determine is never counted as a success | `unknown_turned_into_success` |
 | cannot_determine stays visible in the output | `unknown_hidden` |
 | a finding carries all seven parts of the evidence contract | `finding_contract_incomplete` |
+| a supported claim carries a verification by another role | `claim_without_independent_verification` |
 | an external output carries the gate's stamp | `external_output_without_stamp` |
 | the stamp covers the bytes actually published | `stamp_does_not_match_output` |
 | what leaves is a report or a finding, not the working | `internal_output_published` |
@@ -124,6 +131,15 @@ The three states are the product's own (`engine.observation.claims`):
 `cannot_determine`, `supported`, `unsupported`. The finding check is the
 product's own too: `engine.evidence_contract.validate` with its seven parts, and
 the refusal names the parts that were missing rather than saying "invalid".
+
+The secret check is **patterns, not known values**: `engine.redact`'s document rules
+for an assigned secret and a bearer value, plus its key-prefix pattern for a bare token
+in prose. Its false negative is a secret that matches no pattern, which passes. Its
+false positive is a pattern hit that is not a secret, which is refused rather than
+redacted: the roster will not publish it and will not quietly rewrite it either. A
+gate built on known values has the opposite shape - a secret the gate was never given
+passes, and a registered value that occurs innocently is refused - and neither shape
+detects a secret nobody has seen before.
 
 The refusal set is closed. `roster.REFUSALS` is a `frozenset`,
 `test_every_refusal_in_the_closed_set_is_raised_by_a_fixture` fails when a code
@@ -149,11 +165,46 @@ refusal is recorded with its code and the party that refused. There is no
 `record_is_append_only`.
 
 The record is also a **hash chain**: each entry carries the digest of the entry
-before it, and `verify_record()` walks the chain and names the entry that does
-not link. That is the difference between a rule and a mechanism: a function that
-refuses an edit only helps someone who calls it, and a chain shows the edit in
-the data. `test_the_record_is_a_hash_chain_and_an_edit_breaks_it` edits an entry
-in place and proves the chain breaks at entry 2.
+before it, and `verify_record()` walks the chain and names the entry that does not
+link. What the chain proves is that no entry was **edited**. What it does not prove
+is that no entry was **left out**: an agent that bypasses the gate leaves absence, not
+a line saying it bypassed, and a record that is internally consistent can be missing
+the entrance that matters. `test_the_record_is_a_hash_chain_and_an_edit_breaks_it`
+edits an entry in place and proves the chain breaks at entry 2.
+
+Two things close the absence, and both need something from outside the record:
+
+- **an expected sequence.** `verify_record(expected_steps=...)` takes the plan's steps
+  and names the step that has no entrance, refused as `step_without_entrance`. A
+  missing entrance is then visible against the plan rather than against the record
+  that is missing it, which is the only comparison that can show it.
+  `test_a_step_with_no_entrance_is_named_against_the_plan` removes a step's entrance
+  and proves the step is named.
+- **an external anchor.** `Gate.anchor()` returns the head digest and the entry count
+  to publish outside the process, into the run record. A record truncated at the tail
+  still verifies on its own; against the anchor it fails as
+  `record_anchor_mismatch`. `test_the_anchor_shows_an_entrance_removed_from_the_tail`
+  removes the tail and proves the chain still verifies and the anchor does not.
+
+## Refusal denominators
+
+One table and one denominator: the shared vocabulary of 36 names plus the 7 names this
+product adds, 43 in all. The five numbers below are the sets in `engine/roster.py`, and
+`test_the_document_states_the_refusal_denominators` fails when this page and the sets
+disagree.
+
+- total: 43
+- raised and fixtured here: 35
+- shared applier codes not raised here: 4
+- waiting on an agent inventory: 3
+- refused upstream by the policy reader: 1
+
+| group | codes | count | of the total |
+| --- | --- | --- | --- |
+| raised and fixtured in this repository | `roster.REFUSALS` | 35 | 43 |
+| the applier's four, not raised here | `replacement_not_a_kind`, `apply_without_bound_verification`, `proposer_is_the_applier`, `proposer_not_recorded` | 4 | 43 |
+| waiting on an agent inventory | `status_unknown`, `agent_duplicate`, `stopped_agent_moved_silently` | 3 | 43 |
+| refused upstream by the policy reader | `policy_sentence_not_in_scope` | 1 | 43 |
 
 ## The acceptance tests
 
@@ -172,6 +223,11 @@ in place and proves the chain breaks at entry 2.
 | the recorder was also the executor | `test_the_recorder_cannot_be_the_executor` |
 | a role had a boundary that named nothing | `test_every_boundary_names_a_symbol_that_exists_and_is_callable` |
 | the two repositories drifted into two contracts | `test_the_role_table_is_the_one_the_other_repository_pins` |
+| a role granted itself the permission it acts on | `test_a_grant_minted_by_the_role_it_grants_is_refused` |
+| a step in the plan never passed the gate | `test_a_step_with_no_entrance_is_named_against_the_plan` |
+| the tail of the record was removed | `test_the_anchor_shows_an_entrance_removed_from_the_tail` |
+| a supported claim left without an independent verification | `test_a_supported_claim_needs_an_independent_verification` |
+| this page's refusal numbers drifted from the sets | `test_the_document_states_the_refusal_denominators` |
 
 ## What this gate is, and what it is not
 
@@ -180,6 +236,15 @@ Said plainly, because a page that implies a sandbox is worse than no page:
 **This is mechanics inside a Python process.** An agent that can write code can
 go around every check here - it can import the module and not call it, build its
 own stamp-shaped object, write its own record, or open a socket in one line.
+
+**The grant is minted by a callable in this process.** `Gate.grant` is a function that
+an agent able to import this module can call, so it cannot stop a role from minting its
+own permission. What it stops is the forgotten grant, the borrowed one, and the grant
+that arrives naming the role it grants. Until the mint lives in a coordinator process
+outside the agent's process, a grant is a record of who stood behind it, not a
+boundary. That coordinator is the named requirement for wiring the framework to a
+provider, and `ready_for_live()` reports `grant_mint_outside_the_agent_process` until
+it exists.
 What the roster prevents is **accidental transgression**: the step that forgot
 its policy sentence, the narrative that invented a number, the claim with no
 evidence, the secret pasted into an output. What it does is **name deliberate
@@ -201,3 +266,6 @@ rights beyond its job, and credentials that carry only what the task needs.
   unowned, and the distribution checks arrive with the inventory.
 - It does not bind the applier, because this product has nothing to apply. That
   is one refused role, not a hidden one.
+- It does not mint a grant outside the agent's process, so it does not stop a role
+  that imports the module from granting itself. The coordinator that would is named in
+  `ready_for_live()` and in the section above, not assumed.

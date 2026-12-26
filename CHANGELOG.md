@@ -42,6 +42,48 @@ Nothing here calls a model or imports an agent framework: the framework sits abo
 engine, optional, off by default and outside the measurement path, and the provider is
 still the owner's decision. `tests/test_roster.py` holds the source to that.
 
+### The roster's six blocking corrections
+`engine/roster.py`, `tests/test_roster.py`, `docs/AGENT-ROSTER.md`.
+
+The owner reviewed the roster and named six blocking corrections; all six are in, and
+the count moved from 50 tests to 55.
+
+**Grant minting has a named party.** `Permission` carries `minted_by`, a grant whose
+minting party is the role it grants is refused as `self_granted_permission`, and the
+record keeps the party beside the entrance. The page also says what that cannot do:
+`Gate.grant` is a callable in the same process, so a role that imports the module can
+call it; until the mint lives in a coordinator outside the agent's process, a grant
+stops the forgotten or borrowed permission and not a self-grant.
+`ready_for_live()` reports `grant_mint_outside_the_agent_process` as the named
+requirement for wiring the framework to a provider.
+
+**The chain sentence was wrong and is corrected.** A hash chain proves no entry was
+edited, not that none was left out: a bypass leaves absence, and absence is not a line.
+Two things close it and both need something from outside the record - an expected
+sequence, where `verify_record(expected_steps=...)` names the step with no entrance as
+`step_without_entrance`, and an external anchor, where `Gate.anchor()` returns the head
+digest to publish into the run record and a truncated record fails as
+`record_anchor_mismatch`.
+
+**A supported claim needs an independent verification to leave.** `Gate.publish`
+refuses a supported claim with no `Verification` naming it, or one whose verifier role
+is the claim builder's, as `claim_without_independent_verification`.
+
+**The basis of secret detection is stated.** It is patterns, not known values:
+`engine.redact`'s document rules plus its key-prefix pattern. The false negative is a
+secret matching no pattern; the false positive is a pattern hit that is not a secret,
+which is refused rather than redacted.
+
+**The refusal denominators are one table.** 43 codes: 36 shared with the other
+repository plus 7 this product adds; 35 raised and fixtured here, 4 shared applier codes
+not raised here, 3 waiting on an agent inventory, 1 refused upstream. A test fails when
+the page and the sets disagree.
+
+**The sentence about the test and the contract is replaced.** The reference is the
+approved contract and the test runs against it: a test that passes what the contract
+forbids is the defect, and so is one that fails what it requires. Changing the contract
+is the owner's decision.
+
 ## Unreleased - branch `admin-merge-reconciliation`
 
 ### A preview deployment reads its own store, holds no real key, and says it is a preview

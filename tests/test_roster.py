@@ -18,6 +18,7 @@ from __future__ import annotations
 import importlib
 import os
 import pathlib
+import re
 import sys
 from contextlib import contextmanager
 
@@ -571,7 +572,85 @@ def test_the_roster_is_not_live_until_the_recorder_is_owned() -> None:
     assert "role_unbound:applier" in gate.ready_for_live()
     gate.assign("incident_recorder", "agent-r")
     gate.assign("narrative_writer", "agent-w")
-    assert gate.ready_for_live() == ["role_unbound:applier"]
+    assert gate.ready_for_live() == ["role_unbound:applier",
+                                     "grant_mint_outside_the_agent_process"]
+
+
+def test_a_grant_minted_by_the_role_it_grants_is_refused() -> None:
+    gate = roster.Gate()
+    with refuses(roster.SELF_GRANTED_PERMISSION):
+        gate.grant(role_key="executor", program="amazonvrp", target="amazon.com",
+                   minted_by="executor")
+    permission = gate.grant(role_key="executor", program="amazonvrp", target="amazon.com")
+    assert permission.minted_by == "owner"
+    gate, stamp = gate_and_stamp()
+    entered = [entry for entry in gate.record() if entry["kind"] == "enter"]
+    assert entered[0]["minted_by"] == "owner"
+
+
+def test_a_step_with_no_entrance_is_named_against_the_plan() -> None:
+    gate, _stamp = gate_and_stamp()
+    with pytest.raises(roster.RosterRefusal) as caught:
+        gate.verify_record(expected_steps=["dns_enum", "http_probe"])
+    assert caught.value.code == roster.STEP_WITHOUT_ENTRANCE
+    assert "http_probe" in str(caught.value)
+    assert gate.verify_record(expected_steps=["dns_enum"])["entries"] == len(gate.record())
+
+
+def test_the_anchor_shows_an_entrance_removed_from_the_tail() -> None:
+    gate, stamp = gate_and_stamp()
+    gate.leave(stamp, an_output("executor"))
+    anchor = gate.anchor()
+    entries = gate.record()[:-1]
+    roster.verify_record(entries)  # the shortened record is still internally consistent
+    with pytest.raises(roster.RosterRefusal) as caught:
+        roster.verify_record(entries, anchor=anchor)
+    assert caught.value.code == roster.RECORD_ANCHOR_MISMATCH
+
+
+def test_a_supported_claim_needs_an_independent_verification() -> None:
+    gate, stamp = gate_and_stamp(role_key="claim_builder")
+    claim = roster.Claim(id="c1", text="the host is exposed",
+                         state=claims_mod.SUPPORTED, evidence=("e1",))
+    without = an_output("claim_builder", claims=(claim,), evidence=(a_fact(),))
+    with refuses(roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION):
+        gate.publish(gate.leave(stamp, without), channel="report")
+    by_itself = an_output(
+        "claim_builder", claims=(claim,), evidence=(a_fact(),),
+        verification=roster.Verification(claim_id="c1", verifier_role="claim_builder"))
+    with refuses(roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION):
+        gate.publish(gate.leave(stamp, by_itself), channel="report")
+    verified = an_output(
+        "claim_builder", claims=(claim,), evidence=(a_fact(),),
+        verification=roster.Verification(claim_id="c1",
+                                         verifier_role="independent_verifier"))
+    published = gate.publish(gate.leave(stamp, verified), channel="report")
+    assert published["kind"] == "publish"
+
+
+def test_the_document_states_the_refusal_denominators() -> None:
+    text = DOCUMENT.read_text(encoding="utf-8")
+    stated = dict(re.findall(
+        r"^- (total|raised and fixtured here|shared applier codes not raised here|"
+        r"waiting on an agent inventory|refused upstream by the policy reader): (\d+)$",
+        text, re.M))
+    applier = {"replacement_not_a_kind", "apply_without_bound_verification",
+               "proposer_is_the_applier", "proposer_not_recorded"}
+    inventory = {"status_unknown", "agent_duplicate", "stopped_agent_moved_silently"}
+    upstream = {"policy_sentence_not_in_scope"}
+    assert set(stated) == {"total", "raised and fixtured here",
+                           "shared applier codes not raised here",
+                           "waiting on an agent inventory",
+                           "refused upstream by the policy reader"}
+    assert int(stated["total"]) == len(set(roster.REFUSALS) | set(roster.NOT_RAISED_HERE))
+    assert int(stated["raised and fixtured here"]) == len(roster.REFUSALS)
+    assert int(stated["shared applier codes not raised here"]) == len(
+        applier & set(roster.NOT_RAISED_HERE))
+    assert int(stated["waiting on an agent inventory"]) == len(
+        inventory & set(roster.NOT_RAISED_HERE))
+    assert int(stated["refused upstream by the policy reader"]) == len(
+        upstream & set(roster.NOT_RAISED_HERE))
+    assert (applier | inventory | upstream) == set(roster.NOT_RAISED_HERE)
 
 
 # --------------------------------------------------------------------------
@@ -612,6 +691,11 @@ FIXTURES = {
     roster.STAMP_DOES_NOT_MATCH_OUTPUT: test_a_stamp_does_not_cover_bytes_that_changed_after_it,
     roster.INTERNAL_OUTPUT_PUBLISHED: test_a_plan_is_never_published_externally,
     roster.RECORDER_IS_THE_EXECUTOR: test_the_recorder_cannot_be_the_executor,
+    roster.SELF_GRANTED_PERMISSION: test_a_grant_minted_by_the_role_it_grants_is_refused,
+    roster.STEP_WITHOUT_ENTRANCE: test_a_step_with_no_entrance_is_named_against_the_plan,
+    roster.RECORD_ANCHOR_MISMATCH: test_the_anchor_shows_an_entrance_removed_from_the_tail,
+    roster.CLAIM_WITHOUT_INDEPENDENT_VERIFICATION:
+        test_a_supported_claim_needs_an_independent_verification,
     roster.RECORD_IS_APPEND_ONLY: test_the_record_cannot_be_rewritten,
     roster.RECORD_CHAIN_BROKEN: test_the_record_is_a_hash_chain_and_an_edit_breaks_it,
 }
