@@ -7,7 +7,128 @@ relies on is.
 
 Dates are the day the work landed on `main`. Entries are newest first.
 
+
+## Unreleased - branch `admin-merge-reconciliation`
+
+### A preview deployment reads its own store, holds no real key, and says it is a preview
+`engine/environment.py`, `engine/access.py`, `engine/keys.py`, `engine/preview_data.py`,
+`data/preview/fixtures.json`, `config/api_keys.preview.json`, `app.py`,
+`templates/admin.html`, `tests/test_preview_isolation.py`.
+
+A Vercel preview inherits production's environment variables, so a preview of the admin
+page would list production's callers and change production on every click. Deployment
+Protection is a second layer over that separation, not a substitute for it, and it is a
+dashboard setting that neither this repository nor an agent can read or set. So the
+separation is made in the code, where it holds whether or not anyone turns the setting on.
+
+A deployment whose environment is not `production` - `VERCEL_ENV`, or `ARSENAL_ENV` when
+that is set, which wins - gets a document name derived from the configured one and never
+equal to it: `arsenal:access:v1:preview` for the Redis prefix, `state.preview.json` for a
+file. Every store here derives from `state_store_from_env`, so the one place the separation
+has to hold is the one place it is made. The preview reads `config/api_keys.preview.json`,
+which holds no keys, so no production key authenticates on it and no production caller is
+listed; and its store is filled once, only when empty, with the fabricated records in
+`data/preview/fixtures.json`. A local run is not renamed: it already has its own file.
+
+The page says which it is. A preview carries a **PREVIEW** band above everything else,
+naming its environment, saying that every record is made up and that nothing done there
+reaches production.
+
+`tests/test_preview_isolation.py` holds it: a preview gets a document of its own (file and
+Redis prefix), cannot read or write the production document, does not resolve a production
+key, is seeded once and only in a preview, shows the fixture callers rather than the
+committed ones, carries the band; and a production page carries no band and is never
+seeded.
+
+### The admin page opens on what needs a decision, and every action answers where it was clicked
+`templates/admin.html`, `static/js/admin.js`, `static/css/style.css`, `app.py`,
+`tests/test_admin_surface.py`.
+
+The page opened on a login box and three tables, and its only feedback channel was one
+message line at the top. Measured in a browser at the callers table: that line sat
+1,054px above the viewport, so an action that failed - a 404 on a caller another tab had
+deleted - sent its request, changed nothing on the row and printed its reason off-screen.
+Two more paths produced the same "the button does nothing": the actions that asked
+`window.confirm`, which a browser may suppress (returning false, with no request and no
+message at all), and a second click landing on a row that had been redrawn underneath it.
+
+The page is rebuilt around three answers, in this order:
+
+* what needs a decision now - access requests waiting, pilot requests not announced,
+  announcements that failed - collapsing to one line when every count is zero;
+* requests, with only the undecided rows in the table and the decided ones behind a
+  filter, so the status column and the decision column stop saying the same thing twice;
+* callers, one row each with every action in one menu, limits shown compactly with the
+  full text on expand, plus search, sort and pages;
+* what a key has done: usage per key, run history and a per-run record, the audit trail of
+  key changes, and the deletions log, with temporary limits, deleting a request or a
+  caller, the deletions record and the limits migration wired to the routes that had no
+  control on the page.
+
+Every action now reports on its own row: it disables while in flight and writes the
+result, or the reason it failed, on a line under that row. Confirmation is drawn in the
+page, so no click can be swallowed by a suppressed browser dialog. Actions are handled by
+one delegated listener per table body, so a row drawn after a refresh is live by
+construction. A refused secret locks the page and says why.
+
+`tests/test_admin_surface.py` reads the routes out of `app.py` and fails if any
+`/api/admin/*` route has no control in the page's script, which is what let eleven of them
+go unexposed without anyone noticing. The ops section was moved onto this page from `main`
+by the reconciliation: assignment only, with the key's numbers left on its row under
+Callers, and the two controls that could not succeed on `main` - the ops row's limits
+button and the label-less claim - not carried across. The summary line's "state store:
+unknown" is fixed and held by a test.
+
+The footer names the commit, the branch and the deployment, and offers the way back to
+the site.
+
+### Correction: the count was nine, and nine was wrong
+
+The review that opened this work said nine of the twenty-four `/api/admin/*` routes had no
+control on the page. Both numbers were wrong, and the correction is recorded rather than
+substituted: `app.py` at `891d61b` carried **twenty-five** admin routes, the page had a
+control for sixteen of them, and **eleven** were unreachable from the page. The review's
+own list named eleven line numbers while the sentence said nine.
+
+The two the count missed are two of the three `DELETE` routes -
+`DELETE /api/admin/requests/<id>` and `DELETE /api/admin/callers/<id>`. They are missed by
+exactly the reading that produces nine: a check that looks for the path and not the method.
+Both paths are prefixes of routes the page did use (`/requests/<id>/approve`,
+`/callers/<id>/plan`), so the search finds the approve's control and counts it as the
+delete's. That is a measurement of how the number comes out, not a claim about how it was
+reached: the guard written for this change made the same miscount in its first version,
+and the nine it produced was the tell.
+
+The guard is now method-aware and requires each route's own ending, so a path that is a
+prefix of another cannot stand in for it. Run against the page at `891d61b` it reports the
+eleven routes above; run against this branch it reports none.
+`test_the_guard_counts_the_routes_it_says_it_counts` holds the count at twenty-five, so a
+later edit cannot quietly move the number the correction is about.
+
+### Before this page reaches production
+
+`docs/SECURITY.md` now carries the list under **Before the admin page reaches
+production**: a Content-Security-Policy for `/admin`, which is its own decision and belongs
+before production rather than after it; and a preview that is either behind Deployment
+Protection or pointed at a state document of its own, because the page reads and writes the
+one store production uses.
+
 ## 2026-12-26
+
+### The route document is regenerated after the record change
+carried by the commit titled "docs: regenerate the route inventory after the record change" -
+`docs/ROUTE-SCOPE.md`.
+
+The run record's `scope` object moved `app.py`, so the tree hash the route inventory states
+changed with it and `tests/test_route_scope.py` failed on the stale document in CI - which is the
+guard doing its job, and the reason the document is generated rather than edited. Regenerated;
+the counts are unchanged (four `central`, three `passed`, fourteen `none`, none `unknown`, and
+the request path still with no `none`).
+
+Worth recording as a process note rather than an excuse: the local run before that push covered
+the recon, history and API tests but not `test_route_scope.py`, which is the test that exists to
+catch a moved tree hash. Editing `app.py` means regenerating the two generated documents and
+running both their guards, every time.
 
 ### The run record keeps the scope each check ran under, and every connection judged
 carried by the commit titled "record: the scope each check ran under, with every connection

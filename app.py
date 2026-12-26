@@ -6989,6 +6989,25 @@ def api_admin_pilot_delete(case_id: str):
     return call.respond(result=result, headers=NO_STORE)
 
 
+def _build_facts() -> Dict[str, str]:
+    """What this page is running, so a screenshot can be traced to a commit.
+
+    A page that names neither its commit nor its deployment is a page a reviewer has to
+    guess about: "it works on my tab" and "it works on production" then look the same.
+    Vercel puts both in the environment; a local run says so instead of borrowing
+    production's name.
+    """
+    commit = (os.environ.get("VERCEL_GIT_COMMIT_SHA") or "").strip()
+    ref = (os.environ.get("VERCEL_GIT_COMMIT_REF") or "").strip()
+    environment_name = (os.environ.get("VERCEL_ENV") or "").strip()
+    return {
+        "commit": commit[:7] if commit else "local",
+        "commit_full": commit,
+        "ref": ref,
+        "environment": environment_name or "not a Vercel deployment",
+    }
+
+
 @app.route("/admin")
 def admin_page():
     """The admin shell.
@@ -7012,6 +7031,8 @@ def admin_page():
         secret_configured=admin_configured(),
         preview=preview,
         environment_name=environment.environment(),
+        build=_build_facts(),
+        deployment=request.host,
     )
 
 
