@@ -11,6 +11,7 @@ with, and a refused password or a dead connection becomes a sentence on the row 
 of an exception in the visitor's response.
 """
 
+import email.utils
 import smtplib
 
 import pytest
@@ -141,11 +142,49 @@ def test_the_letter_is_from_the_account_with_reply_to_the_same(smtp_env, stub_sm
     notify.announce(_event(), notifier=notify.notifier_from_env())
 
     letter = stub_smtp.instances[0].messages[0]
-    assert letter["From"] == smtp_env
-    assert letter["Reply-To"] == smtp_env
+    assert letter["From"] == "Curated Arsenal <%s>" % smtp_env
+    assert letter["Reply-To"] == "Curated Arsenal <%s>" % smtp_env
     assert letter["To"] == notify.DEFAULT_DESTINATION
     assert "Ada" in letter["Subject"]
     assert "ada@example.test" in letter.get_content()
+
+
+def test_the_from_is_the_product_name_over_the_account_and_nothing_else(smtp_env, stub_smtp):
+    """Exactly the string a recipient reads, with the account taken from SMTP_USER."""
+    notify.announce(_event(), notifier=notify.notifier_from_env())
+
+    header = str(stub_smtp.instances[0].messages[0]["From"])
+    assert header == "Curated Arsenal <nsmsos30@gmail.com>"
+    assert header == notify.formatted_from(smtp_env)
+    assert notify.SENDER_NAME in header
+    assert smtp_env in header
+
+
+def test_the_envelope_sender_is_still_the_account(smtp_env, stub_smtp):
+    """smtplib takes the envelope from the address inside the From header."""
+    notify.announce(_event(), notifier=notify.notifier_from_env())
+
+    display, address = email.utils.parseaddr(str(stub_smtp.instances[0].messages[0]["From"]))
+    assert display == "Curated Arsenal"
+    assert address == smtp_env
+
+
+def test_a_different_mailbox_keeps_its_own_address_in_the_from(stub_smtp, monkeypatch):
+    monkeypatch.setenv("SMTP_USER", "someone-else@example.test")
+    monkeypatch.setenv("SMTP_PASS", PASSWORD)
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.setenv("ARSENAL_PILOT_ADMIN_URL", "https://arsenal.test/admin")
+
+    notify.announce(_event(), notifier=notify.notifier_from_env())
+
+    assert str(stub_smtp.instances[0].messages[0]["From"]) == \
+        "Curated Arsenal <someone-else@example.test>"
+
+
+def test_a_display_name_that_needs_quoting_gets_it(monkeypatch):
+    """The header is built by the header machinery, not by string concatenation."""
+    assert notify.formatted_from("a@b.c", name="Omar, Nour") == '"Omar, Nour" <a@b.c>'
+    assert notify.formatted_from("a@b.c", name="Curated Arsenal") == "Curated Arsenal <a@b.c>"
 
 
 def test_the_app_password_is_accepted_with_the_spaces_google_prints(smtp_env, stub_smtp):
@@ -199,11 +238,26 @@ def test_the_invitation_email_over_smtp_carries_no_admin_address(smtp_env, stub_
     letter = stub_smtp.instances[0].messages[0]
     body = letter.get_content()
     assert letter["To"] == "layla@example.test"
-    assert letter["From"] == smtp_env
+    assert letter["From"] == "Curated Arsenal <%s>" % smtp_env
     assert "https://arsenal.test/invite/token-here" in body
     assert "https://arsenal.test/admin" not in body
     assert notify.DEFAULT_DESTINATION not in body
     assert state["destination_source"] == "invitation"
+
+
+def test_the_resend_from_carries_the_same_display_name(monkeypatch):
+    sent = []
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("ARSENAL_PILOT_ADMIN_URL", "https://arsenal.test/admin")
+    monkeypatch.delenv("SMTP_USER", raising=False)
+    monkeypatch.delenv("SMTP_PASS", raising=False)
+    monkeypatch.setattr(notify, "_post_json",
+                        lambda url, payload, key: sent.append(payload))
+
+    notify.announce(_event(), notifier=notify.notifier_from_env())
+
+    assert sent[0]["from"] == "Curated Arsenal <onboarding@resend.dev>"
+    assert sent[0]["to"] == [notify.DEFAULT_DESTINATION]
 
 
 def test_the_panel_reports_the_transport_and_never_the_password(

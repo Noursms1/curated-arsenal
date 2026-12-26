@@ -63,6 +63,10 @@ SMTP_HOST_ENV = "SMTP_HOST"
 SMTP_PORT_ENV = "SMTP_PORT"
 SMTP_USER_ENV = "SMTP_USER"
 SMTP_PASS_ENV = "SMTP_PASS"
+#: What a recipient sees instead of a bare address. A phrase with a space and no comma
+#: or angle bracket, so it needs no quoting and no RFC 2047 encoding; the address beside
+#: it is the account, which is what Gmail insists on for a From it will not rewrite.
+SENDER_NAME = "Curated Arsenal"
 SMTP_HOST_DEFAULT = "smtp.gmail.com"
 SMTP_PORT_DEFAULT = 587
 
@@ -120,6 +124,17 @@ def _env(env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
 def api_key(env: Optional[Dict[str, str]] = None) -> Optional[str]:
     """Read where it is used, never stored, never logged, never echoed."""
     return (_env(env).get(API_KEY_ENV) or "").strip() or None
+
+
+def formatted_from(address: str, name: Optional[str] = None) -> str:
+    """`Curated Arsenal <address>`, built with the header machinery rather than by hand.
+
+    email.headerregistry quotes a display name that needs it and leaves one that does not
+    alone, which is why the common case comes out exactly as written.
+    """
+    from email.headerregistry import Address
+
+    return str(Address(display_name=name or SENDER_NAME, addr_spec=str(address or "").strip()))
 
 
 def sender(env: Optional[Dict[str, str]] = None) -> str:
@@ -357,9 +372,11 @@ def _smtp_send(settings: Dict[str, Any], message: Dict[str, str], destination: s
     from email.message import EmailMessage
 
     letter = EmailMessage()
-    letter["From"] = settings["user"]
+    # smtplib takes the envelope sender from the address inside this header, so the
+    # display name changes what the recipient reads and not who the mail is from.
+    letter["From"] = formatted_from(settings["user"])
     letter["To"] = destination
-    letter["Reply-To"] = settings["user"]
+    letter["Reply-To"] = formatted_from(settings["user"])
     letter["Subject"] = message.get("subject") or ""
     letter.set_content(message.get("text") or "")
     try:
@@ -403,7 +420,7 @@ def notifier_from_env(env: Optional[Dict[str, str]] = None):
     from_address = sender(env)
 
     def send(message: Dict[str, str], destination: str) -> None:
-        _post_json(url, {"from": from_address, "to": [destination],
+        _post_json(url, {"from": formatted_from(from_address), "to": [destination],
                          "subject": message["subject"], "text": message["text"]}, key)
 
     return send
