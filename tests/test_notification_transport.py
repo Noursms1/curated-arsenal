@@ -22,6 +22,9 @@ from engine import access_notifications as notify
 
 PASSWORD = "abcd efgh ijkl mnop"
 JOINED = "abcdefghijklmnop"
+#: The address these tests send to. The module has no default destination, so every
+#: test that announces something names one.
+DESTINATION = "owner@example.test"
 
 
 class FakeSMTP:
@@ -80,6 +83,7 @@ def smtp_env(monkeypatch):
     monkeypatch.delenv("RESEND_API_KEY", raising=False)
     monkeypatch.setenv("ARSENAL_PILOT_ADMIN_URL", "https://arsenal.test/admin")
     monkeypatch.setenv("ARSENAL_PUBLIC_URL", "https://arsenal.test")
+    monkeypatch.setenv("ARSENAL_ACCESS_NOTIFY_EMAIL", DESTINATION)
     return "nsmsos30@gmail.com"
 
 
@@ -144,7 +148,7 @@ def test_the_letter_is_from_the_account_with_reply_to_the_same(smtp_env, stub_sm
     letter = stub_smtp.instances[0].messages[0]
     assert letter["From"] == "Curated Arsenal <%s>" % smtp_env
     assert letter["Reply-To"] == "Curated Arsenal <%s>" % smtp_env
-    assert letter["To"] == notify.DEFAULT_DESTINATION
+    assert letter["To"] == DESTINATION
     assert "Ada" in letter["Subject"]
     assert "ada@example.test" in letter.get_content()
 
@@ -174,6 +178,7 @@ def test_a_different_mailbox_keeps_its_own_address_in_the_from(stub_smtp, monkey
     monkeypatch.setenv("SMTP_PASS", PASSWORD)
     monkeypatch.delenv("RESEND_API_KEY", raising=False)
     monkeypatch.setenv("ARSENAL_PILOT_ADMIN_URL", "https://arsenal.test/admin")
+    monkeypatch.setenv("ARSENAL_ACCESS_NOTIFY_EMAIL", DESTINATION)
 
     notify.announce(_event(), notifier=notify.notifier_from_env())
 
@@ -244,7 +249,7 @@ def test_the_invitation_email_over_smtp_carries_no_admin_address(smtp_env, stub_
     assert letter["From"] == "Curated Arsenal <%s>" % smtp_env
     assert "https://arsenal.test/invite/token-here" in body
     assert "https://arsenal.test/admin" not in body
-    assert notify.DEFAULT_DESTINATION not in body
+    assert DESTINATION not in body
     assert "met at the Cairo security meetup" in body
     assert "https://arsenal.test/unsubscribe/token" in body
     assert "PO Box 1187" in body
@@ -255,6 +260,7 @@ def test_the_resend_from_carries_the_same_display_name(monkeypatch):
     sent = []
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
     monkeypatch.setenv("ARSENAL_PILOT_ADMIN_URL", "https://arsenal.test/admin")
+    monkeypatch.setenv("ARSENAL_ACCESS_NOTIFY_EMAIL", DESTINATION)
     monkeypatch.delenv("SMTP_USER", raising=False)
     monkeypatch.delenv("SMTP_PASS", raising=False)
     monkeypatch.setattr(notify, "_post_json",
@@ -263,7 +269,7 @@ def test_the_resend_from_carries_the_same_display_name(monkeypatch):
     notify.announce(_event(), notifier=notify.notifier_from_env())
 
     assert sent[0]["from"] == "Curated Arsenal <onboarding@resend.dev>"
-    assert sent[0]["to"] == [notify.DEFAULT_DESTINATION]
+    assert sent[0]["to"] == [DESTINATION]
 
 
 def test_the_panel_reports_the_transport_and_never_the_password(

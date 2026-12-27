@@ -8,6 +8,44 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `notifications/no-default-destination`
+
+### A missing notification destination refuses the send, and no address lives in the code
+`engine/access_notifications.py`, `app.py`, `templates/admin.html`,
+`tests/test_access_notification_email.py`, `tests/test_notification_transport.py`,
+`tests/conftest.py`, `docs/ROUTE-SCOPE.md`,
+`docs/ADR-0003-ACCESS-NOTIFICATION-DESTINATION.md`, `CHANGELOG.md`.
+
+`engine/access_notifications.py` carried a default destination, the owner's own inbox, used
+when neither `ARSENAL_ACCESS_NOTIFY_EMAIL` nor an address saved on `/admin` was set. A fresh
+deployment then announced somewhere nobody had chosen, and a deployment whose variable went
+missing mailed a client's request, with the client's name and address in it, to whoever the
+constant named. The address was a decision recorded as a convenience.
+
+The module now carries no address. Two sources and no third: the variable, or the address
+saved on the page, and the variable still wins over it. With neither, `resolve_destination`
+answers an address of `None` with source `unset`, and `announce` records the row
+`NOTIFY_FAILED` before the transport is looked at, with a sentence saying what to set - the same shape a
+missing credential already takes. `GET /api/admin/access-notification` stops reporting a
+`default` field, because there is no default to report. The page reads `destination`, `source`,
+`stored` and `conflict`, and no page in this repository read the removed `default` field, so
+nothing on it changes. The admin page now says the missing case out loud:
+"With neither the variable nor a saved address set, nothing is sent, and the failed row says
+what to set."
+
+Four tests hold it in `tests/test_access_notification_email.py`:
+`test_without_a_setting_or_a_variable_there_is_no_destination`,
+`test_the_module_no_longer_carries_a_default_address`,
+`test_without_a_destination_the_send_fails_closed_like_a_missing_credential`, and
+`test_announce_refuses_before_the_transport_when_no_destination_exists`.
+
+The limit, stated: a deployment that has set neither source now announces nowhere until
+someone sets the variable or saves an address. Nothing else about the send path changed - the
+transport, the credential and what the message carries are as they were. The decision and its
+alternatives are recorded in `docs/ADR-0003-ACCESS-NOTIFICATION-DESTINATION.md`; the pilot
+path's equivalent, no fallback transport and no default chat, stays where it is in
+`docs/PILOT.md`.
+
 ## Unreleased - branch `test/artefact-fixture-reproducible`
 
 ### The APK fixture is one file, and the upload record is checked against the bytes that were sent
