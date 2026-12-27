@@ -27,6 +27,7 @@ amazonvrp program) resolve to the same profile.
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -766,6 +767,196 @@ def last_known_note(profile: Optional[Dict[str, Any]], reason: str) -> str:
     return (
         "%s The posture shown is the last one read%s, not a reading of the policy "
         "as it stands." % (reason.strip(), when)
+    )
+
+
+# A reading has a date, and the date is a fact of its own.
+#
+# `drift` notices a policy that was replaced: the sentence the profile was built
+# from is no longer in the text. It cannot notice a policy that changed somewhere
+# else. A program can raise its rate, add an exclusion, or move its testing window
+# and keep the automation sentence word for word, and every one of those is a
+# profile that is now wrong while `drift` still says nothing changed.
+#
+# So the age of the reading is checked separately. Past this many hours the
+# profile is not a reading of the policy as it stands until the text a run
+# actually read still carries every sentence the profile quotes.
+FRESH_FOR_HOURS = 24
+
+FRESHNESS_FRESH = "fresh"
+FRESHNESS_REREAD = "reread"
+FRESHNESS_EXPIRED = "expired"
+FRESHNESS_CHANGED = "changed"
+FRESHNESS_CONSTRUCTED = "current_by_construction"
+FRESHNESS_UNDATED = "undated"
+FRESHNESS_STATES = (FRESHNESS_FRESH, FRESHNESS_REREAD, FRESHNESS_EXPIRED,
+                    FRESHNESS_CHANGED, FRESHNESS_CONSTRUCTED, FRESHNESS_UNDATED)
+
+
+def last_read_at(profile: Optional[Dict[str, Any]]) -> Optional[str]:
+    """The date the profile says the policy was read, or None.
+
+    Two shapes exist in the file. A profile built from a fetched policy carries
+    `source.fetched_at`; grab's was read in a browser and carries
+    `source.read_at`. Both are the same fact and both are read here, because a
+    profile that says when it was read must not be treated as undated for using
+    the other key.
+    """
+    source = (profile or {}).get("source") or {}
+    for key in ("fetched_at", "read_at"):
+        value = str(source.get(key) or "").strip()
+        if value:
+            return value
+    return None
+
+
+def _moment(value: Any) -> Optional[datetime.datetime]:
+    """One ISO instant, with the two shapes the file really uses."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if text.endswith("Z") or text.endswith("z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+    return parsed
+
+
+def profile_age_hours(profile: Optional[Dict[str, Any]],
+                      now: Any = None) -> Optional[float]:
+    """How many hours ago this profile's policy was read, or None when undated."""
+    read_at = _moment(last_read_at(profile))
+    if read_at is None:
+        return None
+    moment = _moment(now) if now is not None else datetime.datetime.now(datetime.timezone.utc)
+    if moment is None:
+        moment = datetime.datetime.now(datetime.timezone.utc)
+    return (moment - read_at).total_seconds() / 3600.0
+
+
+def freshness(profile: Optional[Dict[str, Any]], live_text: Optional[str] = None,
+              *, now: Any = None, read_at: Any = None) -> Dict[str, Any]:
+    """Whether this profile is a reading of the policy as it stands, and why not.
+
+    `live_text` is the policy a run read for itself, not the saved snapshot. The
+    saved snapshot is what the profile was built from, so checking the profile
+    against it can only ever say the profile matches itself.
+
+    Six states, and each one is a different claim:
+
+    * `fresh` - read within FRESH_FOR_HOURS, so no re-read is owed.
+    * `reread` - older than that, and every sentence the profile quotes is in the
+      text this run read. The re-read happened and it confirmed the profile.
+    * `changed` - older than that, and a quoted sentence is no longer in the text
+      this run read. The re-read happened and it found the profile out of date.
+    * `expired` - older than that, and no text was read for this run, so there was
+      nothing to re-read it against. This is the state that stops a step.
+    * `undated` - the profile records no date it was read, so it cannot be aged.
+      The age rule cannot fire on a reading with no date, so with no live text it
+      keeps the last-known treatment: the caller's consent, recorded. It is not
+      the same claim as `expired`, and the note says which one it is.
+    * `current_by_construction` - an Intigriti profile, built from the record
+      fetched in the same request, so it cannot be older than the request.
+
+    A profile that could not be fetched at all (`unreadable`) is not a reading to
+    age; it carries no fields and the gate refuses it on that ground.
+    """
+    record: Dict[str, Any] = {
+        "state": None,
+        "fresh": False,
+        "age_hours": None,
+        "last_read_at": last_read_at(profile),
+        "read_at": str(read_at or "").strip() or None,
+        "checked": 0,
+        "missing": [],
+        "reason": None,
+        "note": None,
+    }
+    if not profile:
+        record["reason"] = "no_profile"
+        return record
+    source = profile.get("source") or {}
+    if str(source.get("retrieved_via") or "") == "intigriti_researcher_api":
+        record["state"] = FRESHNESS_CONSTRUCTED
+        record["fresh"] = True
+        record["age_hours"] = 0.0
+        return record
+    age = profile_age_hours(profile, now)
+    record["age_hours"] = round(age, 3) if age is not None else None
+    if age is None:
+        record["state"] = FRESHNESS_UNDATED
+        record["reason"] = "no_read_date"
+        if (live_text or "").strip():
+            # Undated but re-read in this run: the text answers the question the
+            # date could not, so the profile is confirmed the same way an old one is.
+            missing = quote_problems(profile, live_text)
+            record["missing"] = missing
+            record["checked"] = len(stated_quotes(profile))
+            if not missing:
+                record["state"] = FRESHNESS_REREAD
+                record["fresh"] = True
+                return record
+        record["note"] = undated_note(profile)
+        return record
+    if age <= FRESH_FOR_HOURS:
+        record["state"] = FRESHNESS_FRESH
+        record["fresh"] = True
+        return record
+    if not (live_text or "").strip():
+        record["state"] = FRESHNESS_EXPIRED
+        record["reason"] = "not_reread"
+        record["note"] = expired_note(profile)
+        return record
+    missing = quote_problems(profile, live_text)
+    record["missing"] = missing
+    record["checked"] = len(stated_quotes(profile))
+    if missing:
+        record["state"] = FRESHNESS_CHANGED
+        record["reason"] = "a_quoted_sentence_is_gone"
+        record["note"] = changed_note(profile, missing)
+        return record
+    record["state"] = FRESHNESS_REREAD
+    record["fresh"] = True
+    return record
+
+
+def _read_date(profile: Optional[Dict[str, Any]]) -> str:
+    return last_read_at(profile) or "a date the profile does not record"
+
+
+def expired_note(profile: Optional[Dict[str, Any]]) -> str:
+    """The line for a profile too old to stand on and not re-read in this run."""
+    return (
+        "This profile was read on %s, more than %d hours ago, and the policy was not "
+        "re-read for this run. A reading that old is not a reading of the policy as it "
+        "stands: the run stops until the policy is read again."
+        % (_read_date(profile), FRESH_FOR_HOURS)
+    )
+
+
+def undated_note(profile: Optional[Dict[str, Any]]) -> str:
+    """The line for a reading that carries no date it was read."""
+    return (
+        "This profile records no date its policy was read, and the policy was not "
+        "re-read for this run, so nothing here can say the reading is current. A run "
+        "that stands on it is recorded as attested."
+    )
+
+
+def changed_note(profile: Optional[Dict[str, Any]], missing: List[str]) -> str:
+    """The line for an old profile whose re-read found a sentence it quotes gone."""
+    fields = sorted({str(item).split(":", 1)[0] for item in missing or []})
+    return (
+        "This profile was read on %s, and the policy read for this run no longer "
+        "carries %s it quotes (%s). The re-read happened and found the profile out of "
+        "date, so it cannot authorize this step until it is read again."
+        % (_read_date(profile),
+           "a sentence" if len(fields) == 1 else "sentences",
+           ", ".join(fields) or "a field")
     )
 
 

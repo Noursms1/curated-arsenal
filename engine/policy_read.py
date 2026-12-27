@@ -161,11 +161,30 @@ class PolicyRead:
         self._verdicts: Dict[str, Dict[str, Any]] = {}
         self._readings: Dict[str, Dict[str, Any]] = {}
         self._card: Optional[Dict[str, Any]] = None
+        self._freshness: Optional[Dict[str, Any]] = None
 
     # -- what the read stands on -------------------------------------------------
 
     def version(self) -> Dict[str, Any]:
         return version_of(self.text, self.versions)
+
+    def profile_freshness(self) -> Dict[str, Any]:
+        """Whether the profile this read stands on is current, and why not.
+
+        A profile is a reading of a policy on a date. This run read the policy for
+        itself, so the question the age of the profile raises - has anything moved
+        since somebody read it - is answered here, against this read's text, and
+        recorded with the step. The saved snapshot is deliberately not the text
+        used: checking a profile against the text it was built from can only say
+        the profile matches itself.
+        """
+        if self._freshness is None:
+            from . import program_profiles
+
+            self._freshness = program_profiles.freshness(
+                self.profile, self.text, read_at=self.read_at
+            )
+        return self._freshness
 
     def snapshot(self) -> Dict[str, Any]:
         """What a record cites: which program, which version, read when, from where."""
@@ -180,6 +199,9 @@ class PolicyRead:
             "reader": READER,
             "read_ok": self.read_ok,
             "truncated": self.truncated,
+            # The stale marker travels with the citation, so a step that stood on
+            # a profile nobody re-read cannot be quoted later as if it had.
+            "profile_freshness": self.profile_freshness(),
         }
 
     def matches(self, other: Optional[Dict[str, Any]]) -> bool:
