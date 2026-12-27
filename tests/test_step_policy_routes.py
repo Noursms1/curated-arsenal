@@ -156,3 +156,57 @@ def test_the_three_programs_through_the_routes(client, scope_of, capsys):
         rows.append(row)
     print(json.dumps(rows, indent=1))
     assert [row["verdict"] for row in rows] == ["forbidden", "permitted", "not_stated"]
+
+
+# -- an approval carries for its own caller, on every route ------------------
+
+
+def _two_keys(client, tmp_path):
+    """Two callers, so "whose approval is this" can be asked over the app."""
+    import json as _json
+
+    from app import app
+    from engine.keys import KeyStore, hash_key
+
+    keys = {"caller-a": "key-a-0123456789abcdefghijklmn", "caller-b": "key-b-0123456789abcdefghijklmn"}
+    payload = {"version": 1, "keys": [
+        {"label": label, "sha256": hash_key(value), "created_at": "2026-12-22T08:00:00.000Z",
+         "revoked": False} for label, value in keys.items()]}
+    path = tmp_path / "two_keys.json"
+    path.write_text(_json.dumps(payload), encoding="utf-8")
+    app.config["ARSENAL_KEY_STORE"] = KeyStore(str(path))
+    return {label: {"X-Arsenal-Key": value} for label, value in keys.items()}
+
+
+def _silent_step():
+    # coinbase's policy is silent on automation, so the step is approvable; vimeo's
+    # forbids it, and a forbidden step is never approvable.
+    return {"program": "coinbase", "scope_entry": "in-scope.test",
+            "step": {"target": "in-scope.test", "kind": "tool_run", "tool": "dns_enum"}}
+
+
+def test_an_approval_carries_for_its_own_caller_on_the_reading_route(client, scope_of, tmp_path,
+                                                                    monkeypatch):
+    """The reading route does not pass `call`, and that must not read as "nobody".
+
+    A route that forgets it used to make the approver `None`, so the lookup found
+    nothing and the step asked for an approval it already had. The approval is one
+    caller's, so it carries for that caller and for nobody else.
+    """
+    scope_of("coinbase")
+    keys = _two_keys(client, tmp_path)
+
+    body = _silent_step()
+    first = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    assert first.status_code == 200, first.get_data(as_text=True)
+    assert first.get_json()["result"]["reading"]["decision"] is None, "an approval appeared before one was given"
+
+    approved = client.post("/api/step/approve", json=body, headers=keys["caller-a"])
+    assert approved.status_code == 200, approved.get_data(as_text=True)
+
+    mine = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    decision = mine.get_json()["result"]["reading"]["decision"]
+    assert decision and decision.get("approval") == "human", decision
+
+    theirs = client.post("/api/step/reading", json=body, headers=keys["caller-b"])
+    assert theirs.get_json()["result"]["reading"]["decision"] is None, "another caller's approval carried"

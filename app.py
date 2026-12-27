@@ -24,6 +24,7 @@ Configuration (environment):
 """
 from __future__ import annotations
 
+import datetime
 import functools
 import hashlib
 import secrets
@@ -3949,6 +3950,10 @@ def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
     inherits another program's verdict.
     """
     _policy_versions(body, program)
+    # One caller for the whole reading: the approval lookup below asks who is asking,
+    # and a route that forgets to pass `call` must not turn that into "nobody", which
+    # would make every approval look like it was never given.
+    call = call or current_call()
     reader = _policy_read_for(scope, program, allow_attested=allow_attested)
     try:
         one = step_policy.step(kind=kind, id=_step_id(kind, tool, label, target),
@@ -3986,9 +3991,20 @@ def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
             program, one, (reading.get("policy") or {}).get("policy_version"),
             approver=getattr(call, "key_label", None))
         if stored:
+            # The stored record carries the time as text, and the approval it is
+            # re-applied as keeps that time rather than the time of this read. The
+            # send path already reads it this way; this one did not, so a found
+            # approval raised here instead of carrying.
+            when: Any = None
+            raw_at = stored.get("at")
+            if isinstance(raw_at, str) and raw_at:
+                try:
+                    when = datetime.datetime.fromisoformat(raw_at.replace("Z", "+00:00"))
+                except ValueError:
+                    when = None
             reading = step_policy.approve(
                 reading, approver=stored.get("made_by") or "user",
-                at=stored.get("at"), note=stored.get("note"))
+                at=when, note=stored.get("note"))
     return reading
 
 
