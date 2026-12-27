@@ -207,7 +207,8 @@ def test_a_preview_does_not_spend_the_rate_limit_the_run_needs(profile,
         "program_url": "https://hackerone.com/test-program",
         "source": "manual",
         "stored_at": "2026-12-15T12:00:00.000Z",
-        "policy_read_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "policy_read": {"at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "sha256": "0" * 64},
         "rate_limit_per_minute": 1,
         "assets": [{"type": "exact", "value": SCOPE_HOST}],
         "out_of_scope": [],
@@ -589,7 +590,9 @@ def test_the_gate_reads_the_policy_the_card_read(client, auth, hackerone):
 
 
 def test_a_stored_engagement_with_no_policy_read_date_is_refused(profile, client, auth,
-                                                                 engagements_dir):
+                                                                 engagements_dir,
+                                                                 declare_the_catalogue):
+    declare_the_catalogue()
     """No date means no proof the reading is under the freshness limit.
 
     Nour's ruling, 27 Dec 2026. The engagement says what the program's posture was
@@ -622,3 +625,42 @@ def test_a_stored_engagement_with_no_policy_read_date_is_refused(profile, client
     body = run.get_json()
     assert "records no date" in json.dumps(body), body
     assert "until the policy is read again" in json.dumps(body), body
+
+
+def test_a_read_date_derived_from_the_records_creation_is_not_a_read(profile, client, auth,
+                                                                     engagements_dir,
+                                                                     declare_the_catalogue):
+    declare_the_catalogue()
+    """Only a recorded policy read counts, never a timestamp that came with the record.
+
+    Nour's ruling, 27 Dec 2026: `policy_read_at` is never filled from `created_at`
+    or any nearby write time, it comes from an actual read. The pin is that the
+    date only counts inside `policy_read`, with the text that was read. A record
+    that carries a recent `created_at` and a recent bare date, and no record of a
+    read, is refused: otherwise creating an engagement would date its policy.
+    """
+    record = {
+        "program": "test-program",
+        "program_name": "Test Program",
+        "program_url": "https://hackerone.com/test-program",
+        "source": "manual",
+        "created_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "stored_at": "2026-12-15T12:00:00.000Z",
+        "policy_read_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "rate_limit_per_minute": 50,
+        "assets": [{"type": "exact", "value": SCOPE_HOST}],
+        "out_of_scope": [],
+        "automation": {"state": "allowed",
+                       "quote": "Automated scanning of the in-scope assets is permitted.",
+                       "section": "Testing rules"},
+    }
+    with open(os.path.join(engagements_dir, "test-program.json"), "w", encoding="utf-8") as handle:
+        json.dump(record, handle)
+
+    run = client.post(
+        "/api/run_tool/http_methods_tester",
+        json={"args": [SCOPE_HOST], "program": "test-program", "allow_attested": True},
+        headers=auth,
+    )
+    assert run.status_code == 403, run.get_json()
+    assert "records no date" in json.dumps(run.get_json())

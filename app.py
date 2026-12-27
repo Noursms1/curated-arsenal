@@ -3576,10 +3576,19 @@ def _program_policy(scope: Any, allow_attested: bool = False,
             record = None
         automation = (record or {}).get("automation")
         if isinstance(automation, dict) and automation.get("state"):
-            # The record may say when the policy behind this posture was read. When
-            # it does, that date is the profile's; when it does not, the posture is
-            # undated and the gate refuses it until the policy is read again.
-            read_at = str((record or {}).get("policy_read_at") or "").strip()
+            # The record may say when the policy behind this posture was read, and
+            # only a record of a read counts: the date has to sit in `policy_read`,
+            # the object the read path writes, with the hash of the text it read. A
+            # bare date on the record is not evidence of a read, and neither is the
+            # record's own creation or write time: a date derived from either would
+            # turn "this engagement was created recently" into "its policy was read
+            # recently", which is the hole this refuses. No read recorded means the
+            # posture is undated and the gate refuses it until the policy is read.
+            read = (record or {}).get("policy_read")
+            read_at = ""
+            if isinstance(read, dict) and str(read.get("at") or "").strip() \
+                    and str(read.get("sha256") or "").strip():
+                read_at = str(read["at"]).strip()
             profile = {"handle": handle, "automation": automation}
             if read_at:
                 profile["source"] = {"fetched_at": read_at,

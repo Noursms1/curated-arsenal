@@ -56,9 +56,10 @@ def engagement_record(program=PROGRAM, rate=50):
         "program_url": "https://hackerone.com/%s" % program,
         "source": "manual",
         "stored_at": "2026-12-15T12:00:00.000Z",
-        # When the policy behind that posture was read. A fixture without it is an
-        # undated reading, and the gate refuses those until the policy is read again.
-        "policy_read_at": _hours_ago(2),
+        # The read behind that posture: when it happened and what it read. A fixture
+        # without it is an undated reading, and the gate refuses those until the
+        # policy is read again.
+        "policy_read": {"at": _hours_ago(2), "sha256": "0" * 64},
         "rate_limit_per_minute": rate,
         "assets": [
             {"type": "exact", "value": SCOPE_HOST},
