@@ -411,6 +411,40 @@ def test_an_answer_is_bound_to_the_claim_and_the_policy_version_it_answered():
     assert step_policy.approval_expiry(approved["decision"], unversioned) == "policy_version_changed"
 
 
+def test_an_approval_that_records_no_question_is_missing_not_changed():
+    """A row from before the question was kept cannot cover a question, and says so.
+
+    Named for what it is: the stored row has no question at all, so calling it
+    `question_changed` would describe a comparison that never happened.
+    """
+    reading = read("coinbase", COINBASE).step(step_policy.step(
+        kind=step_policy.STEP_TOOL_RUN, id="dns_enum", tool="dns_enum",
+        target="coinbase.com", program="coinbase"))
+    approved = step_policy.approve(reading)
+    decision = dict(approved["decision"])
+    decision["step"] = {key: value for key, value in decision["step"].items()
+                        if key != "question"}
+    assert "question" not in decision["step"]
+    assert step_policy.approval_expiry(decision, reading) == "approval_question_missing"
+    assert step_policy.approval_carries(decision, reading) is False
+    assert step_policy.may_run(dict(reading, decision=decision))["approval_expired"] == \
+        "approval_question_missing"
+
+
+def test_an_approval_for_a_recorded_other_question_is_changed():
+    """The recorded question is there and differs: that is a change, not a gap."""
+    reading = read("coinbase", COINBASE).step(step_policy.step(
+        kind=step_policy.STEP_TOOL_RUN, id="dns_enum", tool="dns_enum",
+        target="coinbase.com", program="coinbase"))
+    approved = step_policy.approve(reading)
+    assert approved["decision"]["step"]["question"] == "automated_testing"
+    other = read("coinbase", COINBASE).step(step_policy.step(
+        kind=step_policy.STEP_TOOL_RUN, id="dns_enum", tool="dns_enum",
+        target="coinbase.com", program="coinbase", question="request_rate"))
+    assert step_policy.approval_expiry(approved["decision"], other) == "question_changed"
+    assert step_policy.approval_carries(approved["decision"], other) is False
+
+
 # -- an approval is one caller's consent, not a shared answer --------------
 
 

@@ -664,11 +664,17 @@ def approval_expiry(decision: Optional[Dict[str, Any]], reading: Dict[str, Any])
         return "step_changed"
     if str(approved_step.get("target") or "") != str(step_row.get("target") or ""):
         return "step_changed"
-    if str(approved_step.get("question") or "") != str(step_row.get("question") or ""):
+    approved_question = str(approved_step.get("question") or "")
+    if not approved_question:
+        # A row written before the question was kept records none, and a row that cannot
+        # say which question it answered covers none. It is named for what it is rather
+        # than for a change it cannot show: `question_changed` means the stored question
+        # is there and differs, which is a different fact about a different row.
+        return "approval_question_missing"
+    if approved_question != str(step_row.get("question") or ""):
         # A different question is a different act, even on the same step: an answer to
         # "the policy says nothing about automated testing" is not an answer to "the
-        # policy states no request rate". A row that records no question cannot show
-        # which one it answered, so it covers neither.
+        # policy states no request rate".
         return "question_changed"
     if not _version_matches(decision, reading):
         return "policy_version_changed"
