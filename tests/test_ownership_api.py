@@ -230,3 +230,47 @@ def test_a_verified_run_records_the_callers_first_result(
     assert summary["callers_with_a_verified_result"] == 1
     assert summary["first"][0]["label"] == "caller-a"
     assert summary["first"][0]["verdict"] == "no_finding_in_checked_scope"
+
+
+# -- the step ledger is one caller's work ----------------------------------
+
+
+def test_a_second_key_does_not_see_another_callers_steps(two_keys, monkeypatch):
+    """A program is public, so filtering the step list by it listed everyone's steps.
+
+    What leaked was not a label: it was the target, the step kind and the time each
+    approval was given, which is the shape of one caller's hunt.
+    """
+    _scan(two_keys, AUTH_A, monkeypatch)
+
+    mine = two_keys.get("/api/steps?program=%s" % PROGRAM, headers=AUTH_A)
+    assert mine.status_code == 200, mine.get_data(as_text=True)
+    my_rows = mine.get_json()["result"]["steps"]
+    assert my_rows, "the scan recorded no step for its own caller"
+    assert any(SCOPE_HOST in json.dumps(row) for row in my_rows)
+
+    theirs = two_keys.get("/api/steps?program=%s" % PROGRAM, headers=AUTH_B)
+    assert theirs.status_code == 200, theirs.get_data(as_text=True)
+    body = theirs.get_json()["result"]
+    assert body["steps"] == [], body["steps"]
+    assert SCOPE_HOST not in json.dumps(body), body
+
+    exported = two_keys.get("/api/steps/export?program=%s" % PROGRAM, headers=AUTH_B)
+    assert exported.status_code == 200, exported.get_data(as_text=True)
+    assert SCOPE_HOST not in exported.get_data(as_text=True)
+
+
+def test_the_history_claim_refuses_a_label_that_is_not_a_caller(two_keys, monkeypatch):
+    """A typo there writes an owner no key can match, and the runs belong to nobody."""
+    from conftest import ADMIN_SECRET
+
+    monkeypatch.setenv("ARSENAL_ADMIN_SECRET", ADMIN_SECRET)
+
+    refused = two_keys.post("/api/admin/history/claim", json={"label": "nobody by that name"},
+                            headers={"X-Arsenal-Admin": ADMIN_SECRET})
+    assert refused.status_code == 400, refused.get_data(as_text=True)
+    assert refused.get_json()["error"]["detail"]["reason"] == "unknown_caller"
+
+    accepted = two_keys.post("/api/admin/history/claim", json={"label": "caller-a"},
+                             headers={"X-Arsenal-Admin": ADMIN_SECRET})
+    assert accepted.status_code == 200, accepted.get_data(as_text=True)

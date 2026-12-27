@@ -111,7 +111,9 @@ def test_the_guard_counts_the_routes_it_says_it_counts():
     carries its own action. Paths are one per route because this guard keeps one path per
     route, which is what lets it say which control a path has."""
     routes = _routes()
-    assert len(routes) == 36, "%d admin routes" % len(routes)
+    # 37 since POST /api/admin/artefacts/claim landed: the ownerless artefacts need an
+    # admin who can say whose they are, and a route with no control is not a tool.
+    assert len(routes) == 37, "%d admin routes" % len(routes)
     assert len([route for route in routes if route[0] == "DELETE"]) == 3
 
 

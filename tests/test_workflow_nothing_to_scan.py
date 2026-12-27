@@ -446,7 +446,10 @@ def _save_session(monkeypatch, **over):
                      "status": 200},
     }
     payload.update(over)
-    sessions.SessionStore().save(payload)
+    # Stored as the caller that will use it: a session with no owner is refused by
+    # any caller now, which is the property the ownership fix brought with it.
+    sessions.SessionStore().save(payload, owner={"id": "key:test-caller",
+                                                 "label": "test-caller"})
 
 
 def test_the_workflow_refuses_a_session_for_another_program(client, auth, monkeypatch):

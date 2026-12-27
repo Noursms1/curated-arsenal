@@ -228,7 +228,10 @@ def _planted(monkeypatch, seen=None):
     monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
     from conftest import PROGRAM, SCOPE_HOST
 
-    sessions.SessionStore().save(_payload(program=PROGRAM, host=SCOPE_HOST))
+    # Stored as the caller that will use it: a session with no owner is refused by
+    # any caller now, which is the property the ownership fix brought with it.
+    sessions.SessionStore().save(_payload(program=PROGRAM, host=SCOPE_HOST),
+                                 owner={"id": "key:test-caller", "label": "test-caller"})
 
     from app import runner
 
@@ -284,7 +287,8 @@ def test_a_session_for_one_program_is_refused_by_the_route(profile, client, auth
     monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
     from conftest import SCOPE_HOST
 
-    sessions.SessionStore().save(_payload(program="another-program", host=SCOPE_HOST))
+    sessions.SessionStore().save(_payload(program="another-program", host=SCOPE_HOST),
+                                 owner={"id": "key:test-caller", "label": "test-caller"})
     response = client.post("/api/run_tool/http_security_header_scanner",
                            json={"allow_attested": True, "args": [SCOPE_HOST], "program": "test-program",
                                  "session": "acme test account"},
@@ -299,7 +303,8 @@ def test_a_session_for_one_host_is_refused_by_the_route(profile, client, auth, m
     monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
     from conftest import PROGRAM
 
-    sessions.SessionStore().save(_payload(program=PROGRAM, host="elsewhere.test"))
+    sessions.SessionStore().save(_payload(program=PROGRAM, host="elsewhere.test"),
+                                 owner={"id": "key:test-caller", "label": "test-caller"})
     response = client.post("/api/run_tool/http_security_header_scanner",
                            json={"allow_attested": True, "args": ["in-scope.test"], "program": PROGRAM,
                                  "session": "acme test account"},
@@ -737,3 +742,57 @@ def test_the_guard_refuses_a_row_stored_before_verification_existed():
         sessions.require_sealed(store, "acme test account", program="acme-test",
                                 host="in-scope.test")
     assert "unverified" in str(refused.value)
+
+
+def test_a_second_key_cannot_run_with_another_callers_session(profile, client, tmp_path,
+                                                             monkeypatch):
+    """A run that names another caller's session runs on that caller's account.
+
+    `_attach_session` opened the session by label alone, so the cookies and headers
+    a sign-in was sealed from went to whoever knew the label, the program and the
+    host - all three public. What the victim's account does then is recorded as the
+    attacker's run.
+    """
+    import json as _json
+
+    monkeypatch.setenv("ARSENAL_SESSION_KEY", KEY)
+    from app import app, runner
+    from engine import sessions
+    from engine.keys import KeyStore, hash_key
+    from conftest import PROGRAM, SCOPE_HOST
+
+    key_a = "key-a-0123456789abcdefghijklmn"
+    key_b = "key-b-0123456789abcdefghijklmn"
+    store_path = tmp_path / "two_keys.json"
+    store_path.write_text(_json.dumps({"version": 1, "keys": [
+        {"label": "caller-a", "sha256": hash_key(key_a),
+         "created_at": "2026-12-22T08:00:00.000Z", "revoked": False},
+        {"label": "caller-b", "sha256": hash_key(key_b),
+         "created_at": "2026-12-22T08:00:00.000Z", "revoked": False},
+    ]}), encoding="utf-8")
+    app.config["ARSENAL_KEY_STORE"] = KeyStore(str(store_path))
+
+    sessions.SessionStore().save(_payload(program=PROGRAM, host=SCOPE_HOST),
+                                 owner={"id": "key:caller-a", "label": "caller-a"})
+
+    ran = []
+
+    def fake_run(script_path, args=None, **kwargs):
+        ran.append(args)
+        return {"status": "ok", "exit_code": 0, "stderr": "", "duration_ms": 1,
+                "stdout": _json.dumps({"findings": []})}
+
+    monkeypatch.setattr(runner, "run_tool", fake_run)
+
+    response = client.post("/api/run_tool/http_security_header_scanner",
+                           json={"allow_attested": True, "args": [SCOPE_HOST],
+                                 "program": PROGRAM, "session": "acme test account"},
+                           headers={"X-Arsenal-Key": key_b})
+    assert response.status_code == 403, response.get_data(as_text=True)
+    assert response.get_json()["error"]["code"] == "session_refused"
+    assert not ran, "the scan ran on another caller's session"
+
+    # The row is untouched, and its owner still opens it.
+    mine = sessions.SessionStore().open("acme test account",
+                                       owner={"id": "key:caller-a", "label": "caller-a"})
+    assert mine["cookies"]["session"] == "ZZTOPSECRET-9f3c1d7a44b8-never-leak"

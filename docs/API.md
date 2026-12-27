@@ -177,6 +177,7 @@ counter charges. A route added without regenerating this block fails
 | `POST /api/admin/pilot/<case_id>/claim` | admin |  |
 | `DELETE /api/admin/pilot/<case_id>` | admin |  |
 | `GET /admin` | none |  |
+| `POST /api/admin/artefacts/claim` | admin |  |
 | `GET /api/admin/session` | admin |  |
 | `GET /api/admin/requests` | admin |  |
 | `GET /api/admin/callers` | admin |  |
@@ -212,7 +213,7 @@ counter charges. A route added without regenerating this block fails
 | `GET /api/admin/usage` | admin |  |
 | `POST /api/admin/callers/<caller_id>/reactivate` | admin |  |
 
-103 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
+104 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
 running `python scripts/api_routes.py --write` fails `tests/test_api_routes_documented.py`.
 
 <!-- routes:end -->
