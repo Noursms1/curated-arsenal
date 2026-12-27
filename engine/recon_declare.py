@@ -37,9 +37,11 @@ from .sources import http, states
 
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 
-# How many refusals the run keeps for its report. A refusal is one line; a chain
-# that found thousands of hosts does not need to keep all of them to be readable.
-MAX_KEPT_REFUSALS = 50
+# How many refusals one page of the report carries. A refusal is one line, and a
+# chain that discovered hundreds of hosts should not need every one of them in a
+# single document to be readable - but nothing is dropped on the way out: the
+# rest are on the next page and `refusals_total` says how many there are.
+DEFAULT_REFUSAL_PAGE = 50
 
 
 def host_in(url: str) -> str:
@@ -160,8 +162,6 @@ class DeclaringFetch:
             return True
 
     def _note(self, host: str, seed: str, decision: Dict[str, Any]) -> None:
-        if len(self.refusals) >= MAX_KEPT_REFUSALS:
-            return
         self.refusals.append({
             "host": host,
             "seed": seed,
@@ -185,10 +185,39 @@ class DeclaringFetch:
         except ValueError:
             return ""
 
-    def ledger(self) -> Dict[str, Any]:
-        """What this run was told it may use, and what it was refused."""
+    def ledger(self, page_size: int = DEFAULT_REFUSAL_PAGE,
+               cursor: Any = None) -> Dict[str, Any]:
+        """What this run was told it may use, and what it was refused.
+
+        The refusals are a page, not a cut: `refusals_total` is how many the run
+        collected, `next_cursor` is where the next page starts, and
+        `refusals_page` reads it. The whole set is also kept in the asset ledger
+        (`engine.asset_ledger`), which is where a later run finds it.
+        """
         return {
             "allowed_hosts": list(self.allowed_hosts),
-            "refused": [dict(item) for item in self.refusals],
+            "refused": self.refusals_page(page_size=page_size, cursor=cursor)["refused"],
+            "refusals_total": len(self.refusals),
             "refusals_kept": len(self.refusals),
+            "page_size": int(page_size),
+            "next_cursor": (str(int(cursor or 0) + int(page_size))
+                            if int(cursor or 0) + int(page_size) < len(self.refusals)
+                            else None),
+        }
+
+    def refusals_page(self, page_size: int = DEFAULT_REFUSAL_PAGE,
+                      cursor: Any = None) -> Dict[str, Any]:
+        """One page of this run's refusals, from `cursor` onwards."""
+        try:
+            start = max(0, int(str(cursor or 0)))
+        except (TypeError, ValueError):
+            start = 0
+        width = max(1, int(page_size or DEFAULT_REFUSAL_PAGE))
+        window = [dict(item) for item in self.refusals[start:start + width]]
+        following = start + len(window)
+        return {
+            "refused": window,
+            "total": len(self.refusals),
+            "cursor": str(start),
+            "next_cursor": str(following) if following < len(self.refusals) else None,
         }

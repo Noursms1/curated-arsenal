@@ -47,7 +47,7 @@ from typing import Any, Callable, Deque, Dict, Optional, Set, Tuple
 
 from flask import g, jsonify, request
 
-from . import contract, limits, quota
+from . import asset_ledger, contract, limits, quota
 from .access import AccessControl, AccessError
 from .engagements import EngagementStore
 from .keys import KeyStore
@@ -268,6 +268,49 @@ class ApiCall:
     # comes from a gate in front of the run has spent a scan for nothing. The flag
     # is what tells the two apart: no tool started, the charge goes back.
     run_started: bool = False
+    # The ledger store this call has resolved, kept so one request does not
+    # resolve it once per target it authorises.
+    _ledger_store: Optional[Any] = None
+
+    def _record_asset(self, program: str, target: str, verdict: str,
+                      sentence: Optional[str] = None,
+                      reason: Optional[str] = None) -> None:
+        """The ledger row for a scope decision, written before the step it allows.
+
+        A route authorises a target and then starts a tool; the row is written
+        here, between the two, so the record of the verdict exists before the
+        step the verdict permits.
+
+        A refusal whose row cannot be written leaves the refusal standing: the
+        caller is being told what the scope said, and the record of it is not the
+        answer, so `fields['asset_ledger']` carries the failure and the refusal
+        goes out. An allow is different. The row is the evidence that this target
+        was decided before the step, so an allow whose row cannot be written does
+        not start the step: the request is refused with the ledger named, because
+        the alternative is a tool that ran with nothing to show it was authorised.
+        """
+        try:
+            if self._ledger_store is None:
+                self._ledger_store = asset_ledger.store_from_env()
+            row = asset_ledger.record(
+                self._ledger_store, program, target,
+                verdict=verdict, sentence=sentence, reason=reason,
+            )
+            self.fields.setdefault("asset_ledger", {
+                "recorded": True, "first_seen": row.get("first_seen"),
+                "verdict": row.get("verdict"),
+            })
+        except Exception as exc:  # noqa: BLE001 - a refusal's record must not stop the route
+            detail = "%s: %s" % (type(exc).__name__, str(exc)[:160])
+            self.fields["asset_ledger"] = {"recorded": False, "error": detail}
+            if verdict == asset_ledger.ALLOWED:
+                raise ApiDenied(
+                    "not_configured",
+                    "The asset ledger could not record this target, so the step did not "
+                    "start and nothing ran. %s" % detail,
+                    503,
+                    {"reason": "asset_ledger_unavailable", "ledger": detail},
+                ) from exc
 
     def authorize(
         self,
@@ -307,6 +350,8 @@ class ApiCall:
         except ScopeDenied as denied:
             # A missing or malformed declaration is a bad request; a target that
             # does not match an authorised entry is a refusal.
+            self._record_asset(program, target, asset_ledger.REFUSED,
+                               sentence=denied.message, reason=denied.reason)
             bad_request = denied.reason in (
                 "scope_entry_required",
                 "invalid_scope_entry",
@@ -333,6 +378,7 @@ class ApiCall:
             )
         except ScopeError as exc:
             raise ApiDenied("invalid_target", str(exc), 400, {"reason": "invalid_target"})
+        self._record_asset(program, target, asset_ledger.ALLOWED)
         if authorization.program in self.authorized_programs:
             # One request, one hit per program, however many targets it names.
             self.authorization = authorization

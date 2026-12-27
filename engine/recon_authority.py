@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional
 
+from . import asset_ledger
 from . import refusal
 from .scope import Asset, InvalidTarget, extract_host, matches
 
@@ -61,7 +62,8 @@ def parse_declaration(raw: Any) -> Dict[str, str]:
 
 
 def authority_for(scope: Any, target: str = "",
-                  max_declarations: int = DEFAULT_MAX_DECLARATIONS) -> "Authority":
+                  max_declarations: int = DEFAULT_MAX_DECLARATIONS,
+                  ledger: Any = None) -> "Authority":
     """An Authority for one chain run, built from the program's scope record.
 
     The record is whatever the engagement store or the platform returned: an
@@ -86,24 +88,87 @@ def authority_for(scope: Any, target: str = "",
         if host and not any(matches(asset, host) for asset in assets):
             assets = assets + [Asset("exact", host)]
     return Authority(assets=assets, out_of_scope=excluded,
-                     max_declarations=max_declarations)
+                     max_declarations=max_declarations,
+                     program=getattr(scope, "program", None),
+                     ledger=ledger)
 
 
 class Authority:
     """The program's scope, answering declarations one at a time."""
 
     def __init__(self, assets: Iterable[Asset], out_of_scope: Iterable[Asset] = (),
-                 max_declarations: int = DEFAULT_MAX_DECLARATIONS):
+                 max_declarations: int = DEFAULT_MAX_DECLARATIONS,
+                 program: Optional[str] = None, ledger: Any = None):
         self.assets: List[Asset] = list(assets or [])
         self.out_of_scope: List[Asset] = list(out_of_scope or ())
         self.max_declarations = int(max_declarations)
         self.declarations = 0
         self.decisions: List[Dict[str, Any]] = []
+        # The program this scope belongs to, and the store its rows go in. The
+        # store is resolved on the first write rather than here, so an authority
+        # built by a test that never answers a declaration touches no store.
+        self.program = str(program or "").strip() or None
+        self.ledger_store = ledger
+        self.ledger_error: Optional[str] = None
+        self.rows_written = 0
+        self.rows_unwritten = 0
 
     def _record(self, decision: Dict[str, Any]) -> Dict[str, Any]:
         self.declarations += 1
+        decision = self._write(decision)
         self.decisions.append(decision)
         return decision
+
+    def _write(self, decision: Dict[str, Any]) -> Dict[str, Any]:
+        """The ledger row, written before the answer reaches the child.
+
+        The child cannot make its request until this answer is on the pipe, so a
+        row written here is written before the step it authorises.
+
+        A refusal or a `not_decided` row that could not be written leaves the
+        answer standing, because the answer does not depend on the record of it:
+        the failure is kept on `ledger_error` and the run carries on. An allow is
+        different. The row is the evidence that this host was decided before the
+        step, so an allow whose row could not be written is answered as a refusal
+        naming the ledger, and no request is made - the alternative is a run whose
+        ledger is complete-looking and missing exactly the hosts that went out.
+        """
+        host = decision.get("host")
+        if not host:
+            return decision
+        if not self.program:
+            self.ledger_error = "no program on this scope, so no ledger row was written"
+            return decision
+        try:
+            if self.ledger_store is None:
+                self.ledger_store = asset_ledger.store_from_env()
+            seed = decision.get("seed")
+            asset_ledger.record(
+                self.ledger_store, self.program, host,
+                sources=[seed] if seed else [],
+                verdict=(asset_ledger.ALLOWED if decision.get("allowed")
+                         else asset_ledger.REFUSED),
+                sentence=decision.get("sentence"),
+                reason=decision.get("reason"),
+            )
+            self.rows_written += 1
+            return decision
+        except Exception as exc:  # noqa: BLE001 - the record must not stop the run
+            self.ledger_error = "%s: %s" % (type(exc).__name__, str(exc)[:160])
+            if not decision.get("allowed"):
+                return decision
+            self.rows_unwritten += 1
+            return {
+                "host": host,
+                "seed": decision.get("seed"),
+                "allowed": False,
+                "party": refusal.PROGRAM_SCOPE,
+                "reason": "ledger_unavailable",
+                "sentence": (
+                    "%s refused %r: the asset ledger could not record the decision, and a "
+                    "host is not authorised without that record, so no request was made"
+                    % (refusal.PARTY_LABELS[refusal.PROGRAM_SCOPE], host)),
+            }
 
     def decide(self, host: str, seed: str = "") -> Dict[str, Any]:
         """Answer one declaration. Every call decides again; nothing is cached."""

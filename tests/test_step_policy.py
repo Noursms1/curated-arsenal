@@ -407,3 +407,49 @@ def test_an_answer_is_bound_to_the_claim_and_the_policy_version_it_answered():
     # And a reading that carries no version cannot be covered by any answer.
     unversioned = dict(base, policy=dict(base["policy"], policy_version=None))
     assert step_policy.approval_expiry(approved["decision"], unversioned) == "policy_version_changed"
+
+
+# -- an approval is one caller's consent, not a shared answer --------------
+
+
+def _approval_ledger(tmp_path, *, approver_key="caller-a"):
+    from engine import step_log
+    from engine.access import FileStateStore
+
+    store = FileStateStore(str(tmp_path / "steps.json"))
+    version = {"kind": "sha256", "sha256": "a" * 64}
+    step = {"kind": "tool_run", "id": "tool_run:crtsh", "target": "www.acme.test"}
+    decision = {"approval": "human", "made_by": "user", "program": "acme", "step": step,
+                "policy_version": version, "at": "2026-12-27T08:00:00Z",
+                "approver_account": "cal_a"}
+    if approver_key is not None:
+        decision["approver_key"] = approver_key
+    step_log.record_approval(decision, store=store)
+    return step_log, store, step, version
+
+
+def test_an_approval_does_not_travel_between_callers(tmp_path):
+    """One caller's yes is not another caller's yes, however identical the step is."""
+    step_log, store, step, version = _approval_ledger(tmp_path)
+
+    mine = step_log.find_approval("acme", step, version, store=store, approver="caller-a")
+    assert mine and mine.get("approver_key") == "caller-a"
+
+    theirs = step_log.find_approval("acme", step, version, store=store, approver="caller-b")
+    assert theirs is None, "another caller's approval answered this step"
+
+    anonymous = step_log.find_approval("acme", step, version, store=store)
+    assert anonymous is None, "an approval was found for a caller that was never named"
+
+
+def test_an_approval_with_no_approver_approves_nothing_and_is_kept(tmp_path):
+    """The migration case: the rows stay as history, and they consent to nothing."""
+    step_log, store, step, version = _approval_ledger(tmp_path, approver_key=None)
+
+    assert step_log.find_approval("acme", step, version, store=store,
+                                  approver="caller-a") is None
+    assert step_log.find_approval("acme", step, version, store=store,
+                                  approver="caller-b") is None
+
+    kept = step_log._load(store)["approvals"]
+    assert len(kept) == 1 and kept[0]["program"] == "acme", kept
