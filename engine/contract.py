@@ -61,6 +61,11 @@ ERROR_CODES = (
     # that quietly proceeds without the record.
     "not_approvable",
     "approval_not_stored",
+    # An approval that exists and cannot be re-applied, because the time recorded with
+    # it is missing, unreadable, or carries no timezone. Its own code rather than a
+    # generic failure: the approval is real, the record of when it was given is not
+    # usable, and assuming a timezone would invent when somebody said yes.
+    "approval_time_unreadable",
     "session_refused",
     "session_unavailable",
     # The attestation a run stands on: none was made for this operator and program,

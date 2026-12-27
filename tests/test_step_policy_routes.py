@@ -156,3 +156,155 @@ def test_the_three_programs_through_the_routes(client, scope_of, capsys):
         rows.append(row)
     print(json.dumps(rows, indent=1))
     assert [row["verdict"] for row in rows] == ["forbidden", "permitted", "not_stated"]
+
+
+# -- an approval carries for its own caller, on every route ------------------
+
+
+def _two_keys(client, tmp_path):
+    """Two callers, so "whose approval is this" can be asked over the app."""
+    import json as _json
+
+    from app import app
+    from engine.keys import KeyStore, hash_key
+
+    keys = {"caller-a": "key-a-0123456789abcdefghijklmn", "caller-b": "key-b-0123456789abcdefghijklmn"}
+    payload = {"version": 1, "keys": [
+        {"label": label, "sha256": hash_key(value), "created_at": "2026-12-22T08:00:00.000Z",
+         "revoked": False} for label, value in keys.items()]}
+    path = tmp_path / "two_keys.json"
+    path.write_text(_json.dumps(payload), encoding="utf-8")
+    app.config["ARSENAL_KEY_STORE"] = KeyStore(str(path))
+    return {label: {"X-Arsenal-Key": value} for label, value in keys.items()}
+
+
+def _silent_step():
+    # coinbase's policy is silent on automation, so the step is approvable; vimeo's
+    # forbids it, and a forbidden step is never approvable.
+    return {"program": "coinbase", "scope_entry": "in-scope.test",
+            "step": {"target": "in-scope.test", "kind": "tool_run", "tool": "dns_enum"}}
+
+
+def test_an_approval_carries_for_its_own_caller_on_the_reading_route(client, scope_of, tmp_path,
+                                                                    monkeypatch):
+    """The reading route does not pass `call`, and that must not read as "nobody".
+
+    A route that forgets it used to make the approver `None`, so the lookup found
+    nothing and the step asked for an approval it already had. The approval is one
+    caller's, so it carries for that caller and for nobody else.
+    """
+    scope_of("coinbase")
+    keys = _two_keys(client, tmp_path)
+
+    body = _silent_step()
+    first = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    assert first.status_code == 200, first.get_data(as_text=True)
+    assert first.get_json()["result"]["reading"]["decision"] is None, "an approval appeared before one was given"
+
+    approved = client.post("/api/step/approve", json=body, headers=keys["caller-a"])
+    assert approved.status_code == 200, approved.get_data(as_text=True)
+
+    mine = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    decision = mine.get_json()["result"]["reading"]["decision"]
+    assert decision and decision.get("approval") == "human", decision
+
+    theirs = client.post("/api/step/reading", json=body, headers=keys["caller-b"])
+    assert theirs.get_json()["result"]["reading"]["decision"] is None, "another caller's approval carried"
+
+
+def _seed_approval(at_value, *, approver="caller-a", version=None, client=None, keys=None):
+    """Write one approval row straight into the ledger, for the rows the app never writes."""
+    from engine import step_log
+
+    decision = {
+        "approval": "human", "made_by": "user", "program": "coinbase",
+        "step": {"kind": "tool_run", "id": "tool_run:dns_enum", "target": "in-scope.test",
+                 "tool": "dns_enum", "question": "automated_testing"},
+        "policy_version": version or {"kind": "sha256", "sha256": None},
+        "at": at_value, "approver_key": approver,
+    }
+    step_log.record_approval(decision, store=step_log.store_from_env())
+
+
+def _reading_with_version(client, keys):
+    """The reading for the silent step, and the policy version it was read at."""
+    body = _silent_step()
+    response = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    return body, result["reading"]["policy"]["policy_version"]
+
+
+def test_an_unreadable_approval_time_is_a_named_refusal(client, scope_of, tmp_path):
+    """A time nobody can read is not a time. It refuses, and the refusal says why."""
+    scope_of("coinbase")
+    keys = _two_keys(client, tmp_path)
+    body, version = _reading_with_version(client, keys)
+    _seed_approval("last Tuesday", version=version)
+
+    refused = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    assert refused.status_code == 409, refused.get_data(as_text=True)
+    error = refused.get_json()["error"]
+    assert error["code"] == "approval_time_unreadable"
+    assert error["detail"]["reason"] == "approval_time_unparseable"
+    assert "cannot be read" in error["message"]
+
+
+def test_an_approval_time_with_no_timezone_is_a_named_refusal(client, scope_of, tmp_path):
+    """A naive time is not assumed to be UTC: that would invent when somebody said yes."""
+    scope_of("coinbase")
+    keys = _two_keys(client, tmp_path)
+    body, version = _reading_with_version(client, keys)
+    _seed_approval("2026-12-27T10:35:36.209", version=version)
+
+    refused = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    assert refused.status_code == 409, refused.get_data(as_text=True)
+    error = refused.get_json()["error"]
+    assert error["code"] == "approval_time_unreadable"
+    assert error["detail"]["reason"] == "approval_time_naive"
+    assert "no timezone" in error["message"]
+
+
+# -- does an approval answer one question, or the step? -----------------------
+
+
+def test_an_approval_for_one_silent_question_does_not_cover_another(client, scope_of):
+    """An approval is consent to one act, and the act includes what was asked.
+
+    The policy can be silent on several different things about the same step. Approving
+    "the policy does not address automated testing, proceed anyway" is not the same
+    answer as "the policy states no request rate, proceed anyway", and the record must
+    not report the second as approved on the strength of the first.
+    """
+    scope_of("coinbase")
+    step = {"kind": "tool_run", "tool": "dns_enum", "target": "in-scope.test"}
+
+    approved = client.post("/api/step/approve", headers=headers(), json={
+        "program": "coinbase", "step": dict(step, question="automated_testing")})
+    assert approved.status_code == 200, approved.get_data(as_text=True)
+    assert approved.get_json()["result"]["may_run"]["run"] is True
+
+    other = client.post("/api/step/reading", headers=headers(), json={
+        "program": "coinbase", "step": dict(step, question="request_rate")})
+    result = other.get_json()["result"]
+    assert result["reading"]["verdict"] == "not_stated"
+    assert result["reading"]["decision"] is None, (
+        "an approval given for the automated-testing question was re-applied to the "
+        "request-rate question: %r" % (result["reading"]["decision"],))
+    assert result["may_run"]["needs_approval"] is True
+    assert result["may_run"]["run"] is False
+
+
+def test_the_claim_names_the_question_that_was_approved(client, scope_of):
+    """Two silent questions are two claims, or a later reading cannot tell them apart."""
+    from engine import step_policy
+
+    scope_of("coinbase")
+    step = {"kind": "tool_run", "tool": "dns_enum", "target": "in-scope.test"}
+    claims = {}
+    for question in ("automated_testing", "request_rate", "testing_window"):
+        reading = client.post("/api/step/reading", headers=headers(), json={
+            "program": "coinbase", "step": dict(step, question=question)}).get_json()["result"]["reading"]
+        claims[question] = step_policy.claim_of(reading)["sha256"]
+    assert len(set(claims.values())) == len(claims), (
+        "silent questions about the same step share one claim hash: %r" % (claims,))
