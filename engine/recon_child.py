@@ -85,6 +85,35 @@ def scope_to_target(target: str) -> None:
             "not include %s, so every connection in this run is refused\n" % host)
 
 
+def after_run(job: Dict[str, Any], report: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """What the parent records once the chain's report exists.
+
+    The child cannot write the ledger: it runs under the guard, and the store is
+    a network service or a file outside its sandbox. So the parent does it, on
+    the report the child just produced, and this function is this module saying
+    what that means for a recon run: every host the chain discovered gets a row
+    with `not_decided` unless a declaration already decided it, and a decided row
+    is never downgraded.
+
+    `engine.runner.run_tool` calls this when the module it ran declares it, in
+    the parent's process, after the child has exited and before the route that
+    asked for the run goes on to scan anything. A failure is returned rather than
+    raised: a run that finished is not a failed run because its record could not
+    be written.
+    """
+    program = str((job or {}).get("program") or "").strip()
+    if not program:
+        return {"written": 0, "reason": "the job names no program, so no row was written"}
+    try:
+        from . import asset_ledger
+
+        return asset_ledger.record_discovered(
+            asset_ledger.store_from_env(), program, report or {},
+            run_id=str((job or {}).get("run_id") or "") or None)
+    except Exception as exc:  # noqa: BLE001 - the record must not fail the run
+        return {"written": 0, "error": "%s: %s" % (type(exc).__name__, str(exc)[:160])}
+
+
 def main(argv=None) -> int:
     raw = sys.stdin.readline()
     if not raw.strip():
