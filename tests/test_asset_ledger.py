@@ -585,3 +585,53 @@ def test_two_writers_writing_twenty_five_hosts_each_lose_nothing(tmp_path):
     recorded = {row["host"] for row in page["rows"]}
     for host, _reason in refused:
         assert host not in recorded, "%s was refused and written" % host
+
+
+# -- the retry waits, and the wait is bounded ------------------------------
+
+
+def test_a_losing_writer_waits_between_attempts_and_never_past_the_cap(tmp_path, monkeypatch):
+    """Three attempts with no pause are three writers reading the same document.
+
+    The pause is what lets the winner's write land first. It is randomised so two
+    losers do not collide again, and the total is capped and named, so a caller
+    is never kept waiting longer than the cap before it is told to try again.
+    """
+    import time as _time
+
+    path = tmp_path / "state.json"
+    asset_ledger.record(FileStateStore(str(path)), PROGRAM, ALLOWED_HOST,
+                        verdict=asset_ledger.ALLOWED)
+
+    class Losing(FileStateStore):
+        def compare_and_set(self, doc, expected):
+            return False
+
+    monkeypatch.setattr(asset_ledger, "RETRY_BACKOFF_TOTAL_SECONDS", 0.30)
+    started = _time.time()
+    with pytest.raises(asset_ledger.LedgerError) as refused:
+        asset_ledger.record(Losing(str(path)), PROGRAM, "new.acme.test")
+    elapsed = _time.time() - started
+
+    assert refused.value.reason == asset_ledger.CONFLICT
+    assert elapsed >= 0.05, "a losing writer did not pause at all: %.3fs" % elapsed
+    assert elapsed <= 0.30 + 0.25, "the wait ran past its cap: %.3fs" % elapsed
+
+
+def test_the_pause_is_off_when_the_cap_is_zero(tmp_path, monkeypatch):
+    """A deployment that wants the old behaviour sets the cap to zero and gets it."""
+    import time as _time
+
+    path = tmp_path / "state.json"
+    asset_ledger.record(FileStateStore(str(path)), PROGRAM, ALLOWED_HOST,
+                        verdict=asset_ledger.ALLOWED)
+
+    class Losing(FileStateStore):
+        def compare_and_set(self, doc, expected):
+            return False
+
+    monkeypatch.setattr(asset_ledger, "RETRY_BACKOFF_TOTAL_SECONDS", 0.0)
+    started = _time.time()
+    with pytest.raises(asset_ledger.LedgerError):
+        asset_ledger.record(Losing(str(path)), PROGRAM, "new.acme.test")
+    assert _time.time() - started < 0.05

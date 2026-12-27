@@ -59,6 +59,8 @@ from __future__ import annotations
 
 import datetime
 import json
+import random
+import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 from engine import access
@@ -76,6 +78,16 @@ DEFAULT_PAGE = 200
 # enough for a burst of simultaneous writers to settle, and short enough that a
 # caller waits for one answer instead of for a queue to drain.
 MAX_WRITE_ATTEMPTS = 3
+
+# What a losing writer waits before it tries again. Three attempts with no pause
+# is three writers reading the same document at the same moment, which is the
+# shape that loses: the retry has to land after the winner's write, not beside
+# it. The wait is randomised because two writers that pause for exactly the same
+# time collide again, and it doubles with each attempt so a burst spreads out.
+# The whole wait is capped, named, and never exceeded: a caller waiting on a
+# ledger write must not wait longer than this before it is told to try again.
+RETRY_BACKOFF_BASE_SECONDS = 0.05
+RETRY_BACKOFF_TOTAL_SECONDS = 0.40
 
 # How many hosts a full ledger keeps the names of. The count is unbounded and the
 # names are bounded: a reader is told how many were not recorded, and the newest
@@ -302,6 +314,25 @@ def _apply(
     return {"row": dict(row)}
 
 
+def _wait_before_retry(attempt: int, slept: float) -> float:
+    """Wait a short, randomised, doubling time before re-applying a lost write.
+
+    Returns what it actually slept, so the caller can hold the total under
+    `RETRY_BACKOFF_TOTAL_SECONDS` however many attempts there are. A cap of zero
+    (or a test that wants the old behaviour) sleeps nothing.
+    """
+    if RETRY_BACKOFF_TOTAL_SECONDS <= 0:
+        return 0.0
+    ceiling = RETRY_BACKOFF_BASE_SECONDS * (2 ** (attempt - 1))
+    room = RETRY_BACKOFF_TOTAL_SECONDS - slept
+    if room <= 0:
+        return 0.0
+    pause = min(random.uniform(0.0, ceiling), room)
+    if pause > 0:
+        time.sleep(pause)
+    return pause
+
+
 def _write(store: Any, program: str, mutate: Callable[[Dict[str, Any]], Dict[str, Any]],
            stamp: str) -> Dict[str, Any]:
     """One change, applied under a revision and re-applied when it loses the race.
@@ -310,7 +341,12 @@ def _write(store: Any, program: str, mutate: Callable[[Dict[str, Any]], Dict[str
     already built would write over whatever landed in between, which is the
     defect this exists to stop.
     """
+    slept = 0.0
     for attempt in range(MAX_WRITE_ATTEMPTS):
+        if attempt:
+            # Before the second and third attempt, not after the last one: the
+            # last attempt is followed by a refusal, not by another try.
+            slept += _wait_before_retry(attempt, slept)
         document, revision = _read(store, program)
         outcome = mutate(document)
         if "refused" in outcome:
