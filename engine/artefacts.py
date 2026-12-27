@@ -291,6 +291,24 @@ def book_store_from_env():
     return access.FileStateStore(base.path + ".artefacts.json")
 
 
+def owner_of(record: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Who an artefact belongs to, or None for one recorded before owners existed.
+
+    Same shape and same rule as `engine.history.owner_of`: the caller id the
+    access layer resolved and the key label a person reads. A record with no
+    owner is not public - it is an artefact nobody has claimed, which the admin
+    view reads and a caller does not.
+    """
+    owner = (record or {}).get("owner")
+    if not isinstance(owner, dict):
+        return None
+    label = str(owner.get("label") or "").strip()
+    caller_id = str(owner.get("id") or "").strip()
+    if not label and not caller_id:
+        return None
+    return {"id": caller_id or label, "label": label or caller_id}
+
+
 class ArtefactBook:
     """The records, kept on a store of their own beside the access state.
 
@@ -347,6 +365,28 @@ class ArtefactBook:
     def all(self) -> list:
         return list(self._load().get("artefacts") or [])
 
+    def claim_unowned(self, owner: Dict[str, Any]) -> Dict[str, Any]:
+        """Give every artefact recorded before owners existed to one caller.
+
+        The same decision `engine.history.claim_unowned` makes for runs: an
+        artefact with no owner is admin-only until it is claimed, and claiming it
+        is the admin saying whose it is. Running it twice is safe and says so:
+        the second call finds nothing unowned and reports zero.
+        """
+        cleaned = owner_of({"owner": owner})
+        if cleaned is None or not cleaned.get("label"):
+            raise ArtefactError("invalid_request", "a claim needs a caller label", 400)
+        document = self._load()
+        moved = 0
+        for index, record in enumerate(document["artefacts"]):
+            if owner_of(record) is not None:
+                continue
+            document["artefacts"][index] = dict(record, owner=cleaned)
+            moved += 1
+        if moved:
+            self._save(document)
+        return {"owner": cleaned, "artefacts_claimed": moved}
+
 
 def receive(
     data: bytes,
@@ -357,6 +397,7 @@ def receive(
     declared_type: Optional[str] = None,
     provider: Optional[StorageProvider] = None,
     now: Optional[float] = None,
+    owner: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Hash, store and describe the bytes. Nothing here opens the artefact.
 
@@ -409,6 +450,9 @@ def receive(
         "area": QUARANTINE,
         "opened": False,
         "identity": None,
+        # Who uploaded it. A record written before this field existed has no
+        # owner, which is a fact about the record and not a permission.
+        "owner": owner_of({"owner": owner}),
     }
     if provenance == "hunter_upload" and not source_reference:
         record["provenance_note"] = "hunter upload with no source reference: the weakest provenance, unlabelled source"

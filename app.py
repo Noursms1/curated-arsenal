@@ -2340,6 +2340,24 @@ def _artefact(artefact_id: str) -> Dict[str, Any]:
     return record
 
 
+def _artefact_for(call, artefact_id: str) -> Dict[str, Any]:
+    """The artefact, if it is this caller's to read.
+
+    A caller reads its own artefacts; the admin view reads every one. An
+    artefact recorded before ownership existed belongs to no caller, so it is
+    admin-only until it is claimed - the alternative is a record whose owner is
+    unknown being readable by anyone holding its id, which is the whole defect.
+
+    The refusal is a 404 and not a 403, for the reason runs already answer this
+    way: whether another caller's artefact exists is that caller's information.
+    """
+    record = _artefact(artefact_id)
+    if not history.belongs_to(record, _owner_of(call)):
+        raise ApiDenied("artefact_not_found", "No artefact with that id.", 404,
+                        {"reason": "artefact_not_found"})
+    return record
+
+
 def _session_failure(exc: "sessions.SessionError") -> "ApiDenied":
     """The API error for a session that could not be built or stored."""
     if exc.code in ("no_session_key", "bad_session_key", "sessions_unavailable"):
@@ -6380,7 +6398,7 @@ def api_sessions():
     if request.method == "GET":
         program = (request.args.get("program") or "").strip() or None
         try:
-            rows = store.list(program=program)
+            rows = store.list(program=program, owner=_owner_of(call))
         except sessions.SessionError as exc:
             raise _session_failure(exc)
         return call.respond(result={"sessions": rows, "sealed": True})
@@ -6398,7 +6416,7 @@ def api_sessions():
         # fetched with the material, and once without it, before anything is
         # sealed. A caller that asserts "this is authenticated" stores nothing.
         proof = sessions.prove_material(payload, body.get("verify"))
-        saved = store.save(payload, verified=proof)
+        saved = store.save(payload, verified=proof, owner=_owner_of(call))
     except sessions.SessionError as exc:
         raise _session_failure(exc)
     # What comes back is the label and where it is bound, never the material.
@@ -6473,6 +6491,7 @@ def api_artefact_upload():
             filename=upload.filename,
             declared_type=(request.form.get("declared_type") or "").strip() or None,
             provider=artefact_storage(),
+            owner=_owner_of(call),
         )
     except artefacts.ArtefactError as exc:
         raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
@@ -6490,7 +6509,7 @@ def api_artefact_identity(artefact_id: str):
     about what is known about it.
     """
     call = current_call()
-    record = _artefact(artefact_id)
+    record = _artefact_for(call, artefact_id)
     body = request.get_json(silent=True) or {}
     proof = body.get("signing_proof")
     if proof is not None and not isinstance(proof, dict):
@@ -6519,7 +6538,7 @@ def api_artefact_bind(artefact_id: str):
     """
     call = current_call()
     body = _json_body()
-    record = _artefact(artefact_id)
+    record = _artefact_for(call, artefact_id)
     reference = {
         "package": (body.get("package") or "").strip() or None,
         "signing_certificate_sha256": (body.get("signing_certificate_sha256") or "").strip() or None,
@@ -6544,7 +6563,7 @@ def api_artefact_bind(artefact_id: str):
 def api_artefact_fetch(artefact_id: str):
     """Issue the short-lived signed URL the execution host fetches the bytes from."""
     call = current_call()
-    record = _artefact(artefact_id)
+    record = _artefact_for(call, artefact_id)
     try:
         issued = artefacts.signed_fetch(record, area=artefacts.QUARANTINE)
     except artefacts.ArtefactError as exc:
@@ -7230,6 +7249,33 @@ def admin_page():
         build=_build_facts(),
         deployment=request.host,
     )
+
+
+@app.route("/api/admin/artefacts/claim", methods=["POST"])
+@admin_route()
+def api_admin_artefacts_claim():
+    """Give the ownerless artefacts to one caller, by label.
+
+    An artefact recorded before ownership existed is readable by the admin view
+    and by nobody else, which is safe and useless: it is the admin's job to say
+    whose it is, and this is where that is said. It is idempotent - a second call
+    finds nothing unowned and reports zero rather than moving anything twice.
+    """
+    call = current_call()
+    body = _json_body()
+    label = str(body.get("label") or "").strip()
+    if not label:
+        raise ApiDenied(
+            "invalid_request",
+            "A claim needs the caller label to give the ownerless artefacts to.",
+            400,
+            {"reason": "label_required"},
+        )
+    try:
+        result = _artefact_book().claim_unowned({"label": label})
+    except artefacts.ArtefactError as exc:
+        raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
+    return call.respond(result=result)
 
 
 @app.route("/api/admin/session", methods=["GET"])

@@ -290,7 +290,8 @@ def _core(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def normalise(payload: Dict[str, Any], verified: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def normalise(payload: Dict[str, Any], verified: Optional[Dict[str, Any]] = None,
+              owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One session, checked, with the material kept separate from its labels.
 
     ``verified`` is the proof the server observed for this session. It is passed
@@ -303,6 +304,7 @@ def normalise(payload: Dict[str, Any], verified: Optional[Dict[str, Any]] = None
     session["verified"] = _verified(
         verified if verified is not None else payload.get("verified")
     )
+    session["owner"] = _clean_owner(owner)
     return session
 
 
@@ -449,6 +451,20 @@ def material_of(session: Dict[str, Any]) -> Dict[str, Any]:
             "headers": dict(session.get("headers") or {})}
 
 
+def _clean_owner(owner: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """A caller as a session records it, or None for one that names nobody."""
+    from .history import owner_of
+
+    return owner_of({"owner": owner})
+
+
+def _belongs_to(session: Dict[str, Any], owner: Optional[Dict[str, Any]]) -> bool:
+    """Whether this caller may read this session, by the rule runs already use."""
+    from .history import belongs_to
+
+    return belongs_to(session, owner)
+
+
 def metadata_of(session: Dict[str, Any]) -> Dict[str, Any]:
     """What may be shown or recorded: the labels, never the material."""
     return {
@@ -458,6 +474,9 @@ def metadata_of(session: Dict[str, Any]) -> Dict[str, Any]:
         "account_owned": bool(session.get("account_owned")),
         "verified": session.get("verified"),
         "created_at": session.get("created_at"),
+        # Who stored it. A session sealed before this field existed has no owner,
+        # and an ownerless session is admin-only until it is claimed.
+        "owner": session.get("owner"),
     }
 
 
@@ -487,10 +506,16 @@ class SessionStore:
             raise SessionError("sessions_unavailable", "Sessions could not be written: %s" % exc)
 
     def save(self, payload: Dict[str, Any],
-             verified: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        session = normalise(payload, verified=verified)
+             verified: Optional[Dict[str, Any]] = None,
+             owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        session = normalise(payload, verified=verified, owner=owner)
         doc = self._load()
         existing = doc["sessions"].get(session["label"])
+        if existing and session["owner"] is None:
+            # A re-save from a caller that names no owner keeps the owner the
+            # session already had: ownership is set when it is stored, not
+            # silently dropped by the next write.
+            session["owner"] = _clean_owner(existing.get("owner"))
         if existing and (existing.get("program") != session["program"]
                          or existing.get("host") != session["host"]):
             raise SessionError(
@@ -505,10 +530,18 @@ class SessionStore:
         self._save(doc)
         return metadata_of(session)
 
-    def list(self, program: Optional[str] = None) -> List[Dict[str, Any]]:
+    def list(self, program: Optional[str] = None,
+             owner: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+        """The sessions this caller may see: its own, or every one for the admin.
+
+        The program filter is not a permission: a program is public, so filtering
+        by it listed every caller's session to every caller. The owner filter is
+        the permission, and it is the same rule runs use.
+        """
         rows = self._load()["sessions"].values()
         out = [metadata_of(row) for row in rows
-               if program is None or row.get("program") == program]
+               if (program is None or row.get("program") == program)
+               and _belongs_to(row, owner)]
         return sorted(out, key=lambda item: str(item.get("label")))
 
     def get(self, label: str) -> Optional[Dict[str, Any]]:
