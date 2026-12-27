@@ -205,12 +205,19 @@ CATEGORIES_FOR = {
 # What leads the list for a target type, written out for the same reason. The
 # panel shows eight candidates, and registry order is alphabetical by group, so
 # a tool that is the standard instrument for a whole asset class ranked behind
-# thirty others and was never shown. A template set asks every question its
-# templates encode in one run, which is the broadest single move available on a
-# host, so it leads for a host and everything else keeps its order behind it.
+# thirty others and was never shown.
+#
+# A template set was first here until 27 Dec 2026, on the argument that it asks
+# every question its templates encode in one run. That argument is about a run,
+# and this list is not a run: first in it is the recommendation the panel opens
+# with, so a sweep whose templates say nothing about which of them this program
+# accepts read as the app's advice. Nour's ruling: out, not reordered. It stays
+# in the catalogue and stays selectable by id, and the gate is untouched - the
+# panel still asks the run gate about every candidate before showing it as
+# runnable.
 LEADING_TOOLS = {
-    "url": ("nuclei_scan", "http_security_header_scanner", "cookie_security_analyzer"),
-    "domain": ("nuclei_scan", "http_security_header_scanner", "cookie_security_analyzer"),
+    "url": ("http_security_header_scanner", "cookie_security_analyzer"),
+    "domain": ("http_security_header_scanner", "cookie_security_analyzer"),
 }
 
 
