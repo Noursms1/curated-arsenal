@@ -14,8 +14,9 @@ rather than a script beside it:
     tools, through the same end-to-end path an old tool meets - and does not
     refuse it on a program that permits them, because a gate that refuses
     everything proves nothing;
-  * the suggestion panel offers it for a host and does not offer it for a local
-    file or for an app artefact;
+  * the suggestion panel no longer leads with it for any target type, still
+    offers it in the full list for a host, and never offers it for a local file
+    or for an app artefact;
   * run for real, through `engine.runner`, against a local target and a local
     template, a match arrives with the exchange that made it and the container
     attaches a pair to it.
@@ -253,13 +254,34 @@ def test_it_has_a_smoke_spec_that_points_nowhere_third_party():
         assert spec.get("reason")
 
 
-def test_the_plan_names_it_for_a_host_and_never_for_an_artefact():
+def test_no_leading_suggestion_names_the_template_scan():
+    """First in this list is the recommendation the panel opens with.
+
+    Nour's ruling, 27 Dec 2026: a template sweep was leading the panel for url
+    and domain, and leading reads as the app's advice even though nothing runs
+    unless the caller picks it. It comes out of the list entirely rather than
+    moving down it, for every target type, so a later ordering cannot put it
+    back at the front without this failing.
+    """
+    for kind, leading in scan_planner.LEADING_TOOLS.items():
+        assert "nuclei_scan" not in leading, kind
+
+
+def test_the_template_scan_is_still_in_the_catalogue_and_still_offered():
+    """Absence from the recommendation list, not removal from the product."""
+    tools = [tool for tool in TOOLS.values() if not tool.get("deprecated")]
+    assert "nuclei_scan" in {tool["id"] for tool in tools}
+    for target in ("https://www.example.com", "example.com"):
+        # The panel shows eight by default and registry order fills the rest;
+        # asked for the whole list, the tool is still offered for a host.
+        ids = [item["tool"]["id"] for item in
+               scan_planner.suggest_tools(target, tools, limit=200)["candidates"]]
+        assert "nuclei_scan" in ids, target
+
+
+def test_the_plan_never_names_it_for_an_artefact():
     """A template scan speaks HTTP. An APK, an IPA or a local file is not a host."""
     tools = [tool for tool in TOOLS.values() if not tool.get("deprecated")]
-    for target in ("https://www.example.com", "example.com"):
-        ids = [item["tool"]["id"] for item in
-               scan_planner.suggest_tools(target, tools)["candidates"]]
-        assert "nuclei_scan" in ids, target
     # A bare "app.ipa" is spelled exactly like a hostname, and the panel reads it
     # as one; the artefact cases that can be told apart are paths, which is what a
     # caller actually hands over.
@@ -270,14 +292,15 @@ def test_the_plan_names_it_for_a_host_and_never_for_an_artefact():
         assert "nuclei_scan" not in ids, target
 
 
-def test_a_source_code_program_is_not_offered_a_template_scan():
+def test_a_source_code_program_is_offered_its_build_tools():
     tools = [tool for tool in TOOLS.values() if not tool.get("deprecated")]
     plan = scan_planner.suggest_tools("https://www.example.com", tools,
                                       asset_types=["sourceCode", "androidapk"])
     ids = [item["tool"]["id"] for item in plan["candidates"]]
-    assert "nuclei_scan" in ids  # it is offered for the host, which is what it can read
-    # and the build tools are offered for the assets, which is what they can read
+    # The build tools are offered for the assets, which is what they can read.
     assert "android_manifest_audit" in ids
+    # The template scan leads nothing, for this program or any other.
+    assert "nuclei_scan" not in scan_planner.LEADING_TOOLS.get("url", ())
 
 
 # --------------------------------------------------------------------------
@@ -374,12 +397,68 @@ def test_the_same_tool_is_not_refused_on_a_program_that_permits_it(profile, clie
     assert response.get_json()["result"]["tool_id"] == "nuclei_scan"
 
 
-def test_the_panel_refuses_it_where_the_gate_would(client, auth, monkeypatch):
-    """The panel asks the gate, so it cannot offer a run the run would then refuse."""
+def test_the_panel_does_not_offer_it_even_where_the_gate_would_allow_it(client, auth,
+                                                                      monkeypatch):
+    """Absence from the panel is the ruling, not a side effect of a policy.
+
+    The panel asks the gate for every candidate it shows, so on a program that
+    permits automated testing it would offer a runnable template scan if the
+    scan were still among its eight. It is not: Nour's ruling took it out of the
+    leading list and registry order fills the rest. The run by id is still
+    allowed, which `test_the_same_tool_is_not_refused_on_a_program_that_permits_it`
+    asserts through the same gate.
+    """
     from engine import hackerone_api
 
     monkeypatch.setattr(hackerone_api, "fetch_program_scope",
+                        lambda p, u, t, **k: _scope(POLICY_ALLOWS))
+    headers = dict(auth, **{"X-HackerOne-Username": "nour-h1",
+                            "X-HackerOne-Token": "h1-secret-token-value"})
+    response = client.post("/api/tool_suggestions",
+                           json={"target": "https://" + LIVE_HOST,
+                                 "program": LIVE_PROGRAM, "scope_mode": "program"},
+                           headers=headers)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    candidates = {item["id"]: item for item in response.get_json()["result"]["candidates"]}
+    assert "nuclei_scan" not in candidates
+
+
+def test_the_panel_refuses_it_when_the_caller_supplies_it(client, auth, monkeypatch):
+    """The other state: the scan reaches the panel, and the panel still refuses it.
+
+    The panel no longer lists it among its eight, so this is the case a caller
+    reaches by asking for it by name. There is no request field that adds a tool
+    to the panel, and adding one to make a test possible would be a product
+    surface invented for the test's sake. So the candidate is supplied here, one
+    entry appended by id rather than by position, and everything after it - the
+    gate, the verdict, the tick, the sentence - is the panel's own code.
+
+    Qodo's note on the earlier version of this file, and Nour's ruling on it: the
+    coverage is a coverage fix, not a reversal. Both states are pinned, this one
+    and the absence above.
+    """
+    from engine import hackerone_api, scan_planner
+
+    monkeypatch.setattr(hackerone_api, "fetch_program_scope",
                         lambda p, u, t, **k: _scope(POLICY_FORBIDS))
+
+    real_suggest = scan_planner.suggest_tools
+
+    def supplied(*args, **kwargs):
+        plan = real_suggest(*args, **kwargs)
+        tools = list(kwargs.get("tools") or (args[1] if len(args) > 1 else ()))
+        tool = next((item for item in tools if item.get("id") == "nuclei_scan"), None)
+        if tool is not None and all(item["tool"].get("id") != "nuclei_scan"
+                                    for item in plan["candidates"]):
+            plan["candidates"].append({
+                "tool": tool,
+                "argv": ["https://" + LIVE_HOST],
+                "reason": "supplied by the caller for this check",
+                "origin": "target",
+            })
+        return plan
+
+    monkeypatch.setattr(scan_planner, "suggest_tools", supplied)
     headers = dict(auth, **{"X-HackerOne-Username": "nour-h1",
                             "X-HackerOne-Token": "h1-secret-token-value"})
     response = client.post("/api/tool_suggestions",
