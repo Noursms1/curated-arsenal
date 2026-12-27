@@ -846,4 +846,31 @@ def run_tool(
         result["callback"] = prove_callback(block)
     elif block:
         result["callback"] = dict(block, proven=False, reason="not_sent", interactions=[])
+    if module:
+        # The child's own bookkeeping, done here: a module that declares
+        # `after_run(job, report)` is asked to file what it produced, in the
+        # parent's process, where the store is. It reads the report the child
+        # wrote rather than the copy trimmed for display, and a failure is
+        # recorded on the result instead of changing the run's outcome.
+        result["after_run"] = _after_run(module, stdin_data, completed.stdout or "")
     return result
+
+
+def _after_run(module: str, stdin_data: Optional[str], stdout: str) -> Dict[str, Any]:
+    """Ask a child module to file its own result, and never let that fail the run."""
+    try:
+        import importlib
+        import json as _json
+
+        target = importlib.import_module(module)
+        hook = getattr(target, "after_run", None)
+        if hook is None:
+            return {}
+        job = _json.loads(stdin_data) if stdin_data else {}
+        report = _json.loads(stdout) if stdout.strip() else {}
+        if not isinstance(report, dict):
+            return {"error": "the report is not an object"}
+        outcome = hook(job, report)
+        return outcome if isinstance(outcome, dict) else {"recorded": bool(outcome)}
+    except Exception as exc:  # noqa: BLE001 - the record must not fail the run
+        return {"error": "%s: %s" % (type(exc).__name__, str(exc)[:160])}
