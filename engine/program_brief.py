@@ -795,6 +795,7 @@ def build(
     # profile is a reading of a policy that has changed, so those fields stop
     # applying and the generic reading covers them again.
     stale = program_profiles.drift(profile, text)
+    fresh = program_profiles.freshness(profile, text)
     profile_header = program_profiles.describe(profile)
     posture_note = None
     if profile is not None:
@@ -802,6 +803,13 @@ def build(
             posture_note = program_profiles.last_known_note(
                 profile, "The live policy has changed since this profile was read."
             )
+        elif fresh.get("state") in (program_profiles.FRESHNESS_EXPIRED,
+                                    program_profiles.FRESHNESS_UNDATED,
+                                    program_profiles.FRESHNESS_CHANGED):
+            # The reading is older than the freshness limit and this run did not
+            # confirm it against the policy. The card says so where it shows the
+            # posture, so an old reading is never presented as today's policy.
+            posture_note = fresh.get("note")
         elif not text:
             posture_note = program_profiles.last_known_note(
                 profile, "The live policy could not be read."
@@ -823,6 +831,7 @@ def build(
         "disclaimer": DISCLAIMER,
         "profile": profile_header,
         "profile_stale": stale,
+        "profile_freshness": fresh,
         "posture_current": posture_note is None,
         "posture_note": posture_note,
         "fixed_payouts": [],

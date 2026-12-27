@@ -271,6 +271,12 @@ def _stale_permission(
     changed or could not be read since. Nothing here can say it still holds, so
     the run needs the caller to accept the last reading, and the record says the
     run stood on it. Without that, the refusal carries the same sentence.
+
+    One case is not the caller's to accept: a profile read longer ago than
+    `FRESH_FOR_HOURS` that this run did not re-read. There the reading is not old
+    evidence of a permission, it is a reading nobody has checked against the
+    policy as it stands, and consent to a last-known permission is not consent to
+    one that was never confirmed. The step stops, with the reason named.
     """
     from . import program_profiles
 
@@ -279,6 +285,17 @@ def _stale_permission(
     if verdict.get("state") != program_profiles.AUTOMATION_ALLOWED:
         return
     reason = decided.get("posture_reason") or "changed"
+    if reason in ("expired", "undated", "changed_quote"):
+        decided["status"] = "blocked"
+        decided["reason"] = {"expired": "profile_expired",
+                             "undated": "profile_undated",
+                             "changed_quote": "profile_changed"}[reason]
+        decided["message"] = decided.get("posture_note") or ""
+        decided["attested"] = False
+        decided["attestation_note"] = None
+        if decided.get("matches"):
+            decided["matches"][0]["category"] = decided["reason"]
+        return
     sentence = program_profiles.stale_permission_note(profile, reason)
     decided["attestation_note"] = sentence
     decided["attested"] = bool(allow_attested)
@@ -297,22 +314,41 @@ def _mark_posture(
 ) -> None:
     """Say whether this posture is a reading of the live policy or the last one.
 
-    Two ways it is not current: the live policy no longer carries the sentence
-    the profile was built from, or there was no live policy to read. Both are
-    recorded on the decision, and both put the date in the message, because a
-    refusal that quotes a policy as it no longer stands has to say so.
+    Three ways it is not current: the live policy no longer carries the sentence
+    the profile was built from, the profile was read more than a day ago and was
+    not re-read against the text this run read, or there was no live policy to
+    read. Each is recorded on the decision, and each puts the date in the
+    message, because a refusal that quotes a policy as it no longer stands has to
+    say so.
     """
     from . import program_profiles
 
     stale = program_profiles.drift(profile, policy)
+    fresh = program_profiles.freshness(profile, policy)
     live = bool(policy and policy.strip())
-    decided["posture_current"] = not stale and live
+    decided["profile_freshness"] = fresh
+    decided["posture_current"] = not stale and live and fresh.get("fresh") is True
     decided["profile_stale"] = stale
     if stale:
         decided["posture_reason"] = "changed"
         note = program_profiles.last_known_note(
             profile, "The live policy has changed since this profile was read."
         )
+    elif fresh.get("state") == program_profiles.FRESHNESS_EXPIRED:
+        # Dated, older than the freshness limit, and nothing was read for this run
+        # to re-read it against. This is the state the step stops on.
+        decided["posture_reason"] = "expired"
+        note = fresh.get("note")
+    elif fresh.get("state") == program_profiles.FRESHNESS_UNDATED:
+        # A reading with no date cannot be shown to be old, and it cannot be shown
+        # to be current either. The age rule does not fire on it, so it keeps the
+        # last-known treatment: the caller's consent, recorded. The note says the
+        # reading carries no date, which is the fact that puts it here.
+        decided["posture_reason"] = "undated"
+        note = fresh.get("note")
+    elif fresh.get("state") == program_profiles.FRESHNESS_CHANGED:
+        decided["posture_reason"] = "changed_quote"
+        note = fresh.get("note")
     elif not live:
         decided["posture_reason"] = "unreadable"
         note = program_profiles.last_known_note(profile, "The live policy could not be read.")
