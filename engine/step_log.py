@@ -151,6 +151,13 @@ def find_approval(program: Optional[str], step: Dict[str, Any],
             continue
         if str(approved.get("target") or "") != str(step.get("target") or ""):
             continue
+        # The question the person answered is part of the act. It is compared here, on
+        # the field, and not through the claim hash: a step whose policy is silent about
+        # several things gives every one of those questions the same claim, so a hash
+        # comparison would pass the case this exists to catch. A row written before the
+        # question was kept records none, and none matches no question.
+        if str(approved.get("question") or "") != str(step.get("question") or ""):
+            continue
         theirs = decision.get("policy_version") or {}
         if str(theirs.get("kind") or "") != str(mine.get("kind") or ""):
             continue
