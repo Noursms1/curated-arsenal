@@ -206,7 +206,8 @@ def compose(report: Dict[str, Any], *, username: str = "") -> Dict[str, Any]:
     }
 
 
-def _approved_by_the_person(reading: Dict[str, Any]) -> Dict[str, Any]:
+def _approved_by_the_person(reading: Dict[str, Any],
+                            approver: Optional[str] = None) -> Dict[str, Any]:
     """This reading with the person's approval attached, if one is recorded for it.
 
     The step routes ask the same question in app.py, of the same store and the same
@@ -224,7 +225,8 @@ def _approved_by_the_person(reading: Dict[str, Any]) -> Dict[str, Any]:
     step_row = reading.get("step") or {}
     version = (reading.get("policy") or {}).get("policy_version")
     try:
-        stored = step_log.find_approval(reading.get("program"), step_row, version)
+        stored = step_log.find_approval(reading.get("program"), step_row, version,
+                                       approver=approver)
     except step_log.StepLogError:
         stored = None
     if not stored or not step_policy.approval_carries(stored, reading):
@@ -249,7 +251,8 @@ def _approved_by_the_person(reading: Dict[str, Any]) -> Dict[str, Any]:
         return reading
 
 
-def submission_refusal(report: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def submission_refusal(report: Dict[str, Any],
+                       approver: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Why this report may not be sent, when its run says so.
 
     A report composed from a run carries that run's class decision. Where the
@@ -286,7 +289,7 @@ def submission_refusal(report: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                 "blocked": [],
                 "handle_mismatch": {"report": handle, "policy": read_handle},
             }
-        settled = _approved_by_the_person(reading)
+        settled = _approved_by_the_person(reading, approver)
         allowed = step_policy.may_run(settled)
         if not allowed.get("run"):
             verdict = settled.get("verdict")
@@ -340,14 +343,14 @@ def submission_refusal(report: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 
 def send(report: Dict[str, Any], *, username: str, token: str,
-         timeout: int = 30) -> Dict[str, Any]:
+         timeout: int = 30, approver: Optional[str] = None) -> Dict[str, Any]:
     """One POST, one attempt. The caller has already shown the text and said send.
 
     No retry: a failed submission that is retried blindly can create the same
     report twice, and a duplicate is worse than a failure. What came back is
     returned as it arrived, so the caller can read it and decide.
     """
-    refusal = submission_refusal(report)
+    refusal = submission_refusal(report, approver)
     if refusal:
         return {"sent": False, "status": 0, "refused": True,
                 "reason": refusal["reason"],

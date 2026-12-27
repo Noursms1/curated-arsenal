@@ -117,13 +117,30 @@ def record_approval(decision: Dict[str, Any], store: Any = None) -> Dict[str, An
 
 def find_approval(program: Optional[str], step: Dict[str, Any],
                   policy_version: Optional[Dict[str, Any]],
-                  store: Any = None) -> Optional[Dict[str, Any]]:
-    """The newest approval for exactly this step, under exactly this policy version."""
+                  store: Any = None, *, approver: Optional[str] = None,
+                  ) -> Optional[Dict[str, Any]]:
+    """The newest approval this caller gave for exactly this step and policy version.
+
+    An approval is a consent from a specific principal to a specific act, not an
+    answer to a policy question that anyone may reuse. So the caller that gave it is
+    part of what makes it an approval: one caller's decision never answers another
+    caller's step.
+
+    A record with no approver on it is history, not consent. Rows written before the
+    approver was kept stay in the ledger and are readable as the record of what
+    happened, and they approve nothing for anybody - including for the person who
+    most likely gave them.
+    """
     store = store if store is not None else store_from_env()
+    wanted = str(approver or "").strip()
+    if not wanted:
+        return None
     doc = _load(store)
     mine = (policy_version or {})
     for decision in reversed(doc.get("approvals") or []):
         if not isinstance(decision, dict) or decision.get("approval") != "human":
+            continue
+        if str(decision.get("approver_key") or "").strip() != wanted:
             continue
         if str(decision.get("program") or "") != str(program or ""):
             continue

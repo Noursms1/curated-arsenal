@@ -3982,8 +3982,9 @@ def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
         # Silence is the person's to settle, and only with an approval recorded for
         # this step at this policy version. A body field cannot supply one: the
         # approval is looked up, never read from the request.
-        stored = step_log.find_approval(program, one,
-                                        (reading.get("policy") or {}).get("policy_version"))
+        stored = step_log.find_approval(
+            program, one, (reading.get("policy") or {}).get("policy_version"),
+            approver=getattr(call, "key_label", None))
         if stored:
             reading = step_policy.approve(
                 reading, approver=stored.get("made_by") or "user",
