@@ -7520,7 +7520,6 @@ def api_admin_access_notification():
         "source": resolved["source"],
         "stored": resolved["stored"],
         "conflict": resolved["conflict"],
-        "default": access_notifications.DEFAULT_DESTINATION,
         "variable": access_notifications.DESTINATION_ENV,
         "transport": transport,
         # Which variable to name depends on which transport was chosen: naming the
