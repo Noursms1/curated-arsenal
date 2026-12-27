@@ -423,6 +423,56 @@ def test_the_panel_does_not_offer_it_even_where_the_gate_would_allow_it(client, 
     assert "nuclei_scan" not in candidates
 
 
+def test_the_panel_refuses_it_when_the_caller_supplies_it(client, auth, monkeypatch):
+    """The other state: the scan reaches the panel, and the panel still refuses it.
+
+    The panel no longer lists it among its eight, so this is the case a caller
+    reaches by asking for it by name. There is no request field that adds a tool
+    to the panel, and adding one to make a test possible would be a product
+    surface invented for the test's sake. So the candidate is supplied here, one
+    entry appended by id rather than by position, and everything after it - the
+    gate, the verdict, the tick, the sentence - is the panel's own code.
+
+    Qodo's note on the earlier version of this file, and Nour's ruling on it: the
+    coverage is a coverage fix, not a reversal. Both states are pinned, this one
+    and the absence above.
+    """
+    from engine import hackerone_api, scan_planner
+
+    monkeypatch.setattr(hackerone_api, "fetch_program_scope",
+                        lambda p, u, t, **k: _scope(POLICY_FORBIDS))
+
+    real_suggest = scan_planner.suggest_tools
+
+    def supplied(*args, **kwargs):
+        plan = real_suggest(*args, **kwargs)
+        tools = list(kwargs.get("tools") or (args[1] if len(args) > 1 else ()))
+        tool = next((item for item in tools if item.get("id") == "nuclei_scan"), None)
+        if tool is not None and all(item["tool"].get("id") != "nuclei_scan"
+                                    for item in plan["candidates"]):
+            plan["candidates"].append({
+                "tool": tool,
+                "argv": ["https://" + LIVE_HOST],
+                "reason": "supplied by the caller for this check",
+                "origin": "target",
+            })
+        return plan
+
+    monkeypatch.setattr(scan_planner, "suggest_tools", supplied)
+    headers = dict(auth, **{"X-HackerOne-Username": "nour-h1",
+                            "X-HackerOne-Token": "h1-secret-token-value"})
+    response = client.post("/api/tool_suggestions",
+                           json={"target": "https://" + LIVE_HOST,
+                                 "program": LIVE_PROGRAM, "scope_mode": "program"},
+                           headers=headers)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    candidates = {item["id"]: item for item in response.get_json()["result"]["candidates"]}
+    assert "nuclei_scan" in candidates
+    assert candidates["nuclei_scan"]["runnable"] is False
+    assert candidates["nuclei_scan"]["ticked"] is False
+    assert "DO NOT use automated tools" in (candidates["nuclei_scan"]["refused_reason"] or "")
+
+
 # --------------------------------------------------------------------------
 # Through the runner, for real
 # --------------------------------------------------------------------------
