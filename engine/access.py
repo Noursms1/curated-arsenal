@@ -493,13 +493,21 @@ class FileStateStore:
         with self._exclusive():
             if self._read_revision() != int(expected or 0):
                 return False
-            # The revision moves first: a crash between the two leaves a revision ahead
-            # of the document, which makes the next writer re-read rather than overwrite.
+            # The document is written first and the revision second, and the order is
+            # the whole point. A reader takes the revision before the document, so a
+            # reader that lands between these two writes sees the new document with
+            # the old revision and loses its swap - a retry. The other order, revision
+            # first, lets a reader land between them and see a new revision with the
+            # old document: its swap is then accepted against a document it never saw,
+            # and the write that had already landed is lost with no error on either
+            # call. A crash between these two leaves the document ahead of the
+            # revision, which the next writer re-reads and merges rather than
+            # overwrites.
+            self.save_doc(doc)
             with open(self.revision_path + ".tmp", "w", encoding="utf-8") as handle:
                 json.dump({"revision": int(expected or 0) + 1}, handle)
                 handle.write("\n")
             os.replace(self.revision_path + ".tmp", self.revision_path)
-            self.save_doc(doc)
             return True
 
     def last_used_map(self) -> Dict[str, str]:
