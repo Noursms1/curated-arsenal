@@ -1958,6 +1958,35 @@
         });
     }
 
+    /* An artefact recorded before ownership existed belongs to no caller: the admin
+     * view reads it and a caller does not. This is where the admin says whose it is.
+     * Only artefacts with no owner move, and the record keeps who did it, when, and
+     * to whom, so the assignment can be looked up afterwards. */
+    function claimArtefacts() {
+        openDialog({
+            title: 'Give the ownerless artefacts to a caller',
+            intro: 'Artefacts recorded before the record carried an owner belong to nobody. ' +
+                'Naming a caller here hands them back, once. An artefact that already has an ' +
+                'owner is not moved, and the assignment is kept with who did it and when.',
+            fields: [{ name: 'label', label: 'Caller label', type: 'text',
+                       placeholder: 'the label the artefacts should belong to' }],
+            confirmLabel: 'Give them to this caller',
+            submit: function (values) {
+                return api('/api/admin/artefacts/claim', {
+                    method: 'POST', body: { label: values.label.trim() }
+                }).then(function (result) {
+                    var moved = result.artefacts_claimed || 0;
+                    var to = (result.owner || {}).label || values.label;
+                    say(banner, moved
+                        ? 'Moved ' + moved + ' artefact' + (moved === 1 ? '' : 's') + ' to ' + to +
+                          ', recorded at ' + ((result.assignment || {}).at || 'this moment') + '.'
+                        : 'Nothing to move: every recorded artefact already has an owner.', 'good');
+                    return '';
+                });
+            }
+        });
+    }
+
     function migrateLimits() {
         var out = el('migrateOut');
         out.textContent = 'Running…';
@@ -2298,6 +2327,7 @@
         renderRuns();
     });
     el('claimRunsBtn').addEventListener('click', claimRuns);
+    el('claimArtefactsBtn').addEventListener('click', claimArtefacts);
     el('migrateBtn').addEventListener('click', migrateLimits);
     el('telegramChat').addEventListener('click', readTelegramChat);
     el('notifyEmailSave').addEventListener('click', saveNotifyEmail);
