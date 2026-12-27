@@ -24,6 +24,7 @@ Configuration (environment):
 """
 from __future__ import annotations
 
+import datetime
 import functools
 import hashlib
 import secrets
@@ -3934,6 +3935,46 @@ def _step_id(kind: str, tool: Optional[str], label: Optional[str],
     return "%s:%s" % (kind, tool or label or target or "-")
 
 
+def _approval_moment(stored: Dict[str, Any]) -> datetime.datetime:
+    """When the person gave this approval, or a refusal naming what is wrong with it.
+
+    The stored record carries the time as text, and the approval is re-applied at that
+    time rather than at the time of this read, so the two paths agree about when the
+    person decided. A time that cannot be read, or that carries no timezone, is a
+    refusal and not a fallback: assuming UTC would invent a fact about when somebody
+    said yes, and an approval at an invented moment is an approval nobody can check.
+    """
+    raw = stored.get("at")
+    if not isinstance(raw, str) or not raw.strip():
+        raise ApiDenied(
+            "approval_time_unreadable",
+            "The approval recorded for this step carries no time, so it cannot be "
+            "re-applied. Record the approval again.",
+            409,
+            {"reason": "approval_time_missing", "stored_at": raw},
+        )
+    try:
+        moment = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        raise ApiDenied(
+            "approval_time_unreadable",
+            "The approval recorded for this step carries a time that cannot be read "
+            "(%r), so it cannot be re-applied. Record the approval again." % (raw,),
+            409,
+            {"reason": "approval_time_unparseable", "stored_at": raw},
+        )
+    if moment.tzinfo is None:
+        raise ApiDenied(
+            "approval_time_unreadable",
+            "The approval recorded for this step carries a time with no timezone "
+            "(%r), so when it was given cannot be known. Record the approval again."
+            % (raw,),
+            409,
+            {"reason": "approval_time_naive", "stored_at": raw},
+        )
+    return moment
+
+
 def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
                   kind: str, tool: Optional[str] = None, target: Optional[str] = None,
                   label: Optional[str] = None, phase: Optional[str] = None,
@@ -3949,6 +3990,10 @@ def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
     inherits another program's verdict.
     """
     _policy_versions(body, program)
+    # One caller for the whole reading: the approval lookup below asks who is asking,
+    # and a route that forgets to pass `call` must not turn that into "nobody", which
+    # would make every approval look like it was never given.
+    call = call or current_call()
     reader = _policy_read_for(scope, program, allow_attested=allow_attested)
     try:
         one = step_policy.step(kind=kind, id=_step_id(kind, tool, label, target),
@@ -3988,7 +4033,7 @@ def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
         if stored:
             reading = step_policy.approve(
                 reading, approver=stored.get("made_by") or "user",
-                at=stored.get("at"), note=stored.get("note"))
+                at=_approval_moment(stored), note=stored.get("note"))
     return reading
 
 
