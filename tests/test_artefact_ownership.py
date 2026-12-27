@@ -169,3 +169,123 @@ def test_a_second_key_does_not_see_another_callers_sessions(two_keys, monkeypatc
 
     mine = two_keys.get("/api/sessions?program=%s" % PROGRAM, headers=AUTH_A)
     assert "caller a session" in [row["label"] for row in mine.get_json()["result"]["sessions"]]
+
+
+# -- storing a label is not a way to acquire it ----------------------------
+
+
+def test_storing_a_label_another_caller_holds_is_refused(two_keys, monkeypatch):
+    """The label is the store's key, so a save under someone else's label is an overwrite.
+
+    Without this, a caller that knows a label - and the program and host, both
+    public - replaces another caller's sealed session, and the sign-in it carries,
+    with its own. The refusal is named, and the row is untouched.
+    """
+    first = _store_session(two_keys, AUTH_A, "shared label", monkeypatch)
+    assert first.status_code == 200, first.get_data(as_text=True)
+
+    taken = _store_session(two_keys, AUTH_B, "shared label", monkeypatch)
+    assert taken.status_code == 409, taken.get_data(as_text=True)
+    assert taken.get_json()["error"]["detail"]["reason"] == "label_in_use"
+
+    mine = two_keys.get("/api/sessions?program=%s" % PROGRAM, headers=AUTH_A)
+    rows = {row["label"]: row for row in mine.get_json()["result"]["sessions"]}
+    assert rows["shared label"]["owner"]["label"] == "caller-a", rows["shared label"]
+
+    other = two_keys.get("/api/sessions?program=%s" % PROGRAM, headers=AUTH_B)
+    assert "shared label" not in [row["label"] for row in other.get_json()["result"]["sessions"]]
+
+
+def test_a_session_from_before_ownership_cannot_be_taken_by_storing_its_label(two_keys,
+                                                                          monkeypatch):
+    """An ownerless session stays admin-only: no caller acquires it by re-using the name."""
+    from engine import sessions
+
+    store = sessions.SessionStore()
+    document = store._load()
+    document["sessions"]["old label"] = {
+        "label": "old label", "program": PROGRAM, "host": SCOPE_HOST, "owner": None,
+        "sealed": "material-recorded-before-owners-existed",
+        "verified": {"authenticated": True}, "account_owned": True,
+    }
+    store._save(document)
+
+    refused = _store_session(two_keys, AUTH_B, "old label", monkeypatch)
+    assert refused.status_code == 409, refused.get_data(as_text=True)
+    assert refused.get_json()["error"]["detail"]["reason"] == "label_reserved"
+
+    kept = store._load()["sessions"]["old label"]
+    assert kept["owner"] is None
+    assert kept["sealed"] == "material-recorded-before-owners-existed"
+
+
+def test_a_second_caller_cannot_delete_another_callers_session(two_keys, monkeypatch):
+    """Deleting by label was the same missing check as reading by it, on a write."""
+    stored = _store_session(two_keys, AUTH_A, "keep me", monkeypatch)
+    assert stored.status_code == 200, stored.get_data(as_text=True)
+
+    refused = two_keys.delete("/api/sessions?label=keep%20me", headers=AUTH_B)
+    assert refused.status_code == 404, refused.get_data(as_text=True)
+
+    still = two_keys.get("/api/sessions?program=%s" % PROGRAM, headers=AUTH_A)
+    assert "keep me" in [row["label"] for row in still.get_json()["result"]["sessions"]]
+
+    own = two_keys.delete("/api/sessions?label=keep%20me", headers=AUTH_A)
+    assert own.status_code == 200, own.get_data(as_text=True)
+    assert own.get_json()["result"]["deleted"] is True
+
+
+# -- an assignment is written down, and moves only what has no owner --------
+
+
+def test_the_claim_records_who_when_and_to_whom(two_keys):
+    """An assignment nobody can look up afterwards is a change to the records."""
+    from engine import artefacts
+
+    record = artefacts.receive(PNG, provenance="hunter_upload",
+                               provider=artefacts.storage_from_env())
+    artefacts.ArtefactBook().add(record)
+
+    claimed = two_keys.post("/api/admin/artefacts/claim", json={"label": "caller-a"},
+                            headers={"X-Arsenal-Admin": ADMIN_SECRET})
+    assert claimed.status_code == 200, claimed.get_data(as_text=True)
+    assignment = claimed.get_json()["result"]["assignment"]
+    assert assignment["actor"], assignment
+    assert assignment["at"], assignment
+    assert assignment["owner"]["label"] == "caller-a", assignment
+    assert record["artefact_id"] in assignment["artefact_ids"], assignment
+
+    kept = artefacts.ArtefactBook()._load()["claims"]
+    assert kept[-1] == assignment
+
+
+def test_the_claim_does_not_move_an_artefact_that_already_has_an_owner(two_keys):
+    """Assigning an ownerless artefact is not a way to take an owned one."""
+    mine = _upload(two_keys, AUTH_A)
+    claimed = two_keys.post("/api/admin/artefacts/claim", json={"label": "caller-b"},
+                            headers={"X-Arsenal-Admin": ADMIN_SECRET})
+    assert claimed.status_code == 200, claimed.get_data(as_text=True)
+    assert claimed.get_json()["result"]["artefacts_claimed"] == 0
+    assert claimed.get_json()["result"]["assignment"] is None
+
+    still_mine = two_keys.post("/api/artefacts/%s/identity" % mine["artefact_id"], json={},
+                               headers=AUTH_A)
+    assert still_mine.status_code == 200, still_mine.get_data(as_text=True)
+    not_theirs = two_keys.post("/api/artefacts/%s/identity" % mine["artefact_id"], json={},
+                               headers=AUTH_B)
+    assert not_theirs.status_code == 404, not_theirs.get_data(as_text=True)
+
+
+def test_the_claim_refuses_a_label_that_is_not_a_caller(two_keys):
+    """A typo would write an owner no key can match, and the artefacts would belong to nobody."""
+    from engine import artefacts
+
+    record = artefacts.receive(PNG, provenance="hunter_upload",
+                               provider=artefacts.storage_from_env())
+    artefacts.ArtefactBook().add(record)
+
+    refused = two_keys.post("/api/admin/artefacts/claim", json={"label": "nobody by that name"},
+                            headers={"X-Arsenal-Admin": ADMIN_SECRET})
+    assert refused.status_code == 400, refused.get_data(as_text=True)
+    assert refused.get_json()["error"]["detail"]["reason"] == "unknown_caller"
+    assert artefacts.ArtefactBook().get(record["artefact_id"])["owner"] is None

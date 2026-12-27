@@ -511,11 +511,32 @@ class SessionStore:
         session = normalise(payload, verified=verified, owner=owner)
         doc = self._load()
         existing = doc["sessions"].get(session["label"])
-        if existing and session["owner"] is None:
-            # A re-save from a caller that names no owner keeps the owner the
-            # session already had: ownership is set when it is stored, not
-            # silently dropped by the next write.
-            session["owner"] = _clean_owner(existing.get("owner"))
+        if existing:
+            # Storing a label is not a way to acquire it. The label is the key of
+            # this store, so without these checks a caller that knows a label (and
+            # the program and host, both public) overwrites another caller's sealed
+            # session, or takes over one recorded before owners existed - and with
+            # it the sign-in the material carries.
+            kept = _clean_owner(existing.get("owner"))
+            if session["owner"] is None:
+                # A re-save from a caller that names no owner keeps the owner the
+                # session already had: ownership is set when it is stored, not
+                # silently dropped by the next write.
+                session["owner"] = kept
+            elif kept is None:
+                raise SessionError(
+                    "label_reserved",
+                    "A session called %r was recorded before ownership existed, so it "
+                    "belongs to no caller and only the admin view reads it. Storing the "
+                    "same label will not make it yours: an admin has to assign it first, "
+                    "or pick another label." % session["label"],
+                )
+            elif not _belongs_to(existing, session["owner"]):
+                raise SessionError(
+                    "label_in_use",
+                    "A session called %r already belongs to another caller. Pick another "
+                    "label." % session["label"],
+                )
         if existing and (existing.get("program") != session["program"]
                          or existing.get("host") != session["host"]):
             raise SessionError(
@@ -560,9 +581,20 @@ class SessionStore:
         opened.update(unseal(row.get("sealed"), self.key))
         return opened
 
-    def delete(self, label: str) -> bool:
+    def delete(self, label: str, owner: Optional[Dict[str, Any]] = None) -> bool:
+        """Remove one session, if it is this caller's to remove.
+
+        False covers both "there is no such label" and "it is not yours", because
+        the route answers 404 for both: whether another caller's session exists
+        under a label is that caller's information. A session recorded before
+        ownership existed belongs to no caller, so it is the admin view's alone
+        and a caller cannot delete it either.
+        """
         doc = self._load()
-        if str(label) not in doc["sessions"]:
+        row = doc["sessions"].get(str(label))
+        if not row:
+            return False
+        if owner is not None and not _belongs_to(row, owner):
             return False
         doc["sessions"].pop(str(label))
         self._save(doc)

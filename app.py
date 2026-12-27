@@ -2362,7 +2362,7 @@ def _session_failure(exc: "sessions.SessionError") -> "ApiDenied":
     """The API error for a session that could not be built or stored."""
     if exc.code in ("no_session_key", "bad_session_key", "sessions_unavailable"):
         return ApiDenied("session_unavailable", exc.message, 503, {"reason": exc.code})
-    if exc.code == "label_in_use":
+    if exc.code in ("label_in_use", "label_reserved"):
         return ApiDenied("invalid_request", exc.message, 409, {"reason": exc.code})
     return ApiDenied("invalid_request", exc.message, 400, {"reason": exc.code})
 
@@ -6447,7 +6447,7 @@ def _delete_session(call, store, label: str):
         tried.append(decoded)
     for candidate in tried:
         try:
-            removed = store.delete(candidate)
+            removed = store.delete(candidate, owner=_owner_of(call))
         except sessions.SessionError as exc:
             raise _session_failure(exc)
         if removed:
@@ -7272,7 +7272,22 @@ def api_admin_artefacts_claim():
             {"reason": "label_required"},
         )
     try:
-        result = _artefact_book().claim_unowned({"label": label})
+        known = {str(row.get("label") or "") for row in access().list_callers()}
+    except AccessError as exc:
+        raise _access_denied(exc)
+    if label not in known:
+        # An assignment has to name a caller that exists. A typo here would
+        # otherwise write an owner no key can ever match: the artefacts would
+        # leave the admin's view and belong to nobody at all.
+        raise ApiDenied(
+            "invalid_request",
+            "No caller is labelled %r on this deployment, so there is nobody to give "
+            "the ownerless artefacts to. Use a label from GET /api/admin/callers." % label,
+            400,
+            {"reason": "unknown_caller"},
+        )
+    try:
+        result = _artefact_book().claim_unowned({"label": label}, actor=ADMIN_ACTOR)
     except artefacts.ArtefactError as exc:
         raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
     return call.respond(result=result)
