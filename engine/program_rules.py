@@ -285,10 +285,11 @@ def _stale_permission(
     if verdict.get("state") != program_profiles.AUTOMATION_ALLOWED:
         return
     reason = decided.get("posture_reason") or "changed"
-    if reason in ("expired", "changed_quote"):
+    if reason in ("expired", "undated", "changed_quote"):
         decided["status"] = "blocked"
-        decided["reason"] = ("profile_expired" if reason == "expired"
-                             else "profile_changed")
+        decided["reason"] = {"expired": "profile_expired",
+                             "undated": "profile_undated",
+                             "changed_quote": "profile_changed"}[reason]
         decided["message"] = decided.get("posture_note") or ""
         decided["attested"] = False
         decided["attestation_note"] = None

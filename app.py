@@ -3576,7 +3576,14 @@ def _program_policy(scope: Any, allow_attested: bool = False,
             record = None
         automation = (record or {}).get("automation")
         if isinstance(automation, dict) and automation.get("state"):
+            # The record may say when the policy behind this posture was read. When
+            # it does, that date is the profile's; when it does not, the posture is
+            # undated and the gate refuses it until the policy is read again.
+            read_at = str((record or {}).get("policy_read_at") or "").strip()
             profile = {"handle": handle, "automation": automation}
+            if read_at:
+                profile["source"] = {"fetched_at": read_at,
+                                     "retrieved_via": "stored engagement"}
     # A source that publishes its rules as fields (Intigriti) puts the profile
     # on the scope. It decides before the keyword rules do, so a structured rule
     # - a zero rate, a header that cannot be formed - is not overruled by prose.

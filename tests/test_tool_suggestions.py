@@ -12,6 +12,8 @@ Two things are tested here, and they are different questions:
 """
 from __future__ import annotations
 
+import datetime
+
 import json
 import os
 
@@ -205,6 +207,7 @@ def test_a_preview_does_not_spend_the_rate_limit_the_run_needs(profile,
         "program_url": "https://hackerone.com/test-program",
         "source": "manual",
         "stored_at": "2026-12-15T12:00:00.000Z",
+        "policy_read_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "rate_limit_per_minute": 1,
         "assets": [{"type": "exact", "value": SCOPE_HOST}],
         "out_of_scope": [],
@@ -583,3 +586,39 @@ def test_the_gate_reads_the_policy_the_card_read(client, auth, hackerone):
     assert run.status_code == 403, body
     assert body["error"]["detail"]["reason"] == "program_rule_forbidden"
     assert "Automated tools" in body["error"]["message"]
+
+
+def test_a_stored_engagement_with_no_policy_read_date_is_refused(profile, client, auth,
+                                                                 engagements_dir):
+    """No date means no proof the reading is under the freshness limit.
+
+    Nour's ruling, 27 Dec 2026. The engagement says what the program's posture was
+    and does not say when its policy was read, so the gate treats the reading as
+    undated and refuses the run until the policy is read again. The refusal names
+    the missing date rather than calling the reading old.
+    """
+    record = {
+        "program": "test-program",
+        "program_name": "Test Program",
+        "program_url": "https://hackerone.com/test-program",
+        "source": "manual",
+        "stored_at": "2026-12-15T12:00:00.000Z",
+        "rate_limit_per_minute": 50,
+        "assets": [{"type": "exact", "value": SCOPE_HOST}],
+        "out_of_scope": [],
+        "automation": {"state": "allowed",
+                       "quote": "Automated scanning of the in-scope assets is permitted.",
+                       "section": "Testing rules"},
+    }
+    with open(os.path.join(engagements_dir, "test-program.json"), "w", encoding="utf-8") as handle:
+        json.dump(record, handle)
+
+    run = client.post(
+        "/api/run_tool/http_methods_tester",
+        json={"args": [SCOPE_HOST], "program": "test-program", "allow_attested": True},
+        headers=auth,
+    )
+    assert run.status_code == 403, run.get_json()
+    body = run.get_json()
+    assert "records no date" in json.dumps(body), body
+    assert "until the policy is read again" in json.dumps(body), body

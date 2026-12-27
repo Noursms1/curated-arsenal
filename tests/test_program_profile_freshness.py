@@ -110,25 +110,33 @@ def test_an_undated_reading_cannot_be_aged_and_says_so():
     assert program_profiles.freshness(profile, _policy())["state"] == "reread"
 
 
-def test_an_undated_reading_keeps_the_attested_path_and_is_marked_undated():
-    """A reading with no date is not a reading known to be old.
+def test_an_undated_reading_cannot_authorize_a_step_and_the_reason_says_undated():
+    """No date means no proof the reading is under the freshness limit.
 
-    The age rule fires on a date. With no date it cannot fire, so the step keeps
-    the last-known treatment the app already had, and the record says `undated`
-    rather than `expired`, because those are different claims about the reading.
+    Nour's ruling, 27 Dec 2026: an undated profile is treated as expired in the
+    allow decision and displayed as undated as the reason. The display is
+    `undated` because the reading is not known to be old, it is known to be
+    undateable, and the refusal says that rather than calling it expired. The
+    gate refuses until the policy is read again, and consent does not stand in
+    for the date.
     """
     profile = _profile()
     del profile["source"]["fetched_at"]
     refused = program_rules.check(None, None, program_rules.CLASS_AUTOMATED, profile=profile)
     assert refused["status"] == "blocked"
-    assert refused["reason"] == "profile_stale_attested_required"
+    assert refused["reason"] == "profile_undated"
     assert refused["profile_freshness"]["state"] == "undated"
-    assert "records no date" in refused["posture_note"]
-    allowed = program_rules.check(
+    assert "records no date" in refused["message"]
+    attested = program_rules.check(
         None, None, program_rules.CLASS_AUTOMATED, profile=profile, allow_attested=True
     )
-    assert allowed["status"] == "allowed"
-    assert allowed["attested"] is True
+    assert attested["status"] == "blocked"
+    assert attested["reason"] == "profile_undated"
+    assert attested["attested"] is False
+    # A re-read still clears it: the text answers the question the date could not.
+    reread = program_rules.check(_policy(), None, program_rules.CLASS_AUTOMATED, profile=profile)
+    assert reread["status"] == "allowed"
+    assert reread["profile_freshness"]["state"] == "reread"
 
 
 def test_an_intigriti_profile_is_current_by_construction():

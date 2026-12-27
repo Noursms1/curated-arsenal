@@ -942,8 +942,8 @@ def undated_note(profile: Optional[Dict[str, Any]]) -> str:
     """The line for a reading that carries no date it was read."""
     return (
         "This profile records no date its policy was read, and the policy was not "
-        "re-read for this run, so nothing here can say the reading is current. A run "
-        "that stands on it is recorded as attested."
+        "re-read for this run, so nothing here can say the reading is under the "
+        "freshness limit. The run stops until the policy is read again."
     )
 
 

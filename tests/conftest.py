@@ -41,6 +41,14 @@ SCOPE_HOST = "in-scope.test"
 WILDCARD_ZONE = "wild.test"
 
 
+def _hours_ago(hours):
+    """An ISO instant a few hours back, so a fixture is fresh whenever it runs."""
+    import datetime
+
+    moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=hours)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def engagement_record(program=PROGRAM, rate=50):
     return {
         "program": program,
@@ -48,6 +56,9 @@ def engagement_record(program=PROGRAM, rate=50):
         "program_url": "https://hackerone.com/%s" % program,
         "source": "manual",
         "stored_at": "2026-12-15T12:00:00.000Z",
+        # When the policy behind that posture was read. A fixture without it is an
+        # undated reading, and the gate refuses those until the policy is read again.
+        "policy_read_at": _hours_ago(2),
         "rate_limit_per_minute": rate,
         "assets": [
             {"type": "exact", "value": SCOPE_HOST},
