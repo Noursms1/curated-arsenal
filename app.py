@@ -45,6 +45,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     findings as findings_model, history, identity, pilot as pilot_module,
                     sample_pack as sample_module,
                     pipeline, policy_read, program_profiles, program_rules, recon,
+                    hunt_population,
                     refusals as refusals_module, step_log, step_policy,
                     runner, scan_planner, sessions, validation, container,
                     verdict as verdict_model,
@@ -3594,7 +3595,23 @@ def _program_policy(scope: Any, allow_attested: bool = False,
             record = None
         automation = (record or {}).get("automation")
         if isinstance(automation, dict) and automation.get("state"):
+            # The record may say when the policy behind this posture was read, and
+            # only a record of a read counts: the date has to sit in `policy_read`,
+            # the object the read path writes, with the hash of the text it read. A
+            # bare date on the record is not evidence of a read, and neither is the
+            # record's own creation or write time: a date derived from either would
+            # turn "this engagement was created recently" into "its policy was read
+            # recently", which is the hole this refuses. No read recorded means the
+            # posture is undated and the gate refuses it until the policy is read.
+            read = (record or {}).get("policy_read")
+            read_at = ""
+            if isinstance(read, dict) and str(read.get("at") or "").strip() \
+                    and str(read.get("sha256") or "").strip():
+                read_at = str(read["at"]).strip()
             profile = {"handle": handle, "automation": automation}
+            if read_at:
+                profile["source"] = {"fetched_at": read_at,
+                                     "retrieved_via": "stored engagement"}
     # A source that publishes its rules as fields (Intigriti) puts the profile
     # on the scope. It decides before the keyword rules do, so a structured rule
     # - a zero rate, a header that cannot be formed - is not overruled by prose.
@@ -5483,6 +5500,44 @@ def _automation_store():
         return None
 
 
+def _hunt_population(result: Dict[str, Any], username: str = "") -> Dict[str, Any]:
+    """Which of these programs a hunt would run over now, computed from the profiles.
+
+    The list answers "what can this account work on". That is not the same set as
+    "what a hunt would run over": a program nobody has read a policy for, a profile
+    past its freshness limit, and a policy that forbids automated testing all leave
+    the second set while staying in the first. The set is computed on every load
+    from the profiles and this response, so a program that changes leaves it without
+    anyone editing a list.
+
+    The policy text this response itself carried is what an old profile is re-read
+    against, so the answer costs no extra request. Only profiled handles are read
+    for, which is a handful rather than the whole list.
+    """
+    from engine import hackerone_api
+
+    programs = result.get("programs") or []
+    texts: Dict[str, str] = {}
+    for program in programs:
+        if not isinstance(program, dict):
+            continue
+        handle = program.get("handle") or ""
+        if not handle or program_profiles.get_profile(handle) is None:
+            continue
+        read = hackerone_api.list_policy_read(username, handle)
+        policy = (read or {}).get("policy")
+        if policy:
+            texts[handle] = policy
+    try:
+        return hunt_population.members(programs, texts=texts)
+    except Exception as exc:  # noqa: BLE001 - a population that cannot be computed is named
+        # The list is still the list. A population that could not be computed says
+        # so rather than showing an empty set that reads as "nothing to hunt".
+        return {"reader": hunt_population.READER, "count": None, "members": [],
+                "handles": [], "excluded": [], "excluded_count": None,
+                "error": str(exc)}
+
+
 def _badge_programs(result: Dict[str, Any], username: str = "") -> None:
     """Put an automation badge on every row, from what has already been read.
 
@@ -5624,6 +5679,7 @@ def api_hackerone_programs():
     except hackerone_api.HackerOneError as exc:
         raise _hackerone_failure(exc)
     _badge_programs(result, username)
+    result["population"] = _hunt_population(result, username)
     return call.respond(result=result)
 
 
