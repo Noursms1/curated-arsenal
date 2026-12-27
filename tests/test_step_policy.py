@@ -104,8 +104,10 @@ def test_an_approval_names_the_program_the_step_and_the_policy_version():
     approved = step_policy.approve(reading)
     decision = approved["decision"]
     assert decision["program"] == "coinbase"
+    # The question is part of the act: the step id names the tool, not what was asked.
     assert decision["step"] == {"kind": "tool_run", "id": "dns_enum",
-                                "tool": "dns_enum", "target": "coinbase.com"}
+                                "tool": "dns_enum", "target": "coinbase.com",
+                                "question": "automated_testing"}
     assert decision["policy_version"]["sha256"] == reading["policy"]["policy_sha256"]
     assert decision["at"]
 

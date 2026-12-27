@@ -219,7 +219,7 @@ def _seed_approval(at_value, *, approver="caller-a", version=None, client=None, 
     decision = {
         "approval": "human", "made_by": "user", "program": "coinbase",
         "step": {"kind": "tool_run", "id": "tool_run:dns_enum", "target": "in-scope.test",
-                 "tool": "dns_enum"},
+                 "tool": "dns_enum", "question": "automated_testing"},
         "policy_version": version or {"kind": "sha256", "sha256": None},
         "at": at_value, "approver_key": approver,
     }
@@ -263,3 +263,48 @@ def test_an_approval_time_with_no_timezone_is_a_named_refusal(client, scope_of, 
     assert error["code"] == "approval_time_unreadable"
     assert error["detail"]["reason"] == "approval_time_naive"
     assert "no timezone" in error["message"]
+
+
+# -- does an approval answer one question, or the step? -----------------------
+
+
+def test_an_approval_for_one_silent_question_does_not_cover_another(client, scope_of):
+    """An approval is consent to one act, and the act includes what was asked.
+
+    The policy can be silent on several different things about the same step. Approving
+    "the policy does not address automated testing, proceed anyway" is not the same
+    answer as "the policy states no request rate, proceed anyway", and the record must
+    not report the second as approved on the strength of the first.
+    """
+    scope_of("coinbase")
+    step = {"kind": "tool_run", "tool": "dns_enum", "target": "in-scope.test"}
+
+    approved = client.post("/api/step/approve", headers=headers(), json={
+        "program": "coinbase", "step": dict(step, question="automated_testing")})
+    assert approved.status_code == 200, approved.get_data(as_text=True)
+    assert approved.get_json()["result"]["may_run"]["run"] is True
+
+    other = client.post("/api/step/reading", headers=headers(), json={
+        "program": "coinbase", "step": dict(step, question="request_rate")})
+    result = other.get_json()["result"]
+    assert result["reading"]["verdict"] == "not_stated"
+    assert result["reading"]["decision"] is None, (
+        "an approval given for the automated-testing question was re-applied to the "
+        "request-rate question: %r" % (result["reading"]["decision"],))
+    assert result["may_run"]["needs_approval"] is True
+    assert result["may_run"]["run"] is False
+
+
+def test_the_claim_names_the_question_that_was_approved(client, scope_of):
+    """Two silent questions are two claims, or a later reading cannot tell them apart."""
+    from engine import step_policy
+
+    scope_of("coinbase")
+    step = {"kind": "tool_run", "tool": "dns_enum", "target": "in-scope.test"}
+    claims = {}
+    for question in ("automated_testing", "request_rate", "testing_window"):
+        reading = client.post("/api/step/reading", headers=headers(), json={
+            "program": "coinbase", "step": dict(step, question=question)}).get_json()["result"]["reading"]
+        claims[question] = step_policy.claim_of(reading)["sha256"]
+    assert len(set(claims.values())) == len(claims), (
+        "silent questions about the same step share one claim hash: %r" % (claims,))
