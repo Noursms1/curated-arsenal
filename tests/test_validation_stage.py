@@ -30,8 +30,19 @@ FORBIDDEN = {"handle": "acme", "name": "Acme",
              "automation": {"state": "forbidden",
                             "quote": "Automated scanning is not permitted.",
                             "section": "Rules"}}
+def _hours_ago(hours):
+    """An ISO instant a few hours back: a reading inside the freshness limit."""
+    import datetime
+
+    moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=hours)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 ALLOWED = dict(NO_HEADER, **{
     "handle": "acme", "name": "Acme",
+    # The reading this posture came from, dated. Without it the profile is undated
+    # and the gate refuses the run before the stage under test is reached.
+    "source": {"fetched_at": _hours_ago(2), "retrieved_via": "test fixture"},
     "automation": {"state": "allowed",
                    "quote": "Automated scanning of the in-scope assets is permitted.",
                    "section": "Rules"}})
