@@ -210,3 +210,56 @@ def test_an_approval_carries_for_its_own_caller_on_the_reading_route(client, sco
 
     theirs = client.post("/api/step/reading", json=body, headers=keys["caller-b"])
     assert theirs.get_json()["result"]["reading"]["decision"] is None, "another caller's approval carried"
+
+
+def _seed_approval(at_value, *, approver="caller-a", version=None, client=None, keys=None):
+    """Write one approval row straight into the ledger, for the rows the app never writes."""
+    from engine import step_log
+
+    decision = {
+        "approval": "human", "made_by": "user", "program": "coinbase",
+        "step": {"kind": "tool_run", "id": "tool_run:dns_enum", "target": "in-scope.test",
+                 "tool": "dns_enum"},
+        "policy_version": version or {"kind": "sha256", "sha256": None},
+        "at": at_value, "approver_key": approver,
+    }
+    step_log.record_approval(decision, store=step_log.store_from_env())
+
+
+def _reading_with_version(client, keys):
+    """The reading for the silent step, and the policy version it was read at."""
+    body = _silent_step()
+    response = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    return body, result["reading"]["policy"]["policy_version"]
+
+
+def test_an_unreadable_approval_time_is_a_named_refusal(client, scope_of, tmp_path):
+    """A time nobody can read is not a time. It refuses, and the refusal says why."""
+    scope_of("coinbase")
+    keys = _two_keys(client, tmp_path)
+    body, version = _reading_with_version(client, keys)
+    _seed_approval("last Tuesday", version=version)
+
+    refused = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    assert refused.status_code == 409, refused.get_data(as_text=True)
+    error = refused.get_json()["error"]
+    assert error["code"] == "approval_time_unreadable"
+    assert error["detail"]["reason"] == "approval_time_unparseable"
+    assert "cannot be read" in error["message"]
+
+
+def test_an_approval_time_with_no_timezone_is_a_named_refusal(client, scope_of, tmp_path):
+    """A naive time is not assumed to be UTC: that would invent when somebody said yes."""
+    scope_of("coinbase")
+    keys = _two_keys(client, tmp_path)
+    body, version = _reading_with_version(client, keys)
+    _seed_approval("2026-12-27T10:35:36.209", version=version)
+
+    refused = client.post("/api/step/reading", json=body, headers=keys["caller-a"])
+    assert refused.status_code == 409, refused.get_data(as_text=True)
+    error = refused.get_json()["error"]
+    assert error["code"] == "approval_time_unreadable"
+    assert error["detail"]["reason"] == "approval_time_naive"
+    assert "no timezone" in error["message"]
