@@ -319,3 +319,16 @@ def test_both_label_conflicts_answer_one_code_and_one_shape(two_keys, monkeypatc
     assert first["detail"]["reason"] == second["detail"]["reason"] == "label_unavailable"
     assert first["message"].replace("taken by a caller", "LABEL") == \
         second["message"].replace("from before owners", "LABEL"), (first["message"], second["message"])
+
+
+def test_a_second_caller_cannot_delete_another_callers_session_through_the_path(two_keys,
+                                                                             monkeypatch):
+    """The path form runs the same checked code as the query form; this says so."""
+    stored = _store_session(two_keys, AUTH_A, "keep me too", monkeypatch)
+    assert stored.status_code == 200, stored.get_data(as_text=True)
+
+    refused = two_keys.delete("/api/sessions/keep%20me%20too", headers=AUTH_B)
+    assert refused.status_code == 404, refused.get_data(as_text=True)
+
+    still = two_keys.get("/api/sessions?program=%s" % PROGRAM, headers=AUTH_A)
+    assert "keep me too" in [row["label"] for row in still.get_json()["result"]["sessions"]]

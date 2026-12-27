@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List, Optional
 
-from . import access
+from . import access, history
 
 DOC_VERSION = 1
 MAX_ENTRIES = 400
@@ -65,10 +65,18 @@ def _trim(doc: Dict[str, Any]) -> Dict[str, Any]:
     return doc
 
 
-def append(entry: Dict[str, Any], store: Any = None) -> Dict[str, Any]:
-    """Keep one step, and say so when the store would not take it."""
+def append(entry: Dict[str, Any], store: Any = None,
+           owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Keep one step, and say so when the store would not take it.
+
+    The owner is written onto the row: a step names a program, a target and a time,
+    and a list of them is one caller's work, not the deployment's.
+    """
     if not isinstance(entry, dict) or not entry.get("verdict"):
         raise StepLogError("a ledger entry needs a verdict")
+    cleaned = history.owner_of({"owner": owner}) if owner else None
+    if cleaned:
+        entry = dict(entry, owner=cleaned)
     store = store if store is not None else store_from_env()
     try:
         doc = _load(store)
@@ -139,11 +147,20 @@ def find_approval(program: Optional[str], step: Dict[str, Any],
 
 
 def entries(store: Any = None, *, program: Optional[str] = None,
-            limit: int = 200) -> List[Dict[str, Any]]:
-    """The steps recorded, newest last, optionally for one program only."""
+            limit: int = 200,
+            owner: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """The steps this caller may read, newest last, optionally for one program.
+
+    The program filter is not a permission: a program is public, so filtering by it
+    listed every caller's steps, with their targets and approval times. The owner is
+    the permission, the same rule runs use: a caller reads its own, and no owner on
+    the caller means the admin view, which reads every one. A step recorded before
+    rows carried an owner belongs to no caller, so a caller does not read it.
+    """
     store = store if store is not None else store_from_env()
     doc = _load(store)
     rows = [row for row in doc.get("entries") or [] if isinstance(row, dict)]
+    rows = [row for row in rows if history.belongs_to(row, owner)]
     if program:
         rows = [row for row in rows if str(row.get("program") or "") == str(program)]
     if limit and limit > 0:

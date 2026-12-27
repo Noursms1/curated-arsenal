@@ -2382,7 +2382,7 @@ def _attach_session(call, body: Dict[str, Any], target: Optional[str],
     store = _session_store()
     program = call.authorization.program if call.authorization else body.get("program")
     try:
-        session = store.open(label)
+        session = store.open(label, owner=_owner_of(call))
         verdict = sessions.check_use(
             session, program=program, host=target,
             policy=body.get("policy"),
@@ -2920,7 +2920,7 @@ def api_run_tool(tool_id: str):
             allow_attested=_allow_attested(body),
             identification=(call.fields or {}).get("identification_block"),
             class_decision=None,
-        ))
+        ), owner=_owner_of(call))
 
     # What the tool produces against what the program accepts. A run whose whole
     # output is a class the program rejects is traffic that can report nothing,
@@ -3991,11 +3991,15 @@ def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
     return reading
 
 
-def _record_step(reading: Dict[str, Any]) -> Dict[str, Any]:
-    """Keep one step in the ledger, and return the entry the record carries."""
+def _record_step(reading: Dict[str, Any], owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Keep one step in the ledger, and return the entry the record carries.
+
+    The owner travels with the row: a step names a program, a target and a time,
+    which is the shape of one caller's work, and a list of them is that caller's.
+    """
     entry = step_policy.ledger_entry(reading)
     try:
-        step_log.append(entry)
+        step_log.append(entry, owner=owner)
     except step_log.StepLogError:
         # A ledger that cannot be written must not lose the run, and it must not
         # pretend the step was recorded either.
@@ -4080,7 +4084,7 @@ def _workflow_steps(body: Dict[str, Any], program: Optional[str], scope: Any,
         reading = _step_reading(body=body, program=program, scope=scope, kind=kind,
                                 tool=tool, target=host, label=label,
                                 allow_attested=allow_attested)
-        entry = _record_step(reading)
+        entry = _record_step(reading, owner=_owner_of(call))
         entry["step_id"] = step_id
         entries.append(entry)
     return entries
@@ -4160,7 +4164,7 @@ def api_step_record():
     allowed = step_policy.may_run(reading)
     if not allowed.get("run"):
         raise _step_refusal(reading, allowed)
-    entry = _record_step(reading)
+    entry = _record_step(reading, owner=_owner_of(call))
     return call.respond(result={"entry": entry, "reading": reading})
 
 
@@ -4208,7 +4212,7 @@ def api_step_approve():
     except step_log.StepLogError as exc:
         raise ApiDenied("approval_not_stored", str(exc), 503,
                         {"reason": "approval_not_stored"})
-    entry = _record_step(approved)
+    entry = _record_step(approved, owner=_owner_of(call))
     return call.respond(result={"reading": approved, "entry": entry,
                                 "may_run": step_policy.may_run(approved)})
 
@@ -4251,7 +4255,7 @@ def api_steps():
         limit_value = max(1, min(int(limit or 200), 400))
     except (TypeError, ValueError):
         raise ApiDenied("invalid_request", "limit must be a whole number.", 400)
-    rows = step_log.entries(program=program, limit=limit_value)
+    rows = step_log.entries(program=program, limit=limit_value, owner=_owner_of(call))
     # The formal drift signal, beside the verdicts it applies to: a stored row was
     # computed against one policy version, and this is the version the platform names
     # now. A row whose version moved is marked stale rather than shown as current,
@@ -4277,7 +4281,7 @@ def api_steps_export():
     """The citation list a report carries: one line per step, with its sentence."""
     call = current_call()
     program = (request.args.get("program") or "").strip() or None
-    rows = step_log.entries(program=program, limit=400)
+    rows = step_log.entries(program=program, limit=400, owner=_owner_of(call))
     return call.respond(result={
         "markdown": step_policy.report(rows, program),
         "summary": step_policy.summary(rows),
@@ -4877,7 +4881,7 @@ def api_workflow_recon():
     first_step = _record_step(_step_reading(
         body=body, program=program, scope=scope, kind=step_policy.STEP_RECON_PHASE,
         tool=recon.RECON_TOOL_ID, target=target,
-        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested))
+        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested), owner=_owner_of(call))
     report = _recon_child_report(
         call, target, program,
         scope=scope,
@@ -5076,7 +5080,7 @@ def api_recon():
     first_step = _record_step(_step_reading(
         body=body, program=program, scope=scope, kind=step_policy.STEP_RECON_PHASE,
         tool=recon.RECON_TOOL_ID, target=target,
-        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested))
+        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested), owner=_owner_of(call))
     report = _recon_child_report(
         call, target, program,
         scope=scope,
@@ -5220,7 +5224,7 @@ def api_smart_scan():
             body=body, program=program, scope=_program_scope(lookup, program),
             kind=step_policy.STEP_TOOL_RUN, tool=str(tool.get("id")),
             target=target, label=str(tool.get("name") or tool.get("id")),
-            allow_attested=allow_attested))
+            allow_attested=allow_attested), owner=_owner_of(call))
         payload["step_policy"] = step_entry
         policy_steps.append(step_entry)
         if (call.fields or {}).get("session"):
@@ -6619,7 +6623,7 @@ def api_validate_findings():
             body=body, program=program, scope=_program_scope(lookup, program),
             kind=step_policy.STEP_REQUEST, target=target,
             label="Validation: re-issue against %s" % target,
-            allow_attested=_allow_attested(body)))
+            allow_attested=_allow_attested(body)), owner=_owner_of(call))
     result = _validate(call, body, [item for item in findings if isinstance(item, dict)],
                        target, lookup=lookup)
     if (call.fields or {}).get("step_policy"):
@@ -6656,7 +6660,7 @@ def api_validate_run(run_id: str):
             body=body, program=program, scope=_program_scope(lookup, program),
             kind=step_policy.STEP_REQUEST, target=target,
             label="Validation: re-issue against %s" % target,
-            allow_attested=_allow_attested(body)))
+            allow_attested=_allow_attested(body)), owner=_owner_of(call))
     result = _validate(call, body, run.get("findings") or [], target, run=run, lookup=lookup)
     if (call.fields or {}).get("step_policy"):
         result["step_policy"] = dict(call.fields["step_policy"])
@@ -7992,6 +7996,21 @@ def api_admin_history_claim():
     if not label:
         raise ApiDenied("invalid_request", "label is required: name the caller the "
                         "unowned runs belong to.", 400, {"reason": "label_required"})
+    try:
+        known = {str(row.get("label") or "") for row in access().list_callers()}
+    except AccessError as exc:
+        raise _access_denied(exc)
+    if label not in known:
+        # The same check the artefact claim makes. Without it a typo writes an owner
+        # no key can ever match: the runs leave every caller's view and belong to
+        # nobody at all.
+        raise ApiDenied(
+            "invalid_request",
+            "No caller is labelled %r on this deployment, so there is nobody to give "
+            "the unowned runs to. Use a label from GET /api/admin/callers." % label,
+            400,
+            {"reason": "unknown_caller"},
+        )
     try:
         moved = history_book().claim_unowned({"id": "key:" + label, "label": label})
     except history.HistoryError as exc:

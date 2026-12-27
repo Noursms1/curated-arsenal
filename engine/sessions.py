@@ -565,10 +565,18 @@ class SessionStore:
         row = self._load()["sessions"].get(str(label))
         return metadata_of(row) if row else None
 
-    def open(self, label: str) -> Dict[str, Any]:
-        """The session with its material, for the run that may use it."""
+    def open(self, label: str, owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """The session with its material, for the run that may use it.
+
+        Opening a session is a credential read: what comes back is the cookies the
+        sign-in was sealed from. So it is the caller's own or nothing, and the
+        refusal for a row that is not the caller's is the same one an unknown label
+        gets - whether another caller's session exists under a label is that
+        caller's information. A session recorded before ownership existed belongs to
+        no caller, so no caller opens it.
+        """
         row = self._load()["sessions"].get(str(label))
-        if not row:
+        if not row or (owner is not None and not _belongs_to(row, owner)):
             raise SessionRefused(
                 "unknown_session",
                 "No session called %r is stored on this deployment." % label,
