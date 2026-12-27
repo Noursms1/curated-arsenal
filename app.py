@@ -5025,6 +5025,13 @@ def _inventory_child_report(call, target: str, program: str, *, scope: Any,
     """
     from engine import program_scope
 
+    # The child starts tools of its own, so the operation-set check `_run_one` makes
+    # cannot reach them: the list it is given is the list it may use, and a key with
+    # no set gets a refusal rather than an empty run.
+    allowed = ops_model.Ops().tools_for(getattr(call, "key_label", None))
+    if allowed is None:
+        denial = ops_model.Ops().denial(getattr(call, "key_label", None), "inventory run")
+        raise ApiDenied(denial["code"], denial["message"], 403, denial["detail"])
     prefixes, problem = program_scope.load_aws_prefixes()
     if problem:
         raise ApiDenied(
