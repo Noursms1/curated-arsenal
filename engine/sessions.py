@@ -523,19 +523,15 @@ class SessionStore:
                 # session already had: ownership is set when it is stored, not
                 # silently dropped by the next write.
                 session["owner"] = kept
-            elif kept is None:
+            elif kept is None or not _belongs_to(existing, session["owner"]):
+                # One answer for both cases, and one that says nothing about which it
+                # is. Two codes here would tell a caller whether a label belongs to
+                # another caller or to a session recorded before ownership existed,
+                # which is the existence this surface answers 404 to everywhere else.
                 raise SessionError(
-                    "label_reserved",
-                    "A session called %r was recorded before ownership existed, so it "
-                    "belongs to no caller and only the admin view reads it. Storing the "
-                    "same label will not make it yours: an admin has to assign it first, "
-                    "or pick another label." % session["label"],
-                )
-            elif not _belongs_to(existing, session["owner"]):
-                raise SessionError(
-                    "label_in_use",
-                    "A session called %r already belongs to another caller. Pick another "
-                    "label." % session["label"],
+                    "label_unavailable",
+                    "A session called %r is not available here. Pick another label."
+                    % session["label"],
                 )
         if existing and (existing.get("program") != session["program"]
                          or existing.get("host") != session["host"]):

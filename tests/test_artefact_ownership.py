@@ -186,7 +186,7 @@ def test_storing_a_label_another_caller_holds_is_refused(two_keys, monkeypatch):
 
     taken = _store_session(two_keys, AUTH_B, "shared label", monkeypatch)
     assert taken.status_code == 409, taken.get_data(as_text=True)
-    assert taken.get_json()["error"]["detail"]["reason"] == "label_in_use"
+    assert taken.get_json()["error"]["detail"]["reason"] == "label_unavailable"
 
     mine = two_keys.get("/api/sessions?program=%s" % PROGRAM, headers=AUTH_A)
     rows = {row["label"]: row for row in mine.get_json()["result"]["sessions"]}
@@ -212,7 +212,7 @@ def test_a_session_from_before_ownership_cannot_be_taken_by_storing_its_label(tw
 
     refused = _store_session(two_keys, AUTH_B, "old label", monkeypatch)
     assert refused.status_code == 409, refused.get_data(as_text=True)
-    assert refused.get_json()["error"]["detail"]["reason"] == "label_reserved"
+    assert refused.get_json()["error"]["detail"]["reason"] == "label_unavailable"
 
     kept = store._load()["sessions"]["old label"]
     assert kept["owner"] is None
@@ -289,3 +289,33 @@ def test_the_claim_refuses_a_label_that_is_not_a_caller(two_keys):
     assert refused.status_code == 400, refused.get_data(as_text=True)
     assert refused.get_json()["error"]["detail"]["reason"] == "unknown_caller"
     assert artefacts.ArtefactBook().get(record["artefact_id"])["owner"] is None
+
+
+def test_both_label_conflicts_answer_one_code_and_one_shape(two_keys, monkeypatch):
+    """Two codes would say which it is: someone else's, or a session from before owners.
+
+    That is the existence this surface answers 404 to everywhere else, so the
+    refusal is one code and one sentence, and it does not name the case.
+    """
+    from engine import sessions
+
+    assert _store_session(two_keys, AUTH_A, "taken by a caller", monkeypatch).status_code == 200
+
+    store = sessions.SessionStore()
+    document = store._load()
+    document["sessions"]["from before owners"] = {
+        "label": "from before owners", "program": PROGRAM, "host": SCOPE_HOST, "owner": None,
+        "sealed": "material-recorded-before-owners-existed",
+        "verified": {"authenticated": True}, "account_owned": True,
+    }
+    store._save(document)
+
+    theirs = _store_session(two_keys, AUTH_B, "taken by a caller", monkeypatch)
+    old = _store_session(two_keys, AUTH_B, "from before owners", monkeypatch)
+    assert theirs.status_code == old.status_code == 409
+
+    first, second = theirs.get_json()["error"], old.get_json()["error"]
+    assert first["code"] == second["code"] == "invalid_request"
+    assert first["detail"]["reason"] == second["detail"]["reason"] == "label_unavailable"
+    assert first["message"].replace("taken by a caller", "LABEL") == \
+        second["message"].replace("from before owners", "LABEL"), (first["message"], second["message"])

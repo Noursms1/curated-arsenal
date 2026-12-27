@@ -2362,7 +2362,7 @@ def _session_failure(exc: "sessions.SessionError") -> "ApiDenied":
     """The API error for a session that could not be built or stored."""
     if exc.code in ("no_session_key", "bad_session_key", "sessions_unavailable"):
         return ApiDenied("session_unavailable", exc.message, 503, {"reason": exc.code})
-    if exc.code in ("label_in_use", "label_reserved"):
+    if exc.code in ("label_in_use", "label_unavailable"):
         return ApiDenied("invalid_request", exc.message, 409, {"reason": exc.code})
     return ApiDenied("invalid_request", exc.message, 400, {"reason": exc.code})
 
