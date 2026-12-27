@@ -4538,6 +4538,7 @@ def _net_guard():
 
 
 RECON_CHILD_MODULE = "engine.recon_child"
+INVENTORY_CHILD_MODULE = "engine.inventory_child"
 # What a chain run is allowed to take, wall clock. The child has its own cap on
 # every source it reads and on every request it makes; this is the outer one, so
 # a chain that hangs is a run that ended rather than a worker that never returns.
@@ -5005,6 +5006,69 @@ def api_workflow_recon():
     return call.respond(result=result, extra={"hackerone_handle": handle})
 
 
+def _inventory_child_report(call, target: str, program: str, *, scope: Any,
+                            run_profile: Any, run_headers: Dict[str, str],
+                            handle: Optional[str], max_hosts: int,
+                            timeout: float = 12) -> Dict[str, Any]:
+    """The passive inventory, in a child, under the guard.
+
+    The first run on a program asks one root request per host it allowed, and
+    nothing else: no path, no scanner, no redirect followed. It runs in a child
+    for the same reason the recon chain does - the guard is a sitecustomize
+    module written into a child's sandbox, so a request made in this process
+    would not be covered by it.
+
+    The AWS ranges are read here, before the child starts: the child's guard
+    holds the program's scope, and the ranges are not the program's host. A read
+    that fails refuses the run, because one of the policy's exclusions would
+    then be unevaluated.
+    """
+    from engine import program_scope
+
+    prefixes, problem = program_scope.load_aws_prefixes()
+    if problem:
+        raise ApiDenied(
+            "aws_ranges_unread",
+            "The AWS IP ranges could not be read (%s), and the program excludes the AWS IP "
+            "space. No host can be checked against it, so no request was made." % problem,
+            503,
+            {"reason": "aws_ranges_unread"},
+        )
+    job = {
+        "target": target,
+        "program": program,
+        "profile": run_profile,
+        "headers": dict(run_headers or {}),
+        "max_hosts": max_hosts,
+        "timeout": timeout,
+        "aws_prefixes": prefixes,
+    }
+    run = runner.run_tool(
+        module=INVENTORY_CHILD_MODULE,
+        stdin_data=json.dumps(job),
+        hackerone_handle=handle,
+        program_headers=run_headers,
+        scope_hosts=_program_scope_hosts(scope),
+        scope_list_name=_net_guard().PROGRAM_SCOPE_LIST,
+        timeout=RECON_CHILD_TIMEOUT,
+    )
+    if run.get("status") != "ok" or run.get("timed_out"):
+        raise ApiDenied(
+            "inventory_failed",
+            "The inventory did not finish (%s), so there is no report." % (run.get("status") or "unknown"),
+            502,
+        )
+    try:
+        report = json.loads(run.get("stdout") or "")
+    except ValueError:
+        raise ApiDenied("inventory_failed",
+                        "The inventory's report could not be read.", 502)
+    if not isinstance(report, dict) or "rows" not in report:
+        raise ApiDenied("inventory_failed",
+                        "The inventory's report was not a report.", 502)
+    return report
+
+
 @app.route("/api/recon", methods=["POST"])
 @tool_route(engagements, keys, access, costly=True)
 def api_recon():
@@ -5055,6 +5119,50 @@ def api_recon():
 
     run_profile = _run_profile(body, program, scope, source)
     run_headers = _run_headers(run_profile, body, source, program=program)
+    if bool(body.get("inventory")):
+        # The first run: passive enumeration, the program's exclusions, one number
+        # for the estate's pace, and one root request per host that passed. It is
+        # its own report, and it asks nothing this route's own gates did not allow:
+        # the target was authorised above and the headers were built from the
+        # profile, so a run that cannot form the User-Agent never reaches here.
+        report = _inventory_child_report(
+            call, target, program,
+            scope=scope,
+            run_profile=run_profile,
+            run_headers=run_headers,
+            handle=_hackerone_handle(body),
+            max_hosts=max_hosts,
+        )
+        # The history and the envelope read a recon report's shape, and the
+        # inventory is one: the discovery step is the subdomain step under the
+        # name this report gives it, and there is no route check because there is
+        # no path to check.
+        report.setdefault("steps", {})["subdomains"] = dict(
+            report["steps"].get("discovery") or {})
+        report["route_checks"] = {
+            "state": "disabled",
+            "sentence": (
+                "No path was asked for: this run asks one root request per host that passed "
+                "scope, and nothing else."),
+        }
+        report.setdefault("findings", [])
+        report.setdefault("context", [])
+        report["run_id"] = _record_history(
+            call, target, "recon", [], _history_tools(
+                report, [],
+                chain_scope=(_program_scope_hosts(scope), SCOPE_RULE_PROGRAM)),
+            status="partial" if report.get("stopped") else "ok",
+            route_checks=report.get("route_checks"),
+            context=report.get("context"),
+            scope_rule=_scope_rule(
+                SCOPE_RULE_PROGRAM,
+                "every request was authorised by the program's scope, one root request per "
+                "host, and the policy's own exclusions were applied before it"),
+        )
+        return call.respond(result=report, extra={
+            "hackerone_handle": _hackerone_handle(body),
+            "inventory": True,
+        })
     first_step = _record_step(_step_reading(
         body=body, program=program, scope=scope, kind=step_policy.STEP_RECON_PHASE,
         tool=recon.RECON_TOOL_ID, target=target,

@@ -24,7 +24,7 @@
   },
   "required_headers": {
     "headers": {
-      "X-Bug-Bounty": "nsmso"
+      "X-Bug-Bounty": "nsmso1"
     },
     "problems": [],
     "quote": "Add the header `X-Bug-Bounty: <your-handle>` to every request so we can tell your testing apart from an attack.",
@@ -38,7 +38,7 @@
   "hard_limits": [
     {
       "id": "identifier_header",
-      "rule": "Every request carries X-Bug-Bounty: nsmso. A run that cannot form the header does not start.",
+      "rule": "Every request carries X-Bug-Bounty: nsmso1. A run that cannot form the header does not start.",
       "quote": "Add the header `X-Bug-Bounty: <your-handle>` to every request",
       "section": "4. Testing rules"
     },

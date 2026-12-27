@@ -1065,6 +1065,15 @@
           "value": "yourh1username@wearehackerone.com"
         }
       ],
+      "required_headers": {
+        "headers": {
+          "User-Agent": "amazonvrpresearcher_<username>"
+        },
+        "problems": [],
+        "quote": "Use the User-Agent string `amazonvrpresearcher_yourh1username` while testing.",
+        "section": "How to Conduct Testing",
+        "note": "The policy names the User-Agent as the identification for every request and warns that a request without it may get the account or IP blocked. The value is a placeholder because the handle is the researcher's, not the program's: a run that cannot render it is refused rather than sent under a default user agent."
+      },
       "request_rate": {
         "state": "stated",
         "quote": "3.  **Scanning.** Limited usage of automated scanners/tools is allowed with above User-Agent applied. Scanners/tools must be configured to not send more than 5 requests per second to a single service. Use of scanning tools without the User-agent string amazonvrpresearcher_yourh1username may result in your account/IP getting blocked by automated protections. It will take time to reinstate blocked accounts and delay your research.",
