@@ -165,7 +165,8 @@
                     <code>smtp.gmail.com</code>, and when they are not set
                     <code>RESEND_API_KEY</code> is used instead. One transport per
                     deployment, chosen by what is configured. A send that fails leaves the
-                    request stored and its row says so.
+                    request stored and its row says so. With neither the variable nor a saved
+                    address set, nothing is sent, and the failed row says what to set.
                 </p>
                 <div class="access-row">
                     <input id="notifyEmail" class="access-input" type="email" maxlength="254"

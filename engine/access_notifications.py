@@ -12,8 +12,9 @@ because Telegram sits outside the product boundary. None of that transfers here:
 * the transport is an HTTP API, not a bot, because a serverless function that
   returns before an SMTP exchange completes drops the message silently (Vercel's own
   guidance: SMTP is the harder path, the HTTP API is the reliable one);
-* the destination is a stored setting with a default, not an environment variable
-  somebody has to find.
+* the destination is a stored setting or a deployment variable, and with neither set
+  the send fails closed: no address is written into the code, so a client's request
+  cannot be mailed to whoever happened to be in the source.
 
 What is shared is the vocabulary and the discipline, not the code: the same
 pending / sent / failed states, the credential read where it is used, a sentence
@@ -41,10 +42,6 @@ from typing import Any, Callable, Dict, Optional
 #: Where the destination is kept: the access state's own settings map, the same way
 #: the pilot path keeps its chat id. A setting saved from the page, not a constant.
 ACCESS_NOTIFICATION_SETTING = "access_notification_email"
-
-#: The default, used until the page saves something else. The owner's own inbox, and
-#: a default rather than a requirement so a fresh deployment announces somewhere.
-DEFAULT_DESTINATION = "nsmsos30@gmail.com"
 
 #: A destination put in the deployment's configuration wins over one saved on the page,
 #: the way the pilot path resolves its chat id: a value someone deliberately set in
@@ -241,8 +238,24 @@ def stored_destination(store) -> Optional[str]:
         return None
 
 
+def destination_sentence(env: Optional[Dict[str, str]] = None) -> str:
+    """What to set when there is no destination, said the way the credential one is.
+
+    There is no default address, deliberately: a destination is the owner's decision,
+    and an address written into the code would send a client's request to whoever
+    that address belongs to when a variable goes missing.
+    """
+    return ("no destination is configured: set " + DESTINATION_ENV + " or save one on "
+            "the /admin page, so nothing was sent.")
+
+
 def resolve_destination(env: Optional[Dict[str, str]] = None, store=None) -> Dict[str, Any]:
-    """Which address an announcement would use, and where that value came from."""
+    """Which address an announcement would use, and where that value came from.
+
+    Two sources and no third: a variable set in the deployment, or an address saved
+    on the page. With neither, the address is None and `announce` refuses rather than
+    sending somewhere the repository chose.
+    """
     from_env = (_env(env).get(DESTINATION_ENV) or "").strip() or None
     from_store = stored_destination(store) if store is not None else None
     if from_env:
@@ -251,7 +264,7 @@ def resolve_destination(env: Optional[Dict[str, str]] = None, store=None) -> Dic
     if from_store:
         return {"address": from_store, "source": "stored", "stored": from_store,
                 "conflict": False}
-    return {"address": DEFAULT_DESTINATION, "source": "default", "stored": None,
+    return {"address": None, "source": "unset", "stored": None,
             "conflict": False}
 
 
@@ -485,6 +498,11 @@ def announce(event: Dict[str, Any], notifier=None, env: Optional[Dict[str, str]]
 
     if send is None:
         state.update({"state": NOTIFY_FAILED, "last_error": credential_sentence(env)})
+    elif not destination:
+        # No variable and nothing saved. Refused here, before the address is looked at,
+        # so the row says what to set instead of naming a destination that does not
+        # exist - the same shape a missing credential takes.
+        state.update({"state": NOTIFY_FAILED, "last_error": destination_sentence(env)})
     elif not looks_like_an_address(destination):
         state.update({"state": NOTIFY_FAILED,
                       "last_error": "the destination is not an email address: " + destination})

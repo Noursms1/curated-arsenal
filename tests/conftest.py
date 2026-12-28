@@ -160,6 +160,9 @@ def clean_env(monkeypatch, tmp_path):
         "KV_REST_API_URL",
         "KV_REST_API_TOKEN",
         "ARSENAL_ADMIN_SECRET",
+        # The notification destination: a value in a developer's own environment must
+        # not silently give a test a destination it did not configure.
+        "ARSENAL_ACCESS_NOTIFY_EMAIL",
     ):
         monkeypatch.delenv(name, raising=False)
     from engine import hackerone_api, quota, security
