@@ -52,7 +52,7 @@ path's equivalent, no fallback transport and no default chat, stays where it is 
 `engine/explainer.py`, `scripts/explain_pack.py`, `docs/EXPLAINER.md`,
 `docs/PROOF-PACK.md`, `docs/INVENTORY.md`,
 `cases/proof-pack-sample/out/proof-pack-pp-northwind-tickets-4-2-1.html`,
-`tests/test_explainer.py`, `.github/workflows/proof-pack-sample.yml`, `CHANGELOG.md`.
+`tests/test_explainer.py`, `CHANGELOG.md`.
 
 The pack existed as a server-rendered page and a markdown file, and a customer could
 not send either to their client or attach it to a report as one thing. It now renders
@@ -78,9 +78,10 @@ The limit, stated: the file loads nothing (no stylesheet, script, image or font;
 renderer refuses those substrings), a URL inside a quoted locator stays plain text and
 is not a link, there is no JavaScript so nothing filters or expands, there is no export
 to PNG, PDF, SVG or PPTX beyond printing from the browser, and there is no
-right-to-left layout, so an Arabic pack is work rather than a setting. `--check` is in
-the sample workflow beside the pack's own check, so the committed page cannot drift
-from the committed pack.
+right-to-left layout, so an Arabic pack is work rather than a setting. `--check` compares
+the committed page with its pack, so the page cannot drift from the pack; the
+sample workflow step that runs that check beside the pack's own check is proposed
+separately and is not in this branch.
 
 ## Unreleased - branch `test/artefact-fixture-reproducible`
 
