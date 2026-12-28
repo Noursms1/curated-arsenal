@@ -355,13 +355,21 @@ jobs:
           status=0
           python3 scripts/build_proof_pack_sample.py --check \
             --against "$RUNNER_TEMP/committed-out" || status=$?
+          # The portable page is generated from the same committed pack, so it is
+          # checked the same way: a page edited by hand is drift like any other, and
+          # a page that no longer matches its pack is a page that says something the
+          # pack does not.
+          python3 scripts/explain_pack.py \
+            --pack "$RUNNER_TEMP/committed-out/proof-pack.json" \
+            --out cases/proof-pack-sample/out/proof-pack-pp-northwind-tickets-4-2-1.html \
+            --check || status=$?
           cp "$RUNNER_TEMP/run-observation.json" "$record"
           if [ "$status" -eq 0 ]; then
             echo "the committed pack is what the generator makes of the committed record" \
               | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "::error title=the committed pack does not match the generator's output for the committed record::the first differing key or line is in the step output above; regenerate the pack from the committed record in a reviewed change"
+          echo "::error title=the committed pack or the portable page does not match what the generator makes of the committed record::the first differing key or line is in the step output above; regenerate the pack, and the page from it, from the committed record in a reviewed change"
           exit 1
 
       - name: Propose the generated files in a pull request
