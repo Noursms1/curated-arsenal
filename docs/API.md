@@ -140,6 +140,7 @@ counter charges. A route added without regenerating this block fails
 | `GET /api/intigriti/activities` | key | no |
 | `POST /api/intigriti/submission` | key | no |
 | `POST /api/intigriti/attestation` | key | no |
+| `GET /api/intigriti/attestation` | key | no |
 | `GET /api/intigriti/check` | key | no |
 | `GET /api/bugcrowd/engagements` | key | no |
 | `GET /api/bugcrowd/engagements/<engagement_id>` | key | no |
@@ -213,7 +214,7 @@ counter charges. A route added without regenerating this block fails
 | `GET /api/admin/usage` | admin |  |
 | `POST /api/admin/callers/<caller_id>/reactivate` | admin |  |
 
-104 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
+105 routes, generated from `app.py` by `scripts/api_routes.py`. A route added without
 running `python scripts/api_routes.py --write` fails `tests/test_api_routes_documented.py`.
 
 <!-- routes:end -->
@@ -599,6 +600,35 @@ path changes when the field is absent and no Intigriti token is sent.
 Both sources answer `502` `upstream_unavailable`, with reason
 `intigriti_credentials_rejected` for a refused token and `intigriti_forbidden`
 for a token that is understood but not allowed. Neither echoes the token.
+
+#### The attestations a run stands on
+
+Before an Intigriti run starts, the gate asks two attestations: the code of
+conduct once per operator, and a program once per operator per version of its
+policy, its automation rules and its scope. `POST /api/intigriti/attestation`
+records one. The record names the operator as this deployment can verify them,
+the holder of the key that made the request, and its version is a digest of the
+material it was taken over, stored with the record so the digest can be
+recomputed after the source is gone.
+
+`GET /api/intigriti/attestation?program=<handle>` reads back three facts about
+the caller's own attestation for one program, and nothing else:
+
+```json
+{ "ran": true, "version": "9f2c1d7a...", "since": "2026-12-28T15:12:00.000Z" }
+```
+
+`ran` is true when a run has been recorded that stood on this attestation,
+`version` is the version it was attested at, and `since` is when it was made. A
+program this key never attested answers `{"ran": false, "version": null,
+"since": null}`, which is the same answer as an attestation no run has used.
+
+The answer carries no operator identity, no findings, no targets and no counts.
+There is no parameter for the operator: the scope is the key's own label, which
+is the operator an attestation is recorded under, so one key cannot ask about
+another's. Every call leaves one usage entry, of kind `query`, which
+`GET /api/admin/usage` reads back with the label, the program and the outcome;
+a refusal leaves the entry the key gate already writes for a refused call.
 
 ## Access requests and the access layer
 

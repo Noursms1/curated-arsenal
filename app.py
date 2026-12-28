@@ -986,6 +986,11 @@ def _intigriti_attestation_gate(profile: Dict[str, Any], record: Any,
             {"layer": result.get("layer"), "reason": result.get("reason"),
              "changed": result.get("changed") or [],
              "operator": operator, "program": program}, party=APP_GUARD)
+    # The program this run stands on, kept for the run record and for nothing
+    # else: the query a key makes about its own attestation answers "has a run
+    # used this", and this is the one place that knows which record the run
+    # stood on, under exactly the program string the record is keyed by.
+    call.fields["attestation_program"] = program
     return {
         "operator": operator,
         "layer": attestation_model.PROGRAM,
@@ -1665,6 +1670,9 @@ def _record(
             verdict=block.get("verdict"), scan_id=call.scan_id,
         )
         call.fields["usage_recorded"] = True
+    # The attestation this run stood on learns that a run used it. Here rather
+    # than at the gate: this is the line after which the run exists.
+    _stamp_attestation_run(call)
     authorization = call.authorization
     audit.record_run(
         scan_id=call.scan_id,
@@ -2268,6 +2276,31 @@ def _usage_refusal(call, denied) -> None:
     call.fields["usage_recorded"] = True
 
 
+def _stamp_attestation_run(call) -> None:
+    """Stamp the attestation this run stood on, so its owner can read that it ran.
+
+    Written where the run is recorded, not where the gate passes: a run the gate
+    admitted and that then failed never became a run, and a stamp at the gate
+    would tell its owner it had. The program is the one the gate read, kept in
+    the call's own fields; a run with no attestation has nothing to stamp.
+
+    A stamp that cannot be written is not a failed run: the run already happened,
+    and its owner reading "not run" is a smaller wrong than losing the result.
+    """
+    fields = call.fields if isinstance(call.fields, dict) else {}
+    program = str(fields.get("attestation_program") or "").strip()
+    operator = str(getattr(call, "key_label", "") or "").strip()
+    if not program or not operator or fields.get("attestation_stamped"):
+        return
+    from engine import attestations as attestation_model
+
+    try:
+        attestation_model.Attestations().mark_run(operator=operator, program=program)
+        fields["attestation_stamped"] = True
+    except Exception:  # noqa: BLE001 - a stamp must never cost a run
+        pass
+
+
 def _note_first_result(call, tools: List[Dict[str, Any]], run_id: Optional[str]) -> None:
     """Keep this caller's first verified result, the day it happened.
 
@@ -2511,6 +2544,10 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
     run: the history is a convenience, and losing it must not lose the result
     the caller is waiting for.
     """
+    # The attestation this run stood on learns that a run used it. Here, at the
+    # top of the record, because a recon run is kept here and nowhere else: the
+    # audit line is not written for it.
+    _stamp_attestation_run(call)
     try:
         book = history_book()
         try:
@@ -6006,6 +6043,56 @@ def api_intigriti_attestation():
                    else ["the program's policy", "its automation rules", "its scope"]),
         "verified_as": "the holder of the key labelled %s attested, by possession of that key" % operator,
     })
+
+
+@app.route("/api/intigriti/attestation", methods=["GET"])
+@tool_route(engagements, keys, access, costly=False)
+def api_intigriti_attestation_standing():
+    """Three facts about this key's own attestation for one program, and nothing else.
+
+    Whether a run has stood on it, the version it was attested at, and when it
+    was made. The answer carries no operator identity, no findings, no targets
+    and no counts: an attestation's owner asking whether their run went through
+    is not a window into what the run did.
+
+    The scope is the key's own label, which is the operator an attestation is
+    recorded under. There is no parameter for the operator, so a key cannot ask
+    about another key's label, and a program this key never attested answers the
+    same way as one no run has used.
+
+    Every call leaves one usage entry (kind ``query``), so a question about an
+    attestation is as visible on the admin surface as a run; a refusal leaves the
+    entry the key gate already writes. Neither touches the admin secret.
+    """
+    from engine import attestations as attestation_model
+
+    call = current_call()
+    operator = str(getattr(call, "key_label", "") or "").strip()
+    if not operator:
+        raise ApiDenied("unauthorized",
+                        "This request carries no verified operator identity.", 403,
+                        {"reason": "operator_unknown"}, party=APP_GUARD)
+    program = (request.args.get("program") or "").strip()
+    if not program:
+        raise ApiDenied("invalid_request",
+                        "program is required: an attestation covers one program.", 400,
+                        {"reason": "program_required"})
+    try:
+        answer = attestation_model.Attestations().standing(operator=operator,
+                                                           program=program)
+    except attestation_model.StoreUnavailable as exc:
+        raise ApiDenied("attestation_store_unavailable",
+                        "The attestation store is down, so nothing can be answered: %s" % exc,
+                        503, {"reason": "store_unavailable"}, party=APP_GUARD)
+    usage_book().record(
+        kind="query", label=operator, caller_id=getattr(call, "caller_id", None),
+        route=request.endpoint, target=program,
+        outcome=("attested_run" if answer["ran"]
+                 else "attested_not_run" if answer["version"] else "not_attested"),
+        http_status=200, scan_id=call.scan_id,
+    )
+    call.fields["usage_recorded"] = True
+    return call.respond(result=answer)
 
 
 @app.route("/api/intigriti/check", methods=["GET"])
