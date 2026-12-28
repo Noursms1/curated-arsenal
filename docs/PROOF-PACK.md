@@ -199,6 +199,18 @@ build, and the pack states that in the artefact section rather than leaving it
 implied. Arsenal reads the delivered copy and records its hash; the file is not
 rewritten.
 
+## The same pack as one portable file
+
+The pack is also rendered as a single HTML file a reader can open with no network:
+`engine/explainer.py`, written by `scripts/explain_pack.py`, and checked in CI beside
+the pack it comes from. It carries the same verdicts and adds nothing of its own; the
+answer is the first thing in it, every connection carries a citation that resolves to
+a numbered source, the weakest link is drawn as a node, and the coverage block and the
+gaps are inside the file rather than beside it. `docs/EXPLAINER.md` is the contract it
+is built on, and it is the first gate for anything that renders a pack.
+
+    python3 scripts/explain_pack.py --pack cases/proof-pack-sample/out/proof-pack.json
+
 ## What the pack does not do
 
 - It does not decide whether a finding is worth submitting. `docs/PROOF.md` and

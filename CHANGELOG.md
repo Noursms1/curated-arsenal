@@ -46,6 +46,42 @@ alternatives are recorded in `docs/ADR-0003-ACCESS-NOTIFICATION-DESTINATION.md`;
 path's equivalent, no fallback transport and no default chat, stays where it is in
 `docs/PILOT.md`.
 
+## Unreleased - branch `proof-pack-explainer`
+
+### A proof pack is one portable file, and every connection in it carries a citation
+`engine/explainer.py`, `scripts/explain_pack.py`, `docs/EXPLAINER.md`,
+`docs/PROOF-PACK.md`, `docs/INVENTORY.md`,
+`cases/proof-pack-sample/out/proof-pack-pp-northwind-tickets-4-2-1.html`,
+`tests/test_explainer.py`, `.github/workflows/proof-pack-sample.yml`, `CHANGELOG.md`.
+
+The pack existed as a server-rendered page and a markdown file, and a customer could
+not send either to their client or attach it to a report as one thing. It now renders
+as a single HTML file that opens with no network: the answer first, one panel per
+claim, every connection carrying a citation that resolves to a numbered source, the
+weakest link drawn as a node rather than left as a table row, the coverage block, the
+gaps and the four things the pack does not say.
+
+The contract is four keys, and they are the file's structure: `answer`, `panels`,
+`sources`, `diagram_type`. Nothing in the file is authored - the verdicts, the weakest
+tag, the reasons and the counts are the pack's, computed from tags - and the explainer
+refuses rather than inventing: a pack `proof_pack.validate()` refuses is not explained,
+`proof_pack.render()`'s supported-on-a-weak-link refusal is called rather than
+restated, and an answer that claims an app is secure, safe or certified is refused
+against the pack's own assurance-word rule.
+
+A claim's chain is a diagram: `sequence` for a caller path or one with reproduction
+steps, `dataflow` otherwise, with the edges drawn from each item's own inputs where
+the pack records them and the basis stated in the file, because a chain drawn in order
+and a chain drawn from inputs are not the same claim.
+
+The limit, stated: the file loads nothing (no stylesheet, script, image or font; the
+renderer refuses those substrings), a URL inside a quoted locator stays plain text and
+is not a link, there is no JavaScript so nothing filters or expands, there is no export
+to PNG, PDF, SVG or PPTX beyond printing from the browser, and there is no
+right-to-left layout, so an Arabic pack is work rather than a setting. `--check` is in
+the sample workflow beside the pack's own check, so the committed page cannot drift
+from the committed pack.
+
 ## Unreleased - branch `test/artefact-fixture-reproducible`
 
 ### The APK fixture is one file, and the upload record is checked against the bytes that were sent

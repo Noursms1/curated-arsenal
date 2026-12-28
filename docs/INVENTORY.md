@@ -132,6 +132,7 @@ engine/registry.py     data/tools.json, versions, deprecation aliases
 engine/tally.py        every count the project states, computed from its rows
 engine/verdict.py      what a run was worth, and what a silent check may not claim
 engine/proof_pack.py   the pack: three verdicts, seven tags, and the refusal to overstate
+engine/explainer.py    the pack as one portable file: the answer, the panels, the sources
 engine/pilot.py        the public way in: a request that carries no file
 engine/receipt.py      the receipt for files that changed hands, and its states
 engine/runner.py       the only place a tool subprocess starts
