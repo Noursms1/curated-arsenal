@@ -79,9 +79,9 @@ renderer refuses those substrings), a URL inside a quoted locator stays plain te
 is not a link, there is no JavaScript so nothing filters or expands, there is no export
 to PNG, PDF, SVG or PPTX beyond printing from the browser, and there is no
 right-to-left layout, so an Arabic pack is work rather than a setting. `--check` compares
-the committed page with its pack, so the page cannot drift from the pack; the
-sample workflow step that runs that check beside the pack's own check is proposed
-separately and is not in this branch.
+the committed page with its pack and fails if they differ. It does not make the page
+unable to drift, and it does not run in CI on this branch yet: the sample workflow
+step that would run it is proposed separately and is not in the branch.
 
 ## Unreleased - branch `test/artefact-fixture-reproducible`
 
