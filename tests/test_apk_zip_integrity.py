@@ -90,8 +90,37 @@ def test_each_fixture_reports_what_the_builder_wrote(name):
     assert identity_map(body) == truth["identity"], identity_map(body)
     assert expected_map(body) == truth["expected"], expected_map(body)
     assert sorted(item["kind"] for item in body["results"]["defects"]) == truth["defects"]
+    assert counts["incidents"] == truth["incidents"], counts
     assert [item["region"] for item in body["results"]["candidates"]] == truth["candidates"]
     assert [gap["explained_by"] for gap in body["results"]["structure"]["gaps"]] == truth["gaps"]
+
+
+def test_two_facts_about_one_link_are_one_incident():
+    """`offset_not_header` is two findings and one incident, and the report says both.
+
+    The directory's offset names no local header, and the walk reaches a header the
+    directory does not name. Both are true, both are reported, and they are one broken
+    link: counting them as two independent defects would inflate every headline number
+    that says how much is wrong with the package.
+    """
+    body = report("offset_not_header")
+    defects = body["results"]["defects"]
+    assert len(defects) == 2
+    assert body["results"]["counts"]["defects"] == 2
+    assert body["results"]["counts"]["incidents"] == 1
+    assert len({item["incident"] for item in defects}) == 1
+    assert {item["kind"] for item in defects} == {"central_offset_not_local_header",
+                                                  "local_entry_missing_from_central"}
+    relations = " ".join(item.get("relation") or "" for item in defects)
+    assert "one side of a broken link" in relations
+    assert "the other side of the same link" in relations
+    assert "2 structural defect(s) in 1 incident(s)" in body["summary"]
+
+
+def test_no_fixture_reports_more_incidents_than_defects():
+    for name in FIXTURES:
+        counts = report(name)["results"]["counts"]
+        assert counts["incidents"] <= counts["defects"], name
 
 
 def test_every_defect_the_contract_names_has_a_fixture():
@@ -217,7 +246,7 @@ def test_a_consistent_package_reports_nothing():
     assert body["results"]["counts"] == {
         "members": 2, "anchored_central_directory": 2, "walked": 2,
         "identity_differences": 0, "expected_differences": 0, "undetermined_fields": 0,
-        "defects": 0, "candidates": 0, "gaps": 0, "unexplained_gaps": 0,
+        "defects": 0, "incidents": 0, "candidates": 0, "gaps": 0, "unexplained_gaps": 0,
     }
     assert body["findings"] == []
     assert "not a verdict" in body["summary"]

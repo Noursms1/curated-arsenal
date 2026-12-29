@@ -1,5 +1,5 @@
 {
-  "_comment": "What each tool produces, by class, and what it does. A tool without a row here is a decision waiting to be made, not a tool that passes. Classes are the ids in engine/class_library.py. An action in prohibited_actions is one a program can refuse outright, whatever the tool's output looks like. An action outside that list - read, manual_read, local_file_read - says what the tool does to the world, so a program's ban on an act can be matched without reading the tool.",
+  "_comment": "What each tool produces, by class, and what it does. A tool without a row here is a decision waiting to be made, not a tool that passes. Classes are the ids in engine/class_library.py. An action in prohibited_actions is one a program can refuse outright, whatever the tool's output looks like. An action outside that list - read, manual_read, local_file_read - says what the tool does to the world, so a program's ban on an act can be matched without reading the tool. A tool in `unclassified` is the third case: its output is not a vulnerability class at all, and the decision to give it none is written down here so it is counted rather than forgotten.",
   "prohibited_actions": [
     "brute_force",
     "account_creation",
@@ -246,5 +246,12 @@
       "why": "reads a program's saved scope pages and policy text and writes one JSON artefact: the output is the program's own words, which is the opposite of a finding"
     }
   },
-  "version": 1
+  "version": 1,
+  "unclassified": {
+    "apk_zip_integrity": {
+      "action": "local_file_read",
+      "output_classes": [],
+      "why": "structural-integrity evidence, not a vulnerability class: it reports differences between a package's local file headers and its central directory, with positions and both values. No class in engine/class_library.py stands for 'the two structures disagree', and inventing one would put a structural finding into a vulnerability taxonomy. Recorded here so the tool is counted as unclassified instead of vanishing from the class count."
+    }
+  }
 }

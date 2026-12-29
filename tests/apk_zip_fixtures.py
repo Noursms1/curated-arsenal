@@ -355,72 +355,73 @@ BUILDERS = {
 # What each fixture asserts. `members` is the number of rows the central
 # directory produces, `walked` how many of them the structural walk reaches,
 # `identity` and `expected` the differing fields per member name, `defects` the
-# defect kinds, `candidates` the region each orphan signature falls in, and
-# `gaps` the `explained_by` value of every gap.
+# defect kinds, `incidents` how many incidents those defects form (two facts about
+# one broken link are one incident), `candidates` the region each orphan signature
+# falls in, and `gaps` the `explained_by` value of every gap.
 TRUTH = {
     "valid": {
         "members": 2, "walked": 2, "identity": {}, "expected": {},
-        "defects": [], "candidates": [], "gaps": [],
+        "defects": [], "incidents": 0, "candidates": [], "gaps": [],
     },
     "signed": {
         "members": 2, "walked": 2,
         "identity": {},
         "expected": {"AndroidManifest.xml": ["extra_field"], "classes.dex": ["extra_field"]},
-        "defects": [], "candidates": [], "gaps": ["apk_signing_block"],
+        "defects": [], "incidents": 0, "candidates": [], "gaps": ["apk_signing_block"],
     },
     "name_diff": {
         "members": 1, "walked": 1,
         "identity": {"classes.dex": ["name_bytes"]}, "expected": {},
-        "defects": [], "candidates": [], "gaps": [],
+        "defects": [], "incidents": 0, "candidates": [], "gaps": [],
     },
     "method_diff": {
         "members": 1, "walked": 1,
         "identity": {"classes.dex": ["compression_method"]}, "expected": {},
-        "defects": [], "candidates": [], "gaps": [],
+        "defects": [], "incidents": 0, "candidates": [], "gaps": [],
     },
     "crc_diff": {
         "members": 1, "walked": 1,
         "identity": {"classes.dex": ["crc32"]}, "expected": {},
-        "defects": [], "candidates": [], "gaps": [],
+        "defects": [], "incidents": 0, "candidates": [], "gaps": [],
     },
     "size_diff": {
         "members": 1, "walked": 0,
         "identity": {"classes.dex": ["compressed_size"]}, "expected": {},
-        "defects": [], "candidates": [], "gaps": [],
+        "defects": [], "incidents": 0, "candidates": [], "gaps": [],
     },
     "data_descriptor": {
         "members": 1, "walked": 0,
         "identity": {},
         "expected": {"classes.dex": ["crc32", "compressed_size", "uncompressed_size"]},
-        "defects": [], "candidates": [], "gaps": [],
+        "defects": [], "incidents": 0, "candidates": [], "gaps": [],
     },
     "data_descriptor_unsigned": {
         "members": 1, "walked": 0,
         "identity": {},
         "expected": {"classes.dex": ["crc32", "compressed_size", "uncompressed_size"]},
-        "defects": [], "candidates": [], "gaps": [],
+        "defects": [], "incidents": 0, "candidates": [], "gaps": [],
     },
     "zip64": {
         "members": 1, "walked": 1,
         "identity": {},
         "expected": {"classes.dex": ["compressed_size", "uncompressed_size"]},
-        "defects": [], "candidates": [], "gaps": [],
+        "defects": [], "incidents": 0, "candidates": [], "gaps": [],
     },
     "signature_in_data": {
         "members": 1, "walked": 1, "identity": {}, "expected": {},
-        "defects": [], "candidates": ["inside_entry_data"], "gaps": [],
+        "defects": [], "incidents": 0, "candidates": ["inside_entry_data"], "gaps": [],
     },
     "orphan_in_gap": {
         "members": 1, "walked": 1, "identity": {}, "expected": {},
-        "defects": [], "candidates": ["in_gap"], "gaps": ["none"],
+        "defects": [], "incidents": 0, "candidates": ["in_gap"], "gaps": ["none"],
     },
     "duplicate_entry": {
         "members": 2, "walked": 2, "identity": {}, "expected": {},
-        "defects": ["duplicate_entry"], "candidates": [], "gaps": [],
+        "defects": ["duplicate_entry"], "incidents": 1, "candidates": [], "gaps": [],
     },
     "truncated_header": {
         "members": 2, "walked": 1, "identity": {}, "expected": {},
-        "defects": ["central_offset_not_local_header"], "candidates": [],
+        "defects": ["central_offset_not_local_header"], "incidents": 1, "candidates": [],
         "gaps": ["none"],
     },
     "offset_not_header": {
@@ -428,15 +429,16 @@ TRUTH = {
         # and the header the walk reaches is one the directory does not name.
         "members": 2, "walked": 2, "identity": {}, "expected": {},
         "defects": ["central_offset_not_local_header", "local_entry_missing_from_central"],
+        "incidents": 1,
         "candidates": [], "gaps": [],
     },
     "overlapping_offsets": {
         "members": 2, "walked": 1,
         "identity": {"AndroidManifest.xml": ["compressed_size"]}, "expected": {},
-        "defects": ["overlapping_offsets"], "candidates": [], "gaps": [],
+        "defects": ["overlapping_offsets"], "incidents": 1, "candidates": [], "gaps": [],
     },
     "unlisted_local_entry": {
         "members": 2, "walked": 3, "identity": {}, "expected": {},
-        "defects": ["local_entry_missing_from_central"], "candidates": [], "gaps": [],
+        "defects": ["local_entry_missing_from_central"], "incidents": 1, "candidates": [], "gaps": [],
     },
 }

@@ -135,6 +135,20 @@ Each is reported with positions and with the value on each side. Nothing else is
 a defect: a gap is not a defect, an expected difference is not a defect, and a
 candidate signature is not a defect.
 
+### Findings are not incidents
+
+Two of these kinds can be two sides of one broken link: the directory's offset
+names no local header, and the walk reaches a header the directory does not name.
+When exactly one of each is present they are **one incident**, and both defects
+carry the same `incident` id with a `relation` saying which side they are. Every
+other defect is an incident of its own.
+
+The report states both numbers, because they answer different questions: findings
+say how many facts were established, incidents say how many things are wrong.
+`offset_not_header` is the case that forces the distinction - it reports two
+defects in one incident - and no headline number may count it as two independent
+defects.
+
 ## Gaps
 
 Every byte not claimed by a local header and its data, the central directory, the
@@ -156,7 +170,8 @@ central directory's extent, the signing block with its pair IDs, and every gap.
 central values, the local values, the resolved values, the anchor, the identity
 differences and the expected differences. `results.candidates` holds every orphan
 signature with its offset and region. `results.defects` holds the structural
-defects. `results.counts` holds the totals the summary line states.
+defects, each with its `incident` id. `results.counts` holds the totals the summary
+line states, including `defects` and `incidents` as two numbers.
 
 `findings` carries the same facts for a reader who reads findings and not
 results: one per structural defect at severity `low`, one per identity difference
@@ -205,7 +220,7 @@ ground truth is what the builder put in, and `TRUTH` states it.
 | `orphan_in_gap` | a plausible header planted in a gap before the directory | one candidate, in a gap, `cannot_determine`; no defect, and no entry missing from the directory |
 | `duplicate_entry` | two central entries with the same name | one `duplicate_entry` defect |
 | `truncated_header` | the directory points at a header whose name length runs past the directory | one `central_offset_not_local_header` defect, reason `truncated_header` |
-| `offset_not_header` | the directory points into another member's data | one `central_offset_not_local_header` defect, reason `no_signature` |
+| `offset_not_header` | the directory points into another member's data | two defects in **one incident**: `central_offset_not_local_header` (reason `no_signature`) and `local_entry_missing_from_central` for the header the walk reaches, sharing one `incident` id and a `relation` on each side |
 | `overlapping_offsets` | a member whose declared size runs over the next member's header | one `overlapping_offsets` defect, extent from the local header, plus the size identity difference that produced it |
 | `unlisted_local_entry` | a chained member between two listed members that the directory does not name | one `local_entry_missing_from_central` defect, and the member is anchored by the walk |
 

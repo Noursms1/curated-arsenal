@@ -37,6 +37,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS_JSON = "data/tools.json"
+OUTPUT_CLASSES = "config/tool_output_classes.json"
 SCRIPTS = "data/scripts"
 REVIEWS = "data/reviews"
 
@@ -90,6 +91,7 @@ class Rows:
         self.root = root
         self.commit = commit
         self._counter: tuple | None = None
+        self._declarations: Dict[str, Any] | None = None
 
     def source(self, relative_path: str) -> str | None:
         """The text of one file, from the checkout or from the commit.
@@ -111,6 +113,26 @@ class Rows:
                 return handle.read()
         except OSError:
             return None
+
+    def class_declarations(self) -> Dict[str, Any]:
+        """The two blocks of `config/tool_output_classes.json`, read the same way as rows.
+
+        `tools` holds the tools whose output is classified; `unclassified` holds the tools
+        deliberately given no class, each with its reason. The second block exists so a
+        tool that produces no vulnerability class is still counted: it is left out of the
+        class count by a decision that is written down, not by being forgotten.
+        """
+        if self._declarations is None:
+            text = self.source(OUTPUT_CLASSES)
+            try:
+                document = json.loads(text) if text else {}
+            except ValueError:
+                document = {}
+            if not isinstance(document, dict):
+                document = {}
+            self._declarations = {"tools": document.get("tools") or {},
+                                 "unclassified": document.get("unclassified") or {}}
+        return self._declarations
 
     def counter_split(self) -> tuple:
         """Live tools that keep the counter, and live tools that never call it.
@@ -171,7 +193,10 @@ DEFINITIONS: Sequence[tuple] = (
      TOOLS_JSON, lambda r: len(r.tools)),
     ("live_tools",
      "records whose `deprecated` is not true: the tools the site lists and the "
-     "pipeline can call. This is the number a visitor meets on the page",
+     "pipeline can call. This is the number a visitor meets on the page. It is NOT the "
+     "funnel's `executable` figure: executable means a production path that can run the "
+     "tool and the binary and its version installed, and the two definitions coincide "
+     "only where that is shown record by record",
      TOOLS_JSON, lambda r: sum(1 for t in r.tools if _live(t))),
     ("retired_aliases",
      "records whose `deprecated` is true: ids kept so an old link still resolves, "
@@ -261,6 +286,30 @@ DEFINITIONS: Sequence[tuple] = (
      "read from the script's syntax tree: the tools whose runs can report no finding "
      "in the scope they checked rather than `not-checked`",
      TOOLS_JSON + " + " + SCRIPTS, lambda r: r.counter_split()[0]),
+    ("tools_classified",
+     "registry records with a row in `config/tool_output_classes.json`: the tool's output "
+     "is classified, and the row says which classes it can produce and why",
+     OUTPUT_CLASSES, lambda r: len([t for t in r.tools
+                                    if str(t.get("id")) in r.class_declarations()["tools"]])),
+    ("tools_unclassified",
+     "registry records recorded in that file's `unclassified` block: the tool is "
+     "deliberately given no output class, because what it produces is not a vulnerability "
+     "class. Recorded rather than omitted, so it is counted and does not vanish from the "
+     "class count",
+     OUTPUT_CLASSES, lambda r: len([t for t in r.tools
+                                    if str(t.get("id")) in r.class_declarations()["unclassified"]])),
+    ("class_rows_outside_the_registry",
+     "rows in that file's `tools` block that name an id the registry does not carry: the "
+     "manual procedures the file also classifies. Counted so the file's own rows reconcile - "
+     "`tools_classified` plus this is every classified row in the file",
+     OUTPUT_CLASSES, lambda r: len([key for key in r.class_declarations()["tools"]
+                                    if key not in {str(t.get("id")) for t in r.tools}])),
+    ("tools_with_a_class_decision",
+     "the two together: tools whose output is classified and tools whose output is "
+     "explicitly unclassified. Every tool outside this number is a decision still waiting",
+     OUTPUT_CLASSES, lambda r: len([t for t in r.tools
+                                    if str(t.get("id")) in r.class_declarations()["tools"]
+                                    or str(t.get("id")) in r.class_declarations()["unclassified"]])),
     ("live_tools_without_counter",
      "live records whose script never calls the counter: their runs read "
      "`not-checked` until they count what they do",
@@ -297,6 +346,7 @@ DECOMPOSITIONS: Sequence[tuple] = (
     ("retired_aliases", ("retired_forge_authored", "retired_other_authored")),
     ("authored_forge", ("live_forge_authored", "retired_forge_authored")),
     ("authored_not_forge", ("live_other_authored", "retired_other_authored")),
+    ("tools_with_a_class_decision", ("tools_classified", "tools_unclassified")),
     ("script_files", ("tool_scripts", "shared_modules")),
     ("live_tools", ("counter_tools", "live_tools_without_counter")),
 )

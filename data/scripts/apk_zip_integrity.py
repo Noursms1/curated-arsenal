@@ -627,6 +627,38 @@ def scan_candidates(blob, anchored_offsets, ranges, gaps, signing_block):
 # The report
 # ---------------------------------------------------------------------------
 
+def group_incidents(defects):
+    """Give every defect an incident id, so two facts about one link are one incident.
+
+    Two of the defect kinds can be two sides of the same broken link: the directory's
+    offset names no local header, and the structural walk reaches a header the directory
+    does not name. When exactly one of each is present they are one incident, with the
+    relation written on both sides, because the entry that lost its header and the header
+    that lost its entry are one link seen from two structures. Every other defect is an
+    incident of its own.
+
+    The count that matters to a reader is the incident count, and it is reported beside the
+    finding count so the two are never confused: findings 2, incidents 1.
+    """
+    unanchored = [item for item in defects if item["kind"] == "central_offset_not_local_header"]
+    unlisted = [item for item in defects if item["kind"] == "local_entry_missing_from_central"]
+    next_id = 1
+    if len(unanchored) == 1 and len(unlisted) == 1:
+        for item, relation in ((unanchored[0], "one side of a broken link: the directory's "
+                                              "offset names no local header"),
+                               (unlisted[0], "the other side of the same link: the walk reaches "
+                                             "a header the directory does not name")):
+            item["incident"] = "incident-%d" % next_id
+            item["relation"] = relation
+        next_id += 1
+    for item in defects:
+        if item.get("incident"):
+            continue
+        item["incident"] = "incident-%d" % next_id
+        next_id += 1
+    return defects
+
+
 def analyse(blob):
     """Everything the report states, from the bytes alone."""
     end = parse_end(blob)
@@ -745,6 +777,7 @@ def analyse(blob):
     anchored_offsets = set(anchored) | {item["offset"] for item in walked}
     candidates = scan_candidates(blob, anchored_offsets, ranges, gaps, signing_block)
 
+    group_incidents(defects)
     identity_count = sum(len(row["identity_differences"]) for row in rows)
     undetermined_count = sum(len(row["undetermined_fields"]) for row in rows)
     expected_count = sum(len(row["expected_differences"]) for row in rows)
@@ -756,6 +789,7 @@ def analyse(blob):
         "expected_differences": expected_count,
         "undetermined_fields": undetermined_count,
         "defects": len(defects),
+        "incidents": len({item["incident"] for item in defects}),
         "candidates": len(candidates),
         "gaps": len(gaps),
         "unexplained_gaps": sum(1 for gap in gaps if gap["explained_by"] == "none"),
@@ -809,7 +843,9 @@ def findings_from(analysis):
             title="zip structural defect: %s" % defect["kind"],
             kind="zip_structural_defect_%s" % defect["kind"],
             severity="low", confidence="firm",
-            detail="%s at %s" % (defect.get("name") or "the directory", where),
+            detail="%s at %s, %s%s" % (defect.get("name") or "the directory", where,
+                                       defect["incident"],
+                                       (", " + defect["relation"]) if defect.get("relation") else ""),
             checked=("the central directory's offsets against the local headers, and the "
                      "structural walk against the directory"),
             why_it_matters=defect.get("detail") or "",
@@ -862,12 +898,14 @@ def build_report(args):
     findings = findings_from(analysis)
     summary = (
         "%s: %d member(s), %d reached by the structural walk, %d identity difference(s), "
-        "%d expected difference(s), %d structural defect(s), %d signature candidate(s) that "
+        "%d expected difference(s), %d structural defect(s) in %d incident(s), %d signature "
+        "candidate(s) that "
         "cannot be determined, %d gap(s) of which %d unexplained. This is evidence with "
         "positions and both values, not a verdict: a differing field is not called "
         "tampering and a gap is not called a defect."
         % (args.apk, counts["members"], counts["walked"], counts["identity_differences"],
-           counts["expected_differences"], counts["defects"], counts["candidates"],
+           counts["expected_differences"], counts["defects"], counts["incidents"],
+           counts["candidates"],
            counts["gaps"], counts["unexplained_gaps"]))
     results = {
         "apk": {"sha256": hashlib.sha256(blob).hexdigest(), "size": len(blob),
