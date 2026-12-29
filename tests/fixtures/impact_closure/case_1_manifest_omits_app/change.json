@@ -1,0 +1,7 @@
+{
+  "case": "a change to engine/inventory.py whose manifest omits app.py",
+  "file": "engine/inventory.py",
+  "find": "from engine import estate, program_scope\n",
+  "replace": "from engine import estate, program_scope\n\n# impact-closure fixture: a comment-only change, so the case is about the closure of the\n# path and not about the edit. The manifest beside this file names the child and the test\n# and leaves app.py out.\n",
+  "note": "The anchor is the import line, so the edit lands in the module the closure starts from and nowhere else."
+}

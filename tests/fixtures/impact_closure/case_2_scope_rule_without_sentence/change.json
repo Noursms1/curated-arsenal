@@ -1,0 +1,7 @@
+{
+  "case": "a new scope rule emitted by engine/program_scope.py with no registered sentence",
+  "file": "engine/program_scope.py",
+  "find": "    if text.endswith(\".a2z\"):\n",
+  "replace": "    if text.endswith(\".internal\"):\n        return refusal(\"dot_internal\", SENTENCE_DOT_DEV, host,\n                       \"the host is under .internal, which no policy sentence names\")\n    if text.endswith(\".a2z\"):\n",
+  "note": "The new rule borrows another rule's sentence, which is the decorative case: the code carries a sentence, so a check that only asks 'is a sentence passed' passes, and the register is what catches it. The register beside this file carries today's eight ids and not this one."
+}

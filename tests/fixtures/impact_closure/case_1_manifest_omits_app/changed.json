@@ -1,0 +1,4 @@
+{
+  "paths": ["engine/inventory.py"],
+  "note": "What the change touches, as the gate reads it from the diff. One path, because the case is about what the closure adds to it and the manifest leaves out."
+}

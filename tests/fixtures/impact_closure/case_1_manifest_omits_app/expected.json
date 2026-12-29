@@ -1,0 +1,7 @@
+{
+  "case": "a change to engine/inventory.py whose manifest omits app.py",
+  "code": "mandatory_path_missing",
+  "path": "app.py",
+  "why_mandatory": "app.py builds the inventory job (app.py:5176 sets declared_handle from the request) and starts the child by module name (app.py:4663 INVENTORY_CHILD_MODULE = \"engine.inventory_child\", app.py:5182 run_tool(module=INVENTORY_CHILD_MODULE)). No import connects app.py to engine/inventory.py, so a closure read off an import graph alone stops at engine/inventory_child.py. This is the deployment_handle path: the value's read and its declaration are in files the import graph reaches, and the file that puts the field into the job is not.",
+  "needs": "scripts/impact_closure.py --check --tree <dir> --changed changed.json --manifest manifest.json --json, producing code mandatory_path_missing with path app.py, once the boundary registry carries job:declared_handle and the closure walks it from engine/inventory.py to its producer."
+}

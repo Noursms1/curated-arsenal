@@ -1,0 +1,7 @@
+{
+  "case": "a new scope rule emitted by engine/program_scope.py with no registered sentence",
+  "code": "scope_rule_without_registered_sentence",
+  "rule": "dot_internal",
+  "why_named": "The new rule id is a rule the module can emit and the register has no row for it. The rule passes a sentence constant, so nothing in the code says it is unregistered: the register is the only place the absence can be seen, and the message has to name the rule rather than the file, because the reader has to know which rule to register. The register already carries one id rules_for() does not name (aws_ip_space_unread), so the comparison is against what the module can emit, not against that list.",
+  "needs": "scripts/scope_sentences.py --check --tree <dir> --register register.json --json, walking the module's syntax tree for every rule id it can emit and comparing that set with the register, producing code scope_rule_without_registered_sentence with the id in the message. The register beside this case is today's nine emitted ids, read from the module itself; when the registry layer is built it becomes the committed register, and this file is its shape."
+}
