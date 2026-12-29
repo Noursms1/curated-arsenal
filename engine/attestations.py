@@ -36,6 +36,12 @@ The store is the deployment's own state store. A store that cannot be written is
 not a reason to let the run through: `StoreUnavailable` is raised, and the caller
 refuses the run saying the store is down. That refusal is the only thing between
 this design and a gate that quietly stops existing when Redis has a bad minute.
+
+What the owner of a key may read back about their own attestation is three facts
+and no more (``Attestations.standing``): whether a run has stood on it, the
+version it was attested at, and when it was made. The run leaves that fact where
+the run is recorded, not where the gate passes, so an attestation that admitted a
+run which then failed does not read as used.
 """
 from __future__ import annotations
 
@@ -62,6 +68,10 @@ MISSING = "missing"
 CHANGED = "changed"
 
 PROGRAM_PARTS = ("policy", "automation", "scope")
+
+#: What a run leaves on the record it stood on. One field, set by ``mark_run``,
+#: cleared by the next attestation because a new version has not been run on.
+RUN_STAMP = "last_run_at"
 
 
 class StoreUnavailable(Exception):
@@ -196,7 +206,13 @@ class Attestations:
                material: Dict[str, Any], program: Optional[str] = None,
                source: Optional[Dict[str, Any]] = None,
                made_at: Optional[str] = None) -> Dict[str, Any]:
-        """Write one attestation: who, what version, the answers, and the material."""
+        """Write one attestation: who, what version, the answers, and the material.
+
+        The record replaces whatever was there, including the stamp a run left:
+        a new version of the material has not been run on yet, and carrying the
+        old stamp forward would tell the operator a run had used what they had
+        just attested to.
+        """
         if layer not in LAYERS:
             raise ValueError("unknown attestation layer: %s" % layer)
         version = digest_of(material)
@@ -222,6 +238,55 @@ class Attestations:
     def get(self, *, operator: str, layer: str,
             program: Optional[str] = None) -> Optional[Dict[str, Any]]:
         return (self._load().get("records") or {}).get(self.key(operator, layer, program))
+
+    # -- a run standing on a record ---------------------------------------
+    def mark_run(self, *, operator: str, program: str,
+                 at: Optional[str] = None) -> Optional[str]:
+        """Stamp the record a run just stood on, and say when.
+
+        The stamp is the only thing that lets the owner of a key ask, without a
+        browser and without the admin secret, whether their attestation has been
+        used. It never creates a record: a run cannot bring an attestation into
+        being, and a program this operator never attested must not start looking
+        attested because a run passed near it.
+
+        A store that cannot be written is not a reason to fail the run the
+        attestation has already admitted, so a failed stamp returns None and the
+        run goes on.
+        """
+        try:
+            doc = self._load()
+        except StoreUnavailable:
+            return None
+        entry = (doc.get("records") or {}).get(self.key(operator, PROGRAM, program))
+        if not isinstance(entry, dict):
+            return None
+        stamp = at or _now()
+        entry[RUN_STAMP] = stamp
+        try:
+            self._save(doc)
+        except StoreUnavailable:
+            return None
+        return stamp
+
+    def standing(self, *, operator: str, program: str) -> Dict[str, Any]:
+        """The three facts a key may read about its own program's attestation.
+
+        Whether a run has stood on it, the version it was attested at, and when
+        it was made. Nothing else is here on purpose: not who attested, not what
+        a run found, not which targets it touched, and not how many runs there
+        were. A program this operator never attested answers no to all three,
+        which is the same answer as an attestation no run has used, and says
+        nothing about anyone else's.
+        """
+        record = self.get(operator=operator, layer=PROGRAM, program=program)
+        if not record:
+            return {"ran": False, "version": None, "since": None}
+        return {
+            "ran": bool(record.get(RUN_STAMP)),
+            "version": record.get("version") or None,
+            "since": record.get("made_at") or None,
+        }
 
     # -- check ------------------------------------------------------------
     def check(self, *, operator: str, program: str,
