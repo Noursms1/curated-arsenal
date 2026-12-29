@@ -590,12 +590,54 @@ def test_two_writers_writing_twenty_five_hosts_each_lose_nothing(tmp_path):
 # -- the retry waits, and the wait is bounded ------------------------------
 
 
-def test_a_losing_writer_waits_between_attempts_and_never_past_the_cap(tmp_path, monkeypatch):
-    """Three attempts with no pause are three writers reading the same document.
+def test_the_pause_is_drawn_from_the_top_half_of_the_ceiling_and_clipped_to_the_room(monkeypatch):
+    """The draw's own bounds, asserted - not a sample of them.
 
-    The pause is what lets the winner's write land first. It is randomised so two
-    losers do not collide again, and the total is capped and named, so a caller
-    is never kept waiting longer than the cap before it is told to try again.
+    The old test asserted a floor on an elapsed time, and `uniform(0, ceiling)`
+    met that floor only by luck: two draws summed below the base one run in four.
+    A test that passes on a sample is what let that through, so this one pins the
+    draw and the sleep and reads the bounds themselves.
+
+    Two cases. With room to spare, the wait is the draw, and the draw comes from
+    [ceiling/2, ceiling] - the floor the caller is promised. With room narrower
+    than the floor, the wait is the room: the clip comes after the draw and the
+    ceiling wins, so the floor holds only when the remaining room allows it.
+    """
+    import types
+
+    drawn = []
+    slept = []
+
+    def fake_uniform(low, high):
+        drawn.append((low, high))
+        return high
+
+    monkeypatch.setattr(asset_ledger, "random", types.SimpleNamespace(uniform=fake_uniform))
+    monkeypatch.setattr(asset_ledger, "time", types.SimpleNamespace(sleep=slept.append))
+    monkeypatch.setattr(asset_ledger, "RETRY_BACKOFF_TOTAL_SECONDS", 0.40)
+
+    # Room to spare: the first retry's ceiling is 0.05, so the draw is [0.025, 0.05].
+    pause = asset_ledger._wait_before_retry(1, 0.0)
+    assert drawn[-1] == (0.025, 0.05), drawn[-1]
+    assert pause == 0.05 and slept[-1] == 0.05, (pause, slept[-1])
+
+    # The second retry's ceiling is 0.10, so the draw is [0.05, 0.10], still inside the room.
+    pause = asset_ledger._wait_before_retry(2, 0.05)
+    assert drawn[-1] == (0.05, 0.10), drawn[-1]
+    assert pause == 0.10 and slept[-1] == 0.10, (pause, slept[-1])
+
+    # A room narrower than the floor: 0.01 left, so the wait is the room and the
+    # floor is not promised - the ceiling wins the clip.
+    pause = asset_ledger._wait_before_retry(1, 0.39)
+    assert drawn[-1] == (0.025, 0.05), drawn[-1]
+    assert pause == pytest.approx(0.01) and slept[-1] == pytest.approx(0.01), (pause, slept[-1])
+
+
+def test_a_losing_writer_waits_and_never_passes_the_cap(tmp_path, monkeypatch):
+    """End to end, the two promises that do not depend on the draw's value.
+
+    The floor itself is asserted above, on the draw. Here the claim is the other
+    half: a losing writer pauses, and the whole wait stays under the cap.
     """
     import time as _time
 
@@ -614,7 +656,9 @@ def test_a_losing_writer_waits_between_attempts_and_never_past_the_cap(tmp_path,
     elapsed = _time.time() - started
 
     assert refused.value.reason == asset_ledger.CONFLICT
-    assert elapsed >= 0.05, "a losing writer did not pause at all: %.3fs" % elapsed
+    # Two draws from [0.025, 0.05] and [0.05, 0.10] sum to at least 0.075, so a
+    # pause happened; the cap plus a scheduling allowance bounds the other side.
+    assert elapsed >= 0.075, "a losing writer did not pause: %.3fs" % elapsed
     assert elapsed <= 0.30 + 0.25, "the wait ran past its cap: %.3fs" % elapsed
 
 

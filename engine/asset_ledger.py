@@ -327,7 +327,12 @@ def _wait_before_retry(attempt: int, slept: float) -> float:
     room = RETRY_BACKOFF_TOTAL_SECONDS - slept
     if room <= 0:
         return 0.0
-    pause = min(random.uniform(0.0, ceiling), room)
+    # The draw comes from the top half of the ceiling, so the floor is a floor and
+    # not a hope: the previous draw, `uniform(0, ceiling)`, was below the base on
+    # average and below any floor a caller could rely on. The clip to `room` comes
+    # after the draw and the ceiling wins, so a room narrower than the floor yields
+    # the room - the floor holds only when the remaining room allows it.
+    pause = min(random.uniform(ceiling / 2.0, ceiling), room)
     if pause > 0:
         time.sleep(pause)
     return pause
