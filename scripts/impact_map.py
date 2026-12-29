@@ -49,6 +49,10 @@ import sys
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from engine import boundaries as boundaries_module  # noqa: E402 - after the path is set
 
 REGISTRY_PATH = os.path.join("data", "boundaries.json")
 
@@ -70,7 +74,7 @@ EXCLUDED_DIRS = {
     "docker": "images and entrypoints",
 }
 
-KINDS = ("import", "route", "env_read", "job_field_write", "job_field_read",
+KINDS = ("import", "route", "env_read", "env_write", "job_field_write", "job_field_read",
          "child_process", "file_write", "generated_doc")
 
 
@@ -254,8 +258,37 @@ def _routes(relpath: str, tree: ast.Module, out: Map) -> None:
 
 
 def _env_reads(relpath: str, tree: ast.Module, parents: Dict[ast.AST, ast.AST], out: Map) -> None:
+    """Reads and writes of the environment, kept apart.
+
+    `os.environ["X"] = value` is not a read, and counting it as one put a test's write into
+    the register as the production read of a setting: `tests/test_audit.py:32` and `:57` set
+    ARSENAL_RUN_LOG, while the real read is `engine/audit.py:139` through a variable key the
+    walk cannot resolve. A write is its own kind, outside the boundary set, because a
+    boundary row is about where a value comes from, not where a process put one.
+    """
+    targets = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Subscript):
+                    targets.add(id(target))
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Subscript):
+            targets.add(id(node.target))
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Subscript):
+            targets.add(id(node.target))
+
     for node in ast.walk(tree):
         symbol = _enclosing_symbol(node, parents)
+        if isinstance(node, ast.Subscript) and id(node) in targets \
+                and _dotted(node.value) in ("os.environ", "environ"):
+            key = _string(node.slice)
+            if key:
+                out.add("env_write", relpath, node.lineno, symbol, key, {"api": "os.environ[]="})
+            else:
+                out.unknown(relpath, node.lineno, symbol,
+                            "an environment write whose name is a variable, so the variable it "
+                            "sets cannot be named", "os.environ[<name>] = ...")
+            continue
         if isinstance(node, ast.Call):
             name = _dotted(node.func)
             if name in ("os.environ.get", "os.getenv", "environ.get", "getenv"):
@@ -265,7 +298,7 @@ def _env_reads(relpath: str, tree: ast.Module, parents: Dict[ast.AST, ast.AST], 
                                 "the environment variable's name is not a string constant", name)
                     continue
                 out.add("env_read", relpath, node.lineno, symbol, key, {"api": name})
-        elif isinstance(node, ast.Subscript):
+        elif isinstance(node, ast.Subscript) and id(node) not in targets:
             name = _dotted(node.value)
             if name in ("os.environ", "environ"):
                 key = _string(node.slice)
@@ -756,17 +789,20 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
     # tests reading a document they did not print.
     boundaries = [k for k in KINDS if k in ("env_read", "job_field_write", "job_field_read",
                                            "child_process")]
-    surfaces = [k for k in KINDS if k in ("route", "file_write")]
+    surfaces = [k for k in KINDS if k in ("route", "file_write", "env_write")]
 
     def count(kinds: Sequence[str]) -> Dict[str, int]:
         return {kind: by_kind.get(kind, 0) for kind in kinds}
 
     boundary_total = sum(count(boundaries).values())
-    boundary_registered = sum(1 for o in out.occurrences
-                              if o["kind"] in boundaries and _registered(o, registry["keys"]))
-    boundary_excluded = sum(1 for o in out.occurrences
-                            if o["kind"] in boundaries
-                            and _registered(o, registry.get("excluded") or []))
+    if registry["state"] == "present":
+        register = boundaries_module.report(os.path.join(BASE_DIR, REGISTRY_PATH), out.occurrences)
+    else:
+        register = {"covered": 0, "excluded": 0, "uncovered": boundary_total,
+                    "claims": 0, "claims_used": 0, "claims_unused": 0, "rows": 0,
+                    "partition": False, "problems": [],
+                    "sentence": "no register: covered 0, excluded 0, uncovered %d, of %d"
+                                % (boundary_total, boundary_total)}
     routes = [o for o in out.occurrences if o["kind"] == "route"]
     writes = [o for o in out.occurrences if o["kind"] == "file_write"]
 
@@ -796,13 +832,15 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                 "boundary_occurrences": {
                     "total": boundary_total,
                     "by_kind": count(boundaries),
-                    "registered": boundary_registered,
-                    "excluded": boundary_excluded,
-                    "uncovered": boundary_total - boundary_registered - boundary_excluded,
-                    "sentence": "covered %d, excluded %d, uncovered %d, of %d"
-                                % (boundary_registered, boundary_excluded,
-                                   boundary_total - boundary_registered - boundary_excluded,
-                                   boundary_total),
+                    "registered": register["covered"],
+                    "excluded": register["excluded"],
+                    "uncovered": register["uncovered"],
+                    "sentence": register["sentence"],
+                    "partition": register["partition"],
+                    "claims": register["claims"],
+                    "claims_used": register["claims_used"],
+                    "claims_unused": register["claims_unused"],
+                    "problems": register["problems"],
                     "registry": {"path": registry["path"], "state": registry["state"],
                                  "entries": registry["entries"]},
                     "note": "the register's denominator. This is the set a boundary row can "
@@ -812,6 +850,7 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                     "route": _route_surface(routes),
                     "file_write": _write_surface(writes),
                     "generated_docs": _doc_surface(out.occurrences),
+                    "env_write": sum(1 for o in out.occurrences if o["kind"] == "env_write"),
                 },
             },
             "unknowns": {
@@ -970,11 +1009,16 @@ def summary(document: Dict[str, Any]) -> List[str]:
         % (boundary["total"], boundary.get("sentence", "no registry"),
            boundary["registry"]["path"], boundary["registry"]["state"],
            boundary["registry"]["entries"]),
+        "      claims %d, used %d, unused %d · partition %s · %d problem(s)"
+        % (boundary.get("claims", 0), boundary.get("claims_used", 0),
+           boundary.get("claims_unused", 0),
+           "holds" if boundary.get("partition") else "does NOT hold",
+           len(boundary.get("problems") or [])),
         "      %s" % " · ".join("%s %d" % (k, v) for k, v in boundary["by_kind"].items()),
-        "  constant surfaces     route %d (%d distinct paths; api_routes %s, docs/API.md %s, %s) · file_write %d"
+        "  constant surfaces     route %d (%d distinct paths; api_routes %s, docs/API.md %s, %s) · file_write %d · env_write %d"
         % (route["total"], route["distinct_paths"], route["api_routes_walk"], route["api_doc_rows"],
            "agree" if route["agrees_with_the_api_table"] else "DISAGREE",
-           write["total"]),
+           write["total"], denominators["constant_surfaces"].get("env_write", 0)),
         "      file_write by area: %s" % " · ".join("%s %d" % (k, v) for k, v in write["by_area"].items()),
         "      limit: %s" % write["limit"],
         "  documents             %5d   mentions over %d distinct document(s), %d printer link(s)"
