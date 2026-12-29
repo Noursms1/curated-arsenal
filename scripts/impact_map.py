@@ -854,6 +854,7 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                     "file_write": _write_surface(writes),
                     "generated_docs": _doc_surface(out.occurrences),
                     "env_write": _env_write_surface(out.occurrences),
+                    "sensitivity": _sensitivity_surface(_register_env_rows()),
                 },
             },
             "unknowns": {
@@ -868,6 +869,38 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
         "occurrences_detail": out.occurrences,
     }
     return document, out
+
+
+def _register_env_rows() -> List[Dict[str, Any]]:
+    """The environment rows of the register, for the two-axis count the map prints."""
+    try:
+        with open(os.path.join(BASE_DIR, REGISTRY_PATH), encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError):
+        return []
+    return [row for row in document.get("rows") or [] if row.get("kind") == "env_var"]
+
+
+def _sensitivity_surface(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Where each environment value comes from, and what it is, counted apart.
+
+    Two axes, printed separately, because a value's origin says nothing about its sensitivity:
+    a deployment value can be a connection string carrying a credential, and a configuration
+    value can be key material. Job fields are not classified here, and that absence is not a
+    finding that a field carries nothing sensitive.
+    """
+    by_source: Dict[str, int] = {}
+    by_sensitivity: Dict[str, int] = {}
+    for row in rows:
+        by_source[row.get("source_kind")] = by_source.get(row.get("source_kind"), 0) + 1
+        by_sensitivity[row.get("sensitivity")] = by_sensitivity.get(row.get("sensitivity"), 0) + 1
+    return {
+        "rows": len(rows),
+        "by_source_kind": dict(sorted(by_source.items(), key=lambda item: str(item[0]))),
+        "by_sensitivity": dict(sorted(by_sensitivity.items(), key=lambda item: str(item[0]))),
+        "scope": "environment rows only. A job field is not thereby insensitive: a field such as "
+                 "`headers` may carry secret material, and that is a separate decision.",
+    }
 
 
 def _env_write_surface(occurrences: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
@@ -1050,6 +1083,13 @@ def summary(document: Dict[str, Any]) -> List[str]:
         % (route["total"], route["distinct_paths"], route["api_routes_walk"], route["api_doc_rows"],
            "agree" if route["agrees_with_the_api_table"] else "DISAGREE",
            write["total"]),
+        "  env classified        %5d   source %s"
+        % (denominators["constant_surfaces"]["sensitivity"]["rows"],
+           " · ".join("%s %d" % (k, v) for k, v in
+                      denominators["constant_surfaces"]["sensitivity"]["by_source_kind"].items())),
+        "                        %5s   what the value is: %s"
+        % ("", " · ".join("%s %d" % (k, v) for k, v in
+                          denominators["constant_surfaces"]["sensitivity"]["by_sensitivity"].items())),
         "  env_write             %5d   %s"
         % (env_write["total"], " · ".join(env_write["positions"]) or "none"),
         "      file_write by area: %s" % " · ".join("%s %d" % (k, v) for k, v in write["by_area"].items()),

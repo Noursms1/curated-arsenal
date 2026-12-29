@@ -89,6 +89,13 @@ KIND_OF_ROW = {
 
 BOUNDARY_KINDS = ("env_read", "job_field_write", "job_field_read", "child_process")
 
+# Two axes, and neither is inferred from the other. `source_kind` answers where the value comes
+# from, whatever injected it into the process environment; `sensitivity` answers what the value
+# is. The register carries the written definitions of both; this only refuses a row that does
+# not answer one of them, or answers with a word that is not defined.
+SOURCE_KINDS = ("deployment", "ci", "host", "operator", "arsenal_config", "external_account")
+SENSITIVITY_VALUES = ("secret", "identifier", "ordinary")
+
 CLAIM_FIELDS = ("kind", "path", "symbol", "subject")
 
 
@@ -181,6 +188,27 @@ def load_from(document: Any) -> Dict[str, Any]:
                                 % (index, kind, ", ".join(sorted(KIND_OF_ROW))))
         if not row.get("subject") or not row.get("id"):
             raise RegisterError("row %d has no id or no subject" % index)
+        if kind == "env_var":
+            source_kind = row.get("source_kind")
+            if source_kind not in SOURCE_KINDS:
+                raise RegisterError("row %r has the source_kind %r, which is not one of %s"
+                                    % (row.get("id"), source_kind, ", ".join(SOURCE_KINDS)))
+            sensitivity = row.get("sensitivity")
+            if sensitivity not in SENSITIVITY_VALUES:
+                raise RegisterError("row %r has no sensitivity or an undefined one (%r); every "
+                                    "environment row answers what the value is, and the answer is "
+                                    "one of %s" % (row.get("id"), sensitivity,
+                                                   ", ".join(SENSITIVITY_VALUES)))
+            if not str(row.get("sensitivity_because") or "").strip():
+                raise RegisterError("row %r states no evidence for its sensitivity" % row.get("id"))
+            at = row.get("sensitivity_at")
+            if not isinstance(at, dict) or not at.get("path") or not isinstance(at.get("line"), int):
+                raise RegisterError("row %r states no position for its sensitivity evidence"
+                                    % row.get("id"))
+        elif row.get("sensitivity") is not None or row.get("sensitivity_because") is not None:
+            raise RegisterError("row %r is a %s and carries a sensitivity; sensitivity is recorded "
+                                "for environment rows, and a job field's classification is a "
+                                "separate decision" % (row.get("id"), kind))
         covers = row.get("covers")
         if not isinstance(covers, list) or not covers:
             raise RegisterError("row %r covers nothing" % row.get("id"))

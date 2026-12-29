@@ -3,6 +3,20 @@
   "unit": "boundary occurrences, not rows: one row can cover a write and the reads of the same field",
   "denominator": "covered + excluded + uncovered = the map's boundary occurrences",
   "identity": "a claim is kind, path, symbol and subject; `occurrences` says how many it stands for; the line is a hint",
+  "source_kinds": {
+    "deployment": "a value the hosting platform provides so the app can run",
+    "ci": "a value the CI system provides to the job",
+    "host": "a value the host or the parent process provides, inherited by the child",
+    "operator": "a value the person running the tool by hand chooses",
+    "arsenal_config": "an Arsenal setting for running Arsenal, wherever it was injected",
+    "external_account": "material issued for an account at another party; the operator may inject it, but does not define it"
+  },
+  "sensitivity": {
+    "secret": "the value itself grants access, authenticates, decrypts or signs",
+    "identifier": "the value names an account or a party, and does not authenticate on its own",
+    "ordinary": "neither of the other two"
+  },
+  "sensitivity_scope": "recorded for environment rows. It is not recorded for job fields, and its absence there is not a finding that a field carries nothing sensitive: a field such as `headers` may carry secret material, and that classification is a separate decision. source_kind answers where the value comes from, whatever injected it into the process environment; sensitivity answers what the value is, and is never inferred from its source.",
   "row_kinds": {
     "env_var": "a variable the code reads from the environment",
     "job_field": "a field one child's builder puts into that child's job and the child reads",
@@ -292,7 +306,13 @@
       "kind": "env_var",
       "subject": "ADB",
       "source_kind": "operator",
-      "source": "the operator's own environment for a script run by hand",
+      "source": "a value the person running the tool by hand chooses",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a program path: the default for --adb, the command the script runs",
+      "sensitivity_at": {
+        "path": "engine/mobile_intent_survey.py",
+        "line": 1861
+      },
       "owner": {
         "path": "engine/mobile_intent_survey.py",
         "symbol": "engine.mobile_intent_survey.main"
@@ -314,7 +334,13 @@
       "kind": "env_var",
       "subject": "ANDROID_ABILIST",
       "source_kind": "operator",
-      "source": "the operator's own environment for a script run by hand",
+      "source": "a value the person running the tool by hand chooses",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a list of ABI names for a device filter",
+      "sensitivity_at": {
+        "path": "scripts/preflight.py",
+        "line": 139
+      },
       "owner": {
         "path": "scripts/preflight.py",
         "symbol": "scripts.preflight.main"
@@ -338,7 +364,13 @@
       "kind": "env_var",
       "subject": "ANDROID_SERIAL",
       "source_kind": "operator",
-      "source": "the operator's own environment for a script run by hand",
+      "source": "a value the person running the tool by hand chooses",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a device serial: it names a device, not an account or a party",
+      "sensitivity_at": {
+        "path": "engine/mobile_intent_survey.py",
+        "line": 1862
+      },
       "owner": {
         "path": "engine/mobile_intent_survey.py",
         "symbol": "engine.mobile_intent_survey.main"
@@ -360,7 +392,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_ARTEFACT_DIR",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a directory path, joined into the local storage root",
+      "sensitivity_at": {
+        "path": "engine/artefacts.py",
+        "line": 217
+      },
       "owner": {
         "path": "engine/artefacts.py",
         "symbol": "engine.artefacts.storage_from_env"
@@ -382,7 +420,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_ARTEFACT_SECRET",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "secret",
+      "sensitivity_because": "HMAC key material: it signs fetch tokens, so the value grants access to stored artefacts",
+      "sensitivity_at": {
+        "path": "engine/artefacts.py",
+        "line": 488
+      },
       "owner": {
         "path": "engine/artefacts.py",
         "symbol": "engine.artefacts._signing_key"
@@ -404,7 +448,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_ARTEFACT_STORE",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a provider name compared with \"local\"; every other value is refused, so no connection string is read",
+      "sensitivity_at": {
+        "path": "engine/artefacts.py",
+        "line": 215
+      },
       "owner": {
         "path": "engine/artefacts.py",
         "symbol": "engine.artefacts.storage_from_env"
@@ -426,7 +476,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_CASES",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a directory path for case files",
+      "sensitivity_at": {
+        "path": "scripts/investigate.py",
+        "line": 59
+      },
       "owner": {
         "path": "scripts/investigate.py",
         "symbol": "scripts.investigate._default_case_path"
@@ -448,7 +504,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_MIN_REQUEST_INTERVAL",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a number of seconds for the request interval",
+      "sensitivity_at": {
+        "path": "scripts/investigate.py",
+        "line": 102
+      },
       "owner": {
         "path": "scripts/investigate.py",
         "symbol": "scripts.investigate.run_one"
@@ -470,7 +532,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_NUCLEI_BINARY",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a program path for the nuclei binary",
+      "sensitivity_at": {
+        "path": "scripts/local_header_scope_run.py",
+        "line": 227
+      },
       "owner": {
         "path": "scripts/local_header_scope_run.py",
         "symbol": "scripts.local_header_scope_run.main"
@@ -510,7 +578,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_OPS_FILE",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a path override for the ops seed file",
+      "sensitivity_at": {
+        "path": "engine/ops.py",
+        "line": 87
+      },
       "owner": {
         "path": "engine/ops.py",
         "symbol": "engine.ops.seed_path"
@@ -532,7 +606,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_SCOPE_HOSTS",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a host list, parsed into scope entries",
+      "sensitivity_at": {
+        "path": "engine/program_headers.py",
+        "line": 160
+      },
       "owner": {
         "path": "engine/program_headers.py",
         "symbol": "engine.program_headers._run_scope"
@@ -554,7 +634,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_SIMULATE_LIVE",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a flag compared with \"1\"",
+      "sensitivity_at": {
+        "path": "engine/tool_simulator.py",
+        "line": 50
+      },
       "owner": {
         "path": "engine/tool_simulator.py",
         "symbol": "engine.tool_simulator.simulate_tool"
@@ -576,7 +662,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_STATE_PATH",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a path to the state file",
+      "sensitivity_at": {
+        "path": "engine/artefacts.py",
+        "line": 218
+      },
       "owner": {
         "path": "engine/artefacts.py",
         "symbol": "engine.artefacts.storage_from_env"
@@ -607,7 +699,13 @@
       "kind": "env_var",
       "subject": "ARSENAL_TRACE",
       "source_kind": "arsenal_config",
-      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "source": "an Arsenal setting for running Arsenal, wherever it was injected",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a path for the trace file",
+      "sensitivity_at": {
+        "path": "scripts/investigate.py",
+        "line": 174
+      },
       "owner": {
         "path": "scripts/investigate.py",
         "symbol": "scripts.investigate.main"
@@ -630,6 +728,12 @@
       "subject": "FLASK_DEBUG",
       "source_kind": "operator",
       "source": "the operator's own environment when the app is started by hand: it only takes effect in the `if __name__ == \"__main__\"` block that calls app.run, and nothing in this tree sets it",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a flag compared with \"1\" for app.run(debug=...)",
+      "sensitivity_at": {
+        "path": "app.py",
+        "line": 8414
+      },
       "owner": {
         "path": "app.py",
         "symbol": "app"
@@ -651,7 +755,13 @@
       "kind": "env_var",
       "subject": "GITHUB_ACTIONS",
       "source_kind": "ci",
-      "source": "the CI runner's environment, set per job (GitHub Actions)",
+      "source": "a value the CI system provides to the job",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a presence flag choosing runner or workstation",
+      "sensitivity_at": {
+        "path": "scripts/build_proof_pack_sample.py",
+        "line": 146
+      },
       "owner": {
         "path": "scripts/build_proof_pack_sample.py",
         "symbol": "scripts.build_proof_pack_sample.machine"
@@ -682,7 +792,13 @@
       "kind": "env_var",
       "subject": "GITHUB_EVENT_PATH",
       "source_kind": "ci",
-      "source": "the CI runner's environment, set per job (GitHub Actions)",
+      "source": "a value the CI system provides to the job",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a path to the event JSON",
+      "sensitivity_at": {
+        "path": "scripts/engine_answer_gate.py",
+        "line": 197
+      },
       "owner": {
         "path": "scripts/engine_answer_gate.py",
         "symbol": "scripts.engine_answer_gate.read_body"
@@ -704,7 +820,13 @@
       "kind": "env_var",
       "subject": "GITHUB_STEP_SUMMARY",
       "source_kind": "ci",
-      "source": "the CI runner's environment, set per job (GitHub Actions)",
+      "source": "a value the CI system provides to the job",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a path to the summary file",
+      "sensitivity_at": {
+        "path": "scripts/engine_answer_gate.py",
+        "line": 307
+      },
       "owner": {
         "path": "engine/mobile_intent_survey.py",
         "symbol": "engine.mobile_intent_survey.main"
@@ -734,8 +856,14 @@
       "id": "env:HACKERONE_TOKEN",
       "kind": "env_var",
       "subject": "HACKERONE_TOKEN",
-      "source_kind": "credential",
-      "source": "the researcher's HackerOne API pair, supplied per run and never stored",
+      "source_kind": "external_account",
+      "source": "material issued for an account at another party: the operator may inject it, but does not define it",
+      "sensitivity": "secret",
+      "sensitivity_because": "an API token passed as token= to the HackerOne client, so the value authenticates",
+      "sensitivity_at": {
+        "path": "engine/hackerone_submit.py",
+        "line": 418
+      },
       "owner": {
         "path": "engine/hackerone_submit.py",
         "symbol": "engine.hackerone_submit.main"
@@ -765,8 +893,14 @@
       "id": "env:HACKERONE_USERNAME",
       "kind": "env_var",
       "subject": "HACKERONE_USERNAME",
-      "source_kind": "credential",
-      "source": "the researcher's HackerOne API pair, supplied per run and never stored",
+      "source_kind": "external_account",
+      "source": "material issued for an account at another party: the operator may inject it, but does not define it",
+      "sensitivity": "identifier",
+      "sensitivity_because": "the account name half of the pair, passed as username=: it names the account and does not authenticate alone",
+      "sensitivity_at": {
+        "path": "engine/hackerone_submit.py",
+        "line": 411
+      },
       "owner": {
         "path": "engine/hackerone_submit.py",
         "symbol": "engine.hackerone_submit.main"
@@ -797,7 +931,13 @@
       "kind": "env_var",
       "subject": "PATH",
       "source_kind": "host",
-      "source": "the host process's environment, inherited by the child process",
+      "source": "a value the host or the parent process provides, inherited by the child",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "the executable search path inherited by a child",
+      "sensitivity_at": {
+        "path": "engine/runner.py",
+        "line": 234
+      },
       "owner": {
         "path": "engine/runner.py",
         "symbol": "engine.runner._child_path"
@@ -819,7 +959,13 @@
       "kind": "env_var",
       "subject": "PORT",
       "source_kind": "deployment",
-      "source": "the hosting platform's environment, set when the app is deployed",
+      "source": "a value the hosting platform provides so the app can run",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a port number cast with int()",
+      "sensitivity_at": {
+        "path": "app.py",
+        "line": 8413
+      },
       "owner": {
         "path": "app.py",
         "symbol": "app"
@@ -841,7 +987,13 @@
       "kind": "env_var",
       "subject": "PROGRAM_ORDER_NO_RETRY",
       "source_kind": "operator",
-      "source": "the operator's own environment for a script run by hand",
+      "source": "a value the person running the tool by hand chooses",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a presence flag that disables a retry",
+      "sensitivity_at": {
+        "path": "scripts/program_order.py",
+        "line": 376
+      },
       "owner": {
         "path": "scripts/program_order.py",
         "symbol": "scripts.program_order.main"
@@ -863,7 +1015,13 @@
       "kind": "env_var",
       "subject": "PR_BODY",
       "source_kind": "ci",
-      "source": "the CI runner's environment, set per job (GitHub Actions)",
+      "source": "a value the CI system provides to the job",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "the text of a pull-request body, compared and returned as text",
+      "sensitivity_at": {
+        "path": "scripts/engine_answer_gate.py",
+        "line": 195
+      },
       "owner": {
         "path": "scripts/engine_answer_gate.py",
         "symbol": "scripts.engine_answer_gate.read_body"
@@ -887,7 +1045,13 @@
       "kind": "env_var",
       "subject": "SYSTEMROOT",
       "source_kind": "host",
-      "source": "the host process's environment, inherited by the child process",
+      "source": "a value the host or the parent process provides, inherited by the child",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a Windows directory path",
+      "sensitivity_at": {
+        "path": "engine/runner.py",
+        "line": 237
+      },
       "owner": {
         "path": "engine/runner.py",
         "symbol": "engine.runner._child_path"
@@ -909,7 +1073,13 @@
       "kind": "env_var",
       "subject": "VERCEL",
       "source_kind": "deployment",
-      "source": "the hosting platform's environment, set when the app is deployed",
+      "source": "a value the hosting platform provides so the app can run",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a presence flag choosing a body ceiling",
+      "sensitivity_at": {
+        "path": "app.py",
+        "line": 182
+      },
       "owner": {
         "path": "app.py",
         "symbol": "app.package_limits"
@@ -931,7 +1101,13 @@
       "kind": "env_var",
       "subject": "VERCEL_ENV",
       "source_kind": "deployment",
-      "source": "the hosting platform's environment, set when the app is deployed",
+      "source": "a value the hosting platform provides so the app can run",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "an environment label put into a facts dict",
+      "sensitivity_at": {
+        "path": "app.py",
+        "line": 7532
+      },
       "owner": {
         "path": "app.py",
         "symbol": "app._build_facts"
@@ -953,7 +1129,13 @@
       "kind": "env_var",
       "subject": "VERCEL_GIT_COMMIT_REF",
       "source_kind": "deployment",
-      "source": "the hosting platform's environment, set when the app is deployed",
+      "source": "a value the hosting platform provides so the app can run",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a git ref string in a facts dict",
+      "sensitivity_at": {
+        "path": "app.py",
+        "line": 7531
+      },
       "owner": {
         "path": "app.py",
         "symbol": "app._build_facts"
@@ -975,7 +1157,13 @@
       "kind": "env_var",
       "subject": "VERCEL_GIT_COMMIT_SHA",
       "source_kind": "deployment",
-      "source": "the hosting platform's environment, set when the app is deployed",
+      "source": "a value the hosting platform provides so the app can run",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a commit sha, truncated to seven characters for display",
+      "sensitivity_at": {
+        "path": "app.py",
+        "line": 7530
+      },
       "owner": {
         "path": "app.py",
         "symbol": "app.static_version"
@@ -1006,7 +1194,13 @@
       "kind": "env_var",
       "subject": "WINDIR",
       "source_kind": "host",
-      "source": "the host process's environment, inherited by the child process",
+      "source": "a value the host or the parent process provides, inherited by the child",
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a Windows directory path",
+      "sensitivity_at": {
+        "path": "engine/runner.py",
+        "line": 237
+      },
       "owner": {
         "path": "engine/runner.py",
         "symbol": "engine.runner._child_path"

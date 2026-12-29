@@ -13,6 +13,8 @@ are right - owner, source, producer and consumer are a person's reading - and it
 circular where the register was generated from the same enumeration. It is the test that goes
 red the day a boundary is added without a row, which is the failure it is here for.
 """
+import collections
+import json
 import os
 import sys
 
@@ -45,6 +47,12 @@ def register(rows, exclusions=None):
 
 def row(rid, kind, subject, covers, **extra):
     document = {"id": rid, "kind": kind, "subject": subject, "covers": covers}
+    if kind == "env_var":
+        # both axes, and the evidence for the second one, are required on every environment row
+        document.setdefault("source_kind", "operator")
+        document.setdefault("sensitivity", "ordinary")
+        document.setdefault("sensitivity_because", "a flag compared with \"1\"")
+        document.setdefault("sensitivity_at", {"path": "app.py", "line": 1})
     document.update(extra)
     return document
 
@@ -227,9 +235,9 @@ def test_a_row_that_claims_a_kind_it_is_not_is_refused():
 
 
 def test_a_claim_without_hints_is_malformed():
-    document = register([{"id": "env:PORT", "kind": "env_var", "subject": "PORT",
-                          "covers": [{"kind": "env_read", "path": "app.py", "symbol": "main",
-                                      "subject": "PORT"}]}])
+    document = register([row("env:PORT", "env_var", "PORT",
+                             [{"kind": "env_read", "path": "app.py", "symbol": "main",
+                               "subject": "PORT"}])])
     with pytest.raises(boundaries.RegisterError) as failure:
         boundaries.load_from(document)
     assert "no hints" in str(failure.value)
@@ -284,7 +292,8 @@ def test_the_map_prints_the_named_failure_as_a_result(tmp_path, capsys):
                                         "file_write": {"total": 0, "by_area": {}, "limit": ""},
                                         "generated_docs": {"mentions": 0, "distinct_documents": 0,
                                                            "printer_links": 0},
-                                        "env_write": impact_map._env_write_surface([])}},
+                                        "env_write": impact_map._env_write_surface([]),
+                                        "sensitivity": impact_map._sensitivity_surface([])}},
                                 "unknowns": {"total": 0, "rows": []}},
                 "job_reads_without_a_producer": {"occurrences": 0, "names": []}}
     text = "\n".join(impact_map.summary(document))
@@ -303,6 +312,52 @@ def test_env_write_is_enumerated_with_its_positions():
     assert surface["total"] == 1
     assert surface["positions"] == ["tests/test_audit.py:32 test_a"]
     assert surface["keys"] == ["ARSENAL_RUN_LOG"]
+
+
+# ------------------------------------------------------------------ the two axes
+
+
+def test_an_environment_row_with_no_sensitivity_is_malformed():
+    document = register([{"id": "env:X", "kind": "env_var", "subject": "X",
+                          "source_kind": "operator",
+                          "covers": [claim("env_read", "app.py", "main", "X")]}])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "sensitivity" in str(failure.value)
+
+
+def test_an_environment_row_with_an_undefined_sensitivity_is_malformed():
+    document = register([row("env:X", "env_var", "X",
+                             [claim("env_read", "app.py", "main", "X")], sensitivity="sensitive")])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "undefined" in str(failure.value)
+
+
+def test_an_environment_row_with_no_evidence_for_its_sensitivity_is_malformed():
+    document = register([row("env:X", "env_var", "X",
+                             [claim("env_read", "app.py", "main", "X")], sensitivity_because="")])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "evidence" in str(failure.value)
+
+
+def test_an_environment_row_with_an_undefined_source_kind_is_malformed():
+    document = register([row("env:X", "env_var", "X",
+                             [claim("env_read", "app.py", "main", "X")], source_kind="credential")])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "source_kind" in str(failure.value)
+
+
+def test_a_job_row_carrying_a_sensitivity_is_malformed():
+    """A job field is not thereby insensitive, so the register must not imply it is."""
+    document = register([row("job:recon_child:target", "job_field", "target",
+                             [claim("job_field_read", "engine/recon_child.py", "run_job", "target")],
+                             sensitivity="ordinary")])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "separate decision" in str(failure.value)
 
 
 # ------------------------------------------------------------------ the unknowns
@@ -387,6 +442,13 @@ def test_the_committed_register_partitions_this_tree():
     # the two sets are counted apart: coverage claims and exclusion claims
     assert result["claims"] == 123
     assert result["covered"] == 115
+    # both axes are answered for every environment row, and counted apart
+    with open(os.path.join(ROOT, "data", "boundaries.json"), encoding="utf-8") as handle:
+        env_rows = [r for r in json.load(handle)["rows"] if r["kind"] == "env_var"]
+    assert len(env_rows) == 30
+    assert collections.Counter(r["sensitivity"] for r in env_rows) == {
+        "secret": 2, "identifier": 1, "ordinary": 27}
+    assert {r["source_kind"] for r in env_rows} <= set(boundaries.SOURCE_KINDS)
     # the unknowns are outside the denominator and every one of them has a decision
     assert result["unknowns"]["declared_in_the_map"] == 47
     assert result["unknowns"]["decided"] == 47
