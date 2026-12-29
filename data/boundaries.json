@@ -628,8 +628,8 @@
       "id": "env:FLASK_DEBUG",
       "kind": "env_var",
       "subject": "FLASK_DEBUG",
-      "source_kind": "deployment",
-      "source": "the hosting platform's environment, set when the app is deployed",
+      "source_kind": "operator",
+      "source": "the operator's own environment when the app is started by hand: it only takes effect in the `if __name__ == \"__main__\"` block that calls app.run, and nothing in this tree sets it",
       "owner": {
         "path": "app.py",
         "symbol": "app"
