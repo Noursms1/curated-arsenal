@@ -774,6 +774,50 @@
     {
       "author": "hunt agent (curated-arsenal)",
       "category": "Malware",
+      "code_sha256": "7f340253bb360426fe71f2e3be80522998aeaa1bc5f9e6a011071e686f8d89f6",
+      "confidence_score": 90,
+      "created_at": "2026-12-29T00:00:00.000000",
+      "description": "Compares an APK's local file headers with its central directory and reports where they disagree: name bytes, compression method, flags, crc-32 and both sizes, with the offset and the value on each side. Resolves the ZIP64 extra field and the data descriptor before comparing, so a streamed or ZIP64 member is not reported as a mismatch, and reports a signature no structure reaches as a candidate that cannot be determined until its structure and bounds prove it is an entry. Declared limits: zero network requests and one local file; nothing is decompressed, extracted or executed; the signing block is located and its pair IDs listed but not verified (apk_provenance does that); the structural walk stops at the first byte it cannot explain; and the output is evidence with positions, not a verdict - no finding says the package is malicious.",
+      "file_path": "data/scripts/apk_zip_integrity.py",
+      "id": "apk_zip_integrity",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "metrics": {
+        "Accuracy": 7,
+        "Coverage": 7,
+        "Ease of Use": 8,
+        "Speed": 8,
+        "Stealth": 8
+      },
+      "name": "APK ZIP Integrity",
+      "review_path": "data/reviews/apk_zip_integrity.md",
+      "tags": [
+        "Malware",
+        "Python",
+        "reverse-engineering",
+        "android",
+        "apk",
+        "zip",
+        "structural-integrity",
+        "zero-network"
+      ],
+      "usage": "python apk_zip_integrity.py --apk app.apk [--json]",
+      "version": "1.0.0",
+      "deprecated": false,
+      "function_group": "apk_analysis",
+      "merge_status": "canonical",
+      "replaced_by": null,
+      "verification": {
+        "status": "works",
+        "evidence": "ran against the sample this repository writes for the reverse-engineering fixtures (--apk {re_apk}): 7 members, every one anchored by both anchors, no identity difference, no defect and no gap. The constructed cases are in tests/apk_zip_fixtures.py and data/reviews/apk_zip_integrity.md says what each asserts",
+        "method": "scripts/verify_tools.py against a local target",
+        "checked": "2026-12-29"
+      }
+    },
+    {
+      "author": "hunt agent (curated-arsenal)",
+      "category": "Malware",
       "code_sha256": "95bad052ae24d86f401bfe779020f9baaafcd752de81068ff4afadcbbd97485f",
       "confidence_score": 82,
       "created_at": "2026-12-22T14:00:00.000000",

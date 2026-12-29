@@ -16,6 +16,7 @@
         "apk_provenance",
         "apk_surface",
         "apk_version_diff",
+        "apk_zip_integrity",
         "asn_ip_range_mapper_given_domain_find_al",
         "azure_blob",
         "azure_blob_v100",

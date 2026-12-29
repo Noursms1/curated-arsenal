@@ -22,10 +22,10 @@ before it runs rather than finding out in production.
 | chain | 8 | 7 | 7 | 7 |
 | dns_recon | 8 | 6 | 7 | 8 |
 | web_surface | 7 | 1 | 1 | 7 |
+| apk_analysis | 6 | 6 | 6 | 6 |
 | malware | 6 | 5 | 6 | 6 |
 | network | 6 | 6 | 6 | 6 |
 | recon_web | 6 | 6 | 6 | 6 |
-| apk_analysis | 5 | 5 | 5 | 5 |
 | auth_jwt | 5 | 5 | 5 | 5 |
 | headers_cors | 5 | 5 | 5 | 4 |
 | secrets | 5 | 5 | 5 | 5 |
@@ -43,9 +43,9 @@ before it runs rather than finding out in production.
 | other | 1 | 1 | 1 | 1 |
 | redirect | 1 | 1 | 1 | 0 |
 | sqli | 1 | 1 | 1 | 0 |
-| **total** | **94** | **78** | **81** | **86** |
+| **total** | **95** | **79** | **82** | **87** |
 
-24 families over 94 live tools, generated from the rows below and
+24 families over 95 live tools, generated from the rows below and
 `data/tool_families.json` by `scripts/tool_matrix.py`.
 
 <!-- families:end -->
@@ -135,6 +135,7 @@ before it runs rather than finding out in production.
 | `apk_provenance` | apk_analysis | `tests/apk_signing_fixtures.py`, signed by the vendor key, by the mirror key, with one byte flipped, with one scheme only, and unsigned | the signer's fingerprint is the certificate the builder signed with; the flipped byte fails while the same build without it verifies; the mirror's valid signature is refused by identity; two schemes with different signers are a disagreement; an entry added after signing is named. Verdicts compared with `apksigner` on two real packages | read | Proves where an APK came from, from the file alone: whose certificate signed it, whether the v1 manifest and the v2/v3 signing block cover these exact bytes, and whether the signer is the vendor the run expects. A stage the program's policy does not permit is refused by class before the file is read | **green** |
 | `apk_deeplink_map` | apk_analysis | `tests/apk_pair_fixtures.py::pair_v2` and `::no_deeplinks` | the three declared links exact with their handlers, export basis and browsable flag; the routing keys, the values assigned to each and the class each value resolves to are the literals the builder wrote; a package whose filters carry no `<data>` reports no links and no findings | read | Maps every deep link an APK declares and resolves who handles it: the URI, the receiving component, whether an unprivileged app can reach it and what guards it, and the routing strings the DEX carries for that scheme - the templates the app builds, the query keys with their assigned values, the parameters left for the caller, and the classes whose names match those values. Zero network requests, nothing installed or executed | **green** |
 | `apk_version_diff` | apk_analysis | `tests/apk_pair_fixtures.py::pair_v1` and `::pair_v2` - first run, second run, reverse direction, the same build twice | the first run records a baseline and says there is nothing to compare; the second names the component that became exported as the top-ranked signal, with the new permission, the new link, the new library and the SDK move reported beside it; the reverse reports the loss; the same build twice is empty | read | Diffs two builds of the same package by what decides where a hunt starts: components that became reachable with the basis, filters that added a way in, permissions, deep links, native libraries, the signer and the SDK levels, ranked by new reach with the highest-value signal named first. A baseline store is what makes it useful: the first run records, the second reports the delta. Zero network requests, nothing installed or executed | **green** |
+| `apk_zip_integrity` | apk_analysis | `tests/apk_zip_fixtures.py` - a consistent package, a signed one with an alignment field in each local header, a streamed member with a signed and an unsigned data descriptor, a ZIP64 member, a signature inside a member's own data, a header planted in a gap, and one archive per defect class | the consistent package reports nothing; the signed package's only gap is its signing block and its defect list is empty; the two signatures are candidates with `cannot_determine` and not entries, and neither is a defect; the descriptor and the ZIP64 field resolve on both sides so neither is an identity difference; each of the four defect classes is reached by its own archive; no finding goes above `low` | read | Compares an APK's local file headers with its central directory and reports where they disagree: name bytes, compression method, flags, crc-32 and both sizes, with the offset and the value on each side. Resolves the ZIP64 extra field and the data descriptor before comparing, so a streamed or ZIP64 member is not reported as a mismatch, and reports a signature no structure reaches as a candidate that cannot be determined until its structure and bounds prove it is an entry. Declared limits: zero network requests and one local file; nothing is decompressed, extracted or executed; the signing block is located and its pair IDs listed but not verified (apk_provenance does that); the structural walk stops at the first byte it cannot explain; and the output is evidence with positions, not a verdict - no finding says the package is malicious. | **green** |
 | `elf_surface` | binary_analysis | `tests/re_fixtures.py::build_elf`, hardened and unhardened | exact exports, imports, JNI entry point and four strings with their section; all five hardening flags absent on the unhardened build of the same layout | read | Reads an Android native binary's surface without running it. The layout was checked against `readelf` during review, and the unhardened build is the control that a parser printing defaults cannot pass. Zero network requests, nothing executed | **green** |
 | `macho_surface` | binary_analysis | `tests/re_fixtures.py::build_macho`, plus a truncated and a fat build | classes, selectors, dylibs, symbols and strings exact; the truncated file and the fat binary refused with their own class | read | Reads an iOS binary's surface without a device. The refusals are the part that matters: a fat binary read from its first slice, or a truncated file partly parsed, are wrong answers that look complete | **green** |
 | `rea_adapter` | binary_analysis | `tests/test_rea_adapter.py`: a stand-in MCP server laid out as an installed distribution, and a binary written by `tests/re_fixtures.py::build_elf` | every admission condition refuses by name - absent distribution, wrong version in the metadata, wrong version from the server, wrong protocol, a provider that is not Ghidra, an HTTP transport, a capability outside the two scoped and one the server does not advertise; the session is framed and attributed end to end; a server offering `run_process` and `push_to_device` still answers only an allow-listed capability; a server that never answers is stopped at the wrapper's clock | read | One gated path to REA for the disassembly and reassembly the owner scoped: the pinned version, Ghidra only, two capabilities, stdio only, nothing installed at run time, and the answer recorded as a claim with the comparison that would make it evidence named in the payload. Zero network requests, nothing provisioned | **unmeasured** |
@@ -156,7 +157,7 @@ Computed from the rows below by `tests/test_docs_numbers.py`; a status change in
 | status | tools |
 | --- | --- |
 | cannot_determine | 5 |
-| green | 78 |
+| green | 79 |
 | unmeasured | 7 |
 | works, no finding | 4 |
-| **total** | **94** |
+| **total** | **95** |
