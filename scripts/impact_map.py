@@ -1,0 +1,685 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""The read-only map: what the tree's own syntax says about its links, with a denominator.
+
+    python3 scripts/impact_map.py                        a summary, and the denominator
+    python3 scripts/impact_map.py --json                 the whole map
+    python3 scripts/impact_map.py --changed engine/inventory.py
+
+This is layer 1 and nothing else. It reads the tree with `ast` and reports what it found; it
+does not judge, does not fail a build, and writes nothing. The gate that recomputes a closure
+and compares it with a manifest is a later step, and it can only be as good as this walk.
+
+WHAT IT ENUMERATES, and why each one is here rather than in a hand-written document:
+
+  import           who imports what, so a changed module has dependents at all
+  route            every @app.route and the handler it decorates - a route nobody
+                   classified is the first invariant the owner named
+  env_read         every os.environ/os.getenv read: a deployment value with an owner
+  job_field_write  every key of a job dict that is handed to a child through stdin
+  job_field_read   every job.get/job[...] in the module that receives one
+  child_process    every run_tool(module=...) - a link no import graph carries, which is
+                   the deployment_handle shape exactly
+  file_write       every write into the tree: a generated document and its source
+  generated_doc    every script constant that names a document under docs/
+
+WHAT IT DOES NOT SEE, declared rather than omitted (each lands in `unknowns` with a reason):
+
+  a key built at run time, `getattr`, a route path that is not a string constant, a
+  `module=` whose value is not a name or a constant, and anything in the directories the
+  scope decision below excludes.
+
+THE DENOMINATOR is the point of the file. Every count is stated as registered over total:
+
+    registered    an occurrence the boundary registry (`data/boundaries.json`) names
+    unregistered  an occurrence it does not - today, all of them, because no registry exists
+    unknown       a construct the walk could not resolve, with its reason
+
+Zero registered is not zero occurrences, and an empty registry is not an empty tree. A map
+that printed only what it could resolve would read as a complete one.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import os
+import subprocess
+import sys
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+REGISTRY_PATH = os.path.join("data", "boundaries.json")
+
+# The directories the walk reads. `data/scripts` is the tool payload - one file per tool,
+# imported by nothing in the app - and reading it would multiply every count by the size of
+# the catalogue without adding a link the app walks. It is declared here rather than skipped
+# silently, and the count of files left out is printed with the rest.
+SCANNED = ("app.py", "engine", "scripts", "tests")
+EXCLUDED_DIRS = {
+    "data/scripts": "the tool payload: one file per tool, imported by no module the app runs",
+    "static": "no Python",
+    "templates": "no Python",
+    "docs": "documents, and their links are generated_doc occurrences elsewhere",
+    "cases": "recorded case data",
+    "config": "configuration data",
+    "harness": "test harness kept outside the app's import graph",
+    "hunt-scripts": "one-off hunt scripts, not imported by the app",
+    "skills": "agent skills",
+    "docker": "images and entrypoints",
+}
+
+KINDS = ("import", "route", "env_read", "job_field_write", "job_field_read",
+         "child_process", "file_write", "generated_doc")
+
+
+# --------------------------------------------------------------------------- tree walking
+
+
+def _python_files() -> List[str]:
+    out: List[str] = []
+    for entry in SCANNED:
+        path = os.path.join(BASE_DIR, entry)
+        if os.path.isfile(path):
+            out.append(entry)
+            continue
+        for root, dirs, files in os.walk(path):
+            dirs[:] = sorted(d for d in dirs if d not in ("__pycache__", ".git"))
+            for name in sorted(files):
+                if name.endswith(".py"):
+                    out.append(os.path.relpath(os.path.join(root, name), BASE_DIR))
+    return sorted(out)
+
+
+def _module_name(relpath: str) -> str:
+    """The dotted module a repository path is imported as."""
+    if relpath == "app.py":
+        return "app"
+    if relpath.endswith("/__init__.py"):
+        return relpath[: -len("/__init__.py")].replace("/", ".")
+    if relpath.endswith(".py"):
+        return relpath[: -len(".py")].replace("/", ".")
+    return relpath.replace("/", ".")
+
+
+def _excluded_files() -> Dict[str, int]:
+    counts: Dict[str, int] = {}
+    for relpath, reason in EXCLUDED_DIRS.items():
+        path = os.path.join(BASE_DIR, relpath)
+        if not os.path.isdir(path):
+            continue
+        total = 0
+        for root, dirs, files in os.walk(path):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            total += sum(1 for name in files if name.endswith(".py"))
+        if total:
+            counts[relpath] = total
+    return counts
+
+
+def _parse(relpath: str) -> Optional[ast.Module]:
+    try:
+        with open(os.path.join(BASE_DIR, relpath), encoding="utf-8") as handle:
+            return ast.parse(handle.read(), filename=relpath)
+    except (SyntaxError, UnicodeDecodeError):
+        return None
+
+
+def _enclosing_symbol(node: ast.AST, parents: Dict[ast.AST, ast.AST]) -> str:
+    """The function a node sits in, or <module>."""
+    current = parents.get(node)
+    while current is not None:
+        if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return current.name
+        current = parents.get(current)
+    return "<module>"
+
+
+def _parents(tree: ast.AST) -> Dict[ast.AST, ast.AST]:
+    out: Dict[ast.AST, ast.AST] = {}
+    for parent in ast.walk(tree):
+        for child in ast.iter_child_nodes(parent):
+            out[child] = parent
+    return out
+
+
+def _module_constants(tree: ast.Module) -> Dict[str, str]:
+    """Module-level string constants, which is how a child's module name is written."""
+    out: Dict[str, str] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 \
+                and isinstance(node.targets[0], ast.Name) \
+                and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            out[node.targets[0].id] = node.value.value
+    return out
+
+
+def _dotted(node: ast.AST) -> str:
+    """`os.environ.get` from the call's func, so a read can be named in one string."""
+    parts: List[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+    return ".".join(reversed(parts))
+
+
+def _string(node: Optional[ast.AST]) -> Optional[str]:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+# --------------------------------------------------------------------------- enumeration
+
+
+class Map:
+    def __init__(self) -> None:
+        self.occurrences: List[Dict[str, Any]] = []
+        self.unknowns: List[Dict[str, Any]] = []
+        self.imports: Dict[str, List[str]] = {}
+        self.modules: Dict[str, str] = {}
+        self.files: List[str] = []
+        self.unparsed: List[str] = []
+
+    def add(self, kind: str, path: str, line: int, symbol: str, detail: str,
+            extra: Optional[Dict[str, Any]] = None) -> None:
+        row = {"kind": kind, "path": path, "line": line, "symbol": symbol, "detail": detail}
+        if extra:
+            row.update(extra)
+        self.occurrences.append(row)
+
+    def unknown(self, path: str, line: int, symbol: str, reason: str, source: str) -> None:
+        self.unknowns.append({"path": path, "line": line, "symbol": symbol,
+                              "reason": reason, "source": source})
+
+
+def _imports(relpath: str, module: str, tree: ast.Module, out: Map, known: Dict[str, str]) -> None:
+    """Every import, resolved to a module in this tree where it is one."""
+    edges: List[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                target = alias.name
+                resolved = target if target in known else None
+                out.add("import", relpath, node.lineno, "<module>", target,
+                        {"resolved": resolved, "boundary": "external" if resolved is None else "internal"})
+                if resolved:
+                    edges.append(resolved)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                # A relative import is relative to the package the module is in.
+                package = module.rsplit(".", node.level)[0] if "." in module else ""
+                base = ".".join(part for part in (package, base) if part)
+            for alias in node.names:
+                target = ".".join(part for part in (base, alias.name) if part)
+                resolved = target if target in known else (base if base in known else None)
+                if resolved is None and base and any(m.startswith(base + ".") for m in known):
+                    # `from engine import x` where x is a module: resolve the child.
+                    candidate = ".".join(part for part in (base, alias.name) if part)
+                    resolved = candidate if candidate in known else None
+                out.add("import", relpath, node.lineno, "<module>", target,
+                        {"resolved": resolved, "boundary": "external" if resolved is None else "internal"})
+                if resolved:
+                    edges.append(resolved)
+    out.imports[module] = sorted(set(edges))
+
+
+def _routes(relpath: str, tree: ast.Module, out: Map) -> None:
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            if not isinstance(decorator, ast.Call):
+                continue
+            name = _dotted(decorator.func)
+            if not (name.endswith(".route") or name.endswith(".get") or name.endswith(".post")
+                    or name.endswith(".put") or name.endswith(".delete")):
+                continue
+            path = _string(decorator.args[0]) if decorator.args else None
+            methods: List[str] = []
+            for keyword in decorator.keywords:
+                if keyword.arg == "methods" and isinstance(keyword.value, (ast.List, ast.Tuple)):
+                    methods = [m for m in (_string(e) for e in keyword.value.elts) if m]
+            if path is None:
+                out.unknown(relpath, node.lineno, node.name,
+                            "the route path is not a string constant, so the route cannot be named",
+                            ast.dump(decorator)[:120])
+                continue
+            out.add("route", relpath, decorator.lineno, node.name, path,
+                    {"methods": methods or ["GET"], "handler": node.name})
+
+
+def _env_reads(relpath: str, tree: ast.Module, parents: Dict[ast.AST, ast.AST], out: Map) -> None:
+    for node in ast.walk(tree):
+        symbol = _enclosing_symbol(node, parents)
+        if isinstance(node, ast.Call):
+            name = _dotted(node.func)
+            if name in ("os.environ.get", "os.getenv", "environ.get", "getenv"):
+                key = _string(node.args[0]) if node.args else None
+                if key is None:
+                    out.unknown(relpath, node.lineno, symbol,
+                                "the environment variable's name is not a string constant", name)
+                    continue
+                out.add("env_read", relpath, node.lineno, symbol, key, {"api": name})
+        elif isinstance(node, ast.Subscript):
+            name = _dotted(node.value)
+            if name in ("os.environ", "environ"):
+                key = _string(node.slice)
+                if key is None:
+                    out.unknown(relpath, node.lineno, symbol,
+                                "the environment variable's name is not a string constant", name)
+                    continue
+                out.add("env_read", relpath, node.lineno, symbol, key, {"api": name + "[]"})
+
+
+def _jobs(relpath: str, tree: ast.Module, parents: Dict[ast.AST, ast.AST], out: Map,
+          constants: Dict[str, str]) -> None:
+    """Job fields, both sides: the dict a parent builds and the keys a child reads."""
+    # A job dict is built as `job = {...}` and handed over as `stdin_data=json.dumps(job)`,
+    # so the keys are found on the assignment and the call only has to say which name it is.
+    built: Dict[Tuple[str, str], ast.Dict] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 \
+                and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Dict):
+            built[(_enclosing_symbol(node, parents), node.targets[0].id)] = node.value
+
+    for node in ast.walk(tree):
+        symbol = _enclosing_symbol(node, parents)
+        # the parent's side: a dict handed to run_tool through stdin
+        if isinstance(node, ast.Call) and _dotted(node.func).endswith("run_tool"):
+            for keyword in node.keywords:
+                if keyword.arg != "stdin_data":
+                    continue
+                payload = keyword.value
+                if isinstance(payload, ast.Call) and _dotted(payload.func).endswith("dumps") and payload.args:
+                    payload = payload.args[0]
+                if isinstance(payload, ast.Name) and (symbol, payload.id) in built:
+                    payload = built[(symbol, payload.id)]
+                if isinstance(payload, ast.Dict):
+                    for key in payload.keys:
+                        name = _string(key)
+                        if name is None:
+                            out.unknown(relpath, getattr(key, "lineno", node.lineno), symbol,
+                                        "a job key is not a string constant", ast.dump(key)[:120])
+                            continue
+                        out.add("job_field_write", relpath, getattr(key, "lineno", node.lineno),
+                                symbol, name)
+                else:
+                    out.unknown(relpath, node.lineno, symbol,
+                                "the job's dict is built somewhere the walk does not follow "
+                                "(a call, a comprehension, another module)", ast.dump(payload)[:120])
+        # the parent's side, the shape this repository actually uses: job = {...} then dumps(job)
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 \
+                and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "job" \
+                and isinstance(node.value, ast.Dict):
+            for key in node.value.keys:
+                name = _string(key)
+                if name is None:
+                    out.unknown(relpath, getattr(key, "lineno", node.lineno), symbol,
+                                "a job key is not a string constant", ast.dump(key)[:120])
+                    continue
+                out.add("job_field_write", relpath, getattr(key, "lineno", node.lineno), symbol, name)
+        # the child's side
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                and node.func.attr == "get" and isinstance(node.func.value, ast.Name) \
+                and node.func.value.id == "job" and node.args:
+            name = _string(node.args[0])
+            if name is None:
+                out.unknown(relpath, node.lineno, symbol,
+                            "a job field is read by a name that is not a string constant",
+                            ast.dump(node)[:120])
+                continue
+            out.add("job_field_read", relpath, node.lineno, symbol, name)
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) \
+                and node.value.id == "job":
+            name = _string(node.slice)
+            if name is None:
+                out.unknown(relpath, node.lineno, symbol,
+                            "a job field is read by a name that is not a string constant",
+                            ast.dump(node)[:120])
+                continue
+            out.add("job_field_read", relpath, node.lineno, symbol, name)
+        # the child is started by module name: a link no import graph carries
+        if isinstance(node, ast.Call) and _dotted(node.func).endswith("run_tool"):
+            for keyword in node.keywords:
+                if keyword.arg != "module":
+                    continue
+                target = _string(keyword.value)
+                if target is None and isinstance(keyword.value, ast.Name):
+                    target = constants.get(keyword.value.id)
+                if target is None:
+                    out.unknown(relpath, node.lineno, symbol,
+                                "run_tool's module is neither a string nor a module-level constant",
+                                ast.dump(keyword.value)[:120])
+                    continue
+                out.add("child_process", relpath, node.lineno, symbol, target)
+
+
+def _writes(relpath: str, tree: ast.Module, parents: Dict[ast.AST, ast.AST], out: Map) -> None:
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        symbol = _enclosing_symbol(node, parents)
+        name = _dotted(node.func)
+        if name in ("open", "io.open", "codecs.open"):
+            mode = _string(node.args[1]) if len(node.args) > 1 else None
+            for keyword in node.keywords:
+                if keyword.arg == "mode":
+                    mode = _string(keyword.value)
+            if mode and any(flag in mode for flag in ("w", "a", "x", "+")):
+                target = _string(node.args[0]) if node.args else None
+                out.add("file_write", relpath, node.lineno, symbol, target or "<not a string constant>",
+                        {"api": name, "mode": mode})
+            continue
+        if name.endswith(".write_text") or name.endswith(".write_bytes"):
+            out.add("file_write", relpath, node.lineno, symbol, "<the path the object holds>",
+                    {"api": name})
+            continue
+        if name in ("os.replace", "os.rename", "os.remove", "os.unlink", "shutil.copy",
+                    "shutil.copyfile", "shutil.rmtree"):
+            target = _string(node.args[1]) if len(node.args) > 1 else None
+            out.add("file_write", relpath, node.lineno, symbol, target or "<not a string constant>",
+                    {"api": name})
+            continue
+        if name.endswith("json.dump"):
+            out.add("file_write", relpath, node.lineno, symbol, "<the handle it was given>",
+                    {"api": name})
+
+
+def _generated_docs(relpath: str, tree: ast.Module, out: Map) -> None:
+    for node in tree.body:
+        if not isinstance(node, ast.Assign) or len(node.targets) != 1 \
+                or not isinstance(node.targets[0], ast.Name):
+            continue
+        value = _string(node.value)
+        if not value or not value.endswith(".md"):
+            continue
+        if "docs" not in value:
+            continue
+        out.add("generated_doc", relpath, node.lineno, "<module>", value,
+                {"constant": node.targets[0].id})
+
+
+# --------------------------------------------------------------------------- the registry
+
+
+def _registry() -> Dict[str, Any]:
+    """What the boundary registry names, or the fact that there is none."""
+    path = os.path.join(BASE_DIR, REGISTRY_PATH)
+    if not os.path.exists(path):
+        return {"path": REGISTRY_PATH, "state": "absent", "entries": 0, "keys": []}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError) as exc:
+        return {"path": REGISTRY_PATH, "state": "unreadable: %s" % type(exc).__name__,
+                "entries": 0, "keys": []}
+    rows = document.get("boundaries") or document.get("entries") or []
+    keys = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        keys.append((row.get("kind"), row.get("path"), row.get("symbol"), row.get("name") or row.get("detail")))
+    return {"path": REGISTRY_PATH, "state": "present", "entries": len(rows), "keys": keys}
+
+
+def _registered(occurrence: Dict[str, Any], keys: Sequence[Tuple[Any, ...]]) -> bool:
+    """An occurrence is registered when a row names its kind, its path and its subject.
+
+    The subject is the detail - an environment variable's name, a job field's name, a
+    child's module, a route's path. The symbol and the line are not part of the match: a
+    function can be renamed and a line moves, and neither changes what the link is.
+    """
+    for kind, path, _symbol, subject in keys:
+        if kind == occurrence["kind"] and path == occurrence["path"] \
+                and subject == occurrence["detail"]:
+            return True
+    return False
+
+
+# --------------------------------------------------------------------------- the closure
+
+
+def _stop_kind(path: str) -> Optional[str]:
+    """Where the walk stops, and why that is a boundary rather than an omission.
+
+    A closure with no stop rule is the whole repository: `engine/inventory.py` reaches
+    `app.py` through a child edge, `app.py` is imported by the test suite's conftest, and
+    from there every test is "in the closure". That number is true and useless. The owner's
+    rule is the stop: a run entry point, an external boundary, a test, or a fixed contract.
+    Each of the three here is one of those, and the kind is recorded so a reader can argue
+    with the rule instead of with the count.
+    """
+    if path == "app.py":
+        return "entry"          # the process the routes live in
+    if path.startswith("tests/"):
+        return "test"           # the witness that covers the change
+    if path.startswith("scripts/"):
+        return "entry"          # run by hand or by CI, and stops there
+    return None
+
+
+def _closure(changed: str, mapping: Map) -> Dict[str, Any]:
+    """What a change to one path reaches, read off the imports and the child edges.
+
+    Both directions are followed, because they answer different questions: a dependent
+    answers "who is affected", a dependency answers "what does this rely on". A child
+    process edge is followed in both directions too, since the parent builds the job and the
+    child reads it - and neither imports the other.
+    """
+    module = _module_name(changed)
+    if module not in mapping.modules:
+        return {"changed": changed, "module": module, "state": "not a module in the map",
+                "dependents": [], "dependencies": [], "edges": []}
+    by_target: Dict[str, List[str]] = {}
+    for source, targets in mapping.imports.items():
+        for target in targets:
+            by_target.setdefault(target, []).append(source)
+
+    # A child process is an edge in both directions and no import carries it: the parent
+    # builds the job and starts the child by module name, and the child reads the job.
+    # `engine/inventory.py` -> `app.py` is this edge and nothing else, which is exactly the
+    # link that was missed by hand.
+    starts: Dict[str, List[str]] = {}
+    started_by: Dict[str, List[str]] = {}
+    for occurrence in mapping.occurrences:
+        if occurrence["kind"] != "child_process":
+            continue
+        parent = _module_name(occurrence["path"])
+        child = occurrence["detail"]
+        starts.setdefault(parent, []).append(child)
+        started_by.setdefault(child, []).append(parent)
+
+    def walk(start: str, next_of, stop: bool) -> List[Dict[str, Any]]:
+        """Breadth-first over labelled edges; the first edge that reaches a module is its why."""
+        seen: Dict[str, str] = {}
+        frontier = [start]
+        while frontier:
+            current = frontier.pop(0)
+            for nxt, why in next_of(current):
+                if nxt == start or nxt in seen:
+                    continue
+                seen[nxt] = why
+                if stop and _stop_kind(mapping.modules.get(nxt, nxt)):
+                    continue
+                frontier.append(nxt)
+        return [{"module": name, "path": mapping.modules.get(name, name), "why": why,
+                 "stop": _stop_kind(mapping.modules.get(name, name))}
+                for name, why in sorted(seen.items())]
+
+    def dependents_of(m: str) -> List[Tuple[str, str]]:
+        rows = [(parent, "imports this module") for parent in by_target.get(m, [])]
+        rows += [(parent, "starts this module as a child process, by module name")
+                 for parent in started_by.get(m, [])]
+        return rows
+
+    def dependencies_of(m: str) -> List[Tuple[str, str]]:
+        rows = [(target, "imported by this module") for target in mapping.imports.get(m, [])]
+        rows += [(child, "started by this module as a child process")
+                 for child in starts.get(m, [])]
+        return rows
+
+    dependents = walk(module, dependents_of, stop=True)
+    dependencies = walk(module, dependencies_of, stop=True)
+    unbounded = walk(module, dependents_of, stop=False)
+    stopped: Dict[str, int] = {}
+    for row in dependents:
+        if row["stop"]:
+            stopped[row["stop"]] = stopped.get(row["stop"], 0) + 1
+
+    edges = []
+    for occurrence in mapping.occurrences:
+        if occurrence["kind"] == "child_process":
+            edges.append({"kind": "child_process", "from": occurrence["path"],
+                          "to": occurrence["detail"], "line": occurrence["line"],
+                          "symbol": occurrence["symbol"]})
+    return {"changed": changed, "module": module, "state": "walked",
+            "dependents": dependents, "dependencies": dependencies, "child_edges": edges,
+            "denominator": {
+                "mandatory_paths": len(dependents),
+                "stopped_at": stopped,
+                "stop_rules": ["app.py: the process the routes live in",
+                               "tests/: the witness that covers the change",
+                               "scripts/: run by hand or by CI, and stops there"],
+                "reached_without_the_stop_rule": len(unbounded),
+                "not_walked_through": max(0, len(unbounded) - len(dependents)),
+            }}
+
+
+# --------------------------------------------------------------------------- the map itself
+
+
+def build() -> Tuple[Dict[str, Any], "Map"]:
+    out = Map()
+    files = _python_files()
+    out.files = files
+    known: Dict[str, str] = {}
+    for relpath in files:
+        known[_module_name(relpath)] = relpath
+    out.modules = dict(known)
+
+    for relpath in files:
+        tree = _parse(relpath)
+        if tree is None:
+            out.unparsed.append(relpath)
+            continue
+        module = _module_name(relpath)
+        parents = _parents(tree)
+        constants = _module_constants(tree)
+        _imports(relpath, module, tree, out, known)
+        _routes(relpath, tree, out)
+        _env_reads(relpath, tree, parents, out)
+        _jobs(relpath, tree, parents, out, constants)
+        _writes(relpath, tree, parents, out)
+        _generated_docs(relpath, tree, out)
+
+    registry = _registry()
+    by_kind: Dict[str, int] = {kind: 0 for kind in KINDS}
+    registered = 0
+    for occurrence in out.occurrences:
+        by_kind[occurrence["kind"]] = by_kind.get(occurrence["kind"], 0) + 1
+        if _registered(occurrence, registry["keys"]):
+            registered += 1
+    total = len(out.occurrences)
+
+    document = {
+        "tree": BASE_DIR,
+        "head": _head(),
+        "scanned": {
+            "files": len(files),
+            "modules": len(known),
+            "unparsed": out.unparsed,
+            "excluded": _excluded_files(),
+            "excluded_reasons": EXCLUDED_DIRS,
+        },
+        "occurrences": {
+            "total": total,
+            "by_kind": by_kind,
+            "registered": registered,
+            "unregistered": total - registered,
+            "registry": {"path": registry["path"], "state": registry["state"],
+                         "entries": registry["entries"]},
+        },
+        "unknowns": out.unknowns,
+        "imports": out.imports,
+        "occurrences_detail": out.occurrences,
+    }
+    return document, out
+
+
+def _head() -> Optional[str]:
+    try:
+        return subprocess.run(["git", "-C", BASE_DIR, "rev-parse", "HEAD"],
+                              capture_output=True, text=True).stdout.strip() or None
+    except OSError:
+        return None
+
+
+def summary(document: Dict[str, Any]) -> List[str]:
+    counts = document["occurrences"]
+    lines = [
+        "tree      %s" % (document["head"] or document["tree"]),
+        "scanned   %d files, %d modules, %d unparsed"
+        % (document["scanned"]["files"], document["scanned"]["modules"],
+           len(document["scanned"]["unparsed"])),
+        "",
+        "occurrences  %d total" % counts["total"],
+    ]
+    for kind in KINDS:
+        lines.append("  %-16s %4d" % (kind, counts["by_kind"].get(kind, 0)))
+    lines += [
+        "",
+        "registered   %d of %d  (registry %s: %s, %d entries)"
+        % (counts["registered"], counts["total"], counts["registry"]["path"],
+           counts["registry"]["state"], counts["registry"]["entries"]),
+        "unregistered %d of %d" % (counts["unregistered"], counts["total"]),
+        "unknown      %d declared" % len(document["unknowns"]),
+    ]
+    for row in document["unknowns"][:10]:
+        lines.append("  %s:%d %s - %s" % (row["path"], row["line"], row["symbol"], row["reason"]))
+    if len(document["unknowns"]) > 10:
+        lines.append("  ... %d more" % (len(document["unknowns"]) - 10))
+    excluded = document["scanned"]["excluded"]
+    if excluded:
+        lines.append("")
+        lines.append("left out, with the reason:")
+        for path, total in sorted(excluded.items()):
+            lines.append("  %-14s %3d files  %s" % (path, total, document["scanned"]["excluded_reasons"][path]))
+    return lines
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--json", action="store_true", help="print the whole map")
+    parser.add_argument("--changed", action="append", default=[],
+                        help="a changed path whose closure to walk (repeatable)")
+    args = parser.parse_args(argv)
+
+    document, mapping = build()
+    if args.changed:
+        document["closures"] = [_closure(path, mapping) for path in args.changed]
+    if args.json:
+        print(json.dumps(document, indent=2, ensure_ascii=False))
+        return 0
+    for line in summary(document):
+        print(line)
+    for closure in document.get("closures") or []:
+        print("")
+        denominator = closure.get("denominator") or {}
+        print("closure of %s (%s): %d mandatory paths, %d dependencies"
+              % (closure["changed"], closure["module"], len(closure["dependents"]),
+                 len(closure["dependencies"])))
+        print("  stopped at %s; without the stop rule it reaches %s, so %s are not walked through"
+              % (denominator.get("stopped_at"), denominator.get("reached_without_the_stop_rule"),
+                 denominator.get("not_walked_through")))
+        for row in closure["dependents"][:12]:
+            print("  <- %-40s %s" % (row["path"], row["why"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
