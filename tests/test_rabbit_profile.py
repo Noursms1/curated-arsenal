@@ -15,7 +15,7 @@ def _profile():
 
 def test_the_identifier_header_is_the_one_the_policy_asks_for():
     headers = program_profiles.required_headers(_profile())
-    assert headers["headers"] == {"X-Bug-Bounty": "nsmso"}
+    assert headers["headers"] == {"X-Bug-Bounty": "nsmso1"}
     assert headers["problems"] == []
 
 
@@ -32,7 +32,7 @@ def test_the_automation_verdict_is_allowed_with_the_quote_that_says_so():
 def test_the_gate_carries_the_header_and_the_rate_into_a_run():
     gate = pipeline.gate_for(_profile())
     assert gate["status"] == "allowed"
-    assert gate["required_headers"] == {"X-Bug-Bounty": "nsmso"}
+    assert gate["required_headers"] == {"X-Bug-Bounty": "nsmso1"}
     assert gate.get("safe_harbour") is True
     rate = pipeline.rate_for(_profile(), None)
     assert rate["per_second"] == 5

@@ -240,7 +240,10 @@ NETWORK_NAMES: Tuple[str, ...] = (
 # Fetch functions a module can name without calling: a default it falls back to.
 REFERENCE_NAMES: Tuple[str, ...] = ("http.fetch",)
 TRANSPORT_MODULES = ("engine/sources/http.py",)
-DOOR_MODULES = ("engine.recon", "engine.pipeline", "engine.validation", "engine.runner")
+DOOR_MODULES = ("engine.recon", "engine.pipeline", "engine.validation", "engine.runner",
+                # the inventory runs in a child started by /api/recon after its gates,
+                # and the scope rules it applies are the program's own exclusions
+                "engine.inventory", "engine.program_scope")
 
 
 def _module_name(path: str, repo: str) -> str:

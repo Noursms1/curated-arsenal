@@ -1108,6 +1108,55 @@ IDENTIFICATION_NAMED_IN_PROSE = (
 IDENTIFICATION_UNANSWERED = (
     "identification was not established: the program's policy has been read, but the profile does "
     "not answer whether it asks for a header")
+
+# The handle a run sends as identification is the owner's, declared at run start.
+# This deployment carries its own copy in the environment, and the two have to be
+# the same person before a request goes out: a rendered header is not evidence
+# that it names the right researcher. Missing on either side is a refusal, not a
+# warning - a warning leaves the run going out under a header nobody chose.
+HANDLE_ENV = "ARSENAL_HACKERONE_HANDLE"
+
+HANDLE_DECLARED_MISSING = "handle_declared_missing"
+HANDLE_DEPLOYMENT_MISSING = "handle_deployment_missing"
+HANDLE_MISMATCH = "handle_mismatch"
+
+HANDLE_MESSAGES = {
+    HANDLE_DECLARED_MISSING: (
+        "the run declares no handle, so the identification header it would send names nobody"),
+    HANDLE_DEPLOYMENT_MISSING: (
+        "this deployment carries no %s, so the handle the run would send cannot be compared "
+        "with the owner's" % HANDLE_ENV),
+    HANDLE_MISMATCH: (
+        "the run declares handle %r and this deployment carries %r: two handles are two people, "
+        "and the identification header would name the wrong one"),
+}
+
+
+def handle_agreement(declared: Optional[str], deployment: Optional[str]) -> Dict[str, Any]:
+    """Whether the handle a run declares is the one this deployment would send.
+
+    `declared` is the owner's declaration at run start; `deployment` is the value
+    this process carries in ARSENAL_HACKERONE_HANDLE. Comparison ignores case,
+    because a handle is a name rather than a token. Nothing here reads the
+    environment itself: the caller passes what it holds, so a test can state both
+    sides without a process to set up.
+    """
+    left = str(declared or "").strip().lower()
+    right = str(deployment or "").strip().lower()
+    if not left:
+        return {"ok": False, "reason": HANDLE_DECLARED_MISSING,
+                "message": HANDLE_MESSAGES[HANDLE_DECLARED_MISSING],
+                "declared": declared or None, "deployment": deployment or None}
+    if not right:
+        return {"ok": False, "reason": HANDLE_DEPLOYMENT_MISSING,
+                "message": HANDLE_MESSAGES[HANDLE_DEPLOYMENT_MISSING],
+                "declared": declared, "deployment": None}
+    if left != right:
+        return {"ok": False, "reason": HANDLE_MISMATCH,
+                "message": HANDLE_MESSAGES[HANDLE_MISMATCH] % (declared, deployment),
+                "declared": declared, "deployment": deployment}
+    return {"ok": True, "reason": None, "message": None,
+            "declared": declared, "deployment": deployment}
 IDENTIFICATION_NAMED_NONE = (
     "the program's policy was read and names no identification header, so this run sent none")
 
