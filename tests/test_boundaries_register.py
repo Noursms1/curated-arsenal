@@ -420,6 +420,67 @@ def test_a_register_whose_unknowns_block_has_no_classes_is_malformed():
         boundaries.load_from(document)
 
 
+# ------------------------------------------------------------ the declared unknown row
+
+
+def unknown_row(rid="unknown:_write", **extra):
+    document = {"id": rid, "kind": "env_read_by_parameter", "subject": "path_env",
+                "unknown": True,
+                "identity": {"path": "engine/audit.py", "symbol": "_write", "line": 139},
+                "reason": "the name is the caller's parameter",
+                "settled_by": "naming the variable at each call site"}
+    document.update(extra)
+    return document
+
+
+def test_a_declared_unknown_is_a_row_that_covers_nothing():
+    """It is in the register so the silence is written down, and it is not a cover."""
+    occurrences = [occurrence("env_read", "app.py", "main", "PORT")]
+    result = boundaries.match(occurrences, register(
+        [row("env:PORT", "env_var", "PORT", [claim("env_read", "app.py", "main", "PORT")]),
+         unknown_row()]))
+    assert result["covered"] == 1
+    assert result["uncovered"] == 0
+    assert result["declared_unknown_rows"] == 1
+    assert result["claims"] == 1
+
+
+def test_a_declared_unknown_that_claims_an_occurrence_is_malformed():
+    document = register([unknown_row(covers=[claim("env_read", "engine/audit.py", "_write",
+                                                   "ARSENAL_RUN_LOG")])])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "claims an occurrence" in str(failure.value)
+
+
+def test_a_declared_unknown_that_does_not_say_it_is_unknown_is_malformed():
+    document = register([unknown_row(unknown=False)])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "unknown" in str(failure.value)
+
+
+def test_a_declared_unknown_with_no_identity_is_malformed():
+    document = register([unknown_row(identity={"path": "engine/audit.py"})])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "identity" in str(failure.value)
+
+
+def test_a_declared_unknown_with_no_reason_is_malformed():
+    document = register([unknown_row(reason="  ")])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "why it is unknown" in str(failure.value)
+
+
+def test_a_declared_unknown_with_no_settling_step_is_malformed():
+    document = register([unknown_row(settled_by="")])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "settle" in str(failure.value)
+
+
 # --------------------------------------------------------------- the environment write
 
 
@@ -510,3 +571,5 @@ def test_the_committed_register_partitions_this_tree():
     assert [r["subject"] for r in writes] == ["ARSENAL_RUN_LOG"]
     assert writes[0]["writer"]["path"] == "tests/test_audit.py"
     assert sum(int(c.get("occurrences", 1)) for c in writes[0]["covers"]) == 2
+    # and the one row that knows nothing claims nothing: it is counted apart from the partition
+    assert result["declared_unknown_rows"] == 1

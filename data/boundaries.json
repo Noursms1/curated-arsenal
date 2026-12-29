@@ -1260,6 +1260,36 @@
       ]
     },
     {
+      "id": "env_read_by_parameter:engine/audit.py:_write",
+      "kind": "env_read_by_parameter",
+      "subject": "path_env",
+      "unknown": true,
+      "identity": {
+        "path": "engine/audit.py",
+        "symbol": "_write",
+        "line": 139
+      },
+      "reason": "the environment variable's name is not a string constant: os.environ.get(path_env) reads whatever name the caller passed, and _write is called with two different names - RUN_LOG_ENV at :93 and ADMIN_LOG_ENV at :128 - so one occurrence serves ARSENAL_RUN_LOG and ARSENAL_ADMIN_LOG and cannot be attributed to either",
+      "settled_by": "naming the variable at each call site, or passing the name as a constant the map can read: then the occurrence becomes an env_read and gets an env_var row per name, and this row goes",
+      "evidence": [
+        {
+          "path": "engine/audit.py",
+          "line": 93,
+          "detail": "_write(record, RUN_LOG_ENV)"
+        },
+        {
+          "path": "engine/audit.py",
+          "line": 128,
+          "detail": "_write(record, ADMIN_LOG_ENV)"
+        },
+        {
+          "path": "engine/audit.py",
+          "line": 139,
+          "detail": "path = os.environ.get(path_env, \"\")"
+        }
+      ]
+    },
+    {
       "id": "job:recon_child:allow_attested",
       "kind": "job_field",
       "subject": "allow_attested",

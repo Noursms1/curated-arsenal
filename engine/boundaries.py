@@ -83,12 +83,13 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 KIND_OF_ROW = {
     "env_var": ("env_read",),
-    # A write is the other side of the same boundary: the environment a later read will see.
-    # It is a row of its own, not an env_var row, because the question it answers is different
-    # (who puts the value there) and the source_kind axis does not apply to it.
     "env_write": ("env_write",),
     "job_field": ("job_field_write", "job_field_read"),
     "child_process": ("child_process",),
+    # A row that carries no claim: it names an occurrence the map declared unknown, with its
+    # identity, the reason it cannot be resolved, and the step that would settle it. It is a
+    # row because silence is not an option; it is not a cover because nothing is known yet.
+    "env_read_by_parameter": (),
 }
 
 BOUNDARY_KINDS = ("env_read", "env_write", "job_field_write", "job_field_read", "child_process")
@@ -99,6 +100,10 @@ BOUNDARY_KINDS = ("env_read", "env_write", "job_field_write", "job_field_read", 
 # not answer one of them, or answers with a word that is not defined.
 SOURCE_KINDS = ("deployment", "ci", "host", "operator", "arsenal_config", "external_account")
 SENSITIVITY_VALUES = ("secret", "identifier", "ordinary")
+
+# Rows that describe an occurrence without claiming it: the declared unknowns. They are counted
+# apart from the partition, and each has to name what would settle it.
+DECLARED_UNKNOWN_ROWS = ("env_read_by_parameter",)
 
 CLAIM_FIELDS = ("kind", "path", "symbol", "subject")
 
@@ -227,6 +232,22 @@ def load_from(document: Any) -> Dict[str, Any]:
             raise RegisterError("row %r is a %s and carries a sensitivity; sensitivity is recorded "
                                 "for environment rows, and a job field's classification is a "
                                 "separate decision" % (row.get("id"), kind))
+        if kind in DECLARED_UNKNOWN_ROWS:
+            if not row.get("unknown"):
+                raise RegisterError("row %r is a %s and does not declare itself unknown"
+                                    % (row.get("id"), kind))
+            identity = row.get("identity")
+            if not isinstance(identity, dict) or not identity.get("path") \
+                    or not identity.get("symbol") or not isinstance(identity.get("line"), int):
+                raise RegisterError("row %r names no identity (path, symbol, line)" % row.get("id"))
+            if not str(row.get("reason") or "").strip():
+                raise RegisterError("row %r says nothing about why it is unknown" % row.get("id"))
+            if not str(row.get("settled_by") or "").strip():
+                raise RegisterError("row %r does not say what would settle it" % row.get("id"))
+            if row.get("covers"):
+                raise RegisterError("row %r is a declared unknown and claims an occurrence; a row "
+                                    "that knows nothing cannot cover anything" % row.get("id"))
+            continue
         covers = row.get("covers")
         if not isinstance(covers, list) or not covers:
             raise RegisterError("row %r covers nothing" % row.get("id"))
@@ -395,6 +416,8 @@ def match(occurrences: Sequence[Dict[str, Any]], register: Dict[str, Any],
             holders[bucket] = row_id
             into.append(position)
 
+    declared_unknowns = [row for row in (register.get("rows") or [])
+                         if row.get("kind") in DECLARED_UNKNOWN_ROWS]
     for row in register.get("rows") or []:
         for position, cover in enumerate(row.get("covers") or []):
             claims_total += 1
@@ -452,6 +475,7 @@ def match(occurrences: Sequence[Dict[str, Any]], register: Dict[str, Any],
         "claims_used": claims_used,
         "claims_unused": claims_total - claims_used,
         "rows": len(register.get("rows") or []),
+        "declared_unknown_rows": len(declared_unknowns),
         "partition": (not overlap and not uncovered and not duplicate
                       and len(set(covered) | set(excluded) | set(uncovered)) == len(boundary)),
         "sentence": sentence,
