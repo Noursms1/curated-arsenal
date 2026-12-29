@@ -371,8 +371,11 @@ def _writes(relpath: str, tree: ast.Module, parents: Dict[ast.AST, ast.AST], out
                 if keyword.arg == "mode":
                     mode = _string(keyword.value)
             if mode and any(flag in mode for flag in ("w", "a", "x", "+")):
-                target = _string(node.args[0]) if node.args else None
-                out.add("file_write", relpath, node.lineno, symbol, target or "<not a string constant>",
+                first = node.args[0] if node.args else None
+                target = _string(first)
+                detail = target or ("name:" + first.id if isinstance(first, ast.Name)
+                                    else "<not a name and not a string constant>")
+                out.add("file_write", relpath, node.lineno, symbol, detail,
                         {"api": name, "mode": mode})
             continue
         if name.endswith(".write_text") or name.endswith(".write_bytes"):
@@ -390,18 +393,115 @@ def _writes(relpath: str, tree: ast.Module, parents: Dict[ast.AST, ast.AST], out
                     {"api": name})
 
 
-def _generated_docs(relpath: str, tree: ast.Module, out: Map) -> None:
-    for node in tree.body:
-        if not isinstance(node, ast.Assign) or len(node.targets) != 1 \
-                or not isinstance(node.targets[0], ast.Name):
+def _doc_role(node: ast.AST, parents: Dict[ast.AST, ast.AST]) -> str:
+    """Whether the module prints this document or reads it.
+
+    A document's link runs from the script that prints it to the file it prints; a test that
+    reads the same path is a consumer of that link, not its producer. The role is read from
+    the call the path sits in: a write is a printer, anything else is a reference.
+    """
+    current = parents.get(node)
+    while current is not None:
+        # `OUT = os.path.join(ROOT, "docs", "X.md")` and its siblings: the name says it is
+        # the destination of a write, and the write itself is usually a function away.
+        if isinstance(current, ast.Assign) and len(current.targets) == 1 \
+                and isinstance(current.targets[0], ast.Name):
+            if current.targets[0].id.upper() in ("OUT", "DOC_FILE", "TARGET_FILE", "DEST"):
+                return "printer"
+        if isinstance(current, ast.Call):
+            name = _dotted(current.func)
+            if name.endswith("write_text") or name.endswith("write_bytes"):
+                return "printer"
+            if name in ("open", "io.open", "codecs.open"):
+                mode = _string(current.args[1]) if len(current.args) > 1 else None
+                for keyword in current.keywords:
+                    if keyword.arg == "mode":
+                        mode = _string(keyword.value)
+                return "printer" if mode and any(f in mode for f in ("w", "a", "x")) else "reference"
+        current = parents.get(current)
+    return "reference"
+
+
+def _bound_name(node: ast.AST, parents: Dict[ast.AST, ast.AST]) -> Optional[str]:
+    """The name a document's path is assigned to, so a later write can be matched to it."""
+    parent = parents.get(node)
+    if isinstance(parent, ast.Assign) and len(parent.targets) == 1 \
+            and isinstance(parent.targets[0], ast.Name):
+        return parent.targets[0].id
+    return None
+
+
+def _generated_docs(relpath: str, tree: ast.Module, out: Map,
+                    parents: Optional[Dict[ast.AST, ast.AST]] = None) -> None:
+    """The documents a script prints, however the script names the path.
+
+    Two shapes carry one: a module-level constant (`DOC_FILE = .../"docs"/"X.md"`), and a
+    path built where it is used (`os.path.join(ROOT, "docs", "X.md")`). The second was
+    missing until it mattered: `scripts/impact_map.py` joined the population
+    `route_scope.py` hashes, `docs/ROUTE-SCOPE.md` went stale, and the map had recorded
+    exactly one generated document - `docs/RUN-PLAN.md` - because it only read the first
+    shape. A generated document nobody enumerated is a link nobody knows is missing.
+    """
+    parents = parents or {}
+    seen: Dict[str, int] = {}
+    for node in ast.walk(tree):
+        symbol = _enclosing_symbol(node, parents) if parents else "<module>"
+        # shape 1: a constant that holds the path
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 \
+                and isinstance(node.targets[0], ast.Name):
+            value = _string(node.value)
+            if value and value.endswith(".md") and "docs" in value:
+                if "*" in value:
+                    out.unknown(relpath, node.lineno, "<module>",
+                                "a document pattern, not a document: a glob names a set the "
+                                "walk cannot resolve to one file", value)
+                    continue
+                seen.setdefault(value, node.lineno)
+                printer = node.targets[0].id.upper() in ("OUT", "DOC_FILE", "TARGET_FILE", "DEST")
+                out.add("generated_doc", relpath, node.lineno, "<module>", value,
+                        {"constant": node.targets[0].id, "shape": "constant",
+                         "role": "printer" if printer else "reference"})
+                continue
+        # shape 2b: the path is joined with the / operator: ROOT / "docs" / "X.md"
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            parts: List[Optional[str]] = []
+            current: ast.AST = node
+            while isinstance(current, ast.BinOp) and isinstance(current.op, ast.Div):
+                parts.append(_string(current.right))
+                current = current.left
+            parts.append(_string(current))
+            if "docs" in [part for part in parts if part]:
+                name = next((part for part in reversed(parts) if part and part.endswith(".md")), None)
+                if name and "*" not in name:
+                    document = "docs/" + name
+                    if document not in seen:
+                        seen[document] = node.lineno
+                        bound = _bound_name(node, parents)
+                        out.add("generated_doc", relpath, node.lineno, symbol, document,
+                                {"shape": "joined with /", "role": _doc_role(node, parents),
+                                 "bound_to": bound})
             continue
-        value = _string(node.value)
-        if not value or not value.endswith(".md"):
-            continue
-        if "docs" not in value:
-            continue
-        out.add("generated_doc", relpath, node.lineno, "<module>", value,
-                {"constant": node.targets[0].id})
+        # shape 2: the path is built where it is used
+        if isinstance(node, ast.Call) and _dotted(node.func) in ("os.path.join", "path.join", "join"):
+            parts = [_string(argument) for argument in node.args]
+            if "docs" not in [part for part in parts if part]:
+                continue
+            name = next((part for part in reversed(parts) if part and part.endswith(".md")), None)
+            if not name:
+                continue
+            if "*" in name:
+                out.unknown(relpath, node.lineno, symbol,
+                            "a document pattern, not a document: a glob names a set the walk "
+                            "cannot resolve to one file", name)
+                continue
+            document = "docs/" + name
+            if document in seen:
+                continue
+            seen[document] = node.lineno
+            bound = _bound_name(node, parents)
+            out.add("generated_doc", relpath, node.lineno, symbol, document,
+                    {"shape": "built where it is used", "role": _doc_role(node, parents),
+                     "bound_to": bound})
 
 
 # --------------------------------------------------------------------------- the registry
@@ -610,7 +710,7 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
         _env_reads(relpath, tree, parents, out)
         _jobs(relpath, tree, parents, out, constants)
         _writes(relpath, tree, parents, out)
-        _generated_docs(relpath, tree, out)
+        _generated_docs(relpath, tree, out, parents)
 
     seen = set()
     unique: List[Dict[str, Any]] = []
@@ -633,8 +733,12 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
     total = len(out.occurrences)
 
     graph = [k for k in KINDS if k == "import"]
+    # A document is a link, but not a boundary occurrence: one document is one link from the
+    # script that prints it, however many places mention the path. Counting mentions as
+    # boundaries would have made the register's denominator 166 instead of 135, most of it
+    # tests reading a document they did not print.
     boundaries = [k for k in KINDS if k in ("env_read", "job_field_write", "job_field_read",
-                                           "child_process", "generated_doc")]
+                                           "child_process")]
     surfaces = [k for k in KINDS if k in ("route", "file_write")]
 
     def count(kinds: Sequence[str]) -> Dict[str, int]:
@@ -682,6 +786,7 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                 "constant_surfaces": {
                     "route": _route_surface(routes),
                     "file_write": _write_surface(writes),
+                    "generated_docs": _doc_surface(out.occurrences),
                 },
             },
             "unknowns": {
@@ -692,9 +797,55 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
             },
         },
         "imports": out.imports,
+        "job_reads_without_a_producer": _orphan_job_reads(out.occurrences),
         "occurrences_detail": out.occurrences,
     }
     return document, out
+
+
+def _orphan_job_reads(occurrences: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Job fields the code reads that no parent in this tree writes.
+
+    Two things look the same to the walk and are not: a job field whose producer lives
+    somewhere the walk cannot see, and a `job.get(...)` on an object that is not the job at
+    all. Both are named here rather than dropped, because the register has to classify each
+    one: a row with a hand-named producer, or an exclusion with a reason.
+    """
+    written = {o["detail"] for o in occurrences if o["kind"] == "job_field_write"}
+    reads = [o for o in occurrences if o["kind"] == "job_field_read" and o["detail"] not in written]
+    names: Dict[str, List[str]] = {}
+    for row in reads:
+        names.setdefault(row["detail"], []).append("%s:%d" % (row["path"], row["line"]))
+    return {"occurrences": len(reads), "names": sorted(names),
+            "where": {name: places for name, places in sorted(names.items())},
+            "counting": "each is either a boundary whose producer the walk cannot see, or a "
+                        "`job` that is not the job; the register classifies them, this only "
+                        "names them"}
+
+
+def _doc_surface(occurrences: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Documents, by the link each one is: a printer and the file it prints.
+
+    A document mentioned by ten tests is still one link. So the count that matters is the
+    distinct (document, printer) pair, and the mentions are kept apart from it - the same
+    reason the register's denominator is occurrences and not rows, applied one level down.
+    """
+    rows = [o for o in occurrences if o["kind"] == "generated_doc"]
+    written_names = {(o["path"], o["detail"]) for o in occurrences
+                     if o["kind"] == "file_write" and str(o["detail"]).startswith("name:")}
+    printers = {(o["detail"], o["path"]) for o in rows
+                if o.get("role") == "printer"
+                or (o.get("bound_to") and (o["path"], "name:" + o["bound_to"]) in written_names)}
+    documents = {o["detail"] for o in rows}
+    return {
+        "mentions": len(rows),
+        "distinct_documents": len(documents),
+        "printer_links": len(printers),
+        "printers": sorted("%s -> %s" % (path, doc) for doc, path in printers),
+        "unprinted": sorted(documents - {doc for doc, _path in printers}),
+        "note": "the link is one per (document, printer). A document with no printer in the "
+                "walk is either printed somewhere the walk cannot see or not generated at all.",
+    }
 
 
 def _route_surface(routes: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
@@ -779,6 +930,7 @@ def summary(document: Dict[str, Any]) -> List[str]:
     boundary = denominators["boundary_occurrences"]
     route = denominators["constant_surfaces"]["route"]
     write = denominators["constant_surfaces"]["file_write"]
+    docs = denominators["constant_surfaces"]["generated_docs"]
     unknowns = counts["unknowns"]
 
     lines = [
@@ -800,7 +952,12 @@ def summary(document: Dict[str, Any]) -> List[str]:
            write["total"]),
         "      file_write by area: %s" % " · ".join("%s %d" % (k, v) for k, v in write["by_area"].items()),
         "      limit: %s" % write["limit"],
+        "  documents             %5d   mentions over %d distinct document(s), %d printer link(s)"
+        % (docs["mentions"], docs["distinct_documents"], docs["printer_links"]),
         "  unknowns              %5d   declared beside the count, not inside it" % unknowns["total"],
+        "  job reads w/o producer %3d   named for the register to classify: %s"
+        % (document["job_reads_without_a_producer"]["occurrences"],
+           ", ".join(document["job_reads_without_a_producer"]["names"])),
     ]
     for row in unknowns["rows"][:8]:
         lines.append("      %s:%d %s - %s" % (row["path"], row["line"], row["symbol"], row["reason"]))
