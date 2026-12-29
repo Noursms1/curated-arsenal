@@ -803,6 +803,7 @@
         "tools_unclassified": 1,
         "class_rows_outside_the_registry": 2,
         "tools_with_a_class_decision": 39,
+        "live_tools_without_a_class_decision": 56,
         "live_tools_without_counter": 28
       },
       "ids": [

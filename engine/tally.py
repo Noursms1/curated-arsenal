@@ -287,17 +287,18 @@ DEFINITIONS: Sequence[tuple] = (
      "in the scope they checked rather than `not-checked`",
      TOOLS_JSON + " + " + SCRIPTS, lambda r: r.counter_split()[0]),
     ("tools_classified",
-     "registry records with a row in `config/tool_output_classes.json`: the tool's output "
-     "is classified, and the row says which classes it can produce and why",
-     OUTPUT_CLASSES, lambda r: len([t for t in r.tools
-                                    if str(t.get("id")) in r.class_declarations()["tools"]])),
+     "live records with a row in that file's `tools` block: the tool's output is classified, "
+     "and the row says which classes it can produce and why. A row in the separate "
+     "`unclassified` block is not one of these",
+     OUTPUT_CLASSES, lambda r: len([t for t in r.tools if _live(t)
+                                    and str(t.get("id")) in r.class_declarations()["tools"]])),
     ("tools_unclassified",
-     "registry records recorded in that file's `unclassified` block: the tool is "
-     "deliberately given no output class, because what it produces is not a vulnerability "
-     "class. Recorded rather than omitted, so it is counted and does not vanish from the "
-     "class count",
-     OUTPUT_CLASSES, lambda r: len([t for t in r.tools
-                                    if str(t.get("id")) in r.class_declarations()["unclassified"]])),
+     "live records recorded in that file's `unclassified` block: the tool is deliberately "
+     "given no output class, because what it produces is not a vulnerability class. "
+     "Recorded rather than omitted, so it is counted and does not vanish from the class "
+     "count",
+     OUTPUT_CLASSES, lambda r: len([t for t in r.tools if _live(t)
+                                    and str(t.get("id")) in r.class_declarations()["unclassified"]])),
     ("class_rows_outside_the_registry",
      "rows in that file's `tools` block that name an id the registry does not carry: the "
      "manual procedures the file also classifies. Counted so the file's own rows reconcile - "
@@ -305,11 +306,19 @@ DEFINITIONS: Sequence[tuple] = (
      OUTPUT_CLASSES, lambda r: len([key for key in r.class_declarations()["tools"]
                                     if key not in {str(t.get("id")) for t in r.tools}])),
     ("tools_with_a_class_decision",
-     "the two together: tools whose output is classified and tools whose output is "
-     "explicitly unclassified. Every tool outside this number is a decision still waiting",
-     OUTPUT_CLASSES, lambda r: len([t for t in r.tools
-                                    if str(t.get("id")) in r.class_declarations()["tools"]
-                                    or str(t.get("id")) in r.class_declarations()["unclassified"]])),
+     "the two together, live only: live tools whose output is classified and live tools "
+     "whose output is explicitly unclassified",
+     OUTPUT_CLASSES, lambda r: len([t for t in r.tools if _live(t)
+                                    and (str(t.get("id")) in r.class_declarations()["tools"]
+                                         or str(t.get("id")) in r.class_declarations()["unclassified"])])),
+    ("live_tools_without_a_class_decision",
+     "live records with neither a row in that file's `tools` block nor an entry in its "
+     "`unclassified` block: the live tools whose output class is a decision still waiting. "
+     "Retired ids are not in this set - an id kept so an old link resolves is not a tool "
+     "that runs, so it is not awaiting a decision about what it produces",
+     OUTPUT_CLASSES, lambda r: len([t for t in r.tools if _live(t)
+                                    and str(t.get("id")) not in r.class_declarations()["tools"]
+                                    and str(t.get("id")) not in r.class_declarations()["unclassified"]])),
     ("live_tools_without_counter",
      "live records whose script never calls the counter: their runs read "
      "`not-checked` until they count what they do",
@@ -347,6 +356,7 @@ DECOMPOSITIONS: Sequence[tuple] = (
     ("authored_forge", ("live_forge_authored", "retired_forge_authored")),
     ("authored_not_forge", ("live_other_authored", "retired_other_authored")),
     ("tools_with_a_class_decision", ("tools_classified", "tools_unclassified")),
+    ("live_tools", ("tools_with_a_class_decision", "live_tools_without_a_class_decision")),
     ("script_files", ("tool_scripts", "shared_modules")),
     ("live_tools", ("counter_tools", "live_tools_without_counter")),
 )

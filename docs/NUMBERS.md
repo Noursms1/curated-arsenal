@@ -40,10 +40,11 @@ table by hand: change the rows, or change the definition, then regenerate.
 | `live_with_script` | 95 | live records whose `file_path` is a script on disk | `data/tools.json` |
 | `live_with_review` | 95 | live records whose `review_path` is a review on disk | `data/tools.json` |
 | `counter_tools` | 67 | live records whose script calls the counter that makes `requests_sent` real, read from the script's syntax tree: the tools whose runs can report no finding in the scope they checked rather than `not-checked` | `data/tools.json + data/scripts` |
-| `tools_classified` | 38 | registry records with a row in `config/tool_output_classes.json`: the tool's output is classified, and the row says which classes it can produce and why | `config/tool_output_classes.json` |
-| `tools_unclassified` | 1 | registry records recorded in that file's `unclassified` block: the tool is deliberately given no output class, because what it produces is not a vulnerability class. Recorded rather than omitted, so it is counted and does not vanish from the class count | `config/tool_output_classes.json` |
+| `tools_classified` | 38 | live records with a row in that file's `tools` block: the tool's output is classified, and the row says which classes it can produce and why. A row in the separate `unclassified` block is not one of these | `config/tool_output_classes.json` |
+| `tools_unclassified` | 1 | live records recorded in that file's `unclassified` block: the tool is deliberately given no output class, because what it produces is not a vulnerability class. Recorded rather than omitted, so it is counted and does not vanish from the class count | `config/tool_output_classes.json` |
 | `class_rows_outside_the_registry` | 2 | rows in that file's `tools` block that name an id the registry does not carry: the manual procedures the file also classifies. Counted so the file's own rows reconcile - `tools_classified` plus this is every classified row in the file | `config/tool_output_classes.json` |
-| `tools_with_a_class_decision` | 39 | the two together: tools whose output is classified and tools whose output is explicitly unclassified. Every tool outside this number is a decision still waiting | `config/tool_output_classes.json` |
+| `tools_with_a_class_decision` | 39 | the two together, live only: live tools whose output is classified and live tools whose output is explicitly unclassified | `config/tool_output_classes.json` |
+| `live_tools_without_a_class_decision` | 56 | live records with neither a row in that file's `tools` block nor an entry in its `unclassified` block: the live tools whose output class is a decision still waiting. Retired ids are not in this set - an id kept so an old link resolves is not a tool that runs, so it is not awaiting a decision about what it produces | `config/tool_output_classes.json` |
 | `live_tools_without_counter` | 28 | live records whose script never calls the counter: their runs read `not-checked` until they count what they do | `data/tools.json + data/scripts` |
 
 ## The decompositions, checked
@@ -62,6 +63,7 @@ whole, the document says so instead of printing the sum.
 | `authored_forge` | `live_forge_authored`, `retired_forge_authored` | 84 = 33 + 51 | yes |
 | `authored_not_forge` | `live_other_authored`, `retired_other_authored` | 92 = 62 + 30 | yes |
 | `tools_with_a_class_decision` | `tools_classified`, `tools_unclassified` | 39 = 38 + 1 | yes |
+| `live_tools` | `tools_with_a_class_decision`, `live_tools_without_a_class_decision` | 95 = 39 + 56 | yes |
 | `script_files` | `tool_scripts`, `shared_modules` | 178 = 173 + 5 | yes |
 | `live_tools` | `counter_tools`, `live_tools_without_counter` | 95 = 67 + 28 | yes |
 
