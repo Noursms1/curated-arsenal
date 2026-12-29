@@ -82,22 +82,5 @@ produced it, not against today's.
 | `6f8b918` | 2026-12-21 | 153 | 72 | 81 | 152 |
 | `dd671be` | 2026-12-21 | 153 | 72 | 81 | 152 |
 | `8986bb0` | 2026-12-22 | 166 | 85 | 81 | 167 |
-
-### Registered since `8986bb0`
-
-The registry held 166 records at `8986bb0`; it holds 176 today, so 10 were registered and 0 removed since. They are the whole difference between the number an older document quotes and the number above.
-
-| id | author |
-| --- | --- |
-| `apk_deeplink_map` | hunt agent (curated-arsenal) |
-| `apk_provenance` | hunt agent (curated-arsenal) |
-| `apk_version_diff` | hunt agent (curated-arsenal) |
-| `apk_zip_integrity` | hunt agent (curated-arsenal) |
-| `bugcrowd_scope_manifest` | NSMSO |
-| `bugcrowd_submission` | NSMSO |
-| `dex_code` | hunt agent (curated-arsenal) |
-| `intigriti_scope_manifest` | NSMSO |
-| `intigriti_submission` | NSMSO |
-| `rea_adapter` | hunt agent (curated-arsenal) |
-
+| `ce66702` | 2026-12-29 | 176 | 95 | 81 | 178 |
 <!-- generated:end -->
