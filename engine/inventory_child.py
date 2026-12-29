@@ -12,6 +12,12 @@ guard holds the program's scope, and ip-ranges.amazonaws.com is not the
 program's host, so a fetch from inside this process would be refused - correctly.
 The parent reads them before the child starts, and a job without them is refused
 here rather than run with one of the policy's exclusions unevaluated.
+
+The declared handle travels in the job; the deployment's handle does not. A job
+that carried it could plant the value the comparison is supposed to read from the
+environment, and the check would agree with whoever wrote the job. So this module
+passes the declaration through and nothing else: engine.inventory reads
+ARSENAL_HACKERONE_HANDLE from this process's own environment.
 """
 from __future__ import annotations
 
@@ -43,7 +49,6 @@ def run_job(job: Dict[str, Any]) -> Dict[str, Any]:
         profile=job.get("profile"),
         headers=job.get("headers") or {},
         declared_handle=job.get("declared_handle"),
-        deployment_handle=job.get("deployment_handle"),
         max_hosts=int(job.get("max_hosts") or 20),
         timeout=float(job.get("timeout") or 12),
         aws_prefixes=job.get("aws_prefixes"),

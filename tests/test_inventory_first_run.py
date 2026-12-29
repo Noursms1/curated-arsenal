@@ -111,6 +111,29 @@ def test_a_run_that_declares_no_handle_refuses_even_with_a_deployment_value(monk
     assert asked == []
 
 
+def test_a_job_cannot_plant_the_deployments_handle(monkeypatch):
+    """The comparison must read the environment, not the job that asked for the run.
+
+    A job that carried `deployment_handle` equal to its own declaration would make
+    the check agree with whoever wrote the job while the process it runs in carries
+    a different person. The child passes the declaration through and nothing else.
+    """
+    from engine import inventory_child
+
+    monkeypatch.setenv(program_profiles.HANDLE_ENV, "someoneelse")
+    report = inventory_child.run_job({
+        "target": "amazon.eg", "program": "amazonvrp", "profile": PROFILE,
+        "headers": {"User-Agent": "amazonvrpresearcher_nsmso1"},
+        "declared_handle": "nsmso1",
+        "deployment_handle": "nsmso1",
+        "aws_prefixes": ["3.5.140.0/22"],
+        "max_hosts": 1,
+    })
+    assert report["refused_before_start"] == program_profiles.HANDLE_MISMATCH, report.get("stopped")
+    assert report["requests_sent"] == 0
+    assert report["handle_agreement"]["deployment"] == "someoneelse", report["handle_agreement"]
+
+
 def test_no_committed_header_value_still_names_the_old_handle():
     """nsmso was the handle; a stored header that still carries it names the wrong person."""
     rabbit = json.load(open(os.path.join(ROOT, "data", "engagements", "rabbit.json"), encoding="utf-8"))

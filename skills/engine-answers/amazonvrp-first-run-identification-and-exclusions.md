@@ -23,20 +23,28 @@ testing. The profile carries a `required_headers` block built from that sentence
 as the template `amazonvrpresearcher_<username>`, and the function renders it from
 the handle at run time.
 
-The handle is the owner's, declared at run start, and the run does not proceed on a
-guess. Two gates stand here and they are separate: the declaration gate is the
-request naming a handle, and the agreement check below proves that the declared
-handle and this deployment's are the same string - it cannot prove the declared one
-is the owner's. `amazonvrpresearcher_nsmso1` is the value the tests render from their handle
+The handle is the owner's, and three separate things stand between a run and a
+header naming the wrong researcher. The click gate is the owner approving the run;
+it is the only thing that makes the handle the owner's, and nothing in this code
+replaces it. The declaration gate is the request naming a handle in its own text:
+a name typed into a request is a declaration, not a click and not a token. The
+agreement check below proves only that the declared handle and this deployment's
+are the same string; it cannot prove the declared one is the owner's. `amazonvrpresearcher_nsmso1` is the value the tests render from their handle
 `nsmso1`; it is not a value read from the deployment, and the deployment's
 `ARSENAL_HACKERONE_HANDLE` is not in this repository, so the handle the first run
 will actually send is `cannot_determine` from here.
 
-That is enforced rather than promised. The two sides come from different places:
-`declared_handle` is the request's own `hackerone_handle` and nothing else - not the
-environment's fallback, which would make the check decorative - and the deployment's
-value is read from `ARSENAL_HACKERONE_HANDLE` in the child's own environment at
-`engine/inventory.py:199-200`. `engine/program_profiles.handle_agreement` compares
+That is enforced rather than promised. The two sides come from different places,
+and neither can supply the other. `declared_handle` is the request's own
+`hackerone_handle` and nothing else - not the environment's fallback, which would
+make the check decorative. The deployment's value is read from
+`ARSENAL_HACKERONE_HANDLE` in the child's own environment at
+`engine/inventory.py:199-200`, and the job that starts the child carries no
+deployment handle at all: a job that carried one could plant the value the check is
+supposed to read, and then it would agree with whoever wrote the job. A test in
+`tests/test_inventory_first_run.py` plants exactly that field in a job, sets the
+environment to a different handle, and expects `handle_mismatch` with the request
+count still zero. `engine/program_profiles.handle_agreement` compares
 them, and `engine/inventory.run` calls it before the first request: a matching pair lets the
 run go, a different value refuses with `handle_mismatch` naming both, a missing
 deployment value refuses with `handle_deployment_missing`, and a run that declares
