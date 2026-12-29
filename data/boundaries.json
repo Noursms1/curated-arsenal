@@ -19,6 +19,8 @@
   "sensitivity_scope": "recorded for environment rows. It is not recorded for job fields, and its absence there is not a finding that a field carries nothing sensitive: a field such as `headers` may carry secret material, and that classification is a separate decision. source_kind answers where the value comes from, whatever injected it into the process environment; sensitivity answers what the value is, and is never inferred from its source.",
   "row_kinds": {
     "env_var": "a variable the code reads from the environment",
+    "env_write": "an assignment to os.environ: the environment a read will see",
+    "env_read_by_parameter": "a read whose variable name is a parameter: a declared unknown, with its identity, its reason and what would settle it",
     "job_field": "a field one child's builder puts into that child's job and the child reads",
     "child_process": "a module started as a child process by name"
   },
@@ -83,6 +85,7 @@
         "expected": 1,
         "decision": "outside the denominator, counted here: a glob names a set of files, not one document, so it is not a document link the register can key.",
         "because": "a set is not a document",
+        "settled_by": "resolving the glob to the files it names at run time, so each becomes a document link",
         "identities": [
           {
             "path": "tests/test_docs_numbers.py",
@@ -97,6 +100,7 @@
         "expected": 5,
         "decision": "outside the denominator, counted here: an assignment to os.environ whose key is not a string constant. It is a write, so it is not a boundary read, and the variable it sets cannot be named from the code at the write.",
         "because": "the name is the parameter, so the variable is not in the code at the write",
+        "settled_by": "the same: a constant key at the write, so the variable it sets can be named",
         "identities": [
           {
             "path": "tests/test_hackerone_credentials_source.py",
@@ -121,6 +125,7 @@
         "expected": 38,
         "decision": "outside the denominator, counted here: the read is real and the name is not in the code, because the variable's name arrives as a parameter. The link is made at the call sites that pass the name, and enumerating those is a separate change; until it lands this class is a declared count, not a boundary row and not a guess.",
         "because": "a row keyed on this occurrence would be a row about a parameter, not about a variable",
+        "settled_by": "naming the variable as a constant at each call site, or passing the name in a form the walk can read: then the occurrence becomes an env_read and each name gets an env_var row",
         "identities": [
           {
             "path": "app.py",
@@ -285,6 +290,7 @@
         "expected": 3,
         "decision": "outside the denominator, counted here: the walk sees a job field read on a dict it cannot follow back to a builder, so it cannot say which producer made it. The register's job_field rows name the builders that exist; this is the residue.",
         "because": "a producer the walk cannot follow is not a producer it can name",
+        "settled_by": "showing the builder: the call or the module that constructs the dict, so the field gets a producer and a job_field row",
         "identities": [
           {
             "path": "scripts/verify_tools.py",
@@ -1213,6 +1219,42 @@
           "subject": "WINDIR",
           "hints": [
             237
+          ]
+        }
+      ]
+    },
+    {
+      "id": "env_write:ARSENAL_RUN_LOG",
+      "kind": "env_write",
+      "subject": "ARSENAL_RUN_LOG",
+      "source": "the test establishes the variable the code reads: the environment a read will see, written rather than read",
+      "writer": {
+        "path": "tests/test_audit.py",
+        "symbol": "tests.test_audit.test_record_is_written_to_the_file_and_returned"
+      },
+      "sensitivity": "ordinary",
+      "sensitivity_because": "a path to a log file: the test points the run log at a temporary directory",
+      "sensitivity_at": {
+        "path": "tests/test_audit.py",
+        "line": 32
+      },
+      "covers": [
+        {
+          "kind": "env_write",
+          "path": "tests/test_audit.py",
+          "symbol": "test_record_is_written_to_the_file_and_returned",
+          "subject": "ARSENAL_RUN_LOG",
+          "hints": [
+            32
+          ]
+        },
+        {
+          "kind": "env_write",
+          "path": "tests/test_audit.py",
+          "symbol": "test_record_never_carries_a_secret",
+          "subject": "ARSENAL_RUN_LOG",
+          "hints": [
+            57
           ]
         }
       ]

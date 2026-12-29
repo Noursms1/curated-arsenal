@@ -83,11 +83,15 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 KIND_OF_ROW = {
     "env_var": ("env_read",),
+    # A write is the other side of the same boundary: the environment a later read will see.
+    # It is a row of its own, not an env_var row, because the question it answers is different
+    # (who puts the value there) and the source_kind axis does not apply to it.
+    "env_write": ("env_write",),
     "job_field": ("job_field_write", "job_field_read"),
     "child_process": ("child_process",),
 }
 
-BOUNDARY_KINDS = ("env_read", "job_field_write", "job_field_read", "child_process")
+BOUNDARY_KINDS = ("env_read", "env_write", "job_field_write", "job_field_read", "child_process")
 
 # Two axes, and neither is inferred from the other. `source_kind` answers where the value comes
 # from, whatever injected it into the process environment; `sensitivity` answers what the value
@@ -199,6 +203,20 @@ def load_from(document: Any) -> Dict[str, Any]:
                                     "environment row answers what the value is, and the answer is "
                                     "one of %s" % (row.get("id"), sensitivity,
                                                    ", ".join(SENSITIVITY_VALUES)))
+            if not str(row.get("sensitivity_because") or "").strip():
+                raise RegisterError("row %r states no evidence for its sensitivity" % row.get("id"))
+            at = row.get("sensitivity_at")
+            if not isinstance(at, dict) or not at.get("path") or not isinstance(at.get("line"), int):
+                raise RegisterError("row %r states no position for its sensitivity evidence"
+                                    % row.get("id"))
+        elif kind == "env_write":
+            writer = row.get("writer")
+            if not isinstance(writer, dict) or not writer.get("path") or not writer.get("symbol"):
+                raise RegisterError("row %r is a write and names no writer" % row.get("id"))
+            sensitivity = row.get("sensitivity")
+            if sensitivity not in SENSITIVITY_VALUES:
+                raise RegisterError("row %r has no sensitivity or an undefined one (%r)"
+                                    % (row.get("id"), sensitivity))
             if not str(row.get("sensitivity_because") or "").strip():
                 raise RegisterError("row %r states no evidence for its sensitivity" % row.get("id"))
             at = row.get("sensitivity_at")

@@ -787,8 +787,11 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
     # script that prints it, however many places mention the path. Counting mentions as
     # boundaries would have made the register's denominator 166 instead of 135, most of it
     # tests reading a document they did not print.
-    boundaries = [k for k in KINDS if k in ("env_read", "job_field_write", "job_field_read",
-                                           "child_process")]
+    # A write is an environment boundary occurrence too: it is the environment a read will see.
+    # Counting only reads let two writes fall out of the denominator as if correcting a type
+    # were a smaller register.
+    boundaries = [k for k in KINDS if k in ("env_read", "env_write", "job_field_write",
+                                           "job_field_read", "child_process")]
     surfaces = [k for k in KINDS if k in ("route", "file_write", "env_write")]
 
     def count(kinds: Sequence[str]) -> Dict[str, int]:

@@ -420,6 +420,52 @@ def test_a_register_whose_unknowns_block_has_no_classes_is_malformed():
         boundaries.load_from(document)
 
 
+# --------------------------------------------------------------- the environment write
+
+
+def write_row(rid="env_write:ARSENAL_RUN_LOG", **extra):
+    document = {"id": rid, "kind": "env_write", "subject": "ARSENAL_RUN_LOG",
+                "writer": {"path": "tests/test_audit.py", "symbol": "test_a"},
+                "sensitivity": "ordinary",
+                "sensitivity_because": "a path to a log file",
+                "sensitivity_at": {"path": "tests/test_audit.py", "line": 32},
+                "covers": [claim("env_write", "tests/test_audit.py", "test_a",
+                                 "ARSENAL_RUN_LOG", line=32)]}
+    document.update(extra)
+    return document
+
+
+def test_an_environment_write_is_a_row_of_its_own_kind():
+    occurrences = [occurrence("env_write", "tests/test_audit.py", "test_a",
+                              "ARSENAL_RUN_LOG", line=32)]
+    result = boundaries.match(occurrences, register([write_row()]))
+    assert result["covered"] == 1
+    assert result["boundary_occurrences"] == 1
+    assert result["problems"] == []
+
+
+def test_an_environment_write_with_no_writer_is_malformed():
+    document = register([write_row(writer={})])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "names no writer" in str(failure.value)
+
+
+def test_an_environment_write_with_no_sensitivity_is_malformed():
+    document = register([write_row(sensitivity="sensitive")])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "sensitivity" in str(failure.value)
+
+
+def test_an_environment_row_may_not_claim_a_write_and_a_write_row_may_not_claim_a_read():
+    document = register([row("env:X", "env_var", "X",
+                             [claim("env_write", "tests/test_audit.py", "test_a", "X")])])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "claims a env_write" in str(failure.value) or "claims an env_write" in str(failure.value)
+
+
 # ------------------------------------------------------------------ the live register
 
 
@@ -439,9 +485,12 @@ def test_the_committed_register_partitions_this_tree():
     assert result["uncovered"] == 0
     assert result["excluded"] == 18
     assert result["boundary_occurrences"] == result["covered"] + result["excluded"]
+    # the denominator is covered occurrences, not definitions: a job row split per child covers
+    # 21 occurrences from 15 definitions, and the two environment writes stay inside it.
+    assert result["boundary_occurrences"] == 135
     # the two sets are counted apart: coverage claims and exclusion claims
-    assert result["claims"] == 123
-    assert result["covered"] == 115
+    assert result["claims"] == 125
+    assert result["covered"] == 117
     # both axes are answered for every environment row, and counted apart
     with open(os.path.join(ROOT, "data", "boundaries.json"), encoding="utf-8") as handle:
         env_rows = [r for r in json.load(handle)["rows"] if r["kind"] == "env_var"]
@@ -453,3 +502,11 @@ def test_the_committed_register_partitions_this_tree():
     assert result["unknowns"]["declared_in_the_map"] == 47
     assert result["unknowns"]["decided"] == 47
     assert result["unknowns"]["undecided"] == 0
+    # a write is a boundary occurrence and has a row of its own; it is not disposed of by
+    # correcting the row's kind
+    with open(os.path.join(ROOT, "data", "boundaries.json"), encoding="utf-8") as handle:
+        rows = json.load(handle)["rows"]
+    writes = [r for r in rows if r["kind"] == "env_write"]
+    assert [r["subject"] for r in writes] == ["ARSENAL_RUN_LOG"]
+    assert writes[0]["writer"]["path"] == "tests/test_audit.py"
+    assert sum(int(c.get("occurrences", 1)) for c in writes[0]["covers"]) == 2
