@@ -756,7 +756,12 @@ def _write_surface(writes: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             "other_files": dict(sorted(others.items())),
             "areas": {"production": "app.py and engine/: a write a run makes",
                       "tooling": "scripts/ and harness/: a script run by hand or by CI",
-                      "test": "tests/: a test writing its own fixture"}}
+                      "test": "tests/: a test writing its own fixture"},
+            "limit": "classified by the WRITER, not the destination. Production code writing a "
+                     "temporary file and production code writing into the data tree land in the "
+                     "same bucket here. When the write invariant comes, the classification that "
+                     "matters is where the write lands, and this one will have to be replaced "
+                     "rather than refined."}
 
 def _head() -> Optional[str]:
     try:
@@ -794,6 +799,7 @@ def summary(document: Dict[str, Any]) -> List[str]:
            "agree" if route["agrees_with_the_api_table"] else "DISAGREE",
            write["total"]),
         "      file_write by area: %s" % " · ".join("%s %d" % (k, v) for k, v in write["by_area"].items()),
+        "      limit: %s" % write["limit"],
         "  unknowns              %5d   declared beside the count, not inside it" % unknowns["total"],
     ]
     for row in unknowns["rows"][:8]:
