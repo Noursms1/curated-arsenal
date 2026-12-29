@@ -518,25 +518,42 @@ def _registry() -> Dict[str, Any]:
     except (OSError, ValueError) as exc:
         return {"path": REGISTRY_PATH, "state": "unreadable: %s" % type(exc).__name__,
                 "entries": 0, "keys": []}
-    rows = document.get("boundaries") or document.get("entries") or []
-    keys = []
+    rows = document.get("boundaries") or document.get("entries") or document.get("rows") or []
+    keys, excluded = [], []
     for row in rows:
         if not isinstance(row, dict):
             continue
-        keys.append((row.get("kind"), row.get("path"), row.get("symbol"), row.get("name") or row.get("detail")))
-    return {"path": REGISTRY_PATH, "state": "present", "entries": len(rows), "keys": keys}
+        if row.get("covers"):
+            # A row claims occurrences by listing them: the claim is the identity, and it
+            # carries the symbol, because the same file can read the same field twice.
+            for cover in row["covers"]:
+                keys.append((cover.get("kind"), cover.get("path"), cover.get("symbol"),
+                             cover.get("subject")))
+            continue
+        keys.append((row.get("kind"), row.get("path"), row.get("symbol"),
+                     row.get("name") or row.get("detail")))
+    for exclusion in document.get("exclusions") or []:
+        if not isinstance(exclusion, dict):
+            continue
+        for cover in exclusion.get("covers") or []:
+            excluded.append((cover.get("kind"), cover.get("path"), cover.get("symbol"),
+                             cover.get("subject")))
+    return {"path": REGISTRY_PATH, "state": "present", "entries": len(rows), "keys": keys,
+            "excluded": excluded,
+            "exclusion_reasons": [e.get("reason") for e in (document.get("exclusions") or [])
+                                  if isinstance(e, dict)]}
 
 
 def _registered(occurrence: Dict[str, Any], keys: Sequence[Tuple[Any, ...]]) -> bool:
-    """An occurrence is registered when a row names its kind, its path and its subject.
+    """An occurrence is registered when a claim names its kind, path, symbol and subject.
 
-    The subject is the detail - an environment variable's name, a job field's name, a
-    child's module, a route's path. The symbol and the line are not part of the match: a
-    function can be renamed and a line moves, and neither changes what the link is.
+    The symbol is part of the identity because the same file can read the same field twice,
+    and the line is not: a claim that survives a function being renamed is a claim about a
+    link, not about a position.
     """
-    for kind, path, _symbol, subject in keys:
+    for kind, path, symbol, subject in keys:
         if kind == occurrence["kind"] and path == occurrence["path"] \
-                and subject == occurrence["detail"]:
+                and symbol == occurrence["symbol"] and subject == occurrence["detail"]:
             return True
     return False
 
@@ -747,6 +764,9 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
     boundary_total = sum(count(boundaries).values())
     boundary_registered = sum(1 for o in out.occurrences
                               if o["kind"] in boundaries and _registered(o, registry["keys"]))
+    boundary_excluded = sum(1 for o in out.occurrences
+                            if o["kind"] in boundaries
+                            and _registered(o, registry.get("excluded") or []))
     routes = [o for o in out.occurrences if o["kind"] == "route"]
     writes = [o for o in out.occurrences if o["kind"] == "file_write"]
 
@@ -777,7 +797,12 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                     "total": boundary_total,
                     "by_kind": count(boundaries),
                     "registered": boundary_registered,
-                    "unregistered": boundary_total - boundary_registered,
+                    "excluded": boundary_excluded,
+                    "uncovered": boundary_total - boundary_registered - boundary_excluded,
+                    "sentence": "covered %d, excluded %d, uncovered %d, of %d"
+                                % (boundary_registered, boundary_excluded,
+                                   boundary_total - boundary_registered - boundary_excluded,
+                                   boundary_total),
                     "registry": {"path": registry["path"], "state": registry["state"],
                                  "entries": registry["entries"]},
                     "note": "the register's denominator. This is the set a boundary row can "
@@ -941,8 +966,8 @@ def summary(document: Dict[str, Any]) -> List[str]:
         "",
         "denominators - three, and they are not one ratio",
         "  graph links           %5d   %s" % (graph["total"], "the map's own edges; not the register's"),
-        "  boundary occurrences  %5d   registered %d, unregistered %d  (registry %s: %s, %d entries)"
-        % (boundary["total"], boundary["registered"], boundary["unregistered"],
+        "  boundary occurrences  %5d   %s  (registry %s: %s, %d rows)"
+        % (boundary["total"], boundary.get("sentence", "no registry"),
            boundary["registry"]["path"], boundary["registry"]["state"],
            boundary["registry"]["entries"]),
         "      %s" % " · ".join("%s %d" % (k, v) for k, v in boundary["by_kind"].items()),

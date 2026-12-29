@@ -1,0 +1,1632 @@
+{
+  "version": 1,
+  "unit": "boundary occurrences, not rows: one row can cover a write and the reads of the same field",
+  "denominator": "covered + excluded + uncovered = the map's boundary occurrences",
+  "row_kinds": {
+    "env_var": "a variable the code reads from the environment",
+    "job_field": "a field a parent puts into a child's job and the child reads",
+    "child_process": "a module started as a child process by name"
+  },
+  "exclusion_rule": "an occurrence is excluded only with a reason, and an exclusion stays in the denominator",
+  "rows": [
+    {
+      "id": "env:ADB",
+      "kind": "env_var",
+      "subject": "ADB",
+      "source_kind": "operator",
+      "source": "the operator's own environment for a script run by hand",
+      "owner": {
+        "path": "engine/mobile_intent_survey.py",
+        "symbol": "engine.mobile_intent_survey.main"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/mobile_intent_survey.py",
+          "symbol": "main",
+          "subject": "ADB",
+          "line": 1861
+        }
+      ]
+    },
+    {
+      "id": "env:ANDROID_ABILIST",
+      "kind": "env_var",
+      "subject": "ANDROID_ABILIST",
+      "source_kind": "operator",
+      "source": "the operator's own environment for a script run by hand",
+      "owner": {
+        "path": "scripts/preflight.py",
+        "symbol": "scripts.preflight.main"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "scripts/preflight.py",
+          "symbol": "main",
+          "subject": "ANDROID_ABILIST",
+          "line": 139
+        },
+        {
+          "kind": "env_read",
+          "path": "scripts/preflight.py",
+          "symbol": "main",
+          "subject": "ANDROID_ABILIST",
+          "line": 160
+        }
+      ]
+    },
+    {
+      "id": "env:ANDROID_SERIAL",
+      "kind": "env_var",
+      "subject": "ANDROID_SERIAL",
+      "source_kind": "operator",
+      "source": "the operator's own environment for a script run by hand",
+      "owner": {
+        "path": "engine/mobile_intent_survey.py",
+        "symbol": "engine.mobile_intent_survey.main"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/mobile_intent_survey.py",
+          "symbol": "main",
+          "subject": "ANDROID_SERIAL",
+          "line": 1862
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_ARTEFACT_DIR",
+      "kind": "env_var",
+      "subject": "ARSENAL_ARTEFACT_DIR",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "engine/artefacts.py",
+        "symbol": "engine.artefacts.storage_from_env"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/artefacts.py",
+          "symbol": "storage_from_env",
+          "subject": "ARSENAL_ARTEFACT_DIR",
+          "line": 217
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_ARTEFACT_SECRET",
+      "kind": "env_var",
+      "subject": "ARSENAL_ARTEFACT_SECRET",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "engine/artefacts.py",
+        "symbol": "engine.artefacts._signing_key"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/artefacts.py",
+          "symbol": "_signing_key",
+          "subject": "ARSENAL_ARTEFACT_SECRET",
+          "line": 488
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_ARTEFACT_STORE",
+      "kind": "env_var",
+      "subject": "ARSENAL_ARTEFACT_STORE",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "engine/artefacts.py",
+        "symbol": "engine.artefacts.storage_from_env"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/artefacts.py",
+          "symbol": "storage_from_env",
+          "subject": "ARSENAL_ARTEFACT_STORE",
+          "line": 215
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_CASES",
+      "kind": "env_var",
+      "subject": "ARSENAL_CASES",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "scripts/investigate.py",
+        "symbol": "scripts.investigate._default_case_path"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "scripts/investigate.py",
+          "symbol": "_default_case_path",
+          "subject": "ARSENAL_CASES",
+          "line": 59
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_MIN_REQUEST_INTERVAL",
+      "kind": "env_var",
+      "subject": "ARSENAL_MIN_REQUEST_INTERVAL",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "scripts/investigate.py",
+        "symbol": "scripts.investigate.run_one"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "scripts/investigate.py",
+          "symbol": "run_one",
+          "subject": "ARSENAL_MIN_REQUEST_INTERVAL",
+          "line": 102
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_NUCLEI_BINARY",
+      "kind": "env_var",
+      "subject": "ARSENAL_NUCLEI_BINARY",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "scripts/local_header_scope_run.py",
+        "symbol": "scripts.local_header_scope_run.main"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "scripts/local_header_scope_run.py",
+          "symbol": "main",
+          "subject": "ARSENAL_NUCLEI_BINARY",
+          "line": 227
+        },
+        {
+          "kind": "env_read",
+          "path": "tests/test_local_proof.py",
+          "symbol": "_nuclei_binary",
+          "subject": "ARSENAL_NUCLEI_BINARY",
+          "line": 166
+        },
+        {
+          "kind": "env_read",
+          "path": "tests/test_nuclei_scan.py",
+          "symbol": "nuclei_binary",
+          "subject": "ARSENAL_NUCLEI_BINARY",
+          "line": 92
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_OPS_FILE",
+      "kind": "env_var",
+      "subject": "ARSENAL_OPS_FILE",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "engine/ops.py",
+        "symbol": "engine.ops.seed_path"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/ops.py",
+          "symbol": "seed_path",
+          "subject": "ARSENAL_OPS_FILE",
+          "line": 87
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_RUN_LOG",
+      "kind": "env_var",
+      "subject": "ARSENAL_RUN_LOG",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "tests/test_audit.py",
+        "symbol": "tests.test_audit.test_record_is_written_to_the_file_and_returned"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "tests/test_audit.py",
+          "symbol": "test_record_is_written_to_the_file_and_returned",
+          "subject": "ARSENAL_RUN_LOG",
+          "line": 32
+        },
+        {
+          "kind": "env_read",
+          "path": "tests/test_audit.py",
+          "symbol": "test_record_never_carries_a_secret",
+          "subject": "ARSENAL_RUN_LOG",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_SCOPE_HOSTS",
+      "kind": "env_var",
+      "subject": "ARSENAL_SCOPE_HOSTS",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "engine/program_headers.py",
+        "symbol": "engine.program_headers._run_scope"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/program_headers.py",
+          "symbol": "_run_scope",
+          "subject": "ARSENAL_SCOPE_HOSTS",
+          "line": 160
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_SIMULATE_LIVE",
+      "kind": "env_var",
+      "subject": "ARSENAL_SIMULATE_LIVE",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "engine/tool_simulator.py",
+        "symbol": "engine.tool_simulator.simulate_tool"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/tool_simulator.py",
+          "symbol": "simulate_tool",
+          "subject": "ARSENAL_SIMULATE_LIVE",
+          "line": 50
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_STATE_PATH",
+      "kind": "env_var",
+      "subject": "ARSENAL_STATE_PATH",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "engine/artefacts.py",
+        "symbol": "engine.artefacts.storage_from_env"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/artefacts.py",
+          "symbol": "storage_from_env",
+          "subject": "ARSENAL_STATE_PATH",
+          "line": 218
+        },
+        {
+          "kind": "env_read",
+          "path": "tests/test_run_tool_idempotency.py",
+          "symbol": "records_path",
+          "subject": "ARSENAL_STATE_PATH",
+          "line": 96
+        }
+      ]
+    },
+    {
+      "id": "env:ARSENAL_TRACE",
+      "kind": "env_var",
+      "subject": "ARSENAL_TRACE",
+      "source_kind": "arsenal_config",
+      "source": "the Arsenal deployment's own configuration, read where the value is used",
+      "owner": {
+        "path": "scripts/investigate.py",
+        "symbol": "scripts.investigate.main"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "scripts/investigate.py",
+          "symbol": "main",
+          "subject": "ARSENAL_TRACE",
+          "line": 174
+        }
+      ]
+    },
+    {
+      "id": "env:FLASK_DEBUG",
+      "kind": "env_var",
+      "subject": "FLASK_DEBUG",
+      "source_kind": "deployment",
+      "source": "the hosting platform's environment, set when the app is deployed",
+      "owner": {
+        "path": "app.py",
+        "symbol": "app"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "app.py",
+          "symbol": "<module>",
+          "subject": "FLASK_DEBUG",
+          "line": 8414
+        }
+      ]
+    },
+    {
+      "id": "env:GITHUB_ACTIONS",
+      "kind": "env_var",
+      "subject": "GITHUB_ACTIONS",
+      "source_kind": "ci",
+      "source": "the CI runner's environment, set per job (GitHub Actions)",
+      "owner": {
+        "path": "scripts/build_proof_pack_sample.py",
+        "symbol": "scripts.build_proof_pack_sample.machine"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "scripts/build_proof_pack_sample.py",
+          "symbol": "machine",
+          "subject": "GITHUB_ACTIONS",
+          "line": 146
+        },
+        {
+          "kind": "env_read",
+          "path": "scripts/verify_signed_sample.py",
+          "symbol": "say",
+          "subject": "GITHUB_ACTIONS",
+          "line": 91
+        }
+      ]
+    },
+    {
+      "id": "env:GITHUB_EVENT_PATH",
+      "kind": "env_var",
+      "subject": "GITHUB_EVENT_PATH",
+      "source_kind": "ci",
+      "source": "the CI runner's environment, set per job (GitHub Actions)",
+      "owner": {
+        "path": "scripts/engine_answer_gate.py",
+        "symbol": "scripts.engine_answer_gate.read_body"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "scripts/engine_answer_gate.py",
+          "symbol": "read_body",
+          "subject": "GITHUB_EVENT_PATH",
+          "line": 197
+        }
+      ]
+    },
+    {
+      "id": "env:GITHUB_STEP_SUMMARY",
+      "kind": "env_var",
+      "subject": "GITHUB_STEP_SUMMARY",
+      "source_kind": "ci",
+      "source": "the CI runner's environment, set per job (GitHub Actions)",
+      "owner": {
+        "path": "engine/mobile_intent_survey.py",
+        "symbol": "engine.mobile_intent_survey.main"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/mobile_intent_survey.py",
+          "symbol": "main",
+          "subject": "GITHUB_STEP_SUMMARY",
+          "line": 1927
+        },
+        {
+          "kind": "env_read",
+          "path": "scripts/engine_answer_gate.py",
+          "symbol": "_summarise",
+          "subject": "GITHUB_STEP_SUMMARY",
+          "line": 307
+        }
+      ]
+    },
+    {
+      "id": "env:HACKERONE_TOKEN",
+      "kind": "env_var",
+      "subject": "HACKERONE_TOKEN",
+      "source_kind": "credential",
+      "source": "the researcher's HackerOne API pair, supplied per run and never stored",
+      "owner": {
+        "path": "engine/hackerone_submit.py",
+        "symbol": "engine.hackerone_submit.main"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/hackerone_submit.py",
+          "symbol": "main",
+          "subject": "HACKERONE_TOKEN",
+          "line": 418
+        },
+        {
+          "kind": "env_read",
+          "path": "scripts/program_order.py",
+          "symbol": "main",
+          "subject": "HACKERONE_TOKEN",
+          "line": 358
+        }
+      ]
+    },
+    {
+      "id": "env:HACKERONE_USERNAME",
+      "kind": "env_var",
+      "subject": "HACKERONE_USERNAME",
+      "source_kind": "credential",
+      "source": "the researcher's HackerOne API pair, supplied per run and never stored",
+      "owner": {
+        "path": "engine/hackerone_submit.py",
+        "symbol": "engine.hackerone_submit.main"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/hackerone_submit.py",
+          "symbol": "main",
+          "subject": "HACKERONE_USERNAME",
+          "line": 411
+        },
+        {
+          "kind": "env_read",
+          "path": "scripts/program_order.py",
+          "symbol": "main",
+          "subject": "HACKERONE_USERNAME",
+          "line": 357
+        }
+      ]
+    },
+    {
+      "id": "env:PATH",
+      "kind": "env_var",
+      "subject": "PATH",
+      "source_kind": "host",
+      "source": "the host process's environment, inherited by the child process",
+      "owner": {
+        "path": "engine/runner.py",
+        "symbol": "engine.runner._child_path"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/runner.py",
+          "symbol": "_child_path",
+          "subject": "PATH",
+          "line": 234
+        }
+      ]
+    },
+    {
+      "id": "env:PORT",
+      "kind": "env_var",
+      "subject": "PORT",
+      "source_kind": "deployment",
+      "source": "the hosting platform's environment, set when the app is deployed",
+      "owner": {
+        "path": "app.py",
+        "symbol": "app"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "app.py",
+          "symbol": "<module>",
+          "subject": "PORT",
+          "line": 8413
+        }
+      ]
+    },
+    {
+      "id": "env:PROGRAM_ORDER_NO_RETRY",
+      "kind": "env_var",
+      "subject": "PROGRAM_ORDER_NO_RETRY",
+      "source_kind": "operator",
+      "source": "the operator's own environment for a script run by hand",
+      "owner": {
+        "path": "scripts/program_order.py",
+        "symbol": "scripts.program_order.main"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "scripts/program_order.py",
+          "symbol": "main",
+          "subject": "PROGRAM_ORDER_NO_RETRY",
+          "line": 376
+        }
+      ]
+    },
+    {
+      "id": "env:PR_BODY",
+      "kind": "env_var",
+      "subject": "PR_BODY",
+      "source_kind": "ci",
+      "source": "the CI runner's environment, set per job (GitHub Actions)",
+      "owner": {
+        "path": "scripts/engine_answer_gate.py",
+        "symbol": "scripts.engine_answer_gate.read_body"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "scripts/engine_answer_gate.py",
+          "symbol": "read_body",
+          "subject": "PR_BODY",
+          "line": 195
+        },
+        {
+          "kind": "env_read",
+          "path": "scripts/engine_answer_gate.py",
+          "symbol": "read_body",
+          "subject": "PR_BODY",
+          "line": 196
+        }
+      ]
+    },
+    {
+      "id": "env:SYSTEMROOT",
+      "kind": "env_var",
+      "subject": "SYSTEMROOT",
+      "source_kind": "host",
+      "source": "the host process's environment, inherited by the child process",
+      "owner": {
+        "path": "engine/runner.py",
+        "symbol": "engine.runner._child_path"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/runner.py",
+          "symbol": "_child_path",
+          "subject": "SYSTEMROOT",
+          "line": 237
+        }
+      ]
+    },
+    {
+      "id": "env:VERCEL",
+      "kind": "env_var",
+      "subject": "VERCEL",
+      "source_kind": "deployment",
+      "source": "the hosting platform's environment, set when the app is deployed",
+      "owner": {
+        "path": "app.py",
+        "symbol": "app.package_limits"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "app.py",
+          "symbol": "package_limits",
+          "subject": "VERCEL",
+          "line": 182
+        }
+      ]
+    },
+    {
+      "id": "env:VERCEL_ENV",
+      "kind": "env_var",
+      "subject": "VERCEL_ENV",
+      "source_kind": "deployment",
+      "source": "the hosting platform's environment, set when the app is deployed",
+      "owner": {
+        "path": "app.py",
+        "symbol": "app._build_facts"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "app.py",
+          "symbol": "_build_facts",
+          "subject": "VERCEL_ENV",
+          "line": 7532
+        }
+      ]
+    },
+    {
+      "id": "env:VERCEL_GIT_COMMIT_REF",
+      "kind": "env_var",
+      "subject": "VERCEL_GIT_COMMIT_REF",
+      "source_kind": "deployment",
+      "source": "the hosting platform's environment, set when the app is deployed",
+      "owner": {
+        "path": "app.py",
+        "symbol": "app._build_facts"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "app.py",
+          "symbol": "_build_facts",
+          "subject": "VERCEL_GIT_COMMIT_REF",
+          "line": 7531
+        }
+      ]
+    },
+    {
+      "id": "env:VERCEL_GIT_COMMIT_SHA",
+      "kind": "env_var",
+      "subject": "VERCEL_GIT_COMMIT_SHA",
+      "source_kind": "deployment",
+      "source": "the hosting platform's environment, set when the app is deployed",
+      "owner": {
+        "path": "app.py",
+        "symbol": "app.static_version"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "app.py",
+          "symbol": "static_version",
+          "subject": "VERCEL_GIT_COMMIT_SHA",
+          "line": 238
+        },
+        {
+          "kind": "env_read",
+          "path": "app.py",
+          "symbol": "_build_facts",
+          "subject": "VERCEL_GIT_COMMIT_SHA",
+          "line": 7530
+        }
+      ]
+    },
+    {
+      "id": "env:WINDIR",
+      "kind": "env_var",
+      "subject": "WINDIR",
+      "source_kind": "host",
+      "source": "the host process's environment, inherited by the child process",
+      "owner": {
+        "path": "engine/runner.py",
+        "symbol": "engine.runner._child_path"
+      },
+      "covers": [
+        {
+          "kind": "env_read",
+          "path": "engine/runner.py",
+          "symbol": "_child_path",
+          "subject": "WINDIR",
+          "line": 237
+        }
+      ]
+    },
+    {
+      "id": "job:allow_attested",
+      "kind": "job_field",
+      "subject": "allow_attested",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/recon_child.py",
+        "symbol": "engine.recon_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "allow_attested",
+          "line": 4831
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_duplex.py",
+          "symbol": "test_the_runner_answers_a_child_that_declares",
+          "subject": "allow_attested",
+          "line": 250
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "allow_attested",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "id": "job:asset_types",
+      "kind": "job_field",
+      "subject": "asset_types",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/recon_child.py",
+        "symbol": "engine.recon_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "asset_types",
+          "line": 4823
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_recon_child.py",
+          "symbol": "_job",
+          "subject": "asset_types",
+          "line": 30
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "asset_types",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "id": "job:aws_prefixes",
+      "kind": "job_field",
+      "subject": "aws_prefixes",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._inventory_child_report"
+      },
+      "consumer": {
+        "path": "engine/inventory_child.py",
+        "symbol": "engine.inventory_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_inventory_child_report",
+          "subject": "aws_prefixes",
+          "line": 5179
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "aws_prefixes",
+          "line": 33
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "aws_prefixes",
+          "line": 54
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_inventory_first_run.py",
+          "symbol": "test_the_inventory_route_hands_the_child_the_user_agent_and_the_scope",
+          "subject": "aws_prefixes",
+          "line": 442
+        }
+      ]
+    },
+    {
+      "id": "job:declared_handle",
+      "kind": "job_field",
+      "subject": "declared_handle",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._inventory_child_report"
+      },
+      "consumer": {
+        "path": "engine/inventory_child.py",
+        "symbol": "engine.inventory_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_inventory_child_report",
+          "subject": "declared_handle",
+          "line": 5176
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "declared_handle",
+          "line": 51
+        }
+      ]
+    },
+    {
+      "id": "job:headers",
+      "kind": "job_field",
+      "subject": "headers",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/inventory_child.py",
+        "symbol": "engine.inventory_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "headers",
+          "line": 4833
+        },
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_inventory_child_report",
+          "subject": "headers",
+          "line": 5171
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "headers",
+          "line": 50
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "headers",
+          "line": 59
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_intigriti_scan.py",
+          "symbol": "run_tool",
+          "subject": "headers",
+          "line": 166
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_inventory_first_run.py",
+          "symbol": "test_the_inventory_route_hands_the_child_the_user_agent_and_the_scope",
+          "subject": "headers",
+          "line": 441
+        }
+      ]
+    },
+    {
+      "id": "job:include_endpoints",
+      "kind": "job_field",
+      "subject": "include_endpoints",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/recon_child.py",
+        "symbol": "engine.recon_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "include_endpoints",
+          "line": 4827
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_duplex.py",
+          "symbol": "test_the_runner_answers_a_child_that_declares",
+          "subject": "include_endpoints",
+          "line": 249
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_recon_child.py",
+          "symbol": "_job",
+          "subject": "include_endpoints",
+          "line": 31
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "include_endpoints",
+          "line": 53
+        }
+      ]
+    },
+    {
+      "id": "job:max_hosts",
+      "kind": "job_field",
+      "subject": "max_hosts",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/inventory_child.py",
+        "symbol": "engine.inventory_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "max_hosts",
+          "line": 4825
+        },
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_inventory_child_report",
+          "subject": "max_hosts",
+          "line": 5177
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_recon_child.py",
+          "symbol": "_job",
+          "subject": "max_hosts",
+          "line": 31
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "max_hosts",
+          "line": 52
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "max_hosts",
+          "line": 51
+        }
+      ]
+    },
+    {
+      "id": "job:max_route_checks",
+      "kind": "job_field",
+      "subject": "max_route_checks",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/recon_child.py",
+        "symbol": "engine.recon_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "max_route_checks",
+          "line": 4828
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_duplex.py",
+          "symbol": "test_the_runner_answers_a_child_that_declares",
+          "subject": "max_route_checks",
+          "line": 250
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_recon_child.py",
+          "symbol": "_job",
+          "subject": "max_route_checks",
+          "line": 32
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "max_route_checks",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "job:policy",
+      "kind": "job_field",
+      "subject": "policy",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/recon_child.py",
+        "symbol": "engine.recon_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "policy",
+          "line": 4829
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "policy",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "id": "job:profile",
+      "kind": "job_field",
+      "subject": "profile",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/inventory_child.py",
+        "symbol": "engine.inventory_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "profile",
+          "line": 4830
+        },
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_inventory_child_report",
+          "subject": "profile",
+          "line": 5170
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "profile",
+          "line": 49
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "profile",
+          "line": 56
+        }
+      ]
+    },
+    {
+      "id": "job:program",
+      "kind": "job_field",
+      "subject": "program",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/inventory_child.py",
+        "symbol": "engine.inventory_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "program",
+          "line": 4822
+        },
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_inventory_child_report",
+          "subject": "program",
+          "line": 5169
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_duplex.py",
+          "symbol": "test_the_runner_answers_a_child_that_declares",
+          "subject": "program",
+          "line": 249
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_recon_child.py",
+          "symbol": "_job",
+          "subject": "program",
+          "line": 30
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "program",
+          "line": 37
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "program",
+          "line": 48
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "program",
+          "line": 48
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_intigriti_scan.py",
+          "symbol": "run_tool",
+          "subject": "program",
+          "line": 174
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_inventory_first_run.py",
+          "symbol": "test_the_inventory_route_hands_the_child_the_user_agent_and_the_scope",
+          "subject": "program",
+          "line": 443
+        }
+      ]
+    },
+    {
+      "id": "job:session",
+      "kind": "job_field",
+      "subject": "session",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/recon_child.py",
+        "symbol": "engine.recon_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "session",
+          "line": 4832
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_recon_child.py",
+          "symbol": "_job",
+          "subject": "session",
+          "line": 32
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "session",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "id": "job:target",
+      "kind": "job_field",
+      "subject": "target",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/inventory_child.py",
+        "symbol": "engine.inventory_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "target",
+          "line": 4821
+        },
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_inventory_child_report",
+          "subject": "target",
+          "line": 5168
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_duplex.py",
+          "symbol": "test_the_runner_answers_a_child_that_declares",
+          "subject": "target",
+          "line": 249
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_recon_child.py",
+          "symbol": "_job",
+          "subject": "target",
+          "line": 30
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "target",
+          "line": 36
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "target",
+          "line": 47
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "target",
+          "line": 47
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "main",
+          "subject": "target",
+          "line": 131
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_intigriti_scan.py",
+          "symbol": "run_tool",
+          "subject": "target",
+          "line": 171
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_intigriti_scan.py",
+          "symbol": "run_tool",
+          "subject": "target",
+          "line": 172
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_intigriti_scan.py",
+          "symbol": "run_tool",
+          "subject": "target",
+          "line": 173
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_intigriti_scan.py",
+          "symbol": "run_tool",
+          "subject": "target",
+          "line": 168
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_recon_sources.py",
+          "symbol": "fake_run_tool",
+          "subject": "target",
+          "line": 708
+        }
+      ]
+    },
+    {
+      "id": "job:timeout",
+      "kind": "job_field",
+      "subject": "timeout",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/inventory_child.py",
+        "symbol": "engine.inventory_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "timeout",
+          "line": 4826
+        },
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_inventory_child_report",
+          "subject": "timeout",
+          "line": 5178
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_duplex.py",
+          "symbol": "test_the_runner_answers_a_child_that_declares",
+          "subject": "timeout",
+          "line": 250
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_recon_child.py",
+          "symbol": "_job",
+          "subject": "timeout",
+          "line": 31
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/inventory_child.py",
+          "symbol": "run_job",
+          "subject": "timeout",
+          "line": 53
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "timeout",
+          "line": 52
+        }
+      ]
+    },
+    {
+      "id": "job:tools",
+      "kind": "job_field",
+      "subject": "tools",
+      "producer": {
+        "path": "app.py",
+        "symbol": "app._recon_child_report"
+      },
+      "consumer": {
+        "path": "engine/recon_child.py",
+        "symbol": "engine.recon_child.run_job"
+      },
+      "source": "the run's own request, assembled in app.py and read by the child",
+      "covers": [
+        {
+          "kind": "job_field_write",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "tools",
+          "line": 4824
+        },
+        {
+          "kind": "job_field_write",
+          "path": "tests/test_recon_child.py",
+          "symbol": "_job",
+          "subject": "tools",
+          "line": 31
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/recon_child.py",
+          "symbol": "run_job",
+          "subject": "tools",
+          "line": 50
+        }
+      ]
+    },
+    {
+      "id": "child:engine.inventory_child",
+      "kind": "child_process",
+      "subject": "engine.inventory_child",
+      "parent": {
+        "path": "app.py",
+        "symbol": "app.INVENTORY_CHILD_MODULE"
+      },
+      "source": "the child is started by module name, so no import graph carries the link",
+      "covers": [
+        {
+          "kind": "child_process",
+          "path": "app.py",
+          "symbol": "_inventory_child_report",
+          "subject": "engine.inventory_child",
+          "line": 5181
+        }
+      ]
+    },
+    {
+      "id": "child:engine.recon_child",
+      "kind": "child_process",
+      "subject": "engine.recon_child",
+      "parent": {
+        "path": "app.py",
+        "symbol": "app.RECON_CHILD_MODULE"
+      },
+      "source": "the child is started by module name, so no import graph carries the link",
+      "covers": [
+        {
+          "kind": "child_process",
+          "path": "app.py",
+          "symbol": "_recon_child_report",
+          "subject": "engine.recon_child",
+          "line": 4841
+        },
+        {
+          "kind": "child_process",
+          "path": "tests/test_duplex.py",
+          "symbol": "test_the_runner_answers_a_child_that_declares",
+          "subject": "engine.recon_child",
+          "line": 251
+        },
+        {
+          "kind": "child_process",
+          "path": "tests/test_duplex.py",
+          "symbol": "test_a_declaring_run_without_a_job_is_refused",
+          "subject": "engine.recon_child",
+          "line": 269
+        }
+      ]
+    }
+  ],
+  "exclusions": [
+    {
+      "reason": "a `job` that is not the job: the GitHub Actions workflow job that engine/ci_graph.py parses",
+      "covers": [
+        {
+          "kind": "job_field_read",
+          "path": "engine/ci_graph.py",
+          "symbol": "parse_workflow",
+          "subject": "needs",
+          "line": 169
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/ci_graph.py",
+          "symbol": "parse_workflow",
+          "subject": "steps",
+          "line": 170
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/ci_graph.py",
+          "symbol": "_failing_step",
+          "subject": "steps",
+          "line": 286
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/ci_graph.py",
+          "symbol": "problems",
+          "subject": "needs",
+          "line": 181
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/ci_graph.py",
+          "symbol": "_instances",
+          "subject": "name",
+          "line": 279
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/ci_graph.py",
+          "symbol": "_failing_step",
+          "subject": "name",
+          "line": 289
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/ci_graph.py",
+          "symbol": "evaluate",
+          "subject": "conclusion",
+          "line": 306
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/ci_graph.py",
+          "symbol": "required_jobs",
+          "subject": "name",
+          "line": 252
+        },
+        {
+          "kind": "job_field_read",
+          "path": "engine/ci_graph.py",
+          "symbol": "evaluate",
+          "subject": "conclusion",
+          "line": 312
+        },
+        {
+          "kind": "job_field_read",
+          "path": "scripts/ci_evidence.py",
+          "symbol": "_print_record",
+          "subject": "step",
+          "line": 128
+        },
+        {
+          "kind": "job_field_read",
+          "path": "scripts/ci_evidence.py",
+          "symbol": "_print_record",
+          "subject": "step",
+          "line": 129
+        },
+        {
+          "kind": "job_field_read",
+          "path": "scripts/ci_evidence.py",
+          "symbol": "_print_record",
+          "subject": "job",
+          "line": 130
+        },
+        {
+          "kind": "job_field_read",
+          "path": "scripts/ci_evidence.py",
+          "symbol": "_print_record",
+          "subject": "state",
+          "line": 130
+        },
+        {
+          "kind": "job_field_read",
+          "path": "scripts/ci_evidence.py",
+          "symbol": "_print_record",
+          "subject": "instances",
+          "line": 131
+        },
+        {
+          "kind": "job_field_read",
+          "path": "scripts/ci_evidence.py",
+          "symbol": "main",
+          "subject": "name",
+          "line": 180
+        },
+        {
+          "kind": "job_field_read",
+          "path": "scripts/ci_evidence.py",
+          "symbol": "main",
+          "subject": "steps",
+          "line": 181
+        },
+        {
+          "kind": "job_field_read",
+          "path": "scripts/ci_evidence.py",
+          "symbol": "main",
+          "subject": "needs",
+          "line": 180
+        },
+        {
+          "kind": "job_field_read",
+          "path": "tests/test_ci_evidence.py",
+          "symbol": "test_the_repositorys_own_workflow_parses_into_jobs",
+          "subject": "steps",
+          "line": 55
+        }
+      ]
+    }
+  ]
+}
