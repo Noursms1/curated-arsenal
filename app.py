@@ -5131,6 +5131,7 @@ def api_workflow_recon():
 def _inventory_child_report(call, target: str, program: str, *, scope: Any,
                             run_profile: Any, run_headers: Dict[str, str],
                             handle: Optional[str], max_hosts: int,
+                            declared_handle: Optional[str] = None,
                             timeout: float = 12) -> Dict[str, Any]:
     """The passive inventory, in a child, under the guard.
 
@@ -5168,9 +5169,11 @@ def _inventory_child_report(call, target: str, program: str, *, scope: Any,
         "program": program,
         "profile": run_profile,
         "headers": dict(run_headers or {}),
-        # The owner's handle as this request declared it, so the child can compare it
-        # with the one this deployment carries before the first request goes out.
-        "declared_handle": handle,
+        # The handle this request declared, and only that: not the environment's
+        # fallback, or both sides of the comparison would come from the same place
+        # and the check would be decorative. The deployment's value is read in the
+        # child from its own environment (engine/inventory.py).
+        "declared_handle": declared_handle,
         "max_hosts": max_hosts,
         "timeout": timeout,
         "aws_prefixes": prefixes,
@@ -5259,6 +5262,7 @@ def api_recon():
         # profile, so a run that cannot form the User-Agent never reaches here.
         report = _inventory_child_report(
             call, target, program,
+            declared_handle=(str(body.get("hackerone_handle") or "").strip() or None),
             scope=scope,
             run_profile=run_profile,
             run_headers=run_headers,

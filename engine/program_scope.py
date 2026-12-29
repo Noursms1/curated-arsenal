@@ -58,6 +58,22 @@ NON_PRODUCTION_LABELS = (
     "test", "qa", "integ", "preprod", "gamma", "beta", "user-aliases", "regions",
 )
 
+# Arsenal's own additions, not the policy's words. The policy excludes a class -
+# non-production assets - and gives its examples with `e.g.`, which is an open
+# class rather than a closed list. These four are the standard names for that same
+# class and the policy simply did not name them; refusing them implements the class
+# the policy stated. They are kept apart from the eight above so a reader can see
+# which words are the program's and which are this app's, and they are matched the
+# same way - whole label, head or tail, never a substring, so `devonshire` is still
+# not `dev`. The asymmetry decides it: a host wrongly refused is recoverable, a
+# host touched while it was out of scope is not.
+CONSERVATIVE_NON_PRODUCTION_LABELS = ("staging", "dev", "sandbox", "uat")
+
+SENTENCE_CONSERVATIVE_NON_PRODUCTION = (
+    "Arsenal's own addition, not the policy's words: the policy excludes non-production assets "
+    "and gives its examples with e.g., so the class is open; staging, dev, sandbox and uat are "
+    "standard names for that class and are refused here rather than tested")
+
 # A redirect target that is AWS's own space, by name. The policy says "anything
 # that redirects to AWS"; these are the names AWS serves its own services and
 # customer storage under.
@@ -119,6 +135,17 @@ def classify_host(host: str, apex: str) -> Optional[Dict[str, Any]]:
                 return refusal(
                     "non_production_environment", SENTENCE_NON_PRODUCTION, host,
                     "the label %r names a non-production environment the policy excludes" % label)
+    # After the policy's own eight, so a rule the program wrote is always the one
+    # quoted when both could apply. Same matching, so `devonshire` is not `dev`.
+    for label in labels:
+        for hint in CONSERVATIVE_NON_PRODUCTION_LABELS:
+            if _label_matches(label, hint):
+                return refusal(
+                    "non_production_environment_conservative",
+                    SENTENCE_CONSERVATIVE_NON_PRODUCTION, host,
+                    "the label %r names a non-production environment; the policy excluded the "
+                    "class by example and this app refuses the standard names it did not list"
+                    % label)
     for label in labels:
         if "aws" in label:
             return refusal(
@@ -261,6 +288,8 @@ def rules_for(program: Optional[str]) -> Tuple[Dict[str, Any], ...]:
         return ()
     return (
         {"id": "non_production_environment", "sentence": SENTENCE_NON_PRODUCTION, "section": SECTION},
+        {"id": "non_production_environment_conservative",
+         "sentence": SENTENCE_CONSERVATIVE_NON_PRODUCTION, "section": SECTION},
         {"id": "aws_in_subdomain", "sentence": SENTENCE_AWS_SUBDOMAIN, "section": SECTION},
         {"id": "dot_dev", "sentence": SENTENCE_DOT_DEV, "section": SECTION},
         {"id": "a2z", "sentence": SENTENCE_A2Z, "section": SECTION},

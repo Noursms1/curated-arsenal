@@ -118,6 +118,33 @@ def test_no_committed_header_value_still_names_the_old_handle():
     assert "nsmso1" in rabbit["hard_limits"][0]["rule"]
 
 
+def test_the_four_standard_non_production_names_are_refused_as_arsenals_own_addition():
+    """The policy excluded a class and gave examples with e.g.; these four are that class.
+
+    They are Arsenal's addition rather than the program's words, so the refusal
+    names its own sentence and its own rule id, and the policy's eight keep theirs.
+    """
+    for label in ("staging", "dev", "sandbox", "uat"):
+        for host in ("%s.amazon.eg" % label, "%s-www.amazon.eg" % label, "www-%s.amazon.eg" % label):
+            refused = program_scope.classify_host(host, "amazon.eg")
+            assert refused is not None, "%s was not refused" % host
+            assert refused["rule"] == "non_production_environment_conservative", refused
+            assert refused["sentence"] == program_scope.SENTENCE_CONSERVATIVE_NON_PRODUCTION
+
+
+def test_a_host_that_merely_contains_one_of_the_four_is_not_refused():
+    """Whole label, head or tail - never a substring, which is the mistake to avoid."""
+    for host in ("devonshire.amazon.eg", "concierge.amazon.eg", "www.amazon.eg", "seller.amazon.eg"):
+        assert program_scope.classify_host(host, "amazon.eg") is None, host
+
+
+def test_the_policys_own_eight_still_carry_the_policys_sentence():
+    """The app's addition must not take over the program's own rule."""
+    refused = program_scope.classify_host("qa.amazon.eg", "amazon.eg")
+    assert refused["rule"] == "non_production_environment"
+    assert refused["sentence"] == program_scope.SENTENCE_NON_PRODUCTION
+
+
 # ------------------------------------------------------------ the policy's exclusions
 @pytest.mark.parametrize("host,rule,sentence", [
     ("qa.amazon.eg", "non_production_environment", program_scope.SENTENCE_NON_PRODUCTION),
