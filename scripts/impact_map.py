@@ -463,6 +463,40 @@ def _stop_kind(path: str) -> Optional[str]:
     return None
 
 
+def _witnesses(mapping: Map, module: str) -> Dict[str, Any]:
+    """The test files that name this module directly, and how many tests each carries.
+
+    A witness is a file, and the tests inside it are the cases. Both numbers are printed,
+    because "one witness" and "41 tests" are different claims and a reader needs to know
+    which one was counted.
+
+    The limit is stated rather than hidden: a test that reaches this module *through* the
+    app - importing `app` and calling a route - does not name it, and the stop rule at
+    `app.py` means the walk does not reach it either. So this is the directly-importing
+    witnesses, not the tests that would fail if the module changed.
+    """
+    rows = []
+    for name, targets in mapping.imports.items():
+        if not name.startswith("tests.") or module not in targets:
+            continue
+        path = mapping.modules.get(name, name)
+        cases = 0
+        full = os.path.join(BASE_DIR, path)
+        if os.path.exists(full):
+            with open(full, encoding="utf-8") as handle:
+                cases = sum(1 for line in handle if line.strip().startswith("def test_"))
+        rows.append({"path": path, "test_functions": cases})
+    return {
+        "files": rows,
+        "file_count": len(rows),
+        "test_functions": sum(row["test_functions"] for row in rows),
+        "counting": "test functions in the file, not collected cases: a parametrised test is "
+                    "one function and many cases",
+        "limit": "direct importers only. A test that reaches this module through app.py names "
+                 "neither it nor the edge, and the stop rule does not walk through app.py.",
+    }
+
+
 def _closure(changed: str, mapping: Map) -> Dict[str, Any]:
     """What a change to one path reaches, read off the imports and the child edges.
 
@@ -539,6 +573,7 @@ def _closure(changed: str, mapping: Map) -> Dict[str, Any]:
                           "symbol": occurrence["symbol"]})
     return {"changed": changed, "module": module, "state": "walked",
             "dependents": dependents, "dependencies": dependencies, "child_edges": edges,
+            "witnesses": _witnesses(mapping, module),
             "denominator": {
                 "mandatory_paths": len(dependents),
                 "stopped_at": stopped,
@@ -577,6 +612,17 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
         _writes(relpath, tree, parents, out)
         _generated_docs(relpath, tree, out)
 
+    seen = set()
+    unique: List[Dict[str, Any]] = []
+    for row in out.occurrences:
+        key = (row["kind"], row["path"], row["line"], row["symbol"], row["detail"])
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(row)
+    duplicates = len(out.occurrences) - len(unique)
+    out.occurrences = unique
+
     registry = _registry()
     by_kind: Dict[str, int] = {kind: 0 for kind in KINDS}
     registered = 0
@@ -586,30 +632,131 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
             registered += 1
     total = len(out.occurrences)
 
+    graph = [k for k in KINDS if k == "import"]
+    boundaries = [k for k in KINDS if k in ("env_read", "job_field_write", "job_field_read",
+                                           "child_process", "generated_doc")]
+    surfaces = [k for k in KINDS if k in ("route", "file_write")]
+
+    def count(kinds: Sequence[str]) -> Dict[str, int]:
+        return {kind: by_kind.get(kind, 0) for kind in kinds}
+
+    boundary_total = sum(count(boundaries).values())
+    boundary_registered = sum(1 for o in out.occurrences
+                              if o["kind"] in boundaries and _registered(o, registry["keys"]))
+    routes = [o for o in out.occurrences if o["kind"] == "route"]
+    writes = [o for o in out.occurrences if o["kind"] == "file_write"]
+
     document = {
         "tree": BASE_DIR,
         "head": _head(),
         "scanned": {
             "files": len(files),
             "modules": len(known),
+            "excluded_files": sum(_excluded_files().values()),
+            "of_total": len(files) + sum(_excluded_files().values()),
             "unparsed": out.unparsed,
             "excluded": _excluded_files(),
             "excluded_reasons": EXCLUDED_DIRS,
         },
         "occurrences": {
             "total": total,
+            "duplicates_removed": duplicates,
             "by_kind": by_kind,
-            "registered": registered,
-            "unregistered": total - registered,
-            "registry": {"path": registry["path"], "state": registry["state"],
-                         "entries": registry["entries"]},
+            "denominators": {
+                "graph_links": {
+                    "total": sum(count(graph).values()),
+                    "by_kind": count(graph),
+                    "note": "the map's own edges. They are not the register's denominator: "
+                            "a registry of every import is a second copy of the tree.",
+                },
+                "boundary_occurrences": {
+                    "total": boundary_total,
+                    "by_kind": count(boundaries),
+                    "registered": boundary_registered,
+                    "unregistered": boundary_total - boundary_registered,
+                    "registry": {"path": registry["path"], "state": registry["state"],
+                                 "entries": registry["entries"]},
+                    "note": "the register's denominator. This is the set a boundary row can "
+                            "name, and the set a new occurrence must join.",
+                },
+                "constant_surfaces": {
+                    "route": _route_surface(routes),
+                    "file_write": _write_surface(writes),
+                },
+            },
+            "unknowns": {
+                "total": len(out.unknowns),
+                "counting": "declared beside the occurrence count, not inside it: an unknown is a "
+                            "construct the walk refused to guess at, so it has no occurrence row.",
+                "rows": out.unknowns,
+            },
         },
-        "unknowns": out.unknowns,
         "imports": out.imports,
         "occurrences_detail": out.occurrences,
     }
     return document, out
 
+
+def _route_surface(routes: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Routes, reconciled against the route table the repository already prints.
+
+    `docs/API.md` is generated from `app.py` by `scripts/api_routes.py`, and the two are
+    compared in CI. Counting the same thing a third way is only worth it if the third count
+    is shown against the other two: a map that says 105 where the table says 104 is a map
+    with a defect, and the number that disagrees is the one to open first.
+    """
+    paths: Dict[str, int] = {}
+    for row in routes:
+        paths[row["detail"]] = paths.get(row["detail"], 0) + 1
+    api_rows = None
+    api_walk = None
+    doc = os.path.join(BASE_DIR, "docs", "API.md")
+    try:
+        sys.path.insert(0, os.path.join(BASE_DIR, "scripts"))
+        import api_routes  # the script that prints the table, so the two walks are comparable
+        api_walk = len(api_routes.routes())
+        if os.path.exists(doc):
+            with open(doc, encoding="utf-8") as handle:
+                api_rows = sum(1 for line in api_routes.current_block(handle.read()).splitlines()
+                               if line.startswith("| `"))
+    except Exception:  # noqa: BLE001 - a missing sibling script is a declared unknown, not a crash
+        api_rows, api_walk = None, None
+    return {
+        "total": len(routes),
+        "distinct_paths": len(paths),
+        "paths_with_more_than_one_registration": {p: n for p, n in sorted(paths.items()) if n > 1},
+        "api_doc_rows": api_rows,
+        "api_routes_walk": api_walk,
+        "agrees_with_the_api_table": ((api_rows == len(routes) and api_walk == len(routes))
+                                      if api_rows is not None and api_walk is not None else None),
+    }
+
+
+def _write_surface(writes: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Every write into the tree, by the area that does it.
+
+    403 writes in one number is a number nobody can act on: most of them are tests writing
+    their own temporary files, and a register that tried to name them would drown. The area
+    is the first classification, and it is derived from the path rather than declared.
+    """
+    by_area: Dict[str, int] = {"production": 0, "tooling": 0, "test": 0, "other": 0}
+    others: Dict[str, int] = {}
+    for row in writes:
+        path = row["path"]
+        if path == "app.py" or path.startswith("engine/"):
+            by_area["production"] += 1
+        elif path.startswith("scripts/") or path.startswith("harness/"):
+            by_area["tooling"] += 1
+        elif path.startswith("tests/"):
+            by_area["test"] += 1
+        else:
+            by_area["other"] += 1
+            others[path] = others.get(path, 0) + 1
+    return {"total": len(writes), "by_area": by_area,
+            "other_files": dict(sorted(others.items())),
+            "areas": {"production": "app.py and engine/: a write a run makes",
+                      "tooling": "scripts/ and harness/: a script run by hand or by CI",
+                      "test": "tests/: a test writing its own fixture"}}
 
 def _head() -> Optional[str]:
     try:
@@ -621,34 +768,44 @@ def _head() -> Optional[str]:
 
 def summary(document: Dict[str, Any]) -> List[str]:
     counts = document["occurrences"]
+    denominators = counts["denominators"]
+    scanned = document["scanned"]
+    graph = denominators["graph_links"]
+    boundary = denominators["boundary_occurrences"]
+    route = denominators["constant_surfaces"]["route"]
+    write = denominators["constant_surfaces"]["file_write"]
+    unknowns = counts["unknowns"]
+
     lines = [
-        "tree      %s" % (document["head"] or document["tree"]),
-        "scanned   %d files, %d modules, %d unparsed"
-        % (document["scanned"]["files"], document["scanned"]["modules"],
-           len(document["scanned"]["unparsed"])),
+        "tree       %s" % (document["head"] or document["tree"]),
+        "scanned    %d of %d files (%d left out, named below), %d modules, %d unparsed"
+        % (scanned["files"], scanned["of_total"], scanned["excluded_files"],
+           scanned["modules"], len(scanned["unparsed"])),
         "",
-        "occurrences  %d total" % counts["total"],
+        "denominators - three, and they are not one ratio",
+        "  graph links           %5d   %s" % (graph["total"], "the map's own edges; not the register's"),
+        "  boundary occurrences  %5d   registered %d, unregistered %d  (registry %s: %s, %d entries)"
+        % (boundary["total"], boundary["registered"], boundary["unregistered"],
+           boundary["registry"]["path"], boundary["registry"]["state"],
+           boundary["registry"]["entries"]),
+        "      %s" % " · ".join("%s %d" % (k, v) for k, v in boundary["by_kind"].items()),
+        "  constant surfaces     route %d (%d distinct paths; api_routes %s, docs/API.md %s, %s) · file_write %d"
+        % (route["total"], route["distinct_paths"], route["api_routes_walk"], route["api_doc_rows"],
+           "agree" if route["agrees_with_the_api_table"] else "DISAGREE",
+           write["total"]),
+        "      file_write by area: %s" % " · ".join("%s %d" % (k, v) for k, v in write["by_area"].items()),
+        "  unknowns              %5d   declared beside the count, not inside it" % unknowns["total"],
     ]
-    for kind in KINDS:
-        lines.append("  %-16s %4d" % (kind, counts["by_kind"].get(kind, 0)))
-    lines += [
-        "",
-        "registered   %d of %d  (registry %s: %s, %d entries)"
-        % (counts["registered"], counts["total"], counts["registry"]["path"],
-           counts["registry"]["state"], counts["registry"]["entries"]),
-        "unregistered %d of %d" % (counts["unregistered"], counts["total"]),
-        "unknown      %d declared" % len(document["unknowns"]),
-    ]
-    for row in document["unknowns"][:10]:
-        lines.append("  %s:%d %s - %s" % (row["path"], row["line"], row["symbol"], row["reason"]))
-    if len(document["unknowns"]) > 10:
-        lines.append("  ... %d more" % (len(document["unknowns"]) - 10))
-    excluded = document["scanned"]["excluded"]
+    for row in unknowns["rows"][:8]:
+        lines.append("      %s:%d %s - %s" % (row["path"], row["line"], row["symbol"], row["reason"]))
+    if unknowns["total"] > 8:
+        lines.append("      ... %d more" % (unknowns["total"] - 8))
+    excluded = scanned["excluded"]
     if excluded:
         lines.append("")
         lines.append("left out, with the reason:")
         for path, total in sorted(excluded.items()):
-            lines.append("  %-14s %3d files  %s" % (path, total, document["scanned"]["excluded_reasons"][path]))
+            lines.append("  %-14s %3d files  %s" % (path, total, scanned["excluded_reasons"][path]))
     return lines
 
 
@@ -673,6 +830,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("closure of %s (%s): %d mandatory paths, %d dependencies"
               % (closure["changed"], closure["module"], len(closure["dependents"]),
                  len(closure["dependencies"])))
+        witnesses = closure.get("witnesses") or {}
+        print("  witnesses: %d file(s), %d test function(s) - %s"
+              % (witnesses.get("file_count", 0), witnesses.get("test_functions", 0),
+                 ", ".join(row["path"] for row in witnesses.get("files") or []) or "none"))
         print("  stopped at %s; without the stop rule it reaches %s, so %s are not walked through"
               % (denominator.get("stopped_at"), denominator.get("reached_without_the_stop_rule"),
                  denominator.get("not_walked_through")))
