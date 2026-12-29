@@ -49,6 +49,10 @@ import sys
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from engine import boundaries as boundaries_module  # noqa: E402 - after the path is set
 
 REGISTRY_PATH = os.path.join("data", "boundaries.json")
 
@@ -70,7 +74,7 @@ EXCLUDED_DIRS = {
     "docker": "images and entrypoints",
 }
 
-KINDS = ("import", "route", "env_read", "job_field_write", "job_field_read",
+KINDS = ("import", "route", "env_read", "env_write", "job_field_write", "job_field_read",
          "child_process", "file_write", "generated_doc")
 
 
@@ -254,8 +258,37 @@ def _routes(relpath: str, tree: ast.Module, out: Map) -> None:
 
 
 def _env_reads(relpath: str, tree: ast.Module, parents: Dict[ast.AST, ast.AST], out: Map) -> None:
+    """Reads and writes of the environment, kept apart.
+
+    `os.environ["X"] = value` is not a read, and counting it as one put a test's write into
+    the register as the production read of a setting: `tests/test_audit.py:32` and `:57` set
+    ARSENAL_RUN_LOG, while the real read is `engine/audit.py:139` through a variable key the
+    walk cannot resolve. A write is its own kind, outside the boundary set, because a
+    boundary row is about where a value comes from, not where a process put one.
+    """
+    targets = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Subscript):
+                    targets.add(id(target))
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Subscript):
+            targets.add(id(node.target))
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Subscript):
+            targets.add(id(node.target))
+
     for node in ast.walk(tree):
         symbol = _enclosing_symbol(node, parents)
+        if isinstance(node, ast.Subscript) and id(node) in targets \
+                and _dotted(node.value) in ("os.environ", "environ"):
+            key = _string(node.slice)
+            if key:
+                out.add("env_write", relpath, node.lineno, symbol, key, {"api": "os.environ[]="})
+            else:
+                out.unknown(relpath, node.lineno, symbol,
+                            "an environment write whose name is a variable, so the variable it "
+                            "sets cannot be named", "os.environ[<name>] = ...")
+            continue
         if isinstance(node, ast.Call):
             name = _dotted(node.func)
             if name in ("os.environ.get", "os.getenv", "environ.get", "getenv"):
@@ -265,7 +298,7 @@ def _env_reads(relpath: str, tree: ast.Module, parents: Dict[ast.AST, ast.AST], 
                                 "the environment variable's name is not a string constant", name)
                     continue
                 out.add("env_read", relpath, node.lineno, symbol, key, {"api": name})
-        elif isinstance(node, ast.Subscript):
+        elif isinstance(node, ast.Subscript) and id(node) not in targets:
             name = _dotted(node.value)
             if name in ("os.environ", "environ"):
                 key = _string(node.slice)
@@ -518,25 +551,42 @@ def _registry() -> Dict[str, Any]:
     except (OSError, ValueError) as exc:
         return {"path": REGISTRY_PATH, "state": "unreadable: %s" % type(exc).__name__,
                 "entries": 0, "keys": []}
-    rows = document.get("boundaries") or document.get("entries") or []
-    keys = []
+    rows = document.get("boundaries") or document.get("entries") or document.get("rows") or []
+    keys, excluded = [], []
     for row in rows:
         if not isinstance(row, dict):
             continue
-        keys.append((row.get("kind"), row.get("path"), row.get("symbol"), row.get("name") or row.get("detail")))
-    return {"path": REGISTRY_PATH, "state": "present", "entries": len(rows), "keys": keys}
+        if row.get("covers"):
+            # A row claims occurrences by listing them: the claim is the identity, and it
+            # carries the symbol, because the same file can read the same field twice.
+            for cover in row["covers"]:
+                keys.append((cover.get("kind"), cover.get("path"), cover.get("symbol"),
+                             cover.get("subject")))
+            continue
+        keys.append((row.get("kind"), row.get("path"), row.get("symbol"),
+                     row.get("name") or row.get("detail")))
+    for exclusion in document.get("exclusions") or []:
+        if not isinstance(exclusion, dict):
+            continue
+        for cover in exclusion.get("covers") or []:
+            excluded.append((cover.get("kind"), cover.get("path"), cover.get("symbol"),
+                             cover.get("subject")))
+    return {"path": REGISTRY_PATH, "state": "present", "entries": len(rows), "keys": keys,
+            "excluded": excluded,
+            "exclusion_reasons": [e.get("reason") for e in (document.get("exclusions") or [])
+                                  if isinstance(e, dict)]}
 
 
 def _registered(occurrence: Dict[str, Any], keys: Sequence[Tuple[Any, ...]]) -> bool:
-    """An occurrence is registered when a row names its kind, its path and its subject.
+    """An occurrence is registered when a claim names its kind, path, symbol and subject.
 
-    The subject is the detail - an environment variable's name, a job field's name, a
-    child's module, a route's path. The symbol and the line are not part of the match: a
-    function can be renamed and a line moves, and neither changes what the link is.
+    The symbol is part of the identity because the same file can read the same field twice,
+    and the line is not: a claim that survives a function being renamed is a claim about a
+    link, not about a position.
     """
-    for kind, path, _symbol, subject in keys:
+    for kind, path, symbol, subject in keys:
         if kind == occurrence["kind"] and path == occurrence["path"] \
-                and subject == occurrence["detail"]:
+                and symbol == occurrence["symbol"] and subject == occurrence["detail"]:
             return True
     return False
 
@@ -737,16 +787,26 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
     # script that prints it, however many places mention the path. Counting mentions as
     # boundaries would have made the register's denominator 166 instead of 135, most of it
     # tests reading a document they did not print.
-    boundaries = [k for k in KINDS if k in ("env_read", "job_field_write", "job_field_read",
-                                           "child_process")]
-    surfaces = [k for k in KINDS if k in ("route", "file_write")]
+    # A write is an environment boundary occurrence too: it is the environment a read will see.
+    # Counting only reads let two writes fall out of the denominator as if correcting a type
+    # were a smaller register.
+    boundaries = [k for k in KINDS if k in ("env_read", "env_write", "job_field_write",
+                                           "job_field_read", "child_process")]
+    surfaces = [k for k in KINDS if k in ("route", "file_write", "env_write")]
 
     def count(kinds: Sequence[str]) -> Dict[str, int]:
         return {kind: by_kind.get(kind, 0) for kind in kinds}
 
     boundary_total = sum(count(boundaries).values())
-    boundary_registered = sum(1 for o in out.occurrences
-                              if o["kind"] in boundaries and _registered(o, registry["keys"]))
+    if registry["state"] == "present":
+        register = boundaries_module.report(os.path.join(BASE_DIR, REGISTRY_PATH),
+                                           out.occurrences, out.unknowns)
+    else:
+        register = {"state": "absent", "covered": 0, "excluded": 0, "uncovered": boundary_total,
+                    "claims": 0, "claims_used": 0, "claims_unused": 0, "rows": 0,
+                    "partition": False, "problems": [],
+                    "sentence": "no register at %s: %d boundary occurrences and nothing claiming "
+                                "any of them" % (REGISTRY_PATH, boundary_total)}
     routes = [o for o in out.occurrences if o["kind"] == "route"]
     writes = [o for o in out.occurrences if o["kind"] == "file_write"]
 
@@ -776,8 +836,17 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                 "boundary_occurrences": {
                     "total": boundary_total,
                     "by_kind": count(boundaries),
-                    "registered": boundary_registered,
-                    "unregistered": boundary_total - boundary_registered,
+                    "state": register.get("state", "ok"),
+                    "registered": register["covered"],
+                    "excluded": register["excluded"],
+                    "uncovered": register["uncovered"],
+                    "sentence": register["sentence"],
+                    "partition": register["partition"],
+                    "unknowns": register.get("unknowns") or {},
+                    "claims": register["claims"],
+                    "claims_used": register["claims_used"],
+                    "claims_unused": register["claims_unused"],
+                    "problems": register["problems"],
                     "registry": {"path": registry["path"], "state": registry["state"],
                                  "entries": registry["entries"]},
                     "note": "the register's denominator. This is the set a boundary row can "
@@ -787,6 +856,8 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                     "route": _route_surface(routes),
                     "file_write": _write_surface(writes),
                     "generated_docs": _doc_surface(out.occurrences),
+                    "env_write": _env_write_surface(out.occurrences),
+                    "sensitivity": _sensitivity_surface(_register_env_rows()),
                 },
             },
             "unknowns": {
@@ -801,6 +872,58 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
         "occurrences_detail": out.occurrences,
     }
     return document, out
+
+
+def _register_env_rows() -> List[Dict[str, Any]]:
+    """The environment rows of the register, for the two-axis count the map prints."""
+    try:
+        with open(os.path.join(BASE_DIR, REGISTRY_PATH), encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError):
+        return []
+    return [row for row in document.get("rows") or [] if row.get("kind") == "env_var"]
+
+
+def _sensitivity_surface(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Where each environment value comes from, and what it is, counted apart.
+
+    Two axes, printed separately, because a value's origin says nothing about its sensitivity:
+    a deployment value can be a connection string carrying a credential, and a configuration
+    value can be key material. Job fields are not classified here, and that absence is not a
+    finding that a field carries nothing sensitive.
+    """
+    by_source: Dict[str, int] = {}
+    by_sensitivity: Dict[str, int] = {}
+    for row in rows:
+        by_source[row.get("source_kind")] = by_source.get(row.get("source_kind"), 0) + 1
+        by_sensitivity[row.get("sensitivity")] = by_sensitivity.get(row.get("sensitivity"), 0) + 1
+    return {
+        "rows": len(rows),
+        "by_source_kind": dict(sorted(by_source.items(), key=lambda item: str(item[0]))),
+        "by_sensitivity": dict(sorted(by_sensitivity.items(), key=lambda item: str(item[0]))),
+        "scope": "environment rows only. A job field is not thereby insensitive: a field such as "
+                 "`headers` may carry secret material, and that is a separate decision.",
+    }
+
+
+def _env_write_surface(occurrences: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Assignments to `os.environ`, enumerated with their positions.
+
+    A write is not a read. It is kept out of the boundary set so a row cannot claim it as an
+    environment read, and it is counted here with its positions so it cannot vanish from the
+    totals either: a surface that is declared and then never printed is the same silence as
+    one that was never enumerated. A write whose key is a variable is not enumerated as a
+    write at all - it lands in `unknowns` with its reason, because the name is not in the
+    code.
+    """
+    rows = [o for o in occurrences if o["kind"] == "env_write"]
+    return {
+        "total": len(rows),
+        "positions": ["%s:%d %s" % (o["path"], o["line"], o["symbol"]) for o in rows],
+        "keys": sorted({o["detail"] for o in rows}),
+        "note": "a write, not a read: counted here and kept out of the boundary set, so it can "
+                "neither be claimed as a read nor disappear from the totals",
+    }
 
 
 def _orphan_job_reads(occurrences: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
@@ -941,24 +1064,48 @@ def summary(document: Dict[str, Any]) -> List[str]:
         "",
         "denominators - three, and they are not one ratio",
         "  graph links           %5d   %s" % (graph["total"], "the map's own edges; not the register's"),
-        "  boundary occurrences  %5d   registered %d, unregistered %d  (registry %s: %s, %d entries)"
-        % (boundary["total"], boundary["registered"], boundary["unregistered"],
+        "  boundary occurrences  %5d   %s  (registry %s: %s, %d rows)"
+        % (boundary["total"], boundary.get("sentence", "no registry"),
            boundary["registry"]["path"], boundary["registry"]["state"],
            boundary["registry"]["entries"]),
-        "      %s" % " · ".join("%s %d" % (k, v) for k, v in boundary["by_kind"].items()),
+    ]
+    if boundary.get("state", "ok") == "ok":
+        lines.extend([
+            "      claims %d, used %d, unused %d · partition %s · %d problem(s)"
+            % (boundary.get("claims", 0), boundary.get("claims_used", 0),
+               boundary.get("claims_unused", 0),
+               "holds" if boundary.get("partition") else "does NOT hold",
+               len(boundary.get("problems") or [])),
+            "      %s" % " · ".join("%s %d" % (k, v) for k, v in boundary["by_kind"].items()),
+        ])
+    else:
+        lines.append("      NOT COUNTED: %s" % boundary.get("sentence"))
+    env_write = denominators["constant_surfaces"]["env_write"]
+    lines.extend([
         "  constant surfaces     route %d (%d distinct paths; api_routes %s, docs/API.md %s, %s) · file_write %d"
         % (route["total"], route["distinct_paths"], route["api_routes_walk"], route["api_doc_rows"],
            "agree" if route["agrees_with_the_api_table"] else "DISAGREE",
            write["total"]),
+        "  env classified        %5d   source %s"
+        % (denominators["constant_surfaces"]["sensitivity"]["rows"],
+           " · ".join("%s %d" % (k, v) for k, v in
+                      denominators["constant_surfaces"]["sensitivity"]["by_source_kind"].items())),
+        "                        %5s   what the value is: %s"
+        % ("", " · ".join("%s %d" % (k, v) for k, v in
+                          denominators["constant_surfaces"]["sensitivity"]["by_sensitivity"].items())),
+        "  env_write             %5d   %s"
+        % (env_write["total"], " · ".join(env_write["positions"]) or "none"),
         "      file_write by area: %s" % " · ".join("%s %d" % (k, v) for k, v in write["by_area"].items()),
         "      limit: %s" % write["limit"],
         "  documents             %5d   mentions over %d distinct document(s), %d printer link(s)"
         % (docs["mentions"], docs["distinct_documents"], docs["printer_links"]),
-        "  unknowns              %5d   declared beside the count, not inside it" % unknowns["total"],
+        "  unknowns              %5d   declared beside the count, not inside it: decided %d, undecided %d"
+        % (unknowns["total"], (boundary.get("unknowns") or {}).get("decided", 0),
+           (boundary.get("unknowns") or {}).get("undecided", unknowns["total"])),
         "  job reads w/o producer %3d   named for the register to classify: %s"
         % (document["job_reads_without_a_producer"]["occurrences"],
            ", ".join(document["job_reads_without_a_producer"]["names"])),
-    ]
+    ])
     for row in unknowns["rows"][:8]:
         lines.append("      %s:%d %s - %s" % (row["path"], row["line"], row["symbol"], row["reason"]))
     if unknowns["total"] > 8:
@@ -987,6 +1134,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
     for line in summary(document):
         print(line)
+    register_state = (document["occurrences"]["denominators"]["boundary_occurrences"]
+                      .get("state", "ok"))
     for closure in document.get("closures") or []:
         print("")
         denominator = closure.get("denominator") or {}
@@ -1002,7 +1151,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                  denominator.get("not_walked_through")))
         for row in closure["dependents"][:12]:
             print("  <- %-40s %s" % (row["path"], row["why"]))
-    return 0
+    # A register that cannot be read is a declared failure of this report, not a printout with
+    # zeros in it: the map is read by people deciding whether the tree is covered, and "0
+    # covered" from a broken file reads as "nothing to cover".
+    undecided = (document["occurrences"]["denominators"]["boundary_occurrences"]
+                 .get("unknowns") or {}).get("undecided", 0)
+    return 1 if register_state == "malformed" or undecided else 0
 
 
 if __name__ == "__main__":
