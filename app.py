@@ -24,6 +24,7 @@ Configuration (environment):
 """
 from __future__ import annotations
 
+import datetime
 import functools
 import hashlib
 import secrets
@@ -44,6 +45,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     findings as findings_model, history, identity, pilot as pilot_module,
                     sample_pack as sample_module,
                     pipeline, policy_read, program_profiles, program_rules, recon,
+                    hunt_population,
                     refusals as refusals_module, step_log, step_policy,
                     runner, scan_planner, sessions, validation, container,
                     verdict as verdict_model,
@@ -984,6 +986,11 @@ def _intigriti_attestation_gate(profile: Dict[str, Any], record: Any,
             {"layer": result.get("layer"), "reason": result.get("reason"),
              "changed": result.get("changed") or [],
              "operator": operator, "program": program}, party=APP_GUARD)
+    # The program this run stands on, kept for the run record and for nothing
+    # else: the query a key makes about its own attestation answers "has a run
+    # used this", and this is the one place that knows which record the run
+    # stood on, under exactly the program string the record is keyed by.
+    call.fields["attestation_program"] = program
     return {
         "operator": operator,
         "layer": attestation_model.PROGRAM,
@@ -1663,6 +1670,9 @@ def _record(
             verdict=block.get("verdict"), scan_id=call.scan_id,
         )
         call.fields["usage_recorded"] = True
+    # The attestation this run stood on learns that a run used it. Here rather
+    # than at the gate: this is the line after which the run exists.
+    _stamp_attestation_run(call)
     authorization = call.authorization
     audit.record_run(
         scan_id=call.scan_id,
@@ -2266,6 +2276,31 @@ def _usage_refusal(call, denied) -> None:
     call.fields["usage_recorded"] = True
 
 
+def _stamp_attestation_run(call) -> None:
+    """Stamp the attestation this run stood on, so its owner can read that it ran.
+
+    Written where the run is recorded, not where the gate passes: a run the gate
+    admitted and that then failed never became a run, and a stamp at the gate
+    would tell its owner it had. The program is the one the gate read, kept in
+    the call's own fields; a run with no attestation has nothing to stamp.
+
+    A stamp that cannot be written is not a failed run: the run already happened,
+    and its owner reading "not run" is a smaller wrong than losing the result.
+    """
+    fields = call.fields if isinstance(call.fields, dict) else {}
+    program = str(fields.get("attestation_program") or "").strip()
+    operator = str(getattr(call, "key_label", "") or "").strip()
+    if not program or not operator or fields.get("attestation_stamped"):
+        return
+    from engine import attestations as attestation_model
+
+    try:
+        attestation_model.Attestations().mark_run(operator=operator, program=program)
+        fields["attestation_stamped"] = True
+    except Exception:  # noqa: BLE001 - a stamp must never cost a run
+        pass
+
+
 def _note_first_result(call, tools: List[Dict[str, Any]], run_id: Optional[str]) -> None:
     """Keep this caller's first verified result, the day it happened.
 
@@ -2340,11 +2375,29 @@ def _artefact(artefact_id: str) -> Dict[str, Any]:
     return record
 
 
+def _artefact_for(call, artefact_id: str) -> Dict[str, Any]:
+    """The artefact, if it is this caller's to read.
+
+    A caller reads its own artefacts; the admin view reads every one. An
+    artefact recorded before ownership existed belongs to no caller, so it is
+    admin-only until it is claimed - the alternative is a record whose owner is
+    unknown being readable by anyone holding its id, which is the whole defect.
+
+    The refusal is a 404 and not a 403, for the reason runs already answer this
+    way: whether another caller's artefact exists is that caller's information.
+    """
+    record = _artefact(artefact_id)
+    if not history.belongs_to(record, _owner_of(call)):
+        raise ApiDenied("artefact_not_found", "No artefact with that id.", 404,
+                        {"reason": "artefact_not_found"})
+    return record
+
+
 def _session_failure(exc: "sessions.SessionError") -> "ApiDenied":
     """The API error for a session that could not be built or stored."""
     if exc.code in ("no_session_key", "bad_session_key", "sessions_unavailable"):
         return ApiDenied("session_unavailable", exc.message, 503, {"reason": exc.code})
-    if exc.code == "label_in_use":
+    if exc.code in ("label_in_use", "label_unavailable"):
         return ApiDenied("invalid_request", exc.message, 409, {"reason": exc.code})
     return ApiDenied("invalid_request", exc.message, 400, {"reason": exc.code})
 
@@ -2364,7 +2417,7 @@ def _attach_session(call, body: Dict[str, Any], target: Optional[str],
     store = _session_store()
     program = call.authorization.program if call.authorization else body.get("program")
     try:
-        session = store.open(label)
+        session = store.open(label, owner=_owner_of(call))
         verdict = sessions.check_use(
             session, program=program, host=target,
             policy=body.get("policy"),
@@ -2491,6 +2544,10 @@ def _record_history(call, target: str, route: str, findings: List[Dict[str, Any]
     run: the history is a convenience, and losing it must not lose the result
     the caller is waiting for.
     """
+    # The attestation this run stood on learns that a run used it. Here, at the
+    # top of the record, because a recon run is kept here and nowhere else: the
+    # audit line is not written for it.
+    _stamp_attestation_run(call)
     try:
         book = history_book()
         try:
@@ -2902,7 +2959,7 @@ def api_run_tool(tool_id: str):
             allow_attested=_allow_attested(body),
             identification=(call.fields or {}).get("identification_block"),
             class_decision=None,
-        ))
+        ), owner=_owner_of(call))
 
     # What the tool produces against what the program accepts. A run whose whole
     # output is a class the program rejects is traffic that can report nothing,
@@ -3575,7 +3632,23 @@ def _program_policy(scope: Any, allow_attested: bool = False,
             record = None
         automation = (record or {}).get("automation")
         if isinstance(automation, dict) and automation.get("state"):
+            # The record may say when the policy behind this posture was read, and
+            # only a record of a read counts: the date has to sit in `policy_read`,
+            # the object the read path writes, with the hash of the text it read. A
+            # bare date on the record is not evidence of a read, and neither is the
+            # record's own creation or write time: a date derived from either would
+            # turn "this engagement was created recently" into "its policy was read
+            # recently", which is the hole this refuses. No read recorded means the
+            # posture is undated and the gate refuses it until the policy is read.
+            read = (record or {}).get("policy_read")
+            read_at = ""
+            if isinstance(read, dict) and str(read.get("at") or "").strip() \
+                    and str(read.get("sha256") or "").strip():
+                read_at = str(read["at"]).strip()
             profile = {"handle": handle, "automation": automation}
+            if read_at:
+                profile["source"] = {"fetched_at": read_at,
+                                     "retrieved_via": "stored engagement"}
     # A source that publishes its rules as fields (Intigriti) puts the profile
     # on the scope. It decides before the keyword rules do, so a structured rule
     # - a zero rate, a header that cannot be formed - is not overruled by prose.
@@ -3916,6 +3989,46 @@ def _step_id(kind: str, tool: Optional[str], label: Optional[str],
     return "%s:%s" % (kind, tool or label or target or "-")
 
 
+def _approval_moment(stored: Dict[str, Any]) -> datetime.datetime:
+    """When the person gave this approval, or a refusal naming what is wrong with it.
+
+    The stored record carries the time as text, and the approval is re-applied at that
+    time rather than at the time of this read, so the two paths agree about when the
+    person decided. A time that cannot be read, or that carries no timezone, is a
+    refusal and not a fallback: assuming UTC would invent a fact about when somebody
+    said yes, and an approval at an invented moment is an approval nobody can check.
+    """
+    raw = stored.get("at")
+    if not isinstance(raw, str) or not raw.strip():
+        raise ApiDenied(
+            "approval_time_unreadable",
+            "The approval recorded for this step carries no time, so it cannot be "
+            "re-applied. Record the approval again.",
+            409,
+            {"reason": "approval_time_missing", "stored_at": raw},
+        )
+    try:
+        moment = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        raise ApiDenied(
+            "approval_time_unreadable",
+            "The approval recorded for this step carries a time that cannot be read "
+            "(%r), so it cannot be re-applied. Record the approval again." % (raw,),
+            409,
+            {"reason": "approval_time_unparseable", "stored_at": raw},
+        )
+    if moment.tzinfo is None:
+        raise ApiDenied(
+            "approval_time_unreadable",
+            "The approval recorded for this step carries a time with no timezone "
+            "(%r), so when it was given cannot be known. Record the approval again."
+            % (raw,),
+            409,
+            {"reason": "approval_time_naive", "stored_at": raw},
+        )
+    return moment
+
+
 def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
                   kind: str, tool: Optional[str] = None, target: Optional[str] = None,
                   label: Optional[str] = None, phase: Optional[str] = None,
@@ -3931,6 +4044,10 @@ def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
     inherits another program's verdict.
     """
     _policy_versions(body, program)
+    # One caller for the whole reading: the approval lookup below asks who is asking,
+    # and a route that forgets to pass `call` must not turn that into "nobody", which
+    # would make every approval look like it was never given.
+    call = call or current_call()
     reader = _policy_read_for(scope, program, allow_attested=allow_attested)
     try:
         one = step_policy.step(kind=kind, id=_step_id(kind, tool, label, target),
@@ -3964,20 +4081,25 @@ def _step_reading(*, body: Dict[str, Any], program: Optional[str], scope: Any,
         # Silence is the person's to settle, and only with an approval recorded for
         # this step at this policy version. A body field cannot supply one: the
         # approval is looked up, never read from the request.
-        stored = step_log.find_approval(program, one,
-                                        (reading.get("policy") or {}).get("policy_version"))
+        stored = step_log.find_approval(
+            program, one, (reading.get("policy") or {}).get("policy_version"),
+            approver=getattr(call, "key_label", None))
         if stored:
             reading = step_policy.approve(
                 reading, approver=stored.get("made_by") or "user",
-                at=stored.get("at"), note=stored.get("note"))
+                at=_approval_moment(stored), note=stored.get("note"))
     return reading
 
 
-def _record_step(reading: Dict[str, Any]) -> Dict[str, Any]:
-    """Keep one step in the ledger, and return the entry the record carries."""
+def _record_step(reading: Dict[str, Any], owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Keep one step in the ledger, and return the entry the record carries.
+
+    The owner travels with the row: a step names a program, a target and a time,
+    which is the shape of one caller's work, and a list of them is that caller's.
+    """
     entry = step_policy.ledger_entry(reading)
     try:
-        step_log.append(entry)
+        step_log.append(entry, owner=owner)
     except step_log.StepLogError:
         # A ledger that cannot be written must not lose the run, and it must not
         # pretend the step was recorded either.
@@ -4062,7 +4184,7 @@ def _workflow_steps(body: Dict[str, Any], program: Optional[str], scope: Any,
         reading = _step_reading(body=body, program=program, scope=scope, kind=kind,
                                 tool=tool, target=host, label=label,
                                 allow_attested=allow_attested)
-        entry = _record_step(reading)
+        entry = _record_step(reading, owner=_owner_of(call))
         entry["step_id"] = step_id
         entries.append(entry)
     return entries
@@ -4142,7 +4264,7 @@ def api_step_record():
     allowed = step_policy.may_run(reading)
     if not allowed.get("run"):
         raise _step_refusal(reading, allowed)
-    entry = _record_step(reading)
+    entry = _record_step(reading, owner=_owner_of(call))
     return call.respond(result={"entry": entry, "reading": reading})
 
 
@@ -4190,7 +4312,7 @@ def api_step_approve():
     except step_log.StepLogError as exc:
         raise ApiDenied("approval_not_stored", str(exc), 503,
                         {"reason": "approval_not_stored"})
-    entry = _record_step(approved)
+    entry = _record_step(approved, owner=_owner_of(call))
     return call.respond(result={"reading": approved, "entry": entry,
                                 "may_run": step_policy.may_run(approved)})
 
@@ -4233,7 +4355,7 @@ def api_steps():
         limit_value = max(1, min(int(limit or 200), 400))
     except (TypeError, ValueError):
         raise ApiDenied("invalid_request", "limit must be a whole number.", 400)
-    rows = step_log.entries(program=program, limit=limit_value)
+    rows = step_log.entries(program=program, limit=limit_value, owner=_owner_of(call))
     # The formal drift signal, beside the verdicts it applies to: a stored row was
     # computed against one policy version, and this is the version the platform names
     # now. A row whose version moved is marked stale rather than shown as current,
@@ -4259,7 +4381,7 @@ def api_steps_export():
     """The citation list a report carries: one line per step, with its sentence."""
     call = current_call()
     program = (request.args.get("program") or "").strip() or None
-    rows = step_log.entries(program=program, limit=400)
+    rows = step_log.entries(program=program, limit=400, owner=_owner_of(call))
     return call.respond(result={
         "markdown": step_policy.report(rows, program),
         "summary": step_policy.summary(rows),
@@ -4859,7 +4981,7 @@ def api_workflow_recon():
     first_step = _record_step(_step_reading(
         body=body, program=program, scope=scope, kind=step_policy.STEP_RECON_PHASE,
         tool=recon.RECON_TOOL_ID, target=target,
-        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested))
+        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested), owner=_owner_of(call))
     report = _recon_child_report(
         call, target, program,
         scope=scope,
@@ -5058,7 +5180,7 @@ def api_recon():
     first_step = _record_step(_step_reading(
         body=body, program=program, scope=scope, kind=step_policy.STEP_RECON_PHASE,
         tool=recon.RECON_TOOL_ID, target=target,
-        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested))
+        label="Auto Recon: subdomain enumeration", allow_attested=allow_attested), owner=_owner_of(call))
     report = _recon_child_report(
         call, target, program,
         scope=scope,
@@ -5202,7 +5324,7 @@ def api_smart_scan():
             body=body, program=program, scope=_program_scope(lookup, program),
             kind=step_policy.STEP_TOOL_RUN, tool=str(tool.get("id")),
             target=target, label=str(tool.get("name") or tool.get("id")),
-            allow_attested=allow_attested))
+            allow_attested=allow_attested), owner=_owner_of(call))
         payload["step_policy"] = step_entry
         policy_steps.append(step_entry)
         if (call.fields or {}).get("session"):
@@ -5415,6 +5537,44 @@ def _automation_store():
         return None
 
 
+def _hunt_population(result: Dict[str, Any], username: str = "") -> Dict[str, Any]:
+    """Which of these programs a hunt would run over now, computed from the profiles.
+
+    The list answers "what can this account work on". That is not the same set as
+    "what a hunt would run over": a program nobody has read a policy for, a profile
+    past its freshness limit, and a policy that forbids automated testing all leave
+    the second set while staying in the first. The set is computed on every load
+    from the profiles and this response, so a program that changes leaves it without
+    anyone editing a list.
+
+    The policy text this response itself carried is what an old profile is re-read
+    against, so the answer costs no extra request. Only profiled handles are read
+    for, which is a handful rather than the whole list.
+    """
+    from engine import hackerone_api
+
+    programs = result.get("programs") or []
+    texts: Dict[str, str] = {}
+    for program in programs:
+        if not isinstance(program, dict):
+            continue
+        handle = program.get("handle") or ""
+        if not handle or program_profiles.get_profile(handle) is None:
+            continue
+        read = hackerone_api.list_policy_read(username, handle)
+        policy = (read or {}).get("policy")
+        if policy:
+            texts[handle] = policy
+    try:
+        return hunt_population.members(programs, texts=texts)
+    except Exception as exc:  # noqa: BLE001 - a population that cannot be computed is named
+        # The list is still the list. A population that could not be computed says
+        # so rather than showing an empty set that reads as "nothing to hunt".
+        return {"reader": hunt_population.READER, "count": None, "members": [],
+                "handles": [], "excluded": [], "excluded_count": None,
+                "error": str(exc)}
+
+
 def _badge_programs(result: Dict[str, Any], username: str = "") -> None:
     """Put an automation badge on every row, from what has already been read.
 
@@ -5556,6 +5716,7 @@ def api_hackerone_programs():
     except hackerone_api.HackerOneError as exc:
         raise _hackerone_failure(exc)
     _badge_programs(result, username)
+    result["population"] = _hunt_population(result, username)
     return call.respond(result=result)
 
 
@@ -5882,6 +6043,56 @@ def api_intigriti_attestation():
                    else ["the program's policy", "its automation rules", "its scope"]),
         "verified_as": "the holder of the key labelled %s attested, by possession of that key" % operator,
     })
+
+
+@app.route("/api/intigriti/attestation", methods=["GET"])
+@tool_route(engagements, keys, access, costly=False)
+def api_intigriti_attestation_standing():
+    """Three facts about this key's own attestation for one program, and nothing else.
+
+    Whether a run has stood on it, the version it was attested at, and when it
+    was made. The answer carries no operator identity, no findings, no targets
+    and no counts: an attestation's owner asking whether their run went through
+    is not a window into what the run did.
+
+    The scope is the key's own label, which is the operator an attestation is
+    recorded under. There is no parameter for the operator, so a key cannot ask
+    about another key's label, and a program this key never attested answers the
+    same way as one no run has used.
+
+    Every call leaves one usage entry (kind ``query``), so a question about an
+    attestation is as visible on the admin surface as a run; a refusal leaves the
+    entry the key gate already writes. Neither touches the admin secret.
+    """
+    from engine import attestations as attestation_model
+
+    call = current_call()
+    operator = str(getattr(call, "key_label", "") or "").strip()
+    if not operator:
+        raise ApiDenied("unauthorized",
+                        "This request carries no verified operator identity.", 403,
+                        {"reason": "operator_unknown"}, party=APP_GUARD)
+    program = (request.args.get("program") or "").strip()
+    if not program:
+        raise ApiDenied("invalid_request",
+                        "program is required: an attestation covers one program.", 400,
+                        {"reason": "program_required"})
+    try:
+        answer = attestation_model.Attestations().standing(operator=operator,
+                                                           program=program)
+    except attestation_model.StoreUnavailable as exc:
+        raise ApiDenied("attestation_store_unavailable",
+                        "The attestation store is down, so nothing can be answered: %s" % exc,
+                        503, {"reason": "store_unavailable"}, party=APP_GUARD)
+    usage_book().record(
+        kind="query", label=operator, caller_id=getattr(call, "caller_id", None),
+        route=request.endpoint, target=program,
+        outcome=("attested_run" if answer["ran"]
+                 else "attested_not_run" if answer["version"] else "not_attested"),
+        http_status=200, scan_id=call.scan_id,
+    )
+    call.fields["usage_recorded"] = True
+    return call.respond(result=answer)
 
 
 @app.route("/api/intigriti/check", methods=["GET"])
@@ -6380,7 +6591,7 @@ def api_sessions():
     if request.method == "GET":
         program = (request.args.get("program") or "").strip() or None
         try:
-            rows = store.list(program=program)
+            rows = store.list(program=program, owner=_owner_of(call))
         except sessions.SessionError as exc:
             raise _session_failure(exc)
         return call.respond(result={"sessions": rows, "sealed": True})
@@ -6398,7 +6609,7 @@ def api_sessions():
         # fetched with the material, and once without it, before anything is
         # sealed. A caller that asserts "this is authenticated" stores nothing.
         proof = sessions.prove_material(payload, body.get("verify"))
-        saved = store.save(payload, verified=proof)
+        saved = store.save(payload, verified=proof, owner=_owner_of(call))
     except sessions.SessionError as exc:
         raise _session_failure(exc)
     # What comes back is the label and where it is bound, never the material.
@@ -6429,7 +6640,7 @@ def _delete_session(call, store, label: str):
         tried.append(decoded)
     for candidate in tried:
         try:
-            removed = store.delete(candidate)
+            removed = store.delete(candidate, owner=_owner_of(call))
         except sessions.SessionError as exc:
             raise _session_failure(exc)
         if removed:
@@ -6473,6 +6684,7 @@ def api_artefact_upload():
             filename=upload.filename,
             declared_type=(request.form.get("declared_type") or "").strip() or None,
             provider=artefact_storage(),
+            owner=_owner_of(call),
         )
     except artefacts.ArtefactError as exc:
         raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
@@ -6490,7 +6702,7 @@ def api_artefact_identity(artefact_id: str):
     about what is known about it.
     """
     call = current_call()
-    record = _artefact(artefact_id)
+    record = _artefact_for(call, artefact_id)
     body = request.get_json(silent=True) or {}
     proof = body.get("signing_proof")
     if proof is not None and not isinstance(proof, dict):
@@ -6519,7 +6731,7 @@ def api_artefact_bind(artefact_id: str):
     """
     call = current_call()
     body = _json_body()
-    record = _artefact(artefact_id)
+    record = _artefact_for(call, artefact_id)
     reference = {
         "package": (body.get("package") or "").strip() or None,
         "signing_certificate_sha256": (body.get("signing_certificate_sha256") or "").strip() or None,
@@ -6544,7 +6756,7 @@ def api_artefact_bind(artefact_id: str):
 def api_artefact_fetch(artefact_id: str):
     """Issue the short-lived signed URL the execution host fetches the bytes from."""
     call = current_call()
-    record = _artefact(artefact_id)
+    record = _artefact_for(call, artefact_id)
     try:
         issued = artefacts.signed_fetch(record, area=artefacts.QUARANTINE)
     except artefacts.ArtefactError as exc:
@@ -6600,7 +6812,7 @@ def api_validate_findings():
             body=body, program=program, scope=_program_scope(lookup, program),
             kind=step_policy.STEP_REQUEST, target=target,
             label="Validation: re-issue against %s" % target,
-            allow_attested=_allow_attested(body)))
+            allow_attested=_allow_attested(body)), owner=_owner_of(call))
     result = _validate(call, body, [item for item in findings if isinstance(item, dict)],
                        target, lookup=lookup)
     if (call.fields or {}).get("step_policy"):
@@ -6637,7 +6849,7 @@ def api_validate_run(run_id: str):
             body=body, program=program, scope=_program_scope(lookup, program),
             kind=step_policy.STEP_REQUEST, target=target,
             label="Validation: re-issue against %s" % target,
-            allow_attested=_allow_attested(body)))
+            allow_attested=_allow_attested(body)), owner=_owner_of(call))
     result = _validate(call, body, run.get("findings") or [], target, run=run, lookup=lookup)
     if (call.fields or {}).get("step_policy"):
         result["step_policy"] = dict(call.fields["step_policy"])
@@ -7232,6 +7444,48 @@ def admin_page():
     )
 
 
+@app.route("/api/admin/artefacts/claim", methods=["POST"])
+@admin_route()
+def api_admin_artefacts_claim():
+    """Give the ownerless artefacts to one caller, by label.
+
+    An artefact recorded before ownership existed is readable by the admin view
+    and by nobody else, which is safe and useless: it is the admin's job to say
+    whose it is, and this is where that is said. It is idempotent - a second call
+    finds nothing unowned and reports zero rather than moving anything twice.
+    """
+    call = current_call()
+    body = _json_body()
+    label = str(body.get("label") or "").strip()
+    if not label:
+        raise ApiDenied(
+            "invalid_request",
+            "A claim needs the caller label to give the ownerless artefacts to.",
+            400,
+            {"reason": "label_required"},
+        )
+    try:
+        known = {str(row.get("label") or "") for row in access().list_callers()}
+    except AccessError as exc:
+        raise _access_denied(exc)
+    if label not in known:
+        # An assignment has to name a caller that exists. A typo here would
+        # otherwise write an owner no key can ever match: the artefacts would
+        # leave the admin's view and belong to nobody at all.
+        raise ApiDenied(
+            "invalid_request",
+            "No caller is labelled %r on this deployment, so there is nobody to give "
+            "the ownerless artefacts to. Use a label from GET /api/admin/callers." % label,
+            400,
+            {"reason": "unknown_caller"},
+        )
+    try:
+        result = _artefact_book().claim_unowned({"label": label}, actor=ADMIN_ACTOR)
+    except artefacts.ArtefactError as exc:
+        raise ApiDenied(exc.code, exc.message, exc.http_status, {"reason": exc.code})
+    return call.respond(result=result)
+
+
 @app.route("/api/admin/session", methods=["GET"])
 @admin_route()
 def api_admin_session():
@@ -7353,7 +7607,6 @@ def api_admin_access_notification():
         "source": resolved["source"],
         "stored": resolved["stored"],
         "conflict": resolved["conflict"],
-        "default": access_notifications.DEFAULT_DESTINATION,
         "variable": access_notifications.DESTINATION_ENV,
         "transport": transport,
         # Which variable to name depends on which transport was chosen: naming the
@@ -7931,6 +8184,21 @@ def api_admin_history_claim():
     if not label:
         raise ApiDenied("invalid_request", "label is required: name the caller the "
                         "unowned runs belong to.", 400, {"reason": "label_required"})
+    try:
+        known = {str(row.get("label") or "") for row in access().list_callers()}
+    except AccessError as exc:
+        raise _access_denied(exc)
+    if label not in known:
+        # The same check the artefact claim makes. Without it a typo writes an owner
+        # no key can ever match: the runs leave every caller's view and belong to
+        # nobody at all.
+        raise ApiDenied(
+            "invalid_request",
+            "No caller is labelled %r on this deployment, so there is nobody to give "
+            "the unowned runs to. Use a label from GET /api/admin/callers." % label,
+            400,
+            {"reason": "unknown_caller"},
+        )
     try:
         moved = history_book().claim_unowned({"id": "key:" + label, "label": label})
     except history.HistoryError as exc:

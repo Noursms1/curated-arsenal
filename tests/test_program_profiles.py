@@ -545,11 +545,19 @@ def test_no_path_returns_allowed_for_slack(tmp_path):
         assert card["gate"]["status"] == "blocked", label
 
 
-def test_an_unreadable_policy_marks_the_posture_as_last_known():
+def test_an_unreadable_policy_on_an_old_profile_is_expired_not_last_known():
+    """A reading older than the freshness limit, with nothing read to check it.
+
+    The note used to say only that the live policy could not be read. It now says
+    that as well as the age, because the age is the fact that decides this: a
+    profile inside the limit keeps the last-known treatment, and one past it is
+    expired and the step stops.
+    """
     card = program_brief.build(None, handle="slack")
     assert card["status"] == "profile_only"
     assert card["posture_current"] is False
-    assert "could not be read" in card["posture_note"]
+    assert card["profile_freshness"]["state"] == "expired"
+    assert "was not re-read for this run" in card["posture_note"]
     assert "2026-12-18" in card["posture_note"]
     assert card["gate"]["status"] == "blocked"
 
@@ -607,8 +615,43 @@ def test_a_last_known_permission_needs_the_caller_to_attest(tmp_path):
     assert "recorded as attested" in card["gate"]["attestation_note"]
 
 
-def test_a_last_known_permission_needs_consent_when_the_policy_cannot_be_read(tmp_path):
+def _hours_ago(hours: float) -> str:
+    """An ISO instant this many hours before now, for a profile inside the limit."""
+    import datetime
+
+    moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=hours)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_a_permission_read_long_ago_cannot_be_attested_into_a_run():
+    """The age of the reading is not the caller's to accept away.
+
+    A profile read more than the freshness limit ago, with no live policy read
+    for this run to check it against, is a reading nobody confirmed. The caller's
+    consent covers a permission that was current when it was read and has since
+    changed; it does not cover a reading that was never checked against the policy
+    as it stands. The step stops with the reason named.
+    """
     profile = _a_profile_that_last_allowed()
+    refused = program_rules.check(None, None, program_rules.CLASS_AUTOMATED, profile=profile)
+    assert refused["status"] == "blocked"
+    assert refused["reason"] == "profile_expired"
+    assert refused["profile_freshness"]["state"] == "expired"
+    assert "was not re-read for this run" in refused["message"]
+    assert "2026-12-18" in refused["message"]
+    attested = program_rules.check(
+        None, None, program_rules.CLASS_AUTOMATED, profile=profile, allow_attested=True
+    )
+    assert attested["status"] == "blocked", "consent cannot stand in for a re-read"
+    assert attested["attested"] is False
+    assert attested["reason"] == "profile_expired"
+
+
+def test_a_permission_read_within_the_limit_still_needs_consent_when_the_policy_cannot_be_read():
+    """The last-known treatment survives for a reading that is still current."""
+    profile = _a_profile_that_last_allowed()
+    profile["source"]["fetched_at"] = _hours_ago(2)
+    assert program_profiles.freshness(profile)["state"] == "fresh"
     refused = program_rules.check(None, None, program_rules.CLASS_AUTOMATED, profile=profile)
     assert refused["status"] == "blocked"
     assert refused["reason"] == "profile_stale_attested_required"

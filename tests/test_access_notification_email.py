@@ -8,8 +8,9 @@ Three things this holds, in the order they matter:
     never loses the request;
   * the state left behind says which of those happened, in a sentence naming the
     variable to set, so /admin can show it and offer a retry;
-  * the destination is a setting with a default, and the message carries what was
-    chosen deliberately rather than everything the request holds.
+  * the destination is a setting or a deployment variable with no default behind them,
+    and the message carries what was chosen deliberately rather than everything the
+    request holds.
 """
 
 import pytest
@@ -57,8 +58,21 @@ def notifier():
             flask_app.config["ARSENAL_ACCESS_NOTIFIER"] = previous
 
 
+#: The address the tests save themselves. The module has no default behind it, so a
+#: test that wants a send to happen has to say where it goes.
+DESTINATION = "owner@example.test"
+
+
+@pytest.fixture
+def destination(access, monkeypatch):
+    """An address saved on the page, one of the two ways a send is allowed to happen."""
+    monkeypatch.delenv(notify_module.DESTINATION_ENV, raising=False)
+    access.set_setting(notify_module.ACCESS_NOTIFICATION_SETTING, DESTINATION)
+    return DESTINATION
+
+
 def test_the_request_is_stored_before_the_email_is_attempted(access_client, access,
-                                                             admin_url, notifier):
+                                                             admin_url, notifier, destination):
     """The ordering is the requirement, so the transport checks the store, not the test."""
     seen = []
 
@@ -76,11 +90,12 @@ def test_the_request_is_stored_before_the_email_is_attempted(access_client, acce
     stored = access.list_requests()[0]
     assert stored["notification"]["state"] == notify_module.NOTIFY_SENT
     assert stored["notification"]["attempts"] == 1
-    assert stored["notification"]["destination"] == notify_module.DEFAULT_DESTINATION
+    assert stored["notification"]["destination"] == destination
 
 
 def test_the_email_carries_the_request_and_leaves_the_use_case_out(access_client, access,
-                                                                   admin_url, notifier):
+                                                                   admin_url, notifier,
+                                                                   destination):
     _post_request(access_client, use_case="password is hunter2, my own domains")
 
     assert len(notifier) == 1
@@ -96,7 +111,7 @@ def test_the_email_carries_the_request_and_leaves_the_use_case_out(access_client
 
 
 def test_a_failed_send_leaves_the_request_stored_and_retryable(access_client, access,
-                                                               admin_url):
+                                                               admin_url, destination):
     def send(message, destination):
         raise RuntimeError("Resend answered 500 and the message was not delivered.")
 
@@ -128,7 +143,8 @@ def test_without_a_credential_the_state_names_the_variable(access_client, access
 
 
 def test_without_the_admin_link_the_state_names_that_variable(access_client, access,
-                                                              notifier, monkeypatch):
+                                                              notifier, destination,
+                                                              monkeypatch):
     monkeypatch.delenv("ARSENAL_PILOT_ADMIN_URL", raising=False)
     _post_request(access_client)
 
@@ -138,11 +154,65 @@ def test_without_the_admin_link_the_state_names_that_variable(access_client, acc
     assert notifier == []
 
 
-def test_the_destination_defaults_to_the_owner_and_a_saved_setting_wins(access):
-    default = notify_module.resolve_destination(store=access)
-    assert default["address"] == notify_module.DEFAULT_DESTINATION
-    assert default["source"] == "default"
+def test_without_a_setting_or_a_variable_there_is_no_destination(access, monkeypatch):
+    """No saved setting and no variable: the answer is absent, not somebody's inbox."""
+    monkeypatch.delenv(notify_module.DESTINATION_ENV, raising=False)
 
+    unset = notify_module.resolve_destination(store=access)
+
+    assert unset["address"] is None
+    assert unset["source"] == "unset"
+    assert unset["stored"] is None
+
+
+def test_the_module_no_longer_carries_a_default_address():
+    """The fallback is gone from the code, not merely unused by it."""
+    import pathlib
+
+    assert not hasattr(notify_module, "DEFAULT_DESTINATION")
+    source = pathlib.Path(notify_module.__file__).read_text(encoding="utf-8")
+    assert "@gmail.com" not in source
+
+
+def test_without_a_destination_the_send_fails_closed_like_a_missing_credential(
+        access_client, access, admin_url, notifier, monkeypatch):
+    """No variable, nothing saved: nothing is sent, and the row names what to set."""
+    monkeypatch.delenv(notify_module.DESTINATION_ENV, raising=False)
+
+    response = _post_request(access_client)
+
+    assert response.status_code == 200
+    assert response.get_json()["result"] == {"received": True}
+    stored = access.list_requests()[0]
+    state = stored["notification"]
+    assert state["state"] == notify_module.NOTIFY_FAILED
+    assert notify_module.DESTINATION_ENV in state["last_error"]
+    assert "save one" in state["last_error"]
+    assert state["destination"] is None
+    assert state["destination_source"] == "unset"
+    assert state["attempts"] == 0
+    assert notifier == [], "a send was attempted with no destination"
+
+
+def test_announce_refuses_before_the_transport_when_no_destination_exists(monkeypatch):
+    """The refusal happens whether or not a credential is configured."""
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.delenv(notify_module.DESTINATION_ENV, raising=False)
+    sent = []
+    event = notify_module.event_for(notify_module.ACCESS_REQUEST, request_id="req_1",
+                                    name="Ada", email="ada@example.test",
+                                    arrived_at="2026-12-26T12:00:00.000Z")
+
+    state = notify_module.announce(event, notifier=lambda message, address: sent.append(address))
+
+    assert state["state"] == notify_module.NOTIFY_FAILED
+    assert notify_module.DESTINATION_ENV in state["last_error"]
+    assert state["attempts"] == 0
+    assert sent == []
+
+
+def test_a_saved_setting_is_used_and_the_variable_wins_over_it(access, monkeypatch):
+    monkeypatch.delenv(notify_module.DESTINATION_ENV, raising=False)
     access.set_setting(notify_module.ACCESS_NOTIFICATION_SETTING, "saved@example.test")
     stored = notify_module.resolve_destination(store=access)
     assert stored["address"] == "saved@example.test"
@@ -156,7 +226,7 @@ def test_the_destination_defaults_to_the_owner_and_a_saved_setting_wins(access):
 
 
 def test_the_retry_route_resends_one_request(access_client, access, admin_url,
-                                            admin_secret):
+                                            admin_secret, destination):
     """A failed announcement is not a lost one: the request carries what to retry."""
     from app import app as flask_app
 
@@ -188,7 +258,7 @@ def test_the_retry_route_resends_one_request(access_client, access, admin_url,
     assert body["notification"]["state"] == notify_module.NOTIFY_SENT
     assert body["notification"]["attempts"] == 2
     assert len(sent) == 1
-    assert sent[0]["destination"] == notify_module.DEFAULT_DESTINATION
+    assert sent[0]["destination"] == destination
 
 
 def test_the_public_answer_never_carries_the_notification(access_client, admin_url, notifier):
@@ -218,13 +288,15 @@ def test_the_setting_is_saved_from_the_admin_route_and_a_bad_address_is_refused(
 
 
 def test_the_admin_view_says_whether_it_could_send(access_client, admin_url, no_credential,
-                                                  admin_secret):
+                                                  admin_secret, destination):
     response = access_client.get("/api/admin/access-notification",
                                  headers={"X-Arsenal-Admin": ADMIN_SECRET})
 
     assert response.status_code == 200
     body = response.get_json()["result"]
-    assert body["destination"] == notify_module.DEFAULT_DESTINATION
+    assert body["destination"] == destination
+    assert body["source"] == "stored"
+    assert "default" not in body
     assert body["credential_configured"] is False
     assert body["credential_variable"] == notify_module.API_KEY_ENV
     assert body["admin_url_configured"] is True
@@ -269,6 +341,7 @@ def test_a_pilot_case_reaches_both_destinations_from_one_trigger(tmp_path, admin
     from engine import pilot
 
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "12345")
+    monkeypatch.setenv(notify_module.DESTINATION_ENV, DESTINATION)
     book = pilot.FileBook(str(tmp_path / "pilot-book"))
     telegram, email = [], []
 
@@ -279,7 +352,7 @@ def test_a_pilot_case_reaches_both_destinations_from_one_trigger(tmp_path, admin
 
     assert len(telegram) == 1, "the Telegram announcement did not fire"
     assert len(email) == 1, "the email did not fire from the same submission"
-    assert email[0]["destination"] == notify_module.DEFAULT_DESTINATION
+    assert email[0]["destination"] == DESTINATION
     assert "ada@example.test" in email[0]["message"]["text"]
     # The Telegram invariant is unchanged: its message still carries no address.
     assert "ada@example.test" not in str(telegram[0])
@@ -291,6 +364,7 @@ def test_the_retry_for_a_pilot_case_resends_both(tmp_path, admin_url, monkeypatc
     from engine import pilot
 
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "12345")
+    monkeypatch.setenv(notify_module.DESTINATION_ENV, DESTINATION)
     book = pilot.FileBook(str(tmp_path / "pilot-book"))
 
     def failing_email(message, destination):

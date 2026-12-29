@@ -8,6 +8,97 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `attestation/owner-query`
+
+### A key can ask whether its own program's attestation ran, at which version, and since when
+`engine/attestations.py`, `engine/usage.py`, `app.py`,
+`tests/test_attestations.py`, `docs/API.md`, `docs/ROUTE-SCOPE.md`,
+`docs/ADR-0004-OWNER-ATTESTATION-QUERY.md`, `CHANGELOG.md`.
+
+The only way to see whether an attested run had gone through was the admin
+secret, which is fill-only in the vault, so the deployment could not be
+monitored without a browser. A read-only question costs nothing and answers the
+one thing an owner needs at that moment.
+
+`GET /api/intigriti/attestation?program=<handle>` answers three facts about the
+caller's own attestation for one program and nothing else: `ran` (a run has been
+recorded that stood on this attestation), `version` (the version it was attested
+at) and `since` (when it was made). It carries no operator identity, no findings,
+no targets and no counts, and there is no parameter for the operator: the scope
+is the key's own label, which is the operator an attestation is recorded under,
+so one key cannot ask about another's. A program the key never attested answers
+`ran: false` with both other facts null, the same answer as an attestation no
+run has used.
+
+`ran` needed a fact that was not stored. `Attestations.mark_run` writes one stamp
+on the record a run stood on, and it is written where the run is recorded
+(`_record` for tool runs, `_record_history` for recon) rather than where the gate
+passes: a run the gate admitted and that then failed never became a run, and a
+stamp at the gate would tell its owner it had. The stamp never creates a record,
+so a run passing near a program cannot make it look attested, and the next
+attestation does not inherit it, because a new version has not been run on. A
+stamp that cannot be written never fails the run it belongs to.
+
+Every call leaves one usage entry, of kind `query`, on the surface
+`GET /api/admin/usage` already reads: the label, the program as the target, the
+route and the outcome (`attested_run`, `attested_not_run` or `not_attested`). A
+refusal leaves the entry the key gate already writes, so a question with no
+program is recorded as a refusal and nothing more. The admin secret boundary is
+untouched: no new admin route, and no read of another program's attestation.
+
+Nine tests hold it in `tests/test_attestations.py`:
+`test_the_answer_is_three_facts_and_no_more`,
+`test_a_run_stamps_the_attestation_it_stood_on`,
+`test_a_stamp_never_brings_an_attestation_into_being`,
+`test_a_new_version_does_not_inherit_the_stamp`,
+`test_another_operator_s_attestation_is_not_read`,
+`test_the_query_answers_for_the_key_s_own_program`,
+`test_a_key_never_answers_for_another_key_s_label`,
+`test_every_query_leaves_one_usage_entry`,
+`test_a_query_with_no_program_is_refused_and_logged`, and
+`test_a_run_that_went_through_is_what_the_owner_s_own_query_reports`, which is
+the wiring: the program string the gate reads and the program string the record
+is keyed by are the same string.
+
+
+## Unreleased - branch `notifications/no-default-destination`
+
+### A missing notification destination refuses the send, and no address lives in the code
+`engine/access_notifications.py`, `app.py`, `templates/admin.html`,
+`tests/test_access_notification_email.py`, `tests/test_notification_transport.py`,
+`tests/conftest.py`, `docs/ROUTE-SCOPE.md`,
+`docs/ADR-0003-ACCESS-NOTIFICATION-DESTINATION.md`, `CHANGELOG.md`.
+
+`engine/access_notifications.py` carried a default destination, the owner's own inbox, used
+when neither `ARSENAL_ACCESS_NOTIFY_EMAIL` nor an address saved on `/admin` was set. A fresh
+deployment then announced somewhere nobody had chosen, and a deployment whose variable went
+missing mailed a client's request, with the client's name and address in it, to whoever the
+constant named. The address was a decision recorded as a convenience.
+
+The module now carries no address. Two sources and no third: the variable, or the address
+saved on the page, and the variable still wins over it. With neither, `resolve_destination`
+answers an address of `None` with source `unset`, and `announce` records the row
+`NOTIFY_FAILED` before the transport is looked at, with a sentence saying what to set - the same shape a
+missing credential already takes. `GET /api/admin/access-notification` stops reporting a
+`default` field, because there is no default to report. The page reads `destination`, `source`,
+`stored` and `conflict`, and no page in this repository read the removed `default` field, so
+nothing on it changes. The admin page now says the missing case out loud:
+"With neither the variable nor a saved address set, nothing is sent, and the failed row says
+what to set."
+
+Four tests hold it in `tests/test_access_notification_email.py`:
+`test_without_a_setting_or_a_variable_there_is_no_destination`,
+`test_the_module_no_longer_carries_a_default_address`,
+`test_without_a_destination_the_send_fails_closed_like_a_missing_credential`, and
+`test_announce_refuses_before_the_transport_when_no_destination_exists`.
+
+The limit, stated: a deployment that has set neither source now announces nowhere until
+someone sets the variable or saves an address. Nothing else about the send path changed - the
+transport, the credential and what the message carries are as they were. The decision and its
+alternatives are recorded in `docs/ADR-0003-ACCESS-NOTIFICATION-DESTINATION.md`; the pilot
+path's equivalent, no fallback transport and no default chat, stays where it is in
+`docs/PILOT.md`.
+
 ## Unreleased - branch `test/artefact-fixture-reproducible`
 
 ### The APK fixture is one file, and the upload record is checked against the bytes that were sent

@@ -77,7 +77,7 @@ def test_silence_the_person_approved_is_not_refused_at_the_send(monkeypatch):
     stored = approved["decision"]
 
     monkeypatch.setattr(step_log, "find_approval",
-                        lambda program, step, version, store=None: stored)
+                        lambda program, step, version, store=None, **_: stored)
     assert hackerone_submit.submission_refusal(
         {"program": "acme", "submission_step": reading}) is None
 
@@ -88,7 +88,7 @@ def test_an_approval_for_another_step_does_not_travel_to_the_send(monkeypatch):
     elsewhere = dict(approved["decision"], step={"kind": "tool_run", "id": "tool_run:crtsh",
                                                  "target": "www.acme.test"})
     monkeypatch.setattr(step_log, "find_approval",
-                        lambda program, step, version, store=None: elsewhere)
+                        lambda program, step, version, store=None, **_: elsewhere)
     refusal = hackerone_submit.submission_refusal({"program": "acme", "submission_step": reading})
     assert refusal and refusal["allowed"] is False, refusal
 
@@ -168,6 +168,6 @@ def test_the_answer_the_person_gives_is_what_lets_it_send(monkeypatch):
                                    note="the finding has a PoC in the attachment")
     assert step_policy.may_run(approved)["run"] is True
     monkeypatch.setattr(step_log, "find_approval",
-                        lambda program, step, version, store=None: approved["decision"])
+                        lambda program, step, version, store=None, **_: approved["decision"])
     assert hackerone_submit.submission_refusal(
         {"program": "acme", "submission_step": reading}) is None

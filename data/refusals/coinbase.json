@@ -67,7 +67,7 @@
   },
   {
    "path": "engine/program_rules.py",
-   "line": 366,
+   "line": 401,
    "symbol": "_with_silence_guard",
    "what": "puts the keyword verdict through the guard, and turns `unstated` into a refusal instead of an allowed run"
   },

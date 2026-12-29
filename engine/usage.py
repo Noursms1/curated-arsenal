@@ -11,6 +11,9 @@ A record, not a monitor: nothing here alerts, polls, or reads a customer's
 result on anyone's behalf. It stores what the request already said about itself
 and nothing else. No key, no hash and no credential is ever written, and the
 entry for a refusal says the call was refused rather than what would have run.
+A read-only question a key asks about its own record leaves an entry too, of its
+own kind (`query`): who asked, about which program, and when, so a read is as
+visible on this surface as a run.
 
 Bounded on purpose. A serverless deployment has no log the owner can query and
 no filesystem that keeps anything, so the entries live in the same state store
@@ -32,8 +35,10 @@ MAX_BYTES = 2 * 1024 * 1024
 DOC_VERSION = 1
 
 # How a call ended. A closed set: an outcome a reader cannot look up is a word
-# that answers no question.
-KINDS = ("run", "refused")
+# that answers no question. A read-only question a key asks about its own record
+# is its own kind, so it is visible on this surface without being counted as a
+# run: what the key asked, about which program, and when.
+KINDS = ("run", "refused", "query")
 
 
 def store_from_env():

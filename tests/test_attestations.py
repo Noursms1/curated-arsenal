@@ -267,3 +267,173 @@ def test_a_changed_scope_names_scope(client, auth, monkeypatch, capsys):
     assert stopped.status_code == 403
     assert error["detail"]["changed"] == ["scope"]
     assert "scope" in error["message"]
+
+
+# --------------------------------------- what the owner of a key may read back
+def test_the_answer_is_three_facts_and_no_more():
+    """The contract is three facts. A fourth field is a defect, not a feature:
+    the owner asking whether their run went through is not a window into who
+    attested, what the run found or which targets it touched."""
+    store = FakeStore()
+    api = _operator_attested(store)
+    answer = api.standing(operator="nour-phone", program="adobepublic")
+    assert set(answer) == {"ran", "version", "since"}
+    assert answer["ran"] is False
+    assert answer["version"] == A.digest_of(_material())
+    assert answer["since"]
+
+
+def test_a_run_stamps_the_attestation_it_stood_on():
+    store = FakeStore()
+    api = _operator_attested(store)
+    stamp = api.mark_run(operator="nour-phone", program="adobepublic")
+    assert stamp
+    answer = api.standing(operator="nour-phone", program="adobepublic")
+    assert answer["ran"] is True
+    assert set(answer) == {"ran", "version", "since"}
+    # The stamp is a fact about a run, not a second record: the material the
+    # digest was taken over is still there to be recomputed offline.
+    record = api.get(operator="nour-phone", layer=A.PROGRAM, program="adobepublic")
+    assert record["material_zlib_b64"]
+
+
+def test_a_stamp_never_brings_an_attestation_into_being():
+    """A run that passed near a program must not make that program look attested."""
+    store = FakeStore()
+    api = A.Attestations(store)
+    assert api.mark_run(operator="nour-phone", program="never-attested") is None
+    assert api.get(operator="nour-phone", layer=A.PROGRAM, program="never-attested") is None
+    assert api.standing(operator="nour-phone", program="never-attested") == {
+        "ran": False, "version": None, "since": None}
+
+
+def test_a_new_version_does_not_inherit_the_stamp():
+    """A new attestation has not been run on: carrying the old stamp forward would
+    tell the operator a run had used what they had just attested to."""
+    store = FakeStore()
+    api = _operator_attested(store)
+    api.mark_run(operator="nour-phone", program="adobepublic")
+    assert api.standing(operator="nour-phone", program="adobepublic")["ran"] is True
+
+    api.record(operator="nour-phone", layer=A.PROGRAM, program="adobepublic",
+               answers={"directly_discovered": True},
+               material=_material(policy="A different policy entirely."))
+    answer = api.standing(operator="nour-phone", program="adobepublic")
+    assert answer["ran"] is False
+    assert answer["version"] == A.digest_of(_material(policy="A different policy entirely."))
+
+
+def test_another_operator_s_attestation_is_not_read():
+    """Two keys, one program: the question is scoped to the label that asks it."""
+    store = FakeStore()
+    api = _operator_attested(store)
+    api.mark_run(operator="nour-phone", program="adobepublic")
+    assert api.standing(operator="someone-else", program="adobepublic") == {
+        "ran": False, "version": None, "since": None}
+
+
+def _seed_for(client, store, program="adobepublic", operator=None):
+    """Both layers for the operator the tests authenticate as, for one program."""
+    operator = operator or _operator_label(client)
+    api = A.Attestations(store)
+    api.record(operator=operator, layer=A.PLATFORM, answers={"directly_discovered": True},
+               material=A.code_material())
+    api.record(operator=operator, layer=A.PROGRAM, program=program,
+               answers={"directly_discovered": True}, material=_material())
+    return api
+
+
+def test_the_query_answers_for_the_key_s_own_program(client, auth, monkeypatch):
+    store = FakeStore()
+    monkeypatch.setattr(A, "store_from_env", lambda: store)
+    api = _seed_for(client, store)
+
+    response = client.get("/api/intigriti/attestation", query_string={"program": "adobepublic"},
+                          headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    result = response.get_json()["result"]
+    assert set(result) == {"ran", "version", "since"}
+    assert result["ran"] is False
+    assert result["version"] == A.digest_of(_material())
+    made = api.get(operator=_operator_label(client), layer=A.PROGRAM,
+                   program="adobepublic")["made_at"]
+    assert result["since"] == made
+
+
+def test_a_key_never_answers_for_another_key_s_label(client, auth, monkeypatch):
+    """Another label's attested and already-run program is invisible from here:
+    there is no parameter for the operator, so there is no way to ask."""
+    store = FakeStore()
+    monkeypatch.setattr(A, "store_from_env", lambda: store)
+    other = A.Attestations(store)
+    other.record(operator="someone-else", layer=A.PLATFORM,
+                 answers={"directly_discovered": True}, material=A.code_material())
+    other.record(operator="someone-else", layer=A.PROGRAM, program="adobepublic",
+                 answers={"directly_discovered": True}, material=_material())
+    other.mark_run(operator="someone-else", program="adobepublic")
+
+    response = client.get("/api/intigriti/attestation", query_string={"program": "adobepublic"},
+                          headers=auth)
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert response.get_json()["result"] == {"ran": False, "version": None, "since": None}
+
+
+def test_every_query_leaves_one_usage_entry(client, auth, monkeypatch):
+    """The query itself is the record: who asked, about which program, and when.
+    It is not a run and does not pretend to be one."""
+    from engine import usage
+
+    store = FakeStore()
+    monkeypatch.setattr(A, "store_from_env", lambda: store)
+    _seed_for(client, store)
+
+    client.get("/api/intigriti/attestation", query_string={"program": "adobepublic"},
+               headers=auth)
+    rows = usage.Usage().entries()
+    assert len(rows) == 1
+    entry = rows[0]
+    assert entry["kind"] == "query"
+    assert entry["label"] == _operator_label(client)
+    assert entry["target"] == "adobepublic"
+    assert entry["outcome"] == "attested_not_run"
+    assert entry["route"] == "api_intigriti_attestation_standing"
+
+
+def test_a_query_with_no_program_is_refused_and_logged(client, auth, monkeypatch):
+    from engine import usage
+
+    store = FakeStore()
+    monkeypatch.setattr(A, "store_from_env", lambda: store)
+    response = client.get("/api/intigriti/attestation", headers=auth)
+    assert response.status_code == 400, response.get_data(as_text=True)
+    assert response.get_json()["error"]["code"] == "invalid_request"
+    # A refused question is still a thing the key did.
+    assert [row["kind"] for row in usage.Usage().entries()] == ["refused"]
+
+
+def test_a_run_that_went_through_is_what_the_owner_s_own_query_reports(
+        client, auth, monkeypatch):
+    """The wiring, not the module: the program string the gate reads and the
+    program string the record is keyed by are the same string, so a run that
+    went through is what the owner's own query then says."""
+    import test_intigriti_scan as scan
+
+    record = scan.stub_intigriti(monkeypatch)
+    scan.stub_chain(monkeypatch)
+    store = FakeStore()
+    monkeypatch.setattr(A, "store_from_env", lambda: store)
+    _seed(store, record, client)
+    # The program cache outlives a test that widened a program's scope, so this
+    # test reads the program it stubbed rather than the last one's.
+    scan.intigriti_api.CACHE.clear()
+
+    ok = client.post("/api/recon", json=scan.recon_body(),
+                     headers=dict(auth, **scan.INTIGRITI))
+    assert ok.status_code == 200, ok.get_data(as_text=True)
+
+    result = client.get("/api/intigriti/attestation",
+                        query_string={"program": record.handle},
+                        headers=auth).get_json()["result"]
+    assert result["ran"] is True
+    assert result["version"]
+    assert result["since"]

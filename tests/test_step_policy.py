@@ -104,8 +104,10 @@ def test_an_approval_names_the_program_the_step_and_the_policy_version():
     approved = step_policy.approve(reading)
     decision = approved["decision"]
     assert decision["program"] == "coinbase"
+    # The question is part of the act: the step id names the tool, not what was asked.
     assert decision["step"] == {"kind": "tool_run", "id": "dns_enum",
-                                "tool": "dns_enum", "target": "coinbase.com"}
+                                "tool": "dns_enum", "target": "coinbase.com",
+                                "question": "automated_testing"}
     assert decision["policy_version"]["sha256"] == reading["policy"]["policy_sha256"]
     assert decision["at"]
 
@@ -407,3 +409,83 @@ def test_an_answer_is_bound_to_the_claim_and_the_policy_version_it_answered():
     # And a reading that carries no version cannot be covered by any answer.
     unversioned = dict(base, policy=dict(base["policy"], policy_version=None))
     assert step_policy.approval_expiry(approved["decision"], unversioned) == "policy_version_changed"
+
+
+def test_an_approval_that_records_no_question_is_missing_not_changed():
+    """A row from before the question was kept cannot cover a question, and says so.
+
+    Named for what it is: the stored row has no question at all, so calling it
+    `question_changed` would describe a comparison that never happened.
+    """
+    reading = read("coinbase", COINBASE).step(step_policy.step(
+        kind=step_policy.STEP_TOOL_RUN, id="dns_enum", tool="dns_enum",
+        target="coinbase.com", program="coinbase"))
+    approved = step_policy.approve(reading)
+    decision = dict(approved["decision"])
+    decision["step"] = {key: value for key, value in decision["step"].items()
+                        if key != "question"}
+    assert "question" not in decision["step"]
+    assert step_policy.approval_expiry(decision, reading) == "approval_question_missing"
+    assert step_policy.approval_carries(decision, reading) is False
+    assert step_policy.may_run(dict(reading, decision=decision))["approval_expired"] == \
+        "approval_question_missing"
+
+
+def test_an_approval_for_a_recorded_other_question_is_changed():
+    """The recorded question is there and differs: that is a change, not a gap."""
+    reading = read("coinbase", COINBASE).step(step_policy.step(
+        kind=step_policy.STEP_TOOL_RUN, id="dns_enum", tool="dns_enum",
+        target="coinbase.com", program="coinbase"))
+    approved = step_policy.approve(reading)
+    assert approved["decision"]["step"]["question"] == "automated_testing"
+    other = read("coinbase", COINBASE).step(step_policy.step(
+        kind=step_policy.STEP_TOOL_RUN, id="dns_enum", tool="dns_enum",
+        target="coinbase.com", program="coinbase", question="request_rate"))
+    assert step_policy.approval_expiry(approved["decision"], other) == "question_changed"
+    assert step_policy.approval_carries(approved["decision"], other) is False
+
+
+# -- an approval is one caller's consent, not a shared answer --------------
+
+
+def _approval_ledger(tmp_path, *, approver_key="caller-a"):
+    from engine import step_log
+    from engine.access import FileStateStore
+
+    store = FileStateStore(str(tmp_path / "steps.json"))
+    version = {"kind": "sha256", "sha256": "a" * 64}
+    step = {"kind": "tool_run", "id": "tool_run:crtsh", "target": "www.acme.test"}
+    decision = {"approval": "human", "made_by": "user", "program": "acme", "step": step,
+                "policy_version": version, "at": "2026-12-27T08:00:00Z",
+                "approver_account": "cal_a"}
+    if approver_key is not None:
+        decision["approver_key"] = approver_key
+    step_log.record_approval(decision, store=store)
+    return step_log, store, step, version
+
+
+def test_an_approval_does_not_travel_between_callers(tmp_path):
+    """One caller's yes is not another caller's yes, however identical the step is."""
+    step_log, store, step, version = _approval_ledger(tmp_path)
+
+    mine = step_log.find_approval("acme", step, version, store=store, approver="caller-a")
+    assert mine and mine.get("approver_key") == "caller-a"
+
+    theirs = step_log.find_approval("acme", step, version, store=store, approver="caller-b")
+    assert theirs is None, "another caller's approval answered this step"
+
+    anonymous = step_log.find_approval("acme", step, version, store=store)
+    assert anonymous is None, "an approval was found for a caller that was never named"
+
+
+def test_an_approval_with_no_approver_approves_nothing_and_is_kept(tmp_path):
+    """The migration case: the rows stay as history, and they consent to nothing."""
+    step_log, store, step, version = _approval_ledger(tmp_path, approver_key=None)
+
+    assert step_log.find_approval("acme", step, version, store=store,
+                                  approver="caller-a") is None
+    assert step_log.find_approval("acme", step, version, store=store,
+                                  approver="caller-b") is None
+
+    kept = step_log._load(store)["approvals"]
+    assert len(kept) == 1 and kept[0]["program"] == "acme", kept

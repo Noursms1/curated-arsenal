@@ -165,7 +165,8 @@
                     <code>smtp.gmail.com</code>, and when they are not set
                     <code>RESEND_API_KEY</code> is used instead. One transport per
                     deployment, chosen by what is configured. A send that fails leaves the
-                    request stored and its row says so.
+                    request stored and its row says so. With neither the variable nor a saved
+                    address set, nothing is sent, and the failed row says what to set.
                 </p>
                 <div class="access-row">
                     <input id="notifyEmail" class="access-input" type="email" maxlength="254"
@@ -321,6 +322,7 @@
                         <input id="runProgram" class="access-input admin-search" type="search"
                                placeholder="Filter by program" aria-label="Filter runs by program">
                         <button type="button" class="term-btn" id="claimRunsBtn">Give unowned runs to a caller</button>
+                        <button type="button" class="term-btn" id="claimArtefactsBtn">Give ownerless artefacts to a caller</button>
                         <span id="runsNote" class="access-muted"></span>
                     </div>
                     <div class="access-table-wrap">

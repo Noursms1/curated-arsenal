@@ -589,6 +589,12 @@ def approve(reading: Dict[str, Any], *, approver: str = "user",
             "id": step_row.get("id"),
             "tool": step_row.get("tool"),
             "target": step_row.get("target"),
+            # Which policy question the person was answering. The step id names the
+            # tool, not the question, so without this a policy silent about three
+            # things is one approval for all three. Kept beside the step rather than
+            # only inside the claim hash, because the hash of a silent question is the
+            # same hash whichever question was asked.
+            "question": step_row.get("question"),
         },
         "policy_version": policy.get("policy_version"),
         # The claim the person answered, so a later reading of the same step under the same
@@ -617,6 +623,11 @@ def claim_of(reading: Dict[str, Any]) -> Dict[str, Any]:
     claim = {
         "verdict": reading.get("verdict"),
         "program": reading.get("program"),
+        # The question itself. A step whose policy is silent about three things has one
+        # verdict and one (absent) quote for all three, so without this the claim of a
+        # silent question is the same claim whichever question was asked, and comparing
+        # claims could not tell an answer to one from an answer to another.
+        "question": reading.get("question"),
         "conditions": unanswered,
         "quote": reading.get("quote"),
     }
@@ -653,6 +664,18 @@ def approval_expiry(decision: Optional[Dict[str, Any]], reading: Dict[str, Any])
         return "step_changed"
     if str(approved_step.get("target") or "") != str(step_row.get("target") or ""):
         return "step_changed"
+    approved_question = str(approved_step.get("question") or "")
+    if not approved_question:
+        # A row written before the question was kept records none, and a row that cannot
+        # say which question it answered covers none. It is named for what it is rather
+        # than for a change it cannot show: `question_changed` means the stored question
+        # is there and differs, which is a different fact about a different row.
+        return "approval_question_missing"
+    if approved_question != str(step_row.get("question") or ""):
+        # A different question is a different act, even on the same step: an answer to
+        # "the policy says nothing about automated testing" is not an answer to "the
+        # policy states no request rate".
+        return "question_changed"
     if not _version_matches(decision, reading):
         return "policy_version_changed"
     if reading.get("verdict") == VERDICT_UNSETTLED:
