@@ -9,6 +9,57 @@
     "child_process": "a module started as a child process by name"
   },
   "exclusion_rule": "an occurrence is excluded only with a reason, and an exclusion stays in the denominator",
+  "decisions": [
+    {
+      "id": "env:ARSENAL_RUN_LOG",
+      "decision": "no row",
+      "because": "its one read is a shared reader, not this variable's own: engine.audit._write reads os.environ.get(path_env) and is called with two different names, so one occurrence serves ARSENAL_RUN_LOG and ARSENAL_ADMIN_LOG. Attributing it to either row would be incomplete ownership. Its two other occurrences are assignments, which are writes (env_write), not reads.",
+      "evidence": [
+        {
+          "path": "engine/audit.py",
+          "line": 37,
+          "symbol": "<module>",
+          "detail": "RUN_LOG_ENV = \"ARSENAL_RUN_LOG\""
+        },
+        {
+          "path": "engine/audit.py",
+          "line": 38,
+          "symbol": "<module>",
+          "detail": "ADMIN_LOG_ENV = \"ARSENAL_ADMIN_LOG\""
+        },
+        {
+          "path": "engine/audit.py",
+          "line": 93,
+          "symbol": "record",
+          "detail": "_write(record, RUN_LOG_ENV)"
+        },
+        {
+          "path": "engine/audit.py",
+          "line": 128,
+          "symbol": "record_admin_action",
+          "detail": "_write(record, ADMIN_LOG_ENV)"
+        },
+        {
+          "path": "engine/audit.py",
+          "line": 139,
+          "symbol": "_write",
+          "detail": "os.environ.get(path_env, \"\") - the key is the parameter, so the map declares it unknown rather than guessing a name"
+        },
+        {
+          "path": "tests/test_audit.py",
+          "line": 32,
+          "symbol": "test_record_is_written_to_the_file_and_returned",
+          "detail": "os.environ[\"ARSENAL_RUN_LOG\"] = str(path) - a write"
+        },
+        {
+          "path": "tests/test_audit.py",
+          "line": 57,
+          "symbol": "test_record_never_carries_a_secret",
+          "detail": "os.environ[\"ARSENAL_RUN_LOG\"] = str(path) - a write"
+        }
+      ]
+    }
+  ],
   "rows": [
     {
       "id": "env:ADB",
@@ -26,7 +77,9 @@
           "path": "engine/mobile_intent_survey.py",
           "symbol": "main",
           "subject": "ADB",
-          "line": 1861
+          "hints": [
+            1861
+          ]
         }
       ]
     },
@@ -46,12 +99,11 @@
           "path": "scripts/preflight.py",
           "symbol": "main",
           "subject": "ANDROID_ABILIST",
-          "line": 139,
-          "occurrences": 2,
-          "lines": [
+          "hints": [
             139,
             160
-          ]
+          ],
+          "occurrences": 2
         }
       ]
     },
@@ -71,7 +123,9 @@
           "path": "engine/mobile_intent_survey.py",
           "symbol": "main",
           "subject": "ANDROID_SERIAL",
-          "line": 1862
+          "hints": [
+            1862
+          ]
         }
       ]
     },
@@ -91,7 +145,9 @@
           "path": "engine/artefacts.py",
           "symbol": "storage_from_env",
           "subject": "ARSENAL_ARTEFACT_DIR",
-          "line": 217
+          "hints": [
+            217
+          ]
         }
       ]
     },
@@ -111,7 +167,9 @@
           "path": "engine/artefacts.py",
           "symbol": "_signing_key",
           "subject": "ARSENAL_ARTEFACT_SECRET",
-          "line": 488
+          "hints": [
+            488
+          ]
         }
       ]
     },
@@ -131,7 +189,9 @@
           "path": "engine/artefacts.py",
           "symbol": "storage_from_env",
           "subject": "ARSENAL_ARTEFACT_STORE",
-          "line": 215
+          "hints": [
+            215
+          ]
         }
       ]
     },
@@ -151,7 +211,9 @@
           "path": "scripts/investigate.py",
           "symbol": "_default_case_path",
           "subject": "ARSENAL_CASES",
-          "line": 59
+          "hints": [
+            59
+          ]
         }
       ]
     },
@@ -171,7 +233,9 @@
           "path": "scripts/investigate.py",
           "symbol": "run_one",
           "subject": "ARSENAL_MIN_REQUEST_INTERVAL",
-          "line": 102
+          "hints": [
+            102
+          ]
         }
       ]
     },
@@ -191,21 +255,27 @@
           "path": "scripts/local_header_scope_run.py",
           "symbol": "main",
           "subject": "ARSENAL_NUCLEI_BINARY",
-          "line": 227
+          "hints": [
+            227
+          ]
         },
         {
           "kind": "env_read",
           "path": "tests/test_local_proof.py",
           "symbol": "_nuclei_binary",
           "subject": "ARSENAL_NUCLEI_BINARY",
-          "line": 166
+          "hints": [
+            166
+          ]
         },
         {
           "kind": "env_read",
           "path": "tests/test_nuclei_scan.py",
           "symbol": "nuclei_binary",
           "subject": "ARSENAL_NUCLEI_BINARY",
-          "line": 92
+          "hints": [
+            92
+          ]
         }
       ]
     },
@@ -225,7 +295,9 @@
           "path": "engine/ops.py",
           "symbol": "seed_path",
           "subject": "ARSENAL_OPS_FILE",
-          "line": 87
+          "hints": [
+            87
+          ]
         }
       ]
     },
@@ -245,7 +317,9 @@
           "path": "engine/program_headers.py",
           "symbol": "_run_scope",
           "subject": "ARSENAL_SCOPE_HOSTS",
-          "line": 160
+          "hints": [
+            160
+          ]
         }
       ]
     },
@@ -265,7 +339,9 @@
           "path": "engine/tool_simulator.py",
           "symbol": "simulate_tool",
           "subject": "ARSENAL_SIMULATE_LIVE",
-          "line": 50
+          "hints": [
+            50
+          ]
         }
       ]
     },
@@ -285,14 +361,18 @@
           "path": "engine/artefacts.py",
           "symbol": "storage_from_env",
           "subject": "ARSENAL_STATE_PATH",
-          "line": 218
+          "hints": [
+            218
+          ]
         },
         {
           "kind": "env_read",
           "path": "tests/test_run_tool_idempotency.py",
           "symbol": "records_path",
           "subject": "ARSENAL_STATE_PATH",
-          "line": 96
+          "hints": [
+            96
+          ]
         }
       ]
     },
@@ -312,7 +392,9 @@
           "path": "scripts/investigate.py",
           "symbol": "main",
           "subject": "ARSENAL_TRACE",
-          "line": 174
+          "hints": [
+            174
+          ]
         }
       ]
     },
@@ -332,7 +414,9 @@
           "path": "app.py",
           "symbol": "<module>",
           "subject": "FLASK_DEBUG",
-          "line": 8414
+          "hints": [
+            8414
+          ]
         }
       ]
     },
@@ -352,14 +436,18 @@
           "path": "scripts/build_proof_pack_sample.py",
           "symbol": "machine",
           "subject": "GITHUB_ACTIONS",
-          "line": 146
+          "hints": [
+            146
+          ]
         },
         {
           "kind": "env_read",
           "path": "scripts/verify_signed_sample.py",
           "symbol": "say",
           "subject": "GITHUB_ACTIONS",
-          "line": 91
+          "hints": [
+            91
+          ]
         }
       ]
     },
@@ -379,7 +467,9 @@
           "path": "scripts/engine_answer_gate.py",
           "symbol": "read_body",
           "subject": "GITHUB_EVENT_PATH",
-          "line": 197
+          "hints": [
+            197
+          ]
         }
       ]
     },
@@ -399,14 +489,18 @@
           "path": "engine/mobile_intent_survey.py",
           "symbol": "main",
           "subject": "GITHUB_STEP_SUMMARY",
-          "line": 1927
+          "hints": [
+            1927
+          ]
         },
         {
           "kind": "env_read",
           "path": "scripts/engine_answer_gate.py",
           "symbol": "_summarise",
           "subject": "GITHUB_STEP_SUMMARY",
-          "line": 307
+          "hints": [
+            307
+          ]
         }
       ]
     },
@@ -426,14 +520,18 @@
           "path": "engine/hackerone_submit.py",
           "symbol": "main",
           "subject": "HACKERONE_TOKEN",
-          "line": 418
+          "hints": [
+            418
+          ]
         },
         {
           "kind": "env_read",
           "path": "scripts/program_order.py",
           "symbol": "main",
           "subject": "HACKERONE_TOKEN",
-          "line": 358
+          "hints": [
+            358
+          ]
         }
       ]
     },
@@ -453,14 +551,18 @@
           "path": "engine/hackerone_submit.py",
           "symbol": "main",
           "subject": "HACKERONE_USERNAME",
-          "line": 411
+          "hints": [
+            411
+          ]
         },
         {
           "kind": "env_read",
           "path": "scripts/program_order.py",
           "symbol": "main",
           "subject": "HACKERONE_USERNAME",
-          "line": 357
+          "hints": [
+            357
+          ]
         }
       ]
     },
@@ -480,7 +582,9 @@
           "path": "engine/runner.py",
           "symbol": "_child_path",
           "subject": "PATH",
-          "line": 234
+          "hints": [
+            234
+          ]
         }
       ]
     },
@@ -500,7 +604,9 @@
           "path": "app.py",
           "symbol": "<module>",
           "subject": "PORT",
-          "line": 8413
+          "hints": [
+            8413
+          ]
         }
       ]
     },
@@ -520,7 +626,9 @@
           "path": "scripts/program_order.py",
           "symbol": "main",
           "subject": "PROGRAM_ORDER_NO_RETRY",
-          "line": 376
+          "hints": [
+            376
+          ]
         }
       ]
     },
@@ -540,12 +648,11 @@
           "path": "scripts/engine_answer_gate.py",
           "symbol": "read_body",
           "subject": "PR_BODY",
-          "line": 195,
-          "occurrences": 2,
-          "lines": [
+          "hints": [
             195,
             196
-          ]
+          ],
+          "occurrences": 2
         }
       ]
     },
@@ -565,7 +672,9 @@
           "path": "engine/runner.py",
           "symbol": "_child_path",
           "subject": "SYSTEMROOT",
-          "line": 237
+          "hints": [
+            237
+          ]
         }
       ]
     },
@@ -585,7 +694,9 @@
           "path": "app.py",
           "symbol": "package_limits",
           "subject": "VERCEL",
-          "line": 182
+          "hints": [
+            182
+          ]
         }
       ]
     },
@@ -605,7 +716,9 @@
           "path": "app.py",
           "symbol": "_build_facts",
           "subject": "VERCEL_ENV",
-          "line": 7532
+          "hints": [
+            7532
+          ]
         }
       ]
     },
@@ -625,7 +738,9 @@
           "path": "app.py",
           "symbol": "_build_facts",
           "subject": "VERCEL_GIT_COMMIT_REF",
-          "line": 7531
+          "hints": [
+            7531
+          ]
         }
       ]
     },
@@ -645,14 +760,18 @@
           "path": "app.py",
           "symbol": "static_version",
           "subject": "VERCEL_GIT_COMMIT_SHA",
-          "line": 238
+          "hints": [
+            238
+          ]
         },
         {
           "kind": "env_read",
           "path": "app.py",
           "symbol": "_build_facts",
           "subject": "VERCEL_GIT_COMMIT_SHA",
-          "line": 7530
+          "hints": [
+            7530
+          ]
         }
       ]
     },
@@ -672,7 +791,9 @@
           "path": "engine/runner.py",
           "symbol": "_child_path",
           "subject": "WINDIR",
-          "line": 237
+          "hints": [
+            237
+          ]
         }
       ]
     },
@@ -696,21 +817,27 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "allow_attested",
-          "line": 4831
+          "hints": [
+            4831
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_duplex.py",
           "symbol": "test_the_runner_answers_a_child_that_declares",
           "subject": "allow_attested",
-          "line": 250
+          "hints": [
+            250
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "allow_attested",
-          "line": 57
+          "hints": [
+            57
+          ]
         }
       ]
     },
@@ -734,21 +861,27 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "asset_types",
-          "line": 4823
+          "hints": [
+            4823
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_recon_child.py",
           "symbol": "_job",
           "subject": "asset_types",
-          "line": 30
+          "hints": [
+            30
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "asset_types",
-          "line": 49
+          "hints": [
+            49
+          ]
         }
       ]
     },
@@ -772,21 +905,27 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "headers",
-          "line": 4833
+          "hints": [
+            4833
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "headers",
-          "line": 59
+          "hints": [
+            59
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "tests/test_intigriti_scan.py",
           "symbol": "run_tool",
           "subject": "headers",
-          "line": 166
+          "hints": [
+            166
+          ]
         }
       ]
     },
@@ -810,28 +949,36 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "include_endpoints",
-          "line": 4827
+          "hints": [
+            4827
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_duplex.py",
           "symbol": "test_the_runner_answers_a_child_that_declares",
           "subject": "include_endpoints",
-          "line": 249
+          "hints": [
+            249
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_recon_child.py",
           "symbol": "_job",
           "subject": "include_endpoints",
-          "line": 31
+          "hints": [
+            31
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "include_endpoints",
-          "line": 53
+          "hints": [
+            53
+          ]
         }
       ]
     },
@@ -855,21 +1002,27 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "max_hosts",
-          "line": 4825
+          "hints": [
+            4825
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_recon_child.py",
           "symbol": "_job",
           "subject": "max_hosts",
-          "line": 31
+          "hints": [
+            31
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "max_hosts",
-          "line": 51
+          "hints": [
+            51
+          ]
         }
       ]
     },
@@ -893,28 +1046,36 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "max_route_checks",
-          "line": 4828
+          "hints": [
+            4828
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_duplex.py",
           "symbol": "test_the_runner_answers_a_child_that_declares",
           "subject": "max_route_checks",
-          "line": 250
+          "hints": [
+            250
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_recon_child.py",
           "symbol": "_job",
           "subject": "max_route_checks",
-          "line": 32
+          "hints": [
+            32
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "max_route_checks",
-          "line": 54
+          "hints": [
+            54
+          ]
         }
       ]
     },
@@ -938,14 +1099,18 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "policy",
-          "line": 4829
+          "hints": [
+            4829
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "policy",
-          "line": 55
+          "hints": [
+            55
+          ]
         }
       ]
     },
@@ -969,14 +1134,18 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "profile",
-          "line": 4830
+          "hints": [
+            4830
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "profile",
-          "line": 56
+          "hints": [
+            56
+          ]
         }
       ]
     },
@@ -1000,35 +1169,45 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "program",
-          "line": 4822
+          "hints": [
+            4822
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_duplex.py",
           "symbol": "test_the_runner_answers_a_child_that_declares",
           "subject": "program",
-          "line": 249
+          "hints": [
+            249
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_recon_child.py",
           "symbol": "_job",
           "subject": "program",
-          "line": 30
+          "hints": [
+            30
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "program",
-          "line": 48
+          "hints": [
+            48
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "tests/test_intigriti_scan.py",
           "symbol": "run_tool",
           "subject": "program",
-          "line": 174
+          "hints": [
+            174
+          ]
         }
       ]
     },
@@ -1052,21 +1231,27 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "session",
-          "line": 4832
+          "hints": [
+            4832
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_recon_child.py",
           "symbol": "_job",
           "subject": "session",
-          "line": 32
+          "hints": [
+            32
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "session",
-          "line": 58
+          "hints": [
+            58
+          ]
         }
       ]
     },
@@ -1090,56 +1275,67 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "target",
-          "line": 4821
+          "hints": [
+            4821
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_duplex.py",
           "symbol": "test_the_runner_answers_a_child_that_declares",
           "subject": "target",
-          "line": 249
+          "hints": [
+            249
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_recon_child.py",
           "symbol": "_job",
           "subject": "target",
-          "line": 30
+          "hints": [
+            30
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "target",
-          "line": 47
+          "hints": [
+            47
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "main",
           "subject": "target",
-          "line": 131
+          "hints": [
+            131
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "tests/test_intigriti_scan.py",
           "symbol": "run_tool",
           "subject": "target",
-          "line": 171,
-          "occurrences": 4,
-          "lines": [
+          "hints": [
             171,
             172,
             173,
             168
-          ]
+          ],
+          "occurrences": 4
         },
         {
           "kind": "job_field_read",
           "path": "tests/test_recon_sources.py",
           "symbol": "fake_run_tool",
           "subject": "target",
-          "line": 708
+          "hints": [
+            708
+          ]
         }
       ]
     },
@@ -1163,28 +1359,36 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "timeout",
-          "line": 4826
+          "hints": [
+            4826
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_duplex.py",
           "symbol": "test_the_runner_answers_a_child_that_declares",
           "subject": "timeout",
-          "line": 250
+          "hints": [
+            250
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_recon_child.py",
           "symbol": "_job",
           "subject": "timeout",
-          "line": 31
+          "hints": [
+            31
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "timeout",
-          "line": 52
+          "hints": [
+            52
+          ]
         }
       ]
     },
@@ -1208,21 +1412,27 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "tools",
-          "line": 4824
+          "hints": [
+            4824
+          ]
         },
         {
           "kind": "job_field_write",
           "path": "tests/test_recon_child.py",
           "symbol": "_job",
           "subject": "tools",
-          "line": 31
+          "hints": [
+            31
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/recon_child.py",
           "symbol": "run_job",
           "subject": "tools",
-          "line": 50
+          "hints": [
+            50
+          ]
         }
       ]
     },
@@ -1246,26 +1456,29 @@
           "path": "app.py",
           "symbol": "_inventory_child_report",
           "subject": "aws_prefixes",
-          "line": 5179
+          "hints": [
+            5179
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/inventory_child.py",
           "symbol": "run_job",
           "subject": "aws_prefixes",
-          "line": 33,
-          "occurrences": 2,
-          "lines": [
+          "hints": [
             33,
             54
-          ]
+          ],
+          "occurrences": 2
         },
         {
           "kind": "job_field_read",
           "path": "tests/test_inventory_first_run.py",
           "symbol": "test_the_inventory_route_hands_the_child_the_user_agent_and_the_scope",
           "subject": "aws_prefixes",
-          "line": 442
+          "hints": [
+            442
+          ]
         }
       ]
     },
@@ -1289,14 +1502,18 @@
           "path": "app.py",
           "symbol": "_inventory_child_report",
           "subject": "declared_handle",
-          "line": 5176
+          "hints": [
+            5176
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/inventory_child.py",
           "symbol": "run_job",
           "subject": "declared_handle",
-          "line": 51
+          "hints": [
+            51
+          ]
         }
       ]
     },
@@ -1320,21 +1537,27 @@
           "path": "app.py",
           "symbol": "_inventory_child_report",
           "subject": "headers",
-          "line": 5171
+          "hints": [
+            5171
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/inventory_child.py",
           "symbol": "run_job",
           "subject": "headers",
-          "line": 50
+          "hints": [
+            50
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "tests/test_inventory_first_run.py",
           "symbol": "test_the_inventory_route_hands_the_child_the_user_agent_and_the_scope",
           "subject": "headers",
-          "line": 441
+          "hints": [
+            441
+          ]
         }
       ]
     },
@@ -1358,14 +1581,18 @@
           "path": "app.py",
           "symbol": "_inventory_child_report",
           "subject": "max_hosts",
-          "line": 5177
+          "hints": [
+            5177
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/inventory_child.py",
           "symbol": "run_job",
           "subject": "max_hosts",
-          "line": 52
+          "hints": [
+            52
+          ]
         }
       ]
     },
@@ -1389,14 +1616,18 @@
           "path": "app.py",
           "symbol": "_inventory_child_report",
           "subject": "profile",
-          "line": 5170
+          "hints": [
+            5170
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/inventory_child.py",
           "symbol": "run_job",
           "subject": "profile",
-          "line": 49
+          "hints": [
+            49
+          ]
         }
       ]
     },
@@ -1420,26 +1651,29 @@
           "path": "app.py",
           "symbol": "_inventory_child_report",
           "subject": "program",
-          "line": 5169
+          "hints": [
+            5169
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/inventory_child.py",
           "symbol": "run_job",
           "subject": "program",
-          "line": 37,
-          "occurrences": 2,
-          "lines": [
+          "hints": [
             37,
             48
-          ]
+          ],
+          "occurrences": 2
         },
         {
           "kind": "job_field_read",
           "path": "tests/test_inventory_first_run.py",
           "symbol": "test_the_inventory_route_hands_the_child_the_user_agent_and_the_scope",
           "subject": "program",
-          "line": 443
+          "hints": [
+            443
+          ]
         }
       ]
     },
@@ -1463,19 +1697,20 @@
           "path": "app.py",
           "symbol": "_inventory_child_report",
           "subject": "target",
-          "line": 5168
+          "hints": [
+            5168
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/inventory_child.py",
           "symbol": "run_job",
           "subject": "target",
-          "line": 36,
-          "occurrences": 2,
-          "lines": [
+          "hints": [
             36,
             47
-          ]
+          ],
+          "occurrences": 2
         }
       ]
     },
@@ -1499,14 +1734,18 @@
           "path": "app.py",
           "symbol": "_inventory_child_report",
           "subject": "timeout",
-          "line": 5178
+          "hints": [
+            5178
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/inventory_child.py",
           "symbol": "run_job",
           "subject": "timeout",
-          "line": 53
+          "hints": [
+            53
+          ]
         }
       ]
     },
@@ -1525,7 +1764,9 @@
           "path": "app.py",
           "symbol": "_inventory_child_report",
           "subject": "engine.inventory_child",
-          "line": 5181
+          "hints": [
+            5181
+          ]
         }
       ]
     },
@@ -1544,21 +1785,27 @@
           "path": "app.py",
           "symbol": "_recon_child_report",
           "subject": "engine.recon_child",
-          "line": 4841
+          "hints": [
+            4841
+          ]
         },
         {
           "kind": "child_process",
           "path": "tests/test_duplex.py",
           "symbol": "test_the_runner_answers_a_child_that_declares",
           "subject": "engine.recon_child",
-          "line": 251
+          "hints": [
+            251
+          ]
         },
         {
           "kind": "child_process",
           "path": "tests/test_duplex.py",
           "symbol": "test_a_declaring_run_without_a_job_is_refused",
           "subject": "engine.recon_child",
-          "line": 269
+          "hints": [
+            269
+          ]
         }
       ]
     }
@@ -1573,122 +1820,148 @@
           "path": "engine/ci_graph.py",
           "symbol": "parse_workflow",
           "subject": "needs",
-          "line": 169
+          "hints": [
+            169
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/ci_graph.py",
           "symbol": "parse_workflow",
           "subject": "steps",
-          "line": 170
+          "hints": [
+            170
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/ci_graph.py",
           "symbol": "_failing_step",
           "subject": "steps",
-          "line": 286
+          "hints": [
+            286
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/ci_graph.py",
           "symbol": "problems",
           "subject": "needs",
-          "line": 181
+          "hints": [
+            181
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/ci_graph.py",
           "symbol": "_instances",
           "subject": "name",
-          "line": 279
+          "hints": [
+            279
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/ci_graph.py",
           "symbol": "_failing_step",
           "subject": "name",
-          "line": 289
+          "hints": [
+            289
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "engine/ci_graph.py",
           "symbol": "evaluate",
           "subject": "conclusion",
-          "line": 306,
-          "occurrences": 2,
-          "lines": [
+          "hints": [
             306,
             312
-          ]
+          ],
+          "occurrences": 2
         },
         {
           "kind": "job_field_read",
           "path": "engine/ci_graph.py",
           "symbol": "required_jobs",
           "subject": "name",
-          "line": 252
-        },
-        {
-          "kind": "job_field_read",
-          "path": "scripts/ci_evidence.py",
-          "symbol": "_print_record",
-          "subject": "step",
-          "line": 128,
-          "occurrences": 2,
-          "lines": [
-            128,
-            129
+          "hints": [
+            252
           ]
         },
         {
           "kind": "job_field_read",
           "path": "scripts/ci_evidence.py",
           "symbol": "_print_record",
+          "subject": "step",
+          "hints": [
+            128,
+            129
+          ],
+          "occurrences": 2
+        },
+        {
+          "kind": "job_field_read",
+          "path": "scripts/ci_evidence.py",
+          "symbol": "_print_record",
           "subject": "job",
-          "line": 130
+          "hints": [
+            130
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "scripts/ci_evidence.py",
           "symbol": "_print_record",
           "subject": "state",
-          "line": 130
+          "hints": [
+            130
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "scripts/ci_evidence.py",
           "symbol": "_print_record",
           "subject": "instances",
-          "line": 131
+          "hints": [
+            131
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "scripts/ci_evidence.py",
           "symbol": "main",
           "subject": "name",
-          "line": 180
+          "hints": [
+            180
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "scripts/ci_evidence.py",
           "symbol": "main",
           "subject": "steps",
-          "line": 181
+          "hints": [
+            181
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "scripts/ci_evidence.py",
           "symbol": "main",
           "subject": "needs",
-          "line": 180
+          "hints": [
+            180
+          ]
         },
         {
           "kind": "job_field_read",
           "path": "tests/test_ci_evidence.py",
           "symbol": "test_the_repositorys_own_workflow_parses_into_jobs",
           "subject": "steps",
-          "line": 55
+          "hints": [
+            55
+          ]
         }
       ]
     }

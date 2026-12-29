@@ -798,11 +798,11 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
     if registry["state"] == "present":
         register = boundaries_module.report(os.path.join(BASE_DIR, REGISTRY_PATH), out.occurrences)
     else:
-        register = {"covered": 0, "excluded": 0, "uncovered": boundary_total,
+        register = {"state": "absent", "covered": 0, "excluded": 0, "uncovered": boundary_total,
                     "claims": 0, "claims_used": 0, "claims_unused": 0, "rows": 0,
                     "partition": False, "problems": [],
-                    "sentence": "no register: covered 0, excluded 0, uncovered %d, of %d"
-                                % (boundary_total, boundary_total)}
+                    "sentence": "no register at %s: %d boundary occurrences and nothing claiming "
+                                "any of them" % (REGISTRY_PATH, boundary_total)}
     routes = [o for o in out.occurrences if o["kind"] == "route"]
     writes = [o for o in out.occurrences if o["kind"] == "file_write"]
 
@@ -832,6 +832,7 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                 "boundary_occurrences": {
                     "total": boundary_total,
                     "by_kind": count(boundaries),
+                    "state": register.get("state", "ok"),
                     "registered": register["covered"],
                     "excluded": register["excluded"],
                     "uncovered": register["uncovered"],
@@ -850,7 +851,7 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                     "route": _route_surface(routes),
                     "file_write": _write_surface(writes),
                     "generated_docs": _doc_surface(out.occurrences),
-                    "env_write": sum(1 for o in out.occurrences if o["kind"] == "env_write"),
+                    "env_write": _env_write_surface(out.occurrences),
                 },
             },
             "unknowns": {
@@ -865,6 +866,26 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
         "occurrences_detail": out.occurrences,
     }
     return document, out
+
+
+def _env_write_surface(occurrences: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Assignments to `os.environ`, enumerated with their positions.
+
+    A write is not a read. It is kept out of the boundary set so a row cannot claim it as an
+    environment read, and it is counted here with its positions so it cannot vanish from the
+    totals either: a surface that is declared and then never printed is the same silence as
+    one that was never enumerated. A write whose key is a variable is not enumerated as a
+    write at all - it lands in `unknowns` with its reason, because the name is not in the
+    code.
+    """
+    rows = [o for o in occurrences if o["kind"] == "env_write"]
+    return {
+        "total": len(rows),
+        "positions": ["%s:%d %s" % (o["path"], o["line"], o["symbol"]) for o in rows],
+        "keys": sorted({o["detail"] for o in rows}),
+        "note": "a write, not a read: counted here and kept out of the boundary set, so it can "
+                "neither be claimed as a read nor disappear from the totals",
+    }
 
 
 def _orphan_job_reads(occurrences: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
@@ -1009,16 +1030,26 @@ def summary(document: Dict[str, Any]) -> List[str]:
         % (boundary["total"], boundary.get("sentence", "no registry"),
            boundary["registry"]["path"], boundary["registry"]["state"],
            boundary["registry"]["entries"]),
-        "      claims %d, used %d, unused %d · partition %s · %d problem(s)"
-        % (boundary.get("claims", 0), boundary.get("claims_used", 0),
-           boundary.get("claims_unused", 0),
-           "holds" if boundary.get("partition") else "does NOT hold",
-           len(boundary.get("problems") or [])),
-        "      %s" % " · ".join("%s %d" % (k, v) for k, v in boundary["by_kind"].items()),
-        "  constant surfaces     route %d (%d distinct paths; api_routes %s, docs/API.md %s, %s) · file_write %d · env_write %d"
+    ]
+    if boundary.get("state", "ok") == "ok":
+        lines.extend([
+            "      claims %d, used %d, unused %d · partition %s · %d problem(s)"
+            % (boundary.get("claims", 0), boundary.get("claims_used", 0),
+               boundary.get("claims_unused", 0),
+               "holds" if boundary.get("partition") else "does NOT hold",
+               len(boundary.get("problems") or [])),
+            "      %s" % " · ".join("%s %d" % (k, v) for k, v in boundary["by_kind"].items()),
+        ])
+    else:
+        lines.append("      NOT COUNTED: %s" % boundary.get("sentence"))
+    env_write = denominators["constant_surfaces"]["env_write"]
+    lines.extend([
+        "  constant surfaces     route %d (%d distinct paths; api_routes %s, docs/API.md %s, %s) · file_write %d"
         % (route["total"], route["distinct_paths"], route["api_routes_walk"], route["api_doc_rows"],
            "agree" if route["agrees_with_the_api_table"] else "DISAGREE",
-           write["total"], denominators["constant_surfaces"].get("env_write", 0)),
+           write["total"]),
+        "  env_write             %5d   %s"
+        % (env_write["total"], " · ".join(env_write["positions"]) or "none"),
         "      file_write by area: %s" % " · ".join("%s %d" % (k, v) for k, v in write["by_area"].items()),
         "      limit: %s" % write["limit"],
         "  documents             %5d   mentions over %d distinct document(s), %d printer link(s)"
@@ -1027,7 +1058,7 @@ def summary(document: Dict[str, Any]) -> List[str]:
         "  job reads w/o producer %3d   named for the register to classify: %s"
         % (document["job_reads_without_a_producer"]["occurrences"],
            ", ".join(document["job_reads_without_a_producer"]["names"])),
-    ]
+    ])
     for row in unknowns["rows"][:8]:
         lines.append("      %s:%d %s - %s" % (row["path"], row["line"], row["symbol"], row["reason"]))
     if unknowns["total"] > 8:
@@ -1056,6 +1087,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
     for line in summary(document):
         print(line)
+    register_state = (document["occurrences"]["denominators"]["boundary_occurrences"]
+                      .get("state", "ok"))
     for closure in document.get("closures") or []:
         print("")
         denominator = closure.get("denominator") or {}
@@ -1071,7 +1104,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                  denominator.get("not_walked_through")))
         for row in closure["dependents"][:12]:
             print("  <- %-40s %s" % (row["path"], row["why"]))
-    return 0
+    # A register that cannot be read is a declared failure of this report, not a printout with
+    # zeros in it: the map is read by people deciding whether the tree is covered, and "0
+    # covered" from a broken file reads as "nothing to cover".
+    return 1 if register_state == "malformed" else 0
 
 
 if __name__ == "__main__":

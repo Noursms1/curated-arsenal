@@ -4,12 +4,14 @@
 The numbers in `data/boundaries.json` are only worth the reader behind them. These tests are
 the proof the owner asked for before any row is reviewed: that the match is one-to-one, that
 covered, excluded and uncovered are a partition rather than a sum that happens to add up, and
-that a stale claim, a moved count, an overlap, a reasonless exclusion and a malformed file
-each fail by their own name.
+that a stale claim, a moved count, a wrong hint, a duplicated claim, an overlap, a reasonless
+exclusion, an exclusion that grows and a malformed file each fail by their own name.
 
 The last test is the live one: the committed register against the map's own enumeration of
-this tree. It is the only test here that reads the repository rather than a fixture, and it is
-the one that goes red the day a boundary is added without a row.
+this tree. It proves the register is consistent with the matcher. It does not prove the rows
+are right - owner, source, producer and consumer are a person's reading - and it is close to
+circular where the register was generated from the same enumeration. It is the test that goes
+red the day a boundary is added without a row, which is the failure it is here for.
 """
 import os
 import sys
@@ -19,6 +21,8 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
+if os.path.join(ROOT, "scripts") not in sys.path:
+    sys.path.append(os.path.join(ROOT, "scripts"))
 
 from engine import boundaries  # noqa: E402
 
@@ -27,8 +31,9 @@ def occurrence(kind, path, symbol, subject, line=1):
     return {"kind": kind, "path": path, "symbol": symbol, "detail": subject, "line": line}
 
 
-def claim(kind, path, symbol, subject, line=1, occurrences=None):
-    row = {"kind": kind, "path": path, "symbol": symbol, "subject": subject, "line": line}
+def claim(kind, path, symbol, subject, line=1, occurrences=None, hints=None):
+    row = {"kind": kind, "path": path, "symbol": symbol, "subject": subject,
+           "hints": list(hints) if hints is not None else [line]}
     if occurrences is not None:
         row["occurrences"] = occurrences
     return row
@@ -44,15 +49,22 @@ def row(rid, kind, subject, covers, **extra):
     return document
 
 
+def exclusion(covers, reason="a job that is not the job", expected=None):
+    block = {"reason": reason, "covers": covers}
+    if expected is not None:
+        block["expected"] = expected
+    return block
+
+
 # ------------------------------------------------------------------ the partition
 
 
 def test_a_claim_covers_exactly_the_occurrence_it_names():
     occurrences = [occurrence("env_read", "app.py", "main", "PORT"),
                    occurrence("env_read", "app.py", "main", "VERCEL")]
-    result = boundaries.match(occurrences, register([
-        row("env:PORT", "env_var", "PORT", [claim("env_read", "app.py", "main", "PORT")]),
-    ], [{"reason": "not a boundary", "covers": [claim("env_read", "app.py", "main", "VERCEL")]}]))
+    result = boundaries.match(occurrences, register(
+        [row("env:PORT", "env_var", "PORT", [claim("env_read", "app.py", "main", "PORT")])],
+        [exclusion([claim("env_read", "app.py", "main", "VERCEL")], expected=1)]))
     assert result["covered"] == 1
     assert result["excluded"] == 1
     assert result["uncovered"] == 0
@@ -95,7 +107,7 @@ def test_a_claim_that_stands_for_two_occurrences_must_say_so():
 
     declared = boundaries.match(occurrences, register([
         row("env:ABI", "env_var", "ABI",
-            [claim("env_read", "app.py", "main", "ABI", occurrences=2)])]))
+            [claim("env_read", "app.py", "main", "ABI", occurrences=2, hints=[1, 2])])]))
     assert declared["problems"] == []
     assert declared["covered"] == 2
     assert declared["partition"] is True
@@ -113,25 +125,77 @@ def test_a_new_read_of_a_claimed_field_is_a_case_to_review_not_a_silent_cover():
     assert moved["covered"] == 0 and moved["uncovered"] == 2
 
 
-def test_an_occurrence_covered_and_excluded_is_an_overlap():
-    occurrences = [occurrence("job_field_read", "engine/x.py", "run_job", "target")]
+def test_a_hint_that_is_not_the_matched_line_is_named():
+    """The line is not identity, but it is the position a reviewer is shown."""
+    occurrences = [occurrence("env_read", "app.py", "main", "ABI", line=1),
+                   occurrence("env_read", "app.py", "main", "ABI", line=9)]
     result = boundaries.match(occurrences, register([
-        row("job:x:target", "job_field", "target",
-            [claim("job_field_read", "engine/x.py", "run_job", "target")]),
-    ], [{"reason": "a job that is not the job",
-         "covers": [claim("job_field_read", "engine/x.py", "run_job", "target")]}]))
+        row("env:ABI", "env_var", "ABI",
+            [claim("env_read", "app.py", "main", "ABI", occurrences=2, hints=[1, 2])])]))
+    assert [p["code"] for p in result["problems"]] == ["boundary_claim_hint_mismatch"]
+    assert result["problems"][0]["hints"] == [1, 2]
+    assert result["problems"][0]["found"] == [1, 9]
+    # the cover still stands: a wrong hint is a display defect, not a missing link
+    assert result["covered"] == 2
+
+
+# ------------------------------------------------------------------ the two overlaps
+
+
+def test_overlap_of_the_first_kind_is_an_occurrence_covered_and_excluded():
+    """Kind one: one occurrence, claimed by a coverage row and named by an exclusion."""
+    occurrences = [occurrence("job_field_read", "engine/x.py", "run_job", "target")]
+    result = boundaries.match(occurrences, register(
+        [row("job:x:target", "job_field", "target",
+             [claim("job_field_read", "engine/x.py", "run_job", "target")])],
+        [exclusion([claim("job_field_read", "engine/x.py", "run_job", "target")], expected=1)]))
     assert result["partition"] is False
     assert [p["code"] for p in result["problems"]] == ["boundary_overlap"]
+    assert result["covered"] == 1 and result["excluded"] == 1
+
+
+def test_overlap_of_the_second_kind_is_one_occurrence_claimed_twice():
+    """Kind two: one occurrence, claimed by two rows. The sum still adds up; the register is wrong."""
+    occurrences = [occurrence("env_read", "app.py", "main", "PORT")]
+    result = boundaries.match(occurrences, register([
+        row("env:PORT", "env_var", "PORT", [claim("env_read", "app.py", "main", "PORT")]),
+        row("env:PORT_AGAIN", "env_var", "PORT", [claim("env_read", "app.py", "main", "PORT")]),
+    ]))
+    assert [p["code"] for p in result["problems"]] == ["boundary_duplicate_claim"]
+    assert result["problems"][0]["other_row"] == "env:PORT"
+    assert result["covered"] == 1
+    assert result["partition"] is False
+
+
+def test_two_claims_in_one_row_for_the_same_occurrence_are_also_a_duplicate():
+    occurrences = [occurrence("env_read", "app.py", "main", "PORT")]
+    result = boundaries.match(occurrences, register([
+        row("env:PORT", "env_var", "PORT",
+            [claim("env_read", "app.py", "main", "PORT"),
+             claim("env_read", "app.py", "main", "PORT")])]))
+    assert [p["code"] for p in result["problems"]] == ["boundary_duplicate_claim"]
+    assert result["partition"] is False
 
 
 # ------------------------------------------------------------------ the exclusion
 
 
-def test_an_exclusion_without_a_reason_is_refused():
+def test_an_exclusion_without_a_reason_is_malformed():
+    document = register([row("env:PORT", "env_var", "PORT",
+                             [claim("env_read", "app.py", "main", "PORT")])],
+                        [exclusion([claim("env_read", "app.py", "main", "PORT")], reason="")])
     with pytest.raises(boundaries.RegisterError) as failure:
-        boundaries.match([occurrence("env_read", "app.py", "main", "PORT")],
-                         register([], [{"covers": [claim("env_read", "app.py", "main", "PORT")]}]))
-    assert "reason" in str(failure.value)
+        boundaries.load_from(document)
+    assert "no reason" in str(failure.value)
+
+
+def test_an_exclusion_without_an_expected_count_is_malformed():
+    document = register([row("env:PORT", "env_var", "PORT",
+                             [claim("env_read", "app.py", "main", "PORT")])],
+                        [exclusion([claim("env_read", "app.py", "main", "PORT")])])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "expected" in str(failure.value)
 
 
 def test_an_exclusion_that_grows_or_shrinks_is_named():
@@ -151,31 +215,91 @@ def test_an_exclusion_that_grows_or_shrinks_is_named():
 # ------------------------------------------------------------------ the file
 
 
-def test_a_row_that_claims_a_kind_it_is_not_is_refused(tmp_path):
-    path = tmp_path / "boundaries.json"
-    path.write_text(
-        '{"rows": [{"id": "env:X", "kind": "env_var", "subject": "X", "covers": '
-        '[{"kind": "child_process", "path": "app.py", "symbol": "f", "subject": "X"}]}]}',
-        encoding="utf-8")
+def test_a_row_that_claims_a_kind_it_is_not_is_refused():
+    document = register([row("env:X", "env_var", "X",
+                             [claim("child_process", "app.py", "f", "X")])])
     with pytest.raises(boundaries.RegisterError) as failure:
-        boundaries.load(str(path))
+        boundaries.load_from(document)
     assert "claims a child_process" in str(failure.value)
 
 
-def test_a_register_that_is_not_json_is_reported_not_raised_at_the_caller(tmp_path):
+def test_a_claim_without_hints_is_malformed():
+    document = register([{"id": "env:PORT", "kind": "env_var", "subject": "PORT",
+                          "covers": [{"kind": "env_read", "path": "app.py", "symbol": "main",
+                                      "subject": "PORT"}]}])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "no hints" in str(failure.value)
+
+
+def test_a_claim_that_shows_fewer_hints_than_occurrences_is_malformed():
+    document = register([row("env:ABI", "env_var", "ABI",
+                             [claim("env_read", "app.py", "main", "ABI", occurrences=2,
+                                    hints=[1])])])
+    with pytest.raises(boundaries.RegisterError) as failure:
+        boundaries.load_from(document)
+    assert "shows 1 hint" in str(failure.value)
+
+
+def test_a_register_that_is_not_json_is_a_declared_state_not_a_crash(tmp_path):
     path = tmp_path / "boundaries.json"
     path.write_text("{not json", encoding="utf-8")
     result = boundaries.report(str(path), [occurrence("env_read", "app.py", "main", "PORT")])
+    assert result["state"] == "malformed"
     assert result["problems"][0]["code"] == "boundary_register_malformed"
-    assert result["covered"] == 0 and result["uncovered"] == 0
+    # no counts at all: a broken file must not print as a register with nothing in it
+    assert result["covered"] is None and result["excluded"] is None
+    assert result["partition"] is False
 
 
-def test_a_row_with_no_cover_is_refused(tmp_path):
-    path = tmp_path / "boundaries.json"
-    path.write_text('{"rows": [{"id": "env:X", "kind": "env_var", "subject": "X", "covers": []}]}',
-                    encoding="utf-8")
+def test_a_row_with_no_cover_is_refused():
+    document = register([{"id": "env:X", "kind": "env_var", "subject": "X", "covers": []}])
     with pytest.raises(boundaries.RegisterError):
-        boundaries.load(str(path))
+        boundaries.load_from(document)
+
+
+def test_the_map_prints_the_named_failure_as_a_result(tmp_path, capsys):
+    """The map must not crash on a malformed register, and must not print zeros either."""
+    import impact_map
+
+    path = tmp_path / "boundaries.json"
+    path.write_text("{not json", encoding="utf-8")
+    result = boundaries.report(str(path), [occurrence("env_read", "app.py", "main", "PORT")])
+    document = {"head": "x", "tree": str(tmp_path),
+                "scanned": {"files": 0, "of_total": 0, "excluded_files": 0, "modules": 0,
+                            "unparsed": [], "excluded": {}, "excluded_reasons": {}},
+                "occurrences": {"total": 1, "duplicates_removed": 0, "by_kind": {},
+                                "denominators": {
+                                    "graph_links": {"total": 0, "by_kind": {}},
+                                    "boundary_occurrences": dict(
+                                        result, total=result["boundary_occurrences"], registry={
+                                            "path": str(path), "state": "present", "entries": 0}),
+                                    "constant_surfaces": {
+                                        "route": {"total": 0, "distinct_paths": 0,
+                                                  "api_routes_walk": 0, "api_doc_rows": 0,
+                                                  "agrees_with_the_api_table": True},
+                                        "file_write": {"total": 0, "by_area": {}, "limit": ""},
+                                        "generated_docs": {"mentions": 0, "distinct_documents": 0,
+                                                           "printer_links": 0},
+                                        "env_write": impact_map._env_write_surface([])}},
+                                "unknowns": {"total": 0, "rows": []}},
+                "job_reads_without_a_producer": {"occurrences": 0, "names": []}}
+    text = "\n".join(impact_map.summary(document))
+    assert "NOT COUNTED" in text
+    assert "covered 0" not in text
+
+
+def test_env_write_is_enumerated_with_its_positions():
+    import impact_map
+
+    surface = impact_map._env_write_surface([
+        {"kind": "env_write", "path": "tests/test_audit.py", "line": 32,
+         "symbol": "test_a", "detail": "ARSENAL_RUN_LOG"},
+        {"kind": "env_read", "path": "app.py", "line": 1, "symbol": "main", "detail": "PORT"},
+    ])
+    assert surface["total"] == 1
+    assert surface["positions"] == ["tests/test_audit.py:32 test_a"]
+    assert surface["keys"] == ["ARSENAL_RUN_LOG"]
 
 
 # ------------------------------------------------------------------ the live register
@@ -183,7 +307,6 @@ def test_a_row_with_no_cover_is_refused(tmp_path):
 
 def test_the_committed_register_partitions_this_tree():
     """The one test here that reads the repository: a boundary without a row turns it red."""
-    sys.path.insert(0, os.path.join(ROOT, "scripts"))
     import impact_map
 
     document, _mapping = impact_map.build()
@@ -191,8 +314,12 @@ def test_the_committed_register_partitions_this_tree():
     result = boundaries.report(os.path.join(ROOT, "data", "boundaries.json"), occurrences)
 
     assert result["problems"] == [], [p["code"] for p in result["problems"]][:5]
+    assert result["state"] == "ok"
     assert result["partition"] is True
     assert result["claims"] == result["claims_used"]
     assert result["uncovered"] == 0
     assert result["excluded"] == 18
     assert result["boundary_occurrences"] == result["covered"] + result["excluded"]
+    # the two sets are counted apart: coverage claims and exclusion claims
+    assert result["claims"] == 123
+    assert result["covered"] == 115
