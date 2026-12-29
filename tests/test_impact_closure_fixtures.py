@@ -195,6 +195,14 @@ def _emitted_rule_ids(tree):
     return ids
 
 
+def _rules_for_named():
+    """The ids rules_for() names for the program these rules belong to."""
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    from engine import program_scope
+    return {row["id"] for row in program_scope.rules_for("amazonvrp")}
+
+
 def test_case_2_every_rule_the_module_can_emit_is_in_the_register_today():
     """The precondition: today's register is complete, so the only difference in case 2 is the new rule.
 
@@ -209,6 +217,34 @@ def test_case_2_every_rule_the_module_can_emit_is_in_the_register_today():
         "the fixture's register and the module disagree before the case is applied: "
         "emitted but unregistered %s, registered but not emitted %s"
         % (sorted(emitted - registered), sorted(registered - emitted)))
+
+
+def test_case_2_the_register_classifies_every_id_it_carries():
+    """The precondition the classification buys: a row's kind and its presence in rules_for agree.
+
+    `aws_ip_space_unread` is emitted and is not in `rules_for`, and that is deliberate: it is
+    the state of `aws_ip_space` when the ranges could not be read, not an exclusion a policy
+    states. `CLASSIFICATION.md` beside the case says why. A register that listed it as a rule
+    would be claiming a policy sentence that does not exist; one that dropped it would be
+    missing an id the module can emit. So the row carries its kind, and this asserts the three
+    kinds against the code as it stands.
+    """
+    case = _case("case_2_scope_rule_without_sentence")
+    named = _rules_for_named()
+    for row in case["register"]["rules"]:
+        kind = row["kind"]
+        if kind in ("policy_rule", "app_addition"):
+            assert row["id"] in named, (
+                "%s is registered as %s and rules_for does not name it" % (row["id"], kind))
+        elif kind == "rule_state":
+            assert row["id"] not in named, (
+                "%s is registered as a state and rules_for names it, so it is a rule" % row["id"])
+            assert row.get("parent_rule") in named, (
+                "%s is a state of %r, which is not a rule rules_for names"
+                % (row["id"], row.get("parent_rule")))
+        else:
+            raise AssertionError("%s carries the kind %r, which is not one of the three"
+                                 % (row["id"], kind))
 
 
 def test_case_2_a_new_rule_without_a_registered_sentence_fails_with_the_rule_named(tmp_path):

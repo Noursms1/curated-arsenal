@@ -5,13 +5,13 @@
     {
       "path": "engine/inventory_child.py",
       "type": "import",
-      "evidence": "engine/inventory_child.py:28",
+      "evidence": {"symbol": "engine.inventory_child.inventory", "line": 28},
       "why": "the child that runs the inventory imports the module the change is in"
     },
     {
       "path": "tests/test_inventory_first_run.py",
       "type": "test",
-      "evidence": "tests/test_inventory_first_run.py",
+      "evidence": {"symbol": "tests.test_inventory_first_run"},
       "why": "covers the refusals this module enforces before the first request"
     }
   ],
@@ -19,14 +19,14 @@
     {
       "id": "job:declared_handle",
       "producer": "app.py",
-      "producer_evidence": "app.py:5176",
+      "producer_evidence": {"symbol": "app._inventory_child_report:declared_handle", "line": 5176},
       "consumer": "engine/inventory_child.py",
-      "consumer_evidence": "engine/inventory_child.py:51"
+      "consumer_evidence": {"symbol": "engine.inventory_child.run_job:declared_handle", "line": 51}
     },
     {
       "id": "env:ARSENAL_HACKERONE_HANDLE",
       "owner": "engine/inventory.py",
-      "evidence": "engine/inventory.py:199",
+      "evidence": {"symbol": "engine.inventory.run:deployment_handle", "line": 199},
       "source": "the deployment environment, read in the child's own process"
     }
   ],

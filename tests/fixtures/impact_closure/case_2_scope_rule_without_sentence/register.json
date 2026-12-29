@@ -1,89 +1,139 @@
 {
   "register": "the scope sentences, one row per rule id engine/program_scope.py can emit",
   "generated_from": "engine/program_scope.py: every refusal(\"<id>\", <sentence>, ...) call, read from its syntax tree",
+  "kinds": {
+    "policy_rule": "an exclusion the program's policy states, in its own words; must be in rules_for",
+    "app_addition": "an exclusion Arsenal added for a class the policy stated; must be in rules_for",
+    "rule_state": "a rule that could not be evaluated, recorded per host; must not be in rules_for, and must name the parent_rule it is a state of"
+  },
+  "classification": "case_2_scope_rule_without_sentence/CLASSIFICATION.md",
   "read_at": "2026-12-29, head d36ac46 (feat/amazonvrp-first-run)",
   "rules": [
     {
-      "id": "a2z",
-      "sentence": "Anything that is .a2z",
-      "sentence_constant": "SENTENCE_A2Z",
-      "section": "Out-of-Scope Assets",
-      "source": "data/policies/amazonvrp.md",
-      "evidence": "engine/program_scope.py:160",
-      "named_in_rules_for": true
-    },
-    {
-      "id": "aws_in_subdomain",
-      "sentence": "Anything with aws in the subdomain",
-      "sentence_constant": "SENTENCE_AWS_SUBDOMAIN",
-      "section": "Out-of-Scope Assets",
-      "source": "data/policies/amazonvrp.md",
-      "evidence": "engine/program_scope.py:151",
-      "named_in_rules_for": true
-    },
-    {
-      "id": "aws_ip_space",
-      "sentence": "Security issues discovered in the AWS IP Space (https://ip-ranges.amazonaws.com/ip-ranges.json) are not in scope for VRP. AWS customers operate assets in this space.",
-      "sentence_constant": "SENTENCE_AWS_SPACE",
-      "section": "Out-of-Scope Assets",
-      "source": "data/policies/amazonvrp.md",
-      "evidence": "engine/program_scope.py:273",
-      "named_in_rules_for": true
-    },
-    {
-      "id": "aws_ip_space_unread",
-      "sentence": "Security issues discovered in the AWS IP Space (https://ip-ranges.amazonaws.com/ip-ranges.json) are not in scope for VRP. AWS customers operate assets in this space.",
-      "sentence_constant": "SENTENCE_AWS_SPACE",
-      "section": "Out-of-Scope Assets",
-      "source": "data/policies/amazonvrp.md",
-      "evidence": "engine/program_scope.py:268",
-      "named_in_rules_for": false
-    },
-    {
-      "id": "aws_redirect",
-      "sentence": "Anything that redirects to AWS",
-      "sentence_constant": "SENTENCE_AWS_REDIRECT",
-      "section": "Out-of-Scope Assets",
-      "source": "data/policies/amazonvrp.md",
-      "evidence": "engine/program_scope.py:189",
-      "named_in_rules_for": true
-    },
-    {
-      "id": "dot_dev",
-      "sentence": "Anything that ends with \\*.dev",
-      "sentence_constant": "SENTENCE_DOT_DEV",
-      "section": "Out-of-Scope Assets",
-      "source": "data/policies/amazonvrp.md",
-      "evidence": "engine/program_scope.py:157",
-      "named_in_rules_for": true
-    },
-    {
-      "id": "midway_auth_redirect",
-      "sentence": "Anything that redirects to [midway-auth.amazon.com](http://midway-auth.amazon.com/)",
-      "sentence_constant": "SENTENCE_MIDWAY",
-      "section": "Out-of-Scope Assets",
-      "source": "data/policies/amazonvrp.md",
-      "evidence": "engine/program_scope.py:185",
-      "named_in_rules_for": true
-    },
-    {
-      "id": "non_production_environment",
-      "sentence": "Anything that is non-production asset (e.g. - test, qa, integ, preprod, gamma, beta, user-aliases, regions)",
-      "sentence_constant": "SENTENCE_NON_PRODUCTION",
-      "section": "Out-of-Scope Assets",
-      "source": "data/policies/amazonvrp.md",
-      "evidence": "engine/program_scope.py:135",
-      "named_in_rules_for": true
-    },
-    {
       "id": "non_production_environment_conservative",
+      "kind": "app_addition",
+      "parent_rule": null,
       "sentence": "Arsenal's own addition, not the policy's words: the policy excludes non-production assets and gives its examples with e.g., so the class is open; staging, dev, sandbox and uat are standard names for that class and are refused here rather than tested",
       "sentence_constant": "SENTENCE_CONSERVATIVE_NON_PRODUCTION",
       "section": "Out-of-Scope Assets",
       "source": "engine/program_scope.py (Arsenal's addition, not the policy's words)",
-      "evidence": "engine/program_scope.py:143",
+      "evidence": {
+        "symbol": "engine.program_scope.classify_host",
+        "line": 143
+      },
       "named_in_rules_for": true
+    },
+    {
+      "id": "a2z",
+      "kind": "policy_rule",
+      "parent_rule": null,
+      "sentence": "Anything that is .a2z",
+      "sentence_constant": "SENTENCE_A2Z",
+      "section": "Out-of-Scope Assets",
+      "source": "data/policies/amazonvrp.md",
+      "evidence": {
+        "symbol": "engine.program_scope.classify_host",
+        "line": 160
+      },
+      "named_in_rules_for": true
+    },
+    {
+      "id": "aws_in_subdomain",
+      "kind": "policy_rule",
+      "parent_rule": null,
+      "sentence": "Anything with aws in the subdomain",
+      "sentence_constant": "SENTENCE_AWS_SUBDOMAIN",
+      "section": "Out-of-Scope Assets",
+      "source": "data/policies/amazonvrp.md",
+      "evidence": {
+        "symbol": "engine.program_scope.classify_host",
+        "line": 151
+      },
+      "named_in_rules_for": true
+    },
+    {
+      "id": "aws_ip_space",
+      "kind": "policy_rule",
+      "parent_rule": null,
+      "sentence": "Security issues discovered in the AWS IP Space (https://ip-ranges.amazonaws.com/ip-ranges.json) are not in scope for VRP. AWS customers operate assets in this space.",
+      "sentence_constant": "SENTENCE_AWS_SPACE",
+      "section": "Out-of-Scope Assets",
+      "source": "data/policies/amazonvrp.md",
+      "evidence": {
+        "symbol": "engine.program_scope.classify_address",
+        "line": 273
+      },
+      "named_in_rules_for": true
+    },
+    {
+      "id": "aws_redirect",
+      "kind": "policy_rule",
+      "parent_rule": null,
+      "sentence": "Anything that redirects to AWS",
+      "sentence_constant": "SENTENCE_AWS_REDIRECT",
+      "section": "Out-of-Scope Assets",
+      "source": "data/policies/amazonvrp.md",
+      "evidence": {
+        "symbol": "engine.program_scope.classify_host",
+        "line": 189
+      },
+      "named_in_rules_for": true
+    },
+    {
+      "id": "dot_dev",
+      "kind": "policy_rule",
+      "parent_rule": null,
+      "sentence": "Anything that ends with \\*.dev",
+      "sentence_constant": "SENTENCE_DOT_DEV",
+      "section": "Out-of-Scope Assets",
+      "source": "data/policies/amazonvrp.md",
+      "evidence": {
+        "symbol": "engine.program_scope.classify_host",
+        "line": 157
+      },
+      "named_in_rules_for": true
+    },
+    {
+      "id": "midway_auth_redirect",
+      "kind": "policy_rule",
+      "parent_rule": null,
+      "sentence": "Anything that redirects to [midway-auth.amazon.com](http://midway-auth.amazon.com/)",
+      "sentence_constant": "SENTENCE_MIDWAY",
+      "section": "Out-of-Scope Assets",
+      "source": "data/policies/amazonvrp.md",
+      "evidence": {
+        "symbol": "engine.program_scope.classify_host",
+        "line": 185
+      },
+      "named_in_rules_for": true
+    },
+    {
+      "id": "non_production_environment",
+      "kind": "policy_rule",
+      "parent_rule": null,
+      "sentence": "Anything that is non-production asset (e.g. - test, qa, integ, preprod, gamma, beta, user-aliases, regions)",
+      "sentence_constant": "SENTENCE_NON_PRODUCTION",
+      "section": "Out-of-Scope Assets",
+      "source": "data/policies/amazonvrp.md",
+      "evidence": {
+        "symbol": "engine.program_scope.classify_host",
+        "line": 135
+      },
+      "named_in_rules_for": true
+    },
+    {
+      "id": "aws_ip_space_unread",
+      "kind": "rule_state",
+      "parent_rule": "aws_ip_space",
+      "sentence": "Security issues discovered in the AWS IP Space (https://ip-ranges.amazonaws.com/ip-ranges.json) are not in scope for VRP. AWS customers operate assets in this space.",
+      "sentence_constant": "SENTENCE_AWS_SPACE",
+      "section": "Out-of-Scope Assets",
+      "source": "engine/program_scope.py (Arsenal's refusal to proceed, not the policy's words)",
+      "evidence": {
+        "symbol": "engine.program_scope.classify_address",
+        "line": 268
+      },
+      "named_in_rules_for": false
     }
-  ],
-  "finding": "aws_ip_space_unread is emitted by classify_address and is not one of the ids rules_for() names; the register carries it because the module can emit it, and rules_for does not. That difference is the register's first real row, not a typo."
+  ]
 }

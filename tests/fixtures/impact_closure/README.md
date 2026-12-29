@@ -13,6 +13,11 @@ Case 3 is the portability case: it is not a condition on the Arsenal experiment,
 same shape carried to a repository whose constants are not Python. It lives there because
 the constants do.
 
+The register beside case 2 rests on a classification written before it was designed:
+`case_2_scope_rule_without_sentence/CLASSIFICATION.md` decides whether `aws_ip_space_unread`
+is a rule missing from `rules_for` or a state that belongs outside it, and the register's
+`kind` field is that decision, not a label added afterwards.
+
 ## "Fails by the named reason"
 
 A case does not pass by failing. It passes when the check answers with **this code** and
@@ -45,20 +50,30 @@ fixture.
 ## The manifest, and why each path is there
 
 A path with a reason is a declaration, not a sentence: `type` comes from a closed list, the
-evidence has to resolve in the tree (`file:line`, or a symbol that exists), and `why` is the
-explanation on top of them.
+evidence has to resolve in the tree, and `why` is the explanation on top of them.
 
 ```
 {
   "changed": ["engine/inventory.py"],
-  "traced": [{"path": "app.py", "type": "job_field", "evidence": "app.py:5176", "why": "..."}],
-  "boundaries": [{"id": "job:declared_handle", "producer": "app.py", "consumer": "engine/inventory_child.py"}],
+  "traced": [{"path": "engine/inventory_child.py", "type": "import",
+              "evidence": {"symbol": "engine.inventory_child.inventory", "line": 28}, "why": "..."}],
+  "boundaries": [{"id": "job:declared_handle",
+                  "producer": "app.py", "producer_evidence": {"symbol": "app._inventory_child_report:declared_handle", "line": 5176},
+                  "consumer": "engine/inventory_child.py", "consumer_evidence": {"symbol": "engine.inventory_child.run_job:declared_handle", "line": 51}}],
   "unknowns": []
 }
 ```
 
+**Evidence is symbol-first, and the line is a hint.** The check resolves the symbol; the
+`line` is optional and its drift is a warning, not a failure - a line number moves under
+unrelated commits, and a gate that fails on that is a gate nobody can keep green. For a job
+field the evidence is the function plus the field (`app._inventory_child_report:declared_handle`),
+because the field is what the link is about and the function is where it is set.
+
 Closed list of link types: `import`, `call`, `route`, `job_field`, `env_var`,
-`child_process`, `data_file`, `generated_doc`, `test`.
+`child_process`, `data_file`, `generated_doc`, `test`. A module-name string constant - the
+`module="engine.inventory_child"` form `runner.run_tool` takes - is a `child_process` link,
+because the import graph does not carry it.
 
 ## The named failures these three cases use
 
@@ -66,6 +81,9 @@ Closed list of link types: `import`, `call`, `route`, `job_field`, `env_var`,
 |---|---|
 | `mandatory_path_missing` | a path the closure reaches is not in the manifest's `traced` and is not declared unknown |
 | `scope_rule_without_registered_sentence` | the module can emit a rule id that the register does not carry |
+| `rule_registered_as_rule_but_absent_from_rules_for` | a row says `policy_rule` or `app_addition` and `rules_for` does not name it |
+| `rule_state_registered_as_rule` | a row says `rule_state` and `rules_for` names it, so it is a rule |
+| `rule_state_without_parent_rule` | a state's `parent_rule` is not an id `rules_for` names |
 | `constant_without_inventory_row` | the values file carries a constant the inventory has no row for |
 
 The check's own failures, kept apart so a red case is never read as a caught one:
