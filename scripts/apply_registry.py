@@ -60,6 +60,11 @@ GROUP_MAP = {
         # comes before it: is this file the vendor's build of the app at all.
         "apk_surface", "dex_code", "apk_provenance", "apk_deeplink_map",
         "apk_version_diff",
+        # The container's own integrity: does the local header in front of a
+        # member's data agree with the entry the directory keeps for it. It reads
+        # no manifest and no DEX, so it sits beside the readers rather than under
+        # one of them.
+        "apk_zip_integrity",
     ],
     "binary_analysis": [
         # The native readers: two that parse in Python, and the execution

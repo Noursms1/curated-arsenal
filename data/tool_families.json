@@ -95,7 +95,8 @@
     "wprecon": "recon_web",
     "xss_reflected": "xss",
     "xss_stored": "xss",
-    "yara_rule_tester_validate_rules_against": "malware"
+    "yara_rule_tester_validate_rules_against": "malware",
+    "apk_zip_integrity": "apk_analysis"
   },
   "families": {
     "access_control": {

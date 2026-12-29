@@ -20,7 +20,7 @@
             "Speed": 8,
             "Stealth": 8
           },
-          "count": 143,
+          "count": 144,
           "state": "none",
           "frozen_at": "2026-12-23",
           "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
@@ -31,6 +31,7 @@
             "advanced_scanner",
             "api_key_leak",
             "api_key_leak_v5",
+            "apk_zip_integrity",
             "asn_ip_range_mapper_given_domain_find_al",
             "azure_blob",
             "azure_blob_v100",
@@ -485,7 +486,7 @@
       ]
     },
     "tool_confidence_score": {
-      "where": "nowhere on a page, and it does not order the tool listing: that list is in registry order. The only place the score acts is app.py's _group_canonical, which picks the canonical tool in a group by it. The workbench says so above its tool list.",
+      "where": "the order of the tool listing (app.py sorts by it)",
       "groups": [
         {
           "value": 88,

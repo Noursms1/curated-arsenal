@@ -8,6 +8,49 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `apk-zip/integrity`
+
+### An APK's local headers are compared with its central directory, and the output is evidence rather than a verdict
+`data/scripts/apk_zip_integrity.py`, `tests/apk_zip_fixtures.py`,
+`tests/test_apk_zip_integrity.py`, `docs/APK-ZIP-INTEGRITY.md`,
+`data/reviews/apk_zip_integrity.md`, `data/tools.json`, `data/tool_tests.json`,
+`data/tool_verification.json`, `data/tool_families.json`,
+`data/interface_claims.json`, `config/op_sets.json`, `README.md`,
+`docs/TOOL-MATRIX.md`, `docs/INTERFACE-CLAIMS.md`, `docs/OP-SETS.md`,
+`docs/ROUTE-SCOPE.md`, `docs/WIRING-AUDIT.md`, `docs/NUMBERS.md`, `docs/TALLY.md`,
+`docs/capability-map.json`, `docs/.prose-counts-baseline.txt`,
+`scripts/apply_registry.py`, `tests/test_interface_claims.py`, `CHANGELOG.md`.
+
+An APK is a ZIP archive read through two structures: the central directory at the
+end and the local file header in front of each member's data. A reader that trusts
+one and a reader that trusts the other can disagree about which bytes belong to
+which member. `apk_zip_integrity` reports that disagreement at byte positions, with
+the value each structure carries, and stops there.
+
+Four distinctions are kept, because a security reading needs them kept. A local
+header is **anchored** when the directory's offset names it or a sequential
+structural walk lands on it, and the walk never skips a byte it cannot explain. A
+`PK\x03\x04` no anchor reaches - inside a stored member's data, or planted in a gap -
+is a **candidate** with `cannot_determine`, not an entry and not a defect. **Identity
+differences** (name bytes, method, flags, crc-32, both sizes) are compared after the
+ZIP64 extra field and the data descriptor have been applied, so a streamed or ZIP64
+member is not a mismatch, and they are kept apart from the **expected** differences:
+alignment extra fields, timestamps, and the fields only the directory carries.
+**Structural defects** are the only things called defects: a duplicate member,
+overlapping ranges, an offset that holds no local header, and a local header the
+directory does not name.
+
+A gap is not an accusation. A signed APK's gap between its last member and its
+directory is the signing block, and it is reported with `explained_by` and nothing
+more. No finding goes above `low`, and none says the package is malicious: a
+differing field is a position and two values, not a conclusion.
+
+The contract is `docs/APK-ZIP-INTEGRITY.md`; the archives are written byte by byte
+in `tests/apk_zip_fixtures.py` from the ZIP specification, because no zip library
+will write a name that disagrees with itself, a duplicate member or a truncated
+header, and no downloaded APK has a known answer.
+
+
 ## Unreleased - branch `attestation/owner-query`
 
 ### A key can ask whether its own program's attestation ran, at which version, and since when
