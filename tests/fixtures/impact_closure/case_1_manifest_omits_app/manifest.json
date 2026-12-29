@@ -1,0 +1,37 @@
+{
+  "case": "the manifest that goes with the change to engine/inventory.py",
+  "changed": ["engine/inventory.py"],
+  "traced": [
+    {
+      "path": "engine/inventory_child.py",
+      "type": "import",
+      "evidence": {"symbol": "engine.inventory_child.inventory", "line": 28},
+      "why": "the child that runs the inventory imports the module the change is in"
+    },
+    {
+      "path": "tests/test_inventory_first_run.py",
+      "type": "test",
+      "evidence": {"symbol": "tests.test_inventory_first_run"},
+      "why": "covers the refusals this module enforces before the first request"
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "job:declared_handle",
+      "producer": "app.py",
+      "producer_evidence": {"symbol": "app._inventory_child_report:declared_handle", "line": 5176},
+      "consumer": "engine/inventory_child.py",
+      "consumer_evidence": {"symbol": "engine.inventory_child.run_job:declared_handle", "line": 51}
+    },
+    {
+      "id": "env:ARSENAL_HACKERONE_HANDLE",
+      "owner": "engine/inventory.py",
+      "evidence": {"symbol": "engine.inventory.run:deployment_handle", "line": 199},
+      "source": "the deployment environment, read in the child's own process"
+    }
+  ],
+  "unknowns": [],
+  "omitted_on_purpose": [
+    "app.py - the producer of the job, which reaches the child by module name rather than by import"
+  ]
+}
