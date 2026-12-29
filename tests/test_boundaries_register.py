@@ -135,8 +135,11 @@ def test_a_hint_that_is_not_the_matched_line_is_named():
     assert [p["code"] for p in result["problems"]] == ["boundary_claim_hint_mismatch"]
     assert result["problems"][0]["hints"] == [1, 2]
     assert result["problems"][0]["found"] == [1, 9]
-    # the cover still stands: a wrong hint is a display defect, not a missing link
+    # the cover still stands and the partition still holds: a wrong line is display evidence,
+    # not identity, so it never turns a claimed occurrence into an uncovered one
     assert result["covered"] == 2
+    assert result["uncovered"] == 0
+    assert result["partition"] is True
 
 
 # ------------------------------------------------------------------ the two overlaps
@@ -302,6 +305,66 @@ def test_env_write_is_enumerated_with_its_positions():
     assert surface["keys"] == ["ARSENAL_RUN_LOG"]
 
 
+# ------------------------------------------------------------------ the unknowns
+
+
+def unknown(path, symbol, reason, line=1):
+    return {"path": path, "symbol": symbol, "reason": reason, "line": line, "source": "os.environ.get"}
+
+
+def unknown_class(cid, reason, identities, expected=None):
+    return {"id": cid, "reason": reason,
+            "decision": "outside the denominator, counted here",
+            "expected": expected if expected is not None else
+                        sum(i.get("occurrences", 1) for i in identities),
+            "identities": identities}
+
+
+def test_an_unknown_with_no_decision_is_a_named_state():
+    occurrences = [occurrence("env_read", "app.py", "main", "PORT")]
+    document = register([row("env:PORT", "env_var", "PORT",
+                             [claim("env_read", "app.py", "main", "PORT")])])
+    result = boundaries.match(occurrences, document,
+                              [unknown("engine/audit.py", "_write", "the name is not a constant")])
+    assert result["unknowns"]["undecided"] == 1
+    assert [p["code"] for p in result["problems"]] == ["boundary_unknown_undecided"]
+    assert result["problems"][0]["identity"] == ["engine/audit.py", "_write"]
+
+
+def test_a_decision_that_names_an_identity_the_map_lost_is_stale():
+    document = register([row("env:PORT", "env_var", "PORT",
+                             [claim("env_read", "app.py", "main", "PORT")])])
+    document["unknowns"] = {"expected": 1, "classes": [
+        unknown_class("unknown:env_read_by_parameter", "the name is not a constant",
+                      [{"path": "engine/audit.py", "symbol": "_write", "occurrences": 1}])]}
+    result = boundaries.match([occurrence("env_read", "app.py", "main", "PORT")], document, [])
+    assert "boundary_unknown_decision_stale" in [p["code"] for p in result["problems"]]
+    assert result["unknowns"]["undecided"] == 0
+
+
+def test_a_decision_whose_count_moved_is_named():
+    document = register([row("env:PORT", "env_var", "PORT",
+                             [claim("env_read", "app.py", "main", "PORT")])])
+    document["unknowns"] = {"expected": 1, "classes": [
+        unknown_class("unknown:env_read_by_parameter", "the name is not a constant",
+                      [{"path": "engine/audit.py", "symbol": "_write", "occurrences": 1}])]}
+    result = boundaries.match(
+        [occurrence("env_read", "app.py", "main", "PORT")], document,
+        [unknown("engine/audit.py", "_write", "the name is not a constant", line=139),
+         unknown("engine/audit.py", "_write", "the name is not a constant", line=140)])
+    codes = [p["code"] for p in result["problems"]]
+    assert "boundary_unknown_count_moved" in codes
+    assert result["unknowns"]["decided"] == 2
+
+
+def test_a_register_whose_unknowns_block_has_no_classes_is_malformed():
+    document = register([row("env:PORT", "env_var", "PORT",
+                             [claim("env_read", "app.py", "main", "PORT")])])
+    document["unknowns"] = {"expected": 0, "classes": []}
+    with pytest.raises(boundaries.RegisterError):
+        boundaries.load_from(document)
+
+
 # ------------------------------------------------------------------ the live register
 
 
@@ -311,7 +374,8 @@ def test_the_committed_register_partitions_this_tree():
 
     document, _mapping = impact_map.build()
     occurrences = document["occurrences_detail"]
-    result = boundaries.report(os.path.join(ROOT, "data", "boundaries.json"), occurrences)
+    unknowns = document["occurrences"]["unknowns"]["rows"]
+    result = boundaries.report(os.path.join(ROOT, "data", "boundaries.json"), occurrences, unknowns)
 
     assert result["problems"] == [], [p["code"] for p in result["problems"]][:5]
     assert result["state"] == "ok"
@@ -323,3 +387,7 @@ def test_the_committed_register_partitions_this_tree():
     # the two sets are counted apart: coverage claims and exclusion claims
     assert result["claims"] == 123
     assert result["covered"] == 115
+    # the unknowns are outside the denominator and every one of them has a decision
+    assert result["unknowns"]["declared_in_the_map"] == 47
+    assert result["unknowns"]["decided"] == 47
+    assert result["unknowns"]["undecided"] == 0

@@ -60,6 +60,232 @@
       ]
     }
   ],
+  "unknowns": {
+    "expected": 47,
+    "classes": [
+      {
+        "id": "unknown:document_glob",
+        "reason": "a document pattern, not a document: a glob names a set the walk cannot resolve to one file",
+        "expected": 1,
+        "decision": "outside the denominator, counted here: a glob names a set of files, not one document, so it is not a document link the register can key.",
+        "because": "a set is not a document",
+        "identities": [
+          {
+            "path": "tests/test_docs_numbers.py",
+            "symbol": "_documents",
+            "occurrences": 1
+          }
+        ]
+      },
+      {
+        "id": "unknown:env_write_by_parameter",
+        "reason": "an environment write whose name is a variable, so the variable it sets cannot be named",
+        "expected": 5,
+        "decision": "outside the denominator, counted here: an assignment to os.environ whose key is not a string constant. It is a write, so it is not a boundary read, and the variable it sets cannot be named from the code at the write.",
+        "because": "the name is the parameter, so the variable is not in the code at the write",
+        "identities": [
+          {
+            "path": "tests/test_hackerone_credentials_source.py",
+            "symbol": "_call",
+            "occurrences": 2
+          },
+          {
+            "path": "tests/test_hackerone_identity.py",
+            "symbol": "_handle",
+            "occurrences": 2
+          },
+          {
+            "path": "tests/test_security_lab_container.py",
+            "symbol": "built_image",
+            "occurrences": 1
+          }
+        ]
+      },
+      {
+        "id": "unknown:env_read_by_parameter",
+        "reason": "the environment variable's name is not a string constant",
+        "expected": 38,
+        "decision": "outside the denominator, counted here: the read is real and the name is not in the code, because the variable's name arrives as a parameter. The link is made at the call sites that pass the name, and enumerating those is a separate change; until it lands this class is a declared count, not a boundary row and not a guess.",
+        "because": "a row keyed on this occurrence would be a row about a parameter, not about a variable",
+        "identities": [
+          {
+            "path": "app.py",
+            "symbol": "_bugcrowd_credentials",
+            "occurrences": 2
+          },
+          {
+            "path": "app.py",
+            "symbol": "_hackerone_credentials",
+            "occurrences": 2
+          },
+          {
+            "path": "app.py",
+            "symbol": "_hackerone_handle",
+            "occurrences": 2
+          },
+          {
+            "path": "app.py",
+            "symbol": "_intigriti_credentials",
+            "occurrences": 2
+          },
+          {
+            "path": "app.py",
+            "symbol": "_positive_int",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/audit.py",
+            "symbol": "_write",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/bugcrowd_api.py",
+            "symbol": "platform_of",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/credential_check.py",
+            "symbol": "rotation_days",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/hackerone_api.py",
+            "symbol": "cache_seconds",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/intigriti_api.py",
+            "symbol": "cache_seconds",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/inventory.py",
+            "symbol": "run",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/net_guard.py",
+            "symbol": "install",
+            "occurrences": 3
+          },
+          {
+            "path": "engine/net_guard.py",
+            "symbol": "local_authorised",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/observation/evidence.py",
+            "symbol": "__init__",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/observation/evidence.py",
+            "symbol": "_key",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/run_plan.py",
+            "symbol": "plan_directory",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/runner.py",
+            "symbol": "build_env",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/runner.py",
+            "symbol": "max_output_bytes",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/runner.py",
+            "symbol": "timeout_seconds",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/runner.py",
+            "symbol": "work_dir",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/security.py",
+            "symbol": "_env_positive_int",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/security.py",
+            "symbol": "admin_secret",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/security.py",
+            "symbol": "global_limit",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/security_lab.py",
+            "symbol": "image",
+            "occurrences": 1
+          },
+          {
+            "path": "engine/sources/cache.py",
+            "symbol": "location",
+            "occurrences": 1
+          },
+          {
+            "path": "scripts/ci_evidence.py",
+            "symbol": "_token",
+            "occurrences": 1
+          },
+          {
+            "path": "scripts/preflight.py",
+            "symbol": "_token",
+            "occurrences": 1
+          },
+          {
+            "path": "scripts/preflight.py",
+            "symbol": "main",
+            "occurrences": 1
+          },
+          {
+            "path": "scripts/sync_scope.py",
+            "symbol": "credentials",
+            "occurrences": 2
+          },
+          {
+            "path": "tests/test_hackerone_credentials_source.py",
+            "symbol": "_call",
+            "occurrences": 1
+          },
+          {
+            "path": "tests/test_hackerone_identity.py",
+            "symbol": "_handle",
+            "occurrences": 1
+          }
+        ]
+      },
+      {
+        "id": "unknown:job_built_elsewhere",
+        "reason": "the job's dict is built somewhere the walk does not follow (a call, a comprehension, another module)",
+        "expected": 3,
+        "decision": "outside the denominator, counted here: the walk sees a job field read on a dict it cannot follow back to a builder, so it cannot say which producer made it. The register's job_field rows name the builders that exist; this is the residue.",
+        "because": "a producer the walk cannot follow is not a producer it can name",
+        "identities": [
+          {
+            "path": "scripts/verify_tools.py",
+            "symbol": "run_one",
+            "occurrences": 2
+          },
+          {
+            "path": "tests/test_smoke_tools.py",
+            "symbol": "run",
+            "occurrences": 1
+          }
+        ]
+      }
+    ]
+  },
   "rows": [
     {
       "id": "env:ADB",

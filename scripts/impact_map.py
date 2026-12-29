@@ -796,7 +796,8 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
 
     boundary_total = sum(count(boundaries).values())
     if registry["state"] == "present":
-        register = boundaries_module.report(os.path.join(BASE_DIR, REGISTRY_PATH), out.occurrences)
+        register = boundaries_module.report(os.path.join(BASE_DIR, REGISTRY_PATH),
+                                           out.occurrences, out.unknowns)
     else:
         register = {"state": "absent", "covered": 0, "excluded": 0, "uncovered": boundary_total,
                     "claims": 0, "claims_used": 0, "claims_unused": 0, "rows": 0,
@@ -838,6 +839,7 @@ def build() -> Tuple[Dict[str, Any], "Map"]:
                     "uncovered": register["uncovered"],
                     "sentence": register["sentence"],
                     "partition": register["partition"],
+                    "unknowns": register.get("unknowns") or {},
                     "claims": register["claims"],
                     "claims_used": register["claims_used"],
                     "claims_unused": register["claims_unused"],
@@ -1054,7 +1056,9 @@ def summary(document: Dict[str, Any]) -> List[str]:
         "      limit: %s" % write["limit"],
         "  documents             %5d   mentions over %d distinct document(s), %d printer link(s)"
         % (docs["mentions"], docs["distinct_documents"], docs["printer_links"]),
-        "  unknowns              %5d   declared beside the count, not inside it" % unknowns["total"],
+        "  unknowns              %5d   declared beside the count, not inside it: decided %d, undecided %d"
+        % (unknowns["total"], (boundary.get("unknowns") or {}).get("decided", 0),
+           (boundary.get("unknowns") or {}).get("undecided", unknowns["total"])),
         "  job reads w/o producer %3d   named for the register to classify: %s"
         % (document["job_reads_without_a_producer"]["occurrences"],
            ", ".join(document["job_reads_without_a_producer"]["names"])),
@@ -1107,7 +1111,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # A register that cannot be read is a declared failure of this report, not a printout with
     # zeros in it: the map is read by people deciding whether the tree is covered, and "0
     # covered" from a broken file reads as "nothing to cover".
-    return 1 if register_state == "malformed" else 0
+    undecided = (document["occurrences"]["denominators"]["boundary_occurrences"]
+                 .get("unknowns") or {}).get("undecided", 0)
+    return 1 if register_state == "malformed" or undecided else 0
 
 
 if __name__ == "__main__":

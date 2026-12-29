@@ -28,11 +28,12 @@ consequence is deliberate and worth naming: **renaming a function breaks the cla
 occurrence it used to cover comes back as uncovered. That is a review alarm, not an accident -
 the link moved, and a person has to say it still means the same thing.
 
-The **line is a hint and is not part of the identity**, because it moves under unrelated
-edits. But a hint is still evidence a person reads, so `hints` must list one line per declared
-occurrence and must be the lines the matcher actually found. A hint that points somewhere else
-is `boundary_claim_hint_mismatch`: the review would otherwise be shown a position the link
-does not have.
+The **line is outside the identity**, because it moves under unrelated edits, but it is not
+decoration either: `hints` are the **confirmed occurrence lines**. A claim lists one per
+declared occurrence and the reader compares them with the lines it actually matched. A
+difference is `boundary_claim_hint_mismatch`: display evidence, not identity. It does not make
+the occurrence uncovered - the link is still claimed - and the fix is to regenerate the
+register, not to re-review the row.
 
 A symbol and a subject do not always pick out one occurrence: `engine/ci_graph.py` reads
 `job["needs"]` twice in `parse_workflow`. So a claim declares **how many occurrences it stands
@@ -58,7 +59,18 @@ WHAT THE FAILURES ARE CALLED
     boundary_exclusion_count_moved        the exclusion set is not the size it says it is
     boundary_overlap                      an occurrence is both covered and excluded
     boundary_occurrence_uncovered         an occurrence nobody names
+    boundary_unknown_undecided            an unknown occurrence with no decision naming it
+    boundary_unknown_count_moved          a decision's declared count is not what the map found
+    boundary_unknown_decision_stale       a decision names an identity the map no longer has
     boundary_register_malformed           the file does not have the shape this reads
+
+AN UNKNOWN IS OUTSIDE THE DENOMINATOR, NOT OUTSIDE THE RECORD
+
+The map declares what it refused to guess at (a dynamic environment key, a job built elsewhere,
+a glob). Those occurrences are not boundary occurrences, so they are not in covered/excluded/
+uncovered - but each one must have a **decision** naming it by identity, or it is
+`boundary_unknown_undecided`: a named state the map prints and exits non-zero on. Silence is
+how an unknown becomes a hole.
 
 A malformed register is a DECLARED STATE, not a crash and not an empty one: `report` returns
 `state: malformed` with the reason and no counts, so a caller cannot print "covered 0" and let
@@ -182,7 +194,37 @@ def load_from(document: Any) -> Dict[str, Any]:
         raise RegisterError("exclusions is not a list")
     for index, exclusion in enumerate(exclusions):
         _check_exclusion(exclusion, index)
+    unknowns = document.get("unknowns")
+    if unknowns is not None:
+        _check_unknowns(unknowns)
     return document
+
+
+def _check_unknowns(block: Any) -> None:
+    if not isinstance(block, dict):
+        raise RegisterError("unknowns is not an object")
+    classes = block.get("classes")
+    if not isinstance(classes, list) or not classes:
+        raise RegisterError("unknowns carries no classes; an unknown with no decision is a hole")
+    for index, klass in enumerate(classes):
+        if not isinstance(klass, dict):
+            raise RegisterError("unknowns class %d is not an object" % index)
+        if not klass.get("id") or not klass.get("reason") or not klass.get("decision"):
+            raise RegisterError("unknowns class %d needs an id, a reason and a decision" % index)
+        expected = klass.get("expected")
+        if not isinstance(expected, int) or isinstance(expected, bool):
+            raise RegisterError("unknowns class %r declares no expected count" % klass.get("id"))
+        identities = klass.get("identities")
+        if not isinstance(identities, list) or not identities:
+            raise RegisterError("unknowns class %r names no identity" % klass.get("id"))
+        for position, identity in enumerate(identities):
+            if not isinstance(identity, dict) or not identity.get("path") or not identity.get("symbol"):
+                raise RegisterError("unknowns class %r identity %d has no path or symbol"
+                                    % (klass.get("id"), position))
+            count = identity.get("occurrences", 1)
+            if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+                raise RegisterError("unknowns class %r identity %d declares %r occurrences"
+                                    % (klass.get("id"), position, count))
 
 
 def _occurrence_key(occurrence: Dict[str, Any]) -> Tuple[str, str, str, str]:
@@ -190,7 +232,68 @@ def _occurrence_key(occurrence: Dict[str, Any]) -> Tuple[str, str, str, str]:
             str(occurrence.get("symbol")), str(occurrence.get("detail")))
 
 
-def match(occurrences: Sequence[Dict[str, Any]], register: Dict[str, Any]) -> Dict[str, Any]:
+def _unknowns_state(register: Dict[str, Any],
+                    unknowns: Optional[Sequence[Dict[str, Any]]]) -> Dict[str, Any]:
+    """Every unknown the map declared, matched to a decision by its identity.
+
+    The unknown set is outside the boundary denominator - it is what the walk refused to guess
+    at - so it is not part of covered/excluded/uncovered. It is still counted, and a new one
+    with no decision is a named state rather than silence.
+    """
+    rows = list(unknowns or [])
+    classes = ((register.get("unknowns") or {}).get("classes")
+               if isinstance(register.get("unknowns"), dict) else None) or []
+    problems: List[Dict[str, Any]] = []
+    decided = set()
+    for klass in classes:
+        declared = {}
+        for identity in klass.get("identities") or []:
+            declared[(identity.get("path"), identity.get("symbol"))] = int(
+                identity.get("occurrences", 1))
+        found: Dict[Tuple[Any, Any], List[int]] = {}
+        for position, row in enumerate(rows):
+            if row.get("reason") != klass.get("reason"):
+                continue
+            key = (row.get("path"), row.get("symbol"))
+            if key in declared:
+                found.setdefault(key, []).append(position)
+        total = 0
+        for key, count in sorted(declared.items()):
+            positions = found.get(key) or []
+            total += len(positions)
+            if not positions:
+                problems.append({"code": "boundary_unknown_decision_stale", "class": klass.get("id"),
+                                 "identity": list(key),
+                                 "detail": "the decision names an identity the map does not have"})
+                continue
+            if len(positions) != count:
+                problems.append({"code": "boundary_unknown_count_moved", "class": klass.get("id"),
+                                 "identity": list(key), "declared": count, "found": len(positions),
+                                 "detail": "the decision declares %d occurrence(s) and the map has %d"
+                                           % (count, len(positions))})
+            decided.update(positions)
+        if klass.get("expected") != total:
+            problems.append({"code": "boundary_unknown_count_moved", "class": klass.get("id"),
+                             "identity": None, "declared": klass.get("expected"), "found": total,
+                             "detail": "the class declares %r occurrence(s) in total and covers %d"
+                                       % (klass.get("expected"), total)})
+    undecided = [position for position in range(len(rows)) if position not in decided]
+    for position in undecided:
+        row = rows[position]
+        problems.append({"code": "boundary_unknown_undecided",
+                         "identity": [row.get("path"), row.get("symbol")],
+                         "line": row.get("line"), "reason": row.get("reason"),
+                         "detail": "the map declared this unknown and no decision names it"})
+    return {"expected": sum(int(k.get("expected") or 0) for k in classes),
+            "declared_in_the_map": len(rows),
+            "decided": len(rows) - len(undecided),
+            "undecided": len(undecided),
+            "classes": len(classes),
+            "problems": problems}
+
+
+def match(occurrences: Sequence[Dict[str, Any]], register: Dict[str, Any],
+          unknowns: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Covered, excluded, uncovered, and every way a claim can be wrong.
 
     `occurrences` is the map's boundary set. The result is a partition of it plus the claims
@@ -290,8 +393,11 @@ def match(occurrences: Sequence[Dict[str, Any]], register: Dict[str, Any]) -> Di
     sentence = ("covered %d, excluded %d, uncovered %d, of %d"
                 % (len(covered), len(excluded), len(uncovered), len(boundary)))
     duplicate = any(p["code"] == "boundary_duplicate_claim" for p in problems)
+    unknown_state = _unknowns_state(register, unknowns)
+    problems.extend(unknown_state["problems"])
     return {
         "state": "ok",
+        "unknowns": unknown_state,
         "boundary_occurrences": len(boundary),
         "covered": len(covered),
         "excluded": len(excluded),
@@ -307,7 +413,8 @@ def match(occurrences: Sequence[Dict[str, Any]], register: Dict[str, Any]) -> Di
     }
 
 
-def report(register_path: str, occurrences: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+def report(register_path: str, occurrences: Sequence[Dict[str, Any]],
+           unknowns: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """`load` and `match` together, with a register that cannot be read as a declared state.
 
     A malformed register returns no counts at all. Returning zeros would let a caller print
@@ -323,6 +430,9 @@ def report(register_path: str, occurrences: Sequence[Dict[str, Any]]) -> Dict[st
                 "covered": None, "excluded": None, "uncovered": None,
                 "claims": None, "claims_used": None, "claims_unused": None,
                 "rows": 0, "partition": False,
+                "unknowns": {"expected": 0, "declared_in_the_map": len(unknowns or []),
+                             "decided": 0, "undecided": len(unknowns or []), "classes": 0,
+                             "problems": []},
                 "sentence": "the register could not be read: %s" % exc,
                 "problems": [{"code": "boundary_register_malformed", "detail": str(exc)}]}
-    return match(occurrences, register)
+    return match(occurrences, register, unknowns)
