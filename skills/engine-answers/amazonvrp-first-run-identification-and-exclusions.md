@@ -23,14 +23,21 @@ testing. The profile carries a `required_headers` block built from that sentence
 as the template `amazonvrpresearcher_<username>`, and the function renders it from
 the handle at run time.
 
-The handle itself is not established here. `amazonvrpresearcher_nsmso1` is the
-expected value from the handle the tests use - `tests/test_inventory_first_run.py`
-renders with `nsmso1` and asserts that string - not a value read from the
-deployment. The deployment's `ARSENAL_HACKERONE_HANDLE` is not in this repository,
-so the value the first run will actually send is `cannot_determine` from here, and
-the run is blocked until a read-back from the deployment matches the owner's
-handle. The gate refuses when the handle cannot be rendered at all; it cannot tell
-a rendered value from a right one.
+The handle is the owner's, declared at run start, and the run does not proceed on a
+guess. `amazonvrpresearcher_nsmso1` is the value the tests render from their handle
+`nsmso1`; it is not a value read from the deployment, and the deployment's
+`ARSENAL_HACKERONE_HANDLE` is not in this repository, so the handle the first run
+will actually send is `cannot_determine` from here.
+
+That is enforced rather than promised. `engine/program_profiles.handle_agreement`
+compares the declared handle with the one this deployment carries, and
+`engine/inventory.run` calls it before the first request: a matching pair lets the
+run go, a different value refuses with `handle_mismatch` naming both, a missing
+deployment value refuses with `handle_deployment_missing`, and a run that declares
+no handle refuses with `handle_declared_missing`. Each is a refusal, not a warning,
+and each is covered in `tests/test_inventory_first_run.py` with the request list
+asserted empty, so a refusal that still sent something would fail the test. Until a
+deployment read-back matches the owner's handle, the first run refuses by name.
 
 Before this change the profile carried the identification entry but no header
 block, so the function answered `policy_named_none` and the run sent no User-Agent
@@ -48,9 +55,20 @@ The list, literally as the policy names it:
 - non-production assets, "(e.g. - test, qa, integ, preprod, gamma, beta,
   user-aliases, regions)" - matched as a whole label, or as the head or tail of
   one (`qa-`, `-qa`), never as a substring, so `concierge` is not read as `ci` and
-  `devonshire` is not read as `dev`. Those eight words are the whole list: `ci` is
-  not one of the policy's labels, and the `concierge` example is about how
-  matching works, not about `ci` being excluded;
+  `devonshire` is not read as `dev`. The `e.g.` matters: those eight are the
+  examples the policy names and the ones the code implements, and the class they
+  illustrate is not closed on them. `ci` is not one of the policy's labels, and the
+  `concierge` example is about how matching works, not about `ci` being excluded;
+
+  What that means for a host the policy's examples do not name is a decision this
+  record states rather than hides: `staging`, `dev`, `sandbox` and `uat` are not
+  refused by `engine/program_scope.py`, because the code implements the named
+  examples and nothing else, so such a host passes scope and would be tested. The
+  risk is named with the decision: a host the program would call non-production
+  can be tested because the policy illustrated the class instead of closing it.
+  Closing it would mean refusing or recording `not_tested` every label the policy
+  did not name, which is a wider rule than the policy states and is not what this
+  change does;
 - "Anything with aws in the subdomain";
 - "Anything that ends with \*.dev" and "Anything that is .a2z";
 - "Anything that redirects to [midway-auth.amazon.com](http://midway-auth.amazon.com/)" and "Anything that redirects to AWS";
@@ -74,9 +92,8 @@ The number the run uses is smaller, and it is not the policy's: `engine/estate.p
 holds the estate to one new host every ten seconds, which is 0.1 requests per
 second for this policy, and the run takes the smaller of the two. The ten-second
 spacing is an internal Arsenal decision about the breadth of an estate, not a
-figure the program states, and this record does not offer an incident as its
-reason: the account block that motivated the spacing is described in
-`docs/HUNTING.md` without a date, which is not a record this file can stand on.
+figure the program states. An undated note in `docs/HUNTING.md` mentions a block on
+another program, and this file does not rely on it.
 
 A profile that states no rate has no number and the run does not start, rather
 than inheriting a default.

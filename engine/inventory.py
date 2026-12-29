@@ -30,6 +30,7 @@ can be checked against the policy line by line.
 """
 from __future__ import annotations
 
+import os
 import time
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
@@ -121,6 +122,8 @@ def run(
     program: Optional[str],
     profile: Optional[Dict[str, Any]],
     headers: Optional[Dict[str, str]] = None,
+    declared_handle: Optional[str] = None,
+    deployment_handle: Optional[str] = None,
     max_hosts: int = 20,
     timeout: float = 12.0,
     fetch: Any = None,
@@ -136,6 +139,12 @@ def run(
     request this module makes; a run that reaches a host without it is the
     traffic the policy asks programs not to receive, so the caller refuses
     before calling here rather than passing an empty set.
+
+    `declared_handle` is the handle the owner declares at run start, and
+    `deployment_handle` is the one this deployment carries (None reads
+    ARSENAL_HACKERONE_HANDLE). A rendered header is not evidence that it names
+    the right researcher, so the two are compared here, before the first
+    request, and a missing or different value refuses the run by name.
 
     `fetch` and `load_prefixes` are the two network seams, so a test can run the
     whole chain without a socket. `aws_prefixes` is passed in when the caller
@@ -174,6 +183,28 @@ def run(
             "the run carries no User-Agent, and the program's policy names one for every request; "
             "no request was made")
         report["refused_before_start"] = "user_agent_absent"
+        report["finished_at"] = now()
+        report["duration_ms"] = int((time.monotonic() - started) * 1000)
+        report["counts"] = {}
+        return report
+
+    # The header names whoever rendered it, and the handle it names has to be the
+    # owner's. This deployment carries its own copy; a run that would go out under
+    # a different one is refused here, before the first request, rather than
+    # corrected silently or sent as somebody else.
+    from engine import program_profiles
+
+    agreement = program_profiles.handle_agreement(
+        declared_handle,
+        deployment_handle if deployment_handle is not None
+        else os.environ.get(program_profiles.HANDLE_ENV))
+    report["handle_agreement"] = {"ok": agreement["ok"], "reason": agreement["reason"],
+                                  "declared": agreement["declared"],
+                                  "deployment": agreement["deployment"]}
+    if not agreement["ok"]:
+        report["stopped"] = (
+            "the run cannot identify itself correctly: %s; no request was made" % agreement["message"])
+        report["refused_before_start"] = agreement["reason"]
         report["finished_at"] = now()
         report["duration_ms"] = int((time.monotonic() - started) * 1000)
         report["counts"] = {}

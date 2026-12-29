@@ -69,6 +69,48 @@ def test_a_run_with_a_handle_is_not_blocked_by_the_identification_gate():
     assert gate["required_headers"] == {"User-Agent": "amazonvrpresearcher_nsmso1"}
 
 
+def _minimal_run(**kwargs):
+    """One inventory run with the seams stubbed, for the handle cases."""
+    asked = []
+    report = inventory.run(
+        target="amazon.eg", program="amazonvrp", profile=PROFILE,
+        headers={"User-Agent": "amazonvrpresearcher_nsmso1"},
+        fetch=lambda url, **kw: asked.append(url) or _answer(200),
+        aws_prefixes=["3.5.140.0/22"], sleep=lambda _s: None, **kwargs)
+    return report, asked
+
+
+def test_the_declared_handle_matching_the_deployment_lets_the_run_go():
+    """The owner's handle and this deployment's are the same person: the run proceeds."""
+    report, asked = _minimal_run(declared_handle="nsmso1", deployment_handle="NSMSO1")
+    assert report.get("refused_before_start") is None, report.get("stopped")
+    assert report["handle_agreement"]["ok"] is True
+    assert asked, "the run made no request at all"
+
+
+def test_a_declared_handle_that_differs_from_the_deployment_refuses_the_run():
+    """Two handles are two people, and the header would name the wrong one."""
+    report, asked = _minimal_run(declared_handle="nsmso1", deployment_handle="someoneelse")
+    assert report["refused_before_start"] == program_profiles.HANDLE_MISMATCH
+    assert asked == [], "a request went out under a handle this deployment does not carry"
+    assert "someoneelse" in report["stopped"] and "nsmso1" in report["stopped"]
+
+
+def test_a_missing_deployment_handle_refuses_the_run():
+    """Nothing to compare with is not agreement: it is an unknown identity."""
+    report, asked = _minimal_run(declared_handle="nsmso1", deployment_handle="")
+    assert report["refused_before_start"] == program_profiles.HANDLE_DEPLOYMENT_MISSING
+    assert asked == []
+
+
+def test_a_run_that_declares_no_handle_refuses_even_with_a_deployment_value(monkeypatch):
+    """A header rendered from nothing names nobody, so the absence is a refusal too."""
+    monkeypatch.setenv(program_profiles.HANDLE_ENV, "nsmso1")
+    report, asked = _minimal_run(declared_handle=None)
+    assert report["refused_before_start"] == program_profiles.HANDLE_DECLARED_MISSING
+    assert asked == []
+
+
 def test_no_committed_header_value_still_names_the_old_handle():
     """nsmso was the handle; a stored header that still carries it names the wrong person."""
     rabbit = json.load(open(os.path.join(ROOT, "data", "engagements", "rabbit.json"), encoding="utf-8"))
@@ -211,6 +253,7 @@ def test_the_run_asks_only_the_hosts_that_passed_scope_and_one_root_request_each
     report = inventory.run(
         target="amazon.eg", program="amazonvrp", profile=PROFILE,
         headers={"User-Agent": "amazonvrpresearcher_nsmso1"},
+        declared_handle="nsmso1", deployment_handle="nsmso1",
         fetch=fetch, aws_prefixes=["3.5.140.0/22"], sleep=lambda _s: None,
     )
     assert [url for url, _headers in asked] == ["https://www.amazon.eg/", "https://seller.amazon.eg/"]
@@ -239,6 +282,7 @@ def test_the_first_rate_limit_signal_stops_the_run_and_the_rest_is_not_tested(mo
     report = inventory.run(
         target="amazon.eg", program="amazonvrp", profile=PROFILE,
         headers={"User-Agent": "amazonvrpresearcher_nsmso1"},
+        declared_handle="nsmso1", deployment_handle="nsmso1",
         fetch=fetch, aws_prefixes=["3.5.140.0/22"], sleep=lambda _s: None,
     )
     assert asked == ["https://a.amazon.eg/", "https://b.amazon.eg/"]
@@ -259,6 +303,7 @@ def test_a_redirect_is_recorded_and_not_followed(monkeypatch):
     report = inventory.run(
         target="amazon.eg", program="amazonvrp", profile=PROFILE,
         headers={"User-Agent": "amazonvrpresearcher_nsmso1"},
+        declared_handle="nsmso1", deployment_handle="nsmso1",
         fetch=fetch, aws_prefixes=["3.5.140.0/22"], sleep=lambda _s: None,
     )
     assert calls == [("https://www.amazon.eg/", False)], "the redirect was followed or a second request was made"
@@ -274,6 +319,7 @@ def test_no_path_is_ever_requested(monkeypatch):
     inventory.run(
         target="amazon.eg", program="amazonvrp", profile=PROFILE,
         headers={"User-Agent": "amazonvrpresearcher_nsmso1"},
+        declared_handle="nsmso1", deployment_handle="nsmso1",
         fetch=lambda url, **kw: asked.append(url) or _answer(200),
         aws_prefixes=["3.5.140.0/22"], sleep=lambda _s: None,
     )

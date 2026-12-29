@@ -42,6 +42,8 @@ def run_job(job: Dict[str, Any]) -> Dict[str, Any]:
         program=job.get("program"),
         profile=job.get("profile"),
         headers=job.get("headers") or {},
+        declared_handle=job.get("declared_handle"),
+        deployment_handle=job.get("deployment_handle"),
         max_hosts=int(job.get("max_hosts") or 20),
         timeout=float(job.get("timeout") or 12),
         aws_prefixes=job.get("aws_prefixes"),

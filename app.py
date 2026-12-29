@@ -5168,6 +5168,9 @@ def _inventory_child_report(call, target: str, program: str, *, scope: Any,
         "program": program,
         "profile": run_profile,
         "headers": dict(run_headers or {}),
+        # The owner's handle as this request declared it, so the child can compare it
+        # with the one this deployment carries before the first request goes out.
+        "declared_handle": handle,
         "max_hosts": max_hosts,
         "timeout": timeout,
         "aws_prefixes": prefixes,
