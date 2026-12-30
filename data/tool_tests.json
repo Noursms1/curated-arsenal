@@ -1185,6 +1185,13 @@
     "{bin}"
    ],
    "stdin": ""
+  },
+  "apk_code_index": {
+   "argv": [
+    "--apk",
+    "{re_apk}"
+   ],
+   "stdin": ""
   }
  }
 }

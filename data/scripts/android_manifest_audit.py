@@ -240,6 +240,12 @@ def declared_flag(element, key, prefix=ANDROID_NS):
 
 
 EXPORTED_LIMIT = 200
+# A manifest with more components than this is reported with the count it has and
+# the rows it printed, never with a silent cut. A component that is not exported
+# used to appear only as a number in the counts; every component the manifest
+# declares is now named in `named`, exported or not, because "two components are
+# not exported" names nothing a reader can chase.
+COMPONENT_LIMIT = 500
 
 # The API level where the default changed. A component with an intent filter and
 # no android:exported is exported for an app targeting API 30 or lower; from API
@@ -390,6 +396,17 @@ def audit_manifest(path, network_config=None):
                          for node, flag, (effective, basis)
                          in zip(nodes, flags, resolved)
                          if effective][:EXPORTED_LIMIT],
+            # Every component this manifest declares, in the order it declares
+            # them, with the same entry shape the exported list uses - so a
+            # reader who wants the two components the counts mention can find
+            # them by name, and a report can never say "5 components" while
+            # naming three.
+            'named': [component_entry(kind, node, flag, effective, basis)
+                      for node, flag, (effective, basis)
+                      in zip(nodes, flags, resolved)][:COMPONENT_LIMIT],
+            'named_listed': min(len(nodes), COMPONENT_LIMIT),
+            'named_omitted': max(0, len(nodes) - COMPONENT_LIMIT),
+            'named_total': len(nodes),
         }
     return {
         'package': root.get('package'),

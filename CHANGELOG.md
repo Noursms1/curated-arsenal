@@ -8,6 +8,34 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `feat/apk-code-index`
+
+### An APK's code as an inventory, with its denominators kept apart
+`data/scripts/apk_code_index.py`, `data/scripts/android_manifest_audit.py`,
+`data/reviews/apk_code_index.md`, `data/reviews/android_manifest_audit.md`,
+`data/tools.json`, `data/tool_tests.json`, `data/tool_families.json`,
+`data/tool_verification.json`, `tests/apk_code_index_fixtures.py`,
+`tests/test_apk_code_index.py`, `tests/test_manifest_export_resolution.py`,
+`docs/TOOL-MATRIX.md`, `docs/NUMBERS.md`, `docs/.prose-counts-baseline.txt`, `README.md`.
+
+`apk_code_index` inventories the code an APK carries without installing, running or
+decompiling it: every class a DEX defines, every type it references, every method it
+declares, every method it only calls, the whole string pool and the strings that are
+endpoints - each item with the DEX it came from and the table index or file offset it
+sits at. Defined and referenced are separate denominators and no total or percentage is
+printed across them; a run cut by a declared ceiling is `partial` with `exact: false`
+and a `lower_bound` count, never exact. Hermes is named and deferred, not opened.
+
+`android_manifest_audit` 1.2.0 names every component the manifest declares in `named`,
+exported or not, with `named_total`/`named_listed`/`named_omitted`. Before it, a
+manifest of five components read as three names and two counts: the two that were not
+exported were numbers a reader could not chase.
+
+The fixtures were written before the tool: a three-DEX APK whose tables the builder
+writes byte by byte, four corruptions of one DEX, an item ending on the file's last byte
+beside the same item one byte past it, and the ceilings exercised at the limit and one
+past it.
+
 ## Unreleased - branch `perspective/triager-layer`
 
 ### The panel and the pack argue from a perspective, and the gate does not know it exists

@@ -159,7 +159,7 @@ GROUP_MAP = {
     # tree) rather than of someone else's service. Static only: no network, no
     # device, no code in the input is run.
     "build_audit": [
-        "android_manifest_audit", "ios_app_plist_audit", "source_tree_audit",
+        "android_manifest_audit", "apk_code_index", "ios_app_plist_audit", "source_tree_audit",
     ],
 }
 

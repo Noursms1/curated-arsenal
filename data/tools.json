@@ -985,11 +985,11 @@
     {
       "author": "NSMSO",
       "category": "Build",
-      "code_sha256": "e6898d4bf445573cbab2121700da785d77bc6b38b811a65aa61eb67bb3a29a22",
+      "code_sha256": "5d9174a2bcaeeb8209e30bb7118c0119eccdcabaf4bb3b2f041f13718fd93d75",
       "confidence_score": 95,
       "created_at": "2026-12-17T20:16:00.000000",
       "deprecated": false,
-      "description": "Reviews the merged Android manifest inside an APK you maintain: package, declared SDK levels, debug, backup and cleartext flags, and every component the platform would expose, with the declared and the effective android:exported value side by side. A component with an intent filter and no attribute is resolved against the app's targetSdk instead of being dropped. Verified against a synthetic APK.",
+      "description": "Reviews the merged Android manifest inside an APK you maintain: package, declared SDK levels, debug, backup and cleartext flags, every component the manifest declares by name with its declared and effective android:exported value, and which of them the platform would expose. A component with an intent filter and no attribute is resolved against the app's targetSdk instead of being dropped. Verified against a synthetic APK.",
       "file_path": "data/scripts/android_manifest_audit.py",
       "function_group": "build_audit",
       "id": "android_manifest_audit",
@@ -1020,7 +1020,47 @@
         "method": "scripts/verify_tools.py against a local target",
         "status": "works"
       },
-      "version": "1.1.0"
+      "version": "1.2.0"
+    },
+    {
+      "author": "NSMSO",
+      "category": "Build",
+      "code_sha256": "875e5d026a71521ab82ee342df5fd4c1722370c0b08e0d19c91b5eab7c45b571",
+      "confidence_score": 90,
+      "created_at": "2026-12-31T01:40:00.000000",
+      "deprecated": false,
+      "description": "Inventories the code an APK carries without installing, running or decompiling it: every class a DEX defines, every type it references, every method it declares, every method it only calls, the whole string pool and the strings that are endpoints, each item with its DEX and the table index or file offset it sits at. Defined and referenced are separate denominators and no total or percentage is printed across them. Declared limits on APK size, DEX count, strings and methods; a run cut by a ceiling is partial and never exact. Hermes is named and deferred, not opened.",
+      "file_path": "data/scripts/apk_code_index.py",
+      "function_group": "build_audit",
+      "id": "apk_code_index",
+      "is_manual": false,
+      "language": "Python",
+      "level": 1,
+      "merge_status": "canonical",
+      "metrics": {
+        "Accuracy": 8,
+        "Coverage": 7,
+        "Ease of Use": 8,
+        "Speed": 8,
+        "Stealth": 9
+      },
+      "name": "APK Code Index",
+      "replaced_by": null,
+      "review_path": "data/reviews/apk_code_index.md",
+      "tags": [
+        "Build",
+        "Python",
+        "Static",
+        "L1"
+      ],
+      "usage": "python apk_code_index.py --apk sample.apk [--json] [--out document.json]",
+      "verification": {
+        "checked": "2026-12-31",
+        "evidence": "ran against a synthetic APK and printed the DEX index: 2 DEX, 4 defined classes against 4 referenced types, 29 strings with 5 endpoints",
+        "method": "scripts/verify_tools.py against a local target",
+        "status": "works"
+      },
+      "version": "1.0.0"
     },
     {
       "author": "NSMSO",
