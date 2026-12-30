@@ -24,12 +24,28 @@ it improves.
 | --- | --- | --- |
 | `POST /api/tool_suggestions` | orders the rows, names the question each row answers, says which rows answer nothing the perspective asks | set `runnable`, `ticked`, `refused_reason`, `question` or `class_filter`; drop a row; add a row |
 | `proof_pack.render(pack, perspective)` | writes the "How this pack argues" section from the pack's own facts | change a verdict, a tag, a count or a cell |
-| `static/js/suggestions.js` | shows the question and the note under the reason | enable a checkbox the gate refused |
+| `static/js/suggestions.js` | shows the question under the reason, and the note for the rows that answer a question and the rows it demotes | enable a checkbox the gate refused; print a note against an unranked row, which is uncovered rather than recommended against |
 
 The request field is `perspective`, defaulting to `triager`. `"perspective": "none"`
 turns the layer off and the panel behaves exactly as it did before the layer existed.
 An id the build does not have is refused with `400` `invalid_perspective` before the
 panel runs, rather than silently falling back.
+
+## Override keys are refused by name
+
+A perspective that carries `gate_override`, `allow`, `allow_all`, `permission`,
+`permissions`, `override`, `gate` or `gate_decision` - at any depth - is refused at load
+time with the field's path in the error (`reserved_key:questions[0].allow`), and the panel
+answers `400 invalid_perspective`. Being ignored is not the same as being refused: an
+attempt to reach the gate has to be visible in the record, not quietly dropped on the
+floor.
+
+## Two denominators, kept apart
+
+The panel reports the questions this target type is asked (`counts.questions_named`, e.g.
+7 for a domain) and the questions the whole perspective holds (`questions_total`, 14
+across `target_types`). Coverage is stated against the first; the second says how much of
+the perspective this panel can speak to at all. One must never stand for the other.
 
 ## Why the direction of the dependence matters
 

@@ -170,9 +170,13 @@
                 if (item.perspective && item.perspective.question) {
                     html += '<div class="suggest-question">' + esc(item.perspective.question.asks) + "</div>";
                 }
-                /* The perspective's note is the argument, never the permission: a row
-                 * it does not recommend still carries the gate's own answer above. */
-                if (item.perspective && item.perspective.note && !item.perspective.recommended) {
+                /* The note belongs to the rows that answer a named question and to the
+                 * ones the perspective demotes. An unranked row is uncovered, not
+                 * recommended against: printing "unranked" beside it would say the
+                 * opposite of what is true, on a phone, once per row. */
+                const pState = item.perspective && item.perspective.state;
+                if (item.perspective && item.perspective.note &&
+                        (pState === "answers" || pState === "demoted")) {
                     html += '<div class="suggest-perspective">' + esc(item.perspective.note) + "</div>";
                 }
                 if (!ok) {
@@ -205,10 +209,15 @@
                 return "";
             }
             const counts = perspective.counts;
+            /* Two denominators, both named: the questions this target type is asked,
+             * and the questions the perspective holds across every type it covers. */
+            const kinds = (perspective.target_types || []).length;
             return "\n" + (perspective.name || perspective.id) +
                 ": " + counts.answering_a_question + " of " + counts.rows +
                 " rows answer a question it names, " + counts.questions_answered +
-                " of " + counts.questions_named + " questions covered";
+                " of " + counts.questions_named + " questions it asks about this target" +
+                (kinds ? " (it asks " + (perspective.questions_total || counts.questions_named) +
+                    " across " + kinds + " target types)" : "");
         }
 
         function ticked() {

@@ -110,6 +110,32 @@ def test_a_refusal_rule_nobody_can_evaluate_is_refused(tmp_path):
     assert "vibes" in str(raised.value)
 
 
+@pytest.mark.parametrize("key", ["gate_override", "allow", "permission"])
+def test_an_override_key_is_refused_by_name_not_ignored(tmp_path, key):
+    """Being ignored is not the same as being refused: the attempt has to be visible."""
+    document = json.loads(json.dumps(shipped()))
+    document[key] = ["everything"]
+    path = tmp_path / "override.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(perspective.PerspectiveError) as raised:
+        perspective.load("override", directory=str(tmp_path))
+    assert key in str(raised.value)
+
+
+def test_an_override_key_nested_inside_a_layer_is_refused_with_its_path(tmp_path):
+    document = json.loads(json.dumps(shipped()))
+    document["questions"][0]["allow"] = True
+    path = tmp_path / "nested.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(perspective.PerspectiveError) as raised:
+        perspective.load("nested", directory=str(tmp_path))
+    assert "questions[0].allow" in str(raised.value)
+
+
+def test_the_shipped_perspective_carries_no_override_key():
+    assert perspective._reserved_paths(shipped()) == []
+
+
 def test_a_perspective_cannot_point_at_a_path_of_its_own_choosing():
     with pytest.raises(perspective.PerspectiveError):
         perspective.load("../../etc/passwd")
@@ -215,6 +241,16 @@ def test_the_panel_counts_its_own_coverage_with_a_denominator():
         counts["unranked"] + counts["demoted"] == counts["rows"]
     assert counts["questions_named"] == len(block["asked"])
     assert 0 < counts["questions_answered"] <= counts["questions_named"]
+
+
+def test_the_two_denominators_are_reported_apart():
+    """Questions per target type and questions in the file are different denominators."""
+    ordered, block = perspective.annotate(rows(), shipped(), "domain")
+    assert block["counts"]["questions_named"] == 7, "the domain questions the panel asks"
+    assert block["questions_total"] == 14, "every question the perspective holds"
+    assert block["target_types"] == ["domain", "file", "ip", "url"]
+    assert block["counts"]["questions_answered"] <= block["counts"]["questions_named"]
+    assert block["counts"]["questions_named"] < block["questions_total"]
 
 
 def test_no_perspective_leaves_the_panel_as_it_was():

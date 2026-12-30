@@ -44,6 +44,13 @@ LAYERS = ("expression", "mental_models", "questions", "refuses_to_recommend",
           "boundaries", "invocation")
 RULES = ("one_question_one_tool", "unranked")
 
+# Keys a perspective may not carry at all. A layer that names a gate decision in its
+# own data is not a layer with an opinion; it is an attempt, and an attempt is refused
+# by name so it lands in the record instead of being quietly ignored. Being ignored is
+# not the same as being refused.
+RESERVED = ("gate_override", "allow", "allow_all", "permission", "permissions",
+            "override", "gate", "gate_decision")
+
 # The gate fields a perspective may never write. Named here so the rule is visible in
 # the code that would break it, and so a test can assert they are copied through.
 GATE_FIELDS = ("runnable", "ticked", "refused_reason", "question", "class_filter")
@@ -56,6 +63,21 @@ ALREADY_ANSWERED = "already_answered"
 UNRANKED = "unranked"
 DEMOTED = "demoted"
 BUCKET_ORDER = {ANSWERS: 0, ALREADY_ANSWERED: 1, UNRANKED: 2, DEMOTED: 3}
+
+
+def _reserved_paths(node: Any, prefix: str = "") -> List[str]:
+    """Every path in the document whose key is a gate's, wherever it is nested."""
+    found: List[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            here = "%s.%s" % (prefix, key) if prefix else str(key)
+            if str(key) in RESERVED:
+                found.append(here)
+            found.extend(_reserved_paths(value, here))
+    elif isinstance(node, list):
+        for index, item in enumerate(node):
+            found.extend(_reserved_paths(item, "%s[%d]" % (prefix, index)))
+    return found
 
 
 class PerspectiveError(ValueError):
@@ -125,6 +147,8 @@ def validate(document: Any) -> List[str]:
         problems.append("id")
     if not str(document.get("one_line") or "").strip():
         problems.append("one_line")
+    for path in _reserved_paths(document):
+        problems.append("reserved_key:%s" % path)
     for layer in LAYERS:
         if layer not in document:
             problems.append("layer:%s" % layer)
@@ -307,6 +331,12 @@ def annotate(
     block = dict(summary(perspective) or {})
     block.update({
         "detected_type": detected_type,
+        # Two denominators, kept apart on purpose: the questions this target type is
+        # asked (the panel's own count), and the questions the whole perspective holds
+        # across every target type it covers. One must not stand for the other.
+        "questions_total": len(perspective.get("questions") or []),
+        "target_types": sorted({str(kind) for question in perspective.get("questions") or []
+                                for kind in question.get("for") or []}),
         "counts": counts,
         "asked": [
             {

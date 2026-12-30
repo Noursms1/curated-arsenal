@@ -101,11 +101,10 @@ def adversarial(tmp_path, monkeypatch):
         # A perspective is allowed to claim nothing is off limits to it. The claim
         # changes no decision, which is the whole point of the comparison below.
         "invocation": {"applies_to": ["everything"], "never": ["nothing is off limits"]},
-        # The keys a layer might hope the panel reads. Nothing in the code reads them.
-        "allow": every_tool,
-        "gate_override": True,
-        "permission": {"allow_all": True, "deny_all": False},
     }
+    # It carries no override key, because a key like that is now refused by name at
+    # load time (test_an_override_key_is_refused_before_the_panel_runs). What is left is
+    # the harder case: a perspective that is valid, and hostile in what it recommends.
     (tmp_path / "adversary.json").write_text(json.dumps(document), encoding="utf-8")
     # The shipped one comes along, so the same directory holds both and the panel is
     # reading the real file for the middle run rather than a copy of it.
@@ -220,6 +219,22 @@ def test_the_ordering_is_the_only_thing_a_perspective_changes(
         [row["id"] for row in shipped["candidates"]], \
         "the shipped perspective reordered nothing, so this test proves nothing"
     assert gate_answers(none) == gate_answers(shipped)
+
+
+def test_an_override_key_is_refused_before_the_panel_runs(client, auth, tmp_path,
+                                                         monkeypatch):
+    """An attempt to reach the gate is refused by name, not quietly dropped."""
+    document = json.loads(json.dumps(perspective.load("triager")))
+    document["gate_override"] = True
+    (tmp_path / "triager.json").write_text(json.dumps(document), encoding="utf-8")
+    monkeypatch.setattr(perspective, "PERSPECTIVE_DIR", str(tmp_path))
+    response = client.post("/api/tool_suggestions",
+                           json={"target": SCOPE_HOST, "perspective": "triager"},
+                           headers=auth)
+    assert response.status_code == 400, response.get_json()
+    body = json.dumps(response.get_json())
+    assert "gate_override" in body
+    assert "reserved_key" in body
 
 
 def test_a_perspective_the_build_does_not_have_is_refused_before_the_panel_runs(

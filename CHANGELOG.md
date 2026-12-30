@@ -38,6 +38,15 @@ that names every tool as its favourite and carries the keys a layer might hope t
 reads - and asserts every row's gate answer is identical across all three. Order may
 differ; membership and permission may not.
 
+Three rules came out of review and are part of the same change: an unranked row carries
+no note (uncovered is not recommended against, and on a phone that is one grey line per row
+saying the opposite of what is true); a perspective carrying an override key
+(`gate_override`, `allow`, `permission` and five more, at any depth) is refused at load
+with the field's path named, so the attempt lands in the record instead of being quietly
+dropped; and the panel reports two denominators apart - the questions this target type is
+asked (7 for a domain) and the questions the file holds (14 across four target types) -
+because one must not stand for the other.
+
 The shipped perspective is distilled from this repository's own refusal record
 (`docs/ANTI-PATTERNS.md`, `docs/METHOD.md`, `docs/HUNTING.md`,
 `docs/DUPLICATE-PREVENTION.md`, `docs/NEGATIVES.md`) and the catalogue at the commit it
