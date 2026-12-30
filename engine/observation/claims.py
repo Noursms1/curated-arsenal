@@ -59,6 +59,14 @@ PLACE_UNDERSTANDING = "understanding"
 PLACE_NONE = "none"
 PLACES = (PLACE_EVENT, PLACE_ARRIVAL, PLACE_UNDERSTANDING, PLACE_NONE)
 
+# What a record written before this field existed reads as. Not `none`: a record that never
+# said where it failed did not say nothing failed, and an unknown is not a clean result.
+PLACE_UNKNOWN = "unknown"
+
+# The kind of record, on the record. The state words are the claim's, and the record says
+# which object it is so a reader never has to infer it from the word inside.
+RECORD_CLAIM = "claim"
+
 PLACE_WORDS = {
     PLACE_EVENT: "the event itself was not established",
     PLACE_ARRIVAL: "the evidence did not arrive, arrived late, or has a gap in time",
@@ -164,6 +172,7 @@ def first(submission_id: str, *, pins: Dict[str, Any], at: str,
     """Revision 1: nothing has been observed yet, and the reason says so."""
     record = {
         "schema": SCHEMA,
+        "record_type": RECORD_CLAIM,
         "submission_id": submission_id,
         "revision": 1,
         "state": CANNOT_DETERMINE,
@@ -242,6 +251,7 @@ def revise(previous: Dict[str, Any], *, observation: Dict[str, Any],
 
     record = {
         "schema": SCHEMA,
+        "record_type": RECORD_CLAIM,
         "submission_id": previous.get("submission_id"),
         "revision": int(previous.get("revision") or 0) + 1,
         "state": state,
@@ -270,12 +280,22 @@ def is_failure(record: Dict[str, Any]) -> bool:
     return False
 
 
+def place_of(record: Dict[str, Any]) -> str:
+    """Where this record failed, or `unknown` when it never said.
+
+    Old records - written before the field existed - read as `unknown`. They are not
+    `none`: a record that never said where it failed did not say nothing failed.
+    """
+    stored = str((record or {}).get("place") or "").strip().lower()
+    return stored if stored else PLACE_UNKNOWN
+
+
 def quote(record: Dict[str, Any]) -> str:
     """The verdict in one line, with the reason it rests on and where it failed."""
     state = record.get("state")
     if state == CANNOT_DETERMINE:
-        return "cannot_determine (%s, %s): %s" % (
-            record.get("reason"), record.get("place") or "place unrecorded",
+        return "cannot_determine (%s, place %s): %s" % (
+            record.get("reason"), place_of(record),
             reasons.sentence(record.get("reason")))
     if state == SUPPORTED:
         link = record.get("link") or {}
@@ -294,6 +314,12 @@ def verify(record: Any) -> List[str]:
         return ["a verdict is a mapping"]
     if record.get("schema") != SCHEMA:
         problems.append("the schema is %r, not %r" % (record.get("schema"), SCHEMA))
+    record_type = str(record.get("record_type") or "").strip().lower()
+    if not record_type:
+        problems.append("the record does not say what kind of record it is")
+    elif record_type != RECORD_CLAIM:
+        problems.append("the record says it is a %r record; this is the claim record"
+                        % (record_type,))
     state = record.get("state")
     if state not in STATES:
         problems.append("the state %r is not one of %s" % (state, ", ".join(STATES)))
@@ -301,7 +327,13 @@ def verify(record: Any) -> List[str]:
         problems.append("cannot_determine carries a named reason")
     place = record.get("place")
     if place not in PLACES:
-        problems.append("the record says where it failed, one of %s" % ", ".join(PLACES))
+        # A record with no place at all is an old one: it reads as unknown, and it is
+        # reported as missing an answer rather than as a record that failed nowhere.
+        if not str(place or "").strip():
+            problems.append("the place is unknown: this record was written before the "
+                            "field existed, and it does not say where it failed")
+        else:
+            problems.append("the record says where it failed, one of %s" % ", ".join(PLACES))
     elif state in STATES:
         try:
             expected = place_for(state, record.get("reason"))

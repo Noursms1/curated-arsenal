@@ -69,8 +69,10 @@ def test_cannot_determine_is_not_a_failure_and_still_carries_evidence():
 
 def test_check_findings_names_the_position_and_the_problem():
     problems = fv.check_findings([
-        {"verdict": "confirmed", "asset": "a", "reason": "r", "evidence": ["e"], "place": "none"},
-        {"verdict": "probably", "asset": "", "reason": "", "evidence": [], "place": ""},
+        {"record_type": "vulnerability", "verdict": "confirmed", "asset": "a",
+         "reason": "r", "evidence": ["e"], "place": "none"},
+        {"record_type": "vulnerability", "verdict": "probably", "asset": "", "reason": "",
+         "evidence": [], "place": ""},
     ])
     assert any(problem.startswith("finding 2:") for problem in problems)
     assert not any(problem.startswith("finding 1:") for problem in problems)
@@ -88,7 +90,8 @@ def test_a_verdict_without_a_place_is_refused():
     with pytest.raises(fv.VerdictError):
         fv.verdict("cannot determine", asset="a", reason="r", evidence=["e"], place="")
     assert any("place" in problem for problem in fv.problems(
-        {"verdict": "cannot determine", "asset": "a", "reason": "r", "evidence": ["e"]}))
+        {"record_type": "vulnerability", "verdict": "cannot determine", "asset": "a",
+         "reason": "r", "evidence": ["e"]}))
 
 
 def test_a_word_outside_the_place_vocabulary_is_refused_by_name():
@@ -184,7 +187,54 @@ def test_a_confirmed_vulnerability_whose_broader_claim_is_not_supported():
 
 
 def test_a_pair_reports_each_object_in_its_own_vocabulary():
-    record = fv.pair({"verdict": "supported", "asset": "a", "reason": "r",
-                      "evidence": ["e"], "place": "none"}, None)
+    record = fv.pair({"record_type": "claim", "verdict": "supported", "asset": "a",
+                      "reason": "r", "evidence": ["e"], "place": "none"}, None)
     problems = fv.pair_problems(record)
     assert any("claim vocabulary" in problem for problem in problems)
+
+
+# ------------------------------------------- the kind of record, on the record itself
+
+
+def test_a_vulnerability_record_says_it_is_one():
+    record = fv.verdict("confirmed", asset="a", reason="r", evidence=["e"], place="none")
+    assert record["record_type"] == fv.RECORD_VULNERABILITY
+
+
+def test_a_claim_record_says_it_is_one():
+    record = fv.claim("supported", asset="a", reason="r", evidence=["e"], place="none")
+    assert record["record_type"] == fv.RECORD_CLAIM
+
+
+def test_a_record_with_no_type_is_refused():
+    record = fv.verdict("confirmed", asset="a", reason="r", evidence=["e"], place="none")
+    del record["record_type"]
+    assert any("what kind of record" in problem for problem in fv.problems(record))
+
+
+def test_a_record_whose_type_and_words_disagree_is_refused():
+    claim_record = fv.claim("supported", asset="a", reason="r", evidence=["e"], place="none")
+    claim_record["record_type"] = fv.RECORD_VULNERABILITY
+    problems = fv.problems(claim_record, claim=True)
+    assert any("is being read as" in problem for problem in problems), problems
+    # And a claim word inside a record that calls itself a vulnerability is refused too.
+    mixed = dict(claim_record, record_type=fv.RECORD_VULNERABILITY)
+    assert any("claim vocabulary" in problem for problem in fv.problems(mixed))
+
+
+def test_a_record_with_no_place_reads_as_unknown_not_as_no_failure():
+    legacy = {"record_type": "vulnerability", "verdict": "not_confirmed", "asset": "a",
+              "reason": "r", "evidence": ["e"]}
+    assert fv.place_of(legacy) == fv.PLACE_UNKNOWN
+    assert fv.place_of({"place": "arrival"}) == fv.PLACE_ARRIVAL
+
+
+def test_a_result_that_is_not_confirmed_cannot_carry_no_failure():
+    """The rule, stated once: `none` belongs to a result that found the thing."""
+    for word in ("not_confirmed", "cannot_determine"):
+        with pytest.raises(fv.VerdictError):
+            fv.verdict(word, asset="a", reason="r", evidence=["e"], place="none")
+    with pytest.raises(fv.VerdictError):
+        fv.claim("not_supported", asset="a", reason="r", evidence=["e"], place="none")
+    with pytest.raises(fv.VerdictError):
+        fv.claim("cannot_determine", asset="a", reason="r", evidence=["e"], place="none")

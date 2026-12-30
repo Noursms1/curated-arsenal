@@ -27,6 +27,7 @@ def _record(state, reason=None, *, place=None, pins=None):
     """A sealed record in the shape `revise()` produces, for the verifier to judge."""
     record = {
         "schema": claims.SCHEMA,
+        "record_type": claims.RECORD_CLAIM,
         "submission_id": "sub-1",
         "revision": 1,
         "state": state,
@@ -136,3 +137,33 @@ def test_a_revision_records_the_place_its_own_outcome_produced():
     assert refused["place"] == claims.PLACE_ARRIVAL
     assert refused["reason"] == "run_refused"
     assert claims.verify(refused) == []
+
+
+# ------------------------------ the kind of record, and the records written before it
+
+
+def test_a_claim_record_says_it_is_one():
+    record = claims.first("sub-1", pins=_pins(), at="2026-12-30T08:00:00Z",
+                          engine_version="test")
+    assert record["record_type"] == claims.RECORD_CLAIM
+    assert claims.verify(record) == []
+
+
+def test_a_record_that_calls_itself_a_vulnerability_is_refused():
+    record = claims.first("sub-1", pins=_pins(), at="2026-12-30T08:00:00Z",
+                          engine_version="test")
+    record["record_type"] = "vulnerability"
+    record = claims._seal(record)
+    assert any("claim record" in problem for problem in claims.verify(record))
+
+
+def test_an_old_record_with_no_place_reads_as_unknown_not_as_no_failure():
+    """A record written before the field existed did not say nothing failed."""
+    record = claims.first("sub-1", pins=_pins(), at="2026-12-30T08:00:00Z",
+                          engine_version="test")
+    del record["place"]
+    record = claims._seal(record)
+    assert claims.place_of(record) == claims.PLACE_UNKNOWN
+    assert claims.place_of(record) != claims.PLACE_NONE
+    assert "place unknown" in claims.quote(record)
+    assert any("place is unknown" in problem for problem in claims.verify(record))

@@ -104,6 +104,19 @@ PLACE_NONE = "none"
 
 PLACES = (PLACE_EVENT, PLACE_ARRIVAL, PLACE_UNDERSTANDING, PLACE_NONE)
 
+# What a reader gets for a record written before this field existed. It is not `none`: a
+# record that never said where it failed did not say nothing failed, and reading it as
+# `none` would turn an unknown into a clean result.
+PLACE_UNKNOWN = "unknown"
+
+# The kind of record, carried on the record itself. A vocabulary in a docstring is a
+# separation that holds until the record is stored: a reader holding a dict cannot tell a
+# claim from a vulnerability by looking at `verdict`, so the record says which it is and
+# the reader refuses a record whose type and words disagree.
+RECORD_VULNERABILITY = "vulnerability"
+RECORD_CLAIM = "claim"
+RECORD_TYPES = (RECORD_VULNERABILITY, RECORD_CLAIM)
+
 PLACE_WORDS = {
     PLACE_EVENT: "the event itself was not established",
     PLACE_ARRIVAL: "the evidence did not arrive, arrived late, or has a gap in time",
@@ -175,6 +188,16 @@ def normalise_place(place: Any) -> str:
         % (", ".join(PLACES), str(place or "")))
 
 
+def place_of(record: Dict[str, Any]) -> str:
+    """Where this record failed, or `unknown` when it never said.
+
+    A record written before the field existed reads as `unknown`, never as `none`: the
+    absence of a place is the absence of an answer, and a clean result is an answer.
+    """
+    stored = str((record or {}).get("place") or "").strip().lower()
+    return stored if stored else PLACE_UNKNOWN
+
+
 def reading(record: Dict[str, Any], *, claim: bool = False) -> str:
     """The verdict and its place in one sentence, so the two are never collapsed.
 
@@ -202,12 +225,14 @@ def verdict(word: Any, *, asset: str, reason: str, evidence: Any, place: Any,
     bytes that matter in it, or a quote with its position. It is not a description of
     the evidence - a description is the claim again, in different words.
     """
-    return verdict_record(normalise(word), asset=asset, reason=reason, evidence=evidence,
+    return verdict_record(normalise(word), record_type=RECORD_VULNERABILITY,
+                          asset=asset, reason=reason, evidence=evidence,
                           place=place, other_places=other_places, **extra)
 
 
-def verdict_record(stored: str, *, asset: str, reason: str, evidence: Any, place: Any,
-                   other_places: Any = None, **extra: Any) -> Dict[str, Any]:
+def verdict_record(stored: str, *, record_type: str, asset: str, reason: str,
+                   evidence: Any, place: Any, other_places: Any = None,
+                   **extra: Any) -> Dict[str, Any]:
     """The record, once the word is settled: the fields, the place, and the fit between them."""
     stored_place = normalise_place(place)
     if stored_place not in _PLACE_FITS[stored]:
@@ -230,6 +255,9 @@ def verdict_record(stored: str, *, asset: str, reason: str, evidence: Any, place
     if stored_place in rest:
         raise VerdictError("the primary place %r is repeated in other_places" % stored_place)
     out: Dict[str, Any] = {
+        # The kind of record, first: a reader holding this dict knows what it is holding
+        # before it reads a word of it.
+        "record_type": record_type,
         "verdict": stored,
         "asset": asset_text,
         "reason": reason_text,
@@ -254,6 +282,14 @@ def problems(record: Dict[str, Any], *, claim: bool = False) -> List[str]:
     if not isinstance(record, dict):
         return ["the verdict is not a record"]
     reader = normalise_claim if claim else normalise
+    expected_type = RECORD_CLAIM if claim else RECORD_VULNERABILITY
+    stored_type = str(record.get("record_type") or "").strip().lower()
+    if not stored_type:
+        out.append("the record does not say what kind of record it is (%s or %s)"
+                   % (RECORD_VULNERABILITY, RECORD_CLAIM))
+    elif stored_type != expected_type:
+        out.append("the record says it is a %r record and it is being read as a %r one"
+                   % (stored_type, expected_type))
     try:
         reader(record.get("verdict"))
     except VerdictError as exc:
@@ -333,8 +369,9 @@ def claim(word: Any, *, asset: str, reason: str, evidence: Any, place: Any,
             % (stored, stored_place,
                "the claim is supported, so no step failed" if stored == CLAIM_SUPPORTED
                else "the claim is not supported, so the failure has to be named"))
-    return verdict_record(stored, asset=asset, reason=reason, evidence=evidence,
-                          place=stored_place, other_places=other_places, **extra)
+    return verdict_record(stored, record_type=RECORD_CLAIM, asset=asset, reason=reason,
+                          evidence=evidence, place=stored_place,
+                          other_places=other_places, **extra)
 
 
 def pair(vulnerability: Optional[Dict[str, Any]] = None,

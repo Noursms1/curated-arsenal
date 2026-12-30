@@ -46,7 +46,13 @@ every verdict record a `place` (`event`, `arrival`, `understanding`, `none`), de
 its state and, for `cannot_determine`, from its named reason through a closed table that a
 test holds to `reasons.NAMES`. A record with no place, or a place that does not fit its
 reason, fails `verify()`. The claim record still carries `state` and never `verdict`: the
-two vocabularies stay separate. The submission path checks every finding's verdict
+two vocabularies stay separate.
+
+Both record kinds now say what they are, on the record: `record_type` is `vulnerability`
+or `claim`, and the reader refuses a record whose type and words disagree - a separation
+that holds in a docstring and merges again in storage is not a separation. A record
+written before the field existed reads as `place: unknown` through `place_of()`, never as
+`none`: an unknown is not a clean result. The submission path checks every finding's verdict
 before it asks the policy question, so a report whose findings carry no verdict never
 reaches the send.
 

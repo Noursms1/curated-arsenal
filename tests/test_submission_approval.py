@@ -21,6 +21,7 @@ from engine import hackerone_submit as submit
 
 def _finding(**over):
     finding = {
+        "record_type": "vulnerability",
         "verdict": "confirmed",
         "asset": "https://www.tumblr.com/",
         "reason": "the header is absent and the control shows it present elsewhere",
