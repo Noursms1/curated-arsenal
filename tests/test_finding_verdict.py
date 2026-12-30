@@ -283,3 +283,30 @@ def test_an_old_record_with_no_place_reads_as_unknown_and_is_not_counted_as_no_f
     assert counted["arrival"] == 1
     assert counted["unknown"] == 1
     assert counted["counted"] == 2 and counted["total"] == 3
+
+
+# ------------------------------------------- the four strings, and nothing beside them
+
+
+def test_the_four_place_strings_are_the_ones_the_record_stores():
+    assert fv.PLACES == ("event", "arrival", "understanding", "none")
+    for word, place in ((fv.CONFIRMED, "none"), (fv.NOT_CONFIRMED, "event")):
+        record = fv.verdict(word, asset="a", reason="r", evidence=["e"], place=place)
+        assert record["place"] == place
+    record = fv.claim("supported", asset="a", reason="r", evidence=["e"], place="none")
+    assert record["place"] == "none"
+
+
+def test_no_alias_for_a_place_is_accepted():
+    for alias in ("no failure", "no_failure", "event_not_established", "the event", "gap",
+                  "late", "interpretation", "scope"):
+        with pytest.raises(fv.VerdictError):
+            fv.normalise_place(alias)
+
+
+def test_the_primary_place_is_stored_once_and_not_repeated_in_the_rest():
+    record = fv.verdict("cannot determine", asset="a", reason="r", evidence=["e"],
+                        place="arrival", other_places=["understanding", "event"])
+    assert record["place"] == "arrival"
+    assert record["other_places"] == ["understanding", "event"]
+    assert record["place"] not in record["other_places"]

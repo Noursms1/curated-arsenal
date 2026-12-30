@@ -126,24 +126,6 @@ PLACE_WORDS = {
 }
 
 # The typed words a person writes, mapped to the stored one.
-_PLACE_ALIASES = {
-    "event": PLACE_EVENT,
-    "the event": PLACE_EVENT,
-    "not established": PLACE_EVENT,
-    "event_not_established": PLACE_EVENT,
-    "arrival": PLACE_ARRIVAL,
-    "evidence": PLACE_ARRIVAL,
-    "evidence not arrived": PLACE_ARRIVAL,
-    "late": PLACE_ARRIVAL,
-    "gap": PLACE_ARRIVAL,
-    "understanding": PLACE_UNDERSTANDING,
-    "interpretation": PLACE_UNDERSTANDING,
-    "scope": PLACE_UNDERSTANDING,
-    "impact": PLACE_UNDERSTANDING,
-    "none": PLACE_NONE,
-    "no failure": PLACE_NONE,
-    "no_failure": PLACE_NONE,
-}
 
 # The verdict each place belongs with. `confirmed` means the thing is there, so it cannot
 # carry a failure; the other two cannot claim `none`, which would say nothing failed while
@@ -179,8 +161,6 @@ def normalise(word: Any) -> str:
 def normalise_place(place: Any) -> str:
     """The stored place for a typed one, or a refusal naming the four."""
     text = str(place or "").strip().lower()
-    if text in _PLACE_ALIASES:
-        return _PLACE_ALIASES[text]
     if text in PLACES:
         return text
     raise VerdictError(
