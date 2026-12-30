@@ -14,10 +14,38 @@ from conftest import PROGRAM, SCOPE_HOST
 
 from engine import pipeline
 
+# The account question, answered for these tests: they are about the policy gate, the
+# rate and the headers, and every plan they make carries this decision so the run path
+# is not refusing them for a reason the test is not about.
+ELIGIBILITY = {
+    "reader": "scan_eligibility/1",
+    "handle": "acme",
+    "verdict": "allowed",
+    "reason": "allowed",
+    "note": "",
+    "unknown": [],
+    "evidence": {},
+}
+
+
+@pytest.fixture(autouse=True)
+def _eligibility_decision(monkeypatch):
+    real = pipeline.plan
+
+    def plan(*args, **kwargs):
+        kwargs.setdefault("eligibility", ELIGIBILITY)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "plan", plan)
+
+
 
 def planned(*argv):
     return {
         "state": "ready",
+        # The account question is answered by the fixture above; the plan this file
+        # builds by hand carries it, because a plan without it does not run.
+        "eligibility": ELIGIBILITY,
         "checks": [{"check_id": "check-1", "tool_id": "cidr_subnet_calculator",
                     "tool_name": "CIDR calculator", "tool_version": "1.0.0",
                     "argv": list(argv),

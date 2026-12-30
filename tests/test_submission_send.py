@@ -14,6 +14,22 @@ import pytest
 from engine import hackerone_submit, step_log, step_policy
 
 
+def _ready_report(reading):
+    """A report with every field `problems()` asks for, so the refusal is the reading's."""
+    return {
+        "program": "acme",
+        "submission_step": reading,
+        "asset": "https://www.acme.test/",
+        "title": "A finding",
+        "severity": "low",
+        "weakness_id": "34",
+        "summary": "What was found.",
+        "steps": ["GET https://www.acme.test/"],
+        "evidence": [{"label": "response", "excerpt": "HTTP/1.1 200 OK"}],
+        "validation": {"state": "validated"},
+    }
+
+
 POLICY = """# Submission
 
 A working proof of concept is required for every report.
@@ -52,8 +68,12 @@ def test_an_unmet_condition_is_refused_with_its_sentence():
 def test_a_report_that_meets_the_conditions_is_not_refused_on_the_reading():
     reading = _reading(report={"poc": True})
     assert reading["verdict"] == "permitted", reading
-    assert hackerone_submit.submission_refusal(
-        {"program": "acme", "submission_step": reading}) is None
+    # The reading does not refuse it; the person's approval on this report is the other
+    # question, and it is answered here so this test is about the reading.
+    approved = hackerone_submit.approval_for(
+        {"program": "acme", "submission_step": reading}, approved_by="nour",
+        at="2026-12-30T08:00:00Z")
+    assert hackerone_submit.submission_refusal(approved) is None
 
 
 # ------------------------------------------------------------------ 1. silence
@@ -78,8 +98,10 @@ def test_silence_the_person_approved_is_not_refused_at_the_send(monkeypatch):
 
     monkeypatch.setattr(step_log, "find_approval",
                         lambda program, step, version, store=None, **_: stored)
-    assert hackerone_submit.submission_refusal(
-        {"program": "acme", "submission_step": reading}) is None
+    report = hackerone_submit.approval_for(
+        {"program": "acme", "submission_step": reading}, approved_by="nour",
+        at="2026-12-30T08:00:00Z")
+    assert hackerone_submit.submission_refusal(report) is None
 
 
 def test_an_approval_for_another_step_does_not_travel_to_the_send(monkeypatch):
@@ -123,8 +145,10 @@ def test_the_send_refuses_and_says_why_without_calling_the_network(monkeypatch):
     reading = _reading(SILENT, report={"poc": True})
     called = []
     monkeypatch.setattr("requests.post", lambda *a, **k: called.append(1))
-    result = hackerone_submit.send({"program": "acme", "submission_step": reading},
-                                   username="u", token="t")
+    # Ready and approved, so the only thing left that can refuse it is the reading.
+    report = hackerone_submit.approval_for(_ready_report(reading), approved_by="nour",
+                                          at="2026-12-30T08:00:00Z")
+    result = hackerone_submit.send(report, username="u", token="t")
     assert result["sent"] is False and result.get("refused") is True, result
     assert called == [], called
 
@@ -169,5 +193,7 @@ def test_the_answer_the_person_gives_is_what_lets_it_send(monkeypatch):
     assert step_policy.may_run(approved)["run"] is True
     monkeypatch.setattr(step_log, "find_approval",
                         lambda program, step, version, store=None, **_: approved["decision"])
-    assert hackerone_submit.submission_refusal(
-        {"program": "acme", "submission_step": reading}) is None
+    report = hackerone_submit.approval_for(
+        {"program": "acme", "submission_step": reading}, approved_by="nour",
+        at="2026-12-30T08:00:00Z")
+    assert hackerone_submit.submission_refusal(report) is None

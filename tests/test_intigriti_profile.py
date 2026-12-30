@@ -16,6 +16,31 @@ import pytest
 from engine import intigriti_api, intigriti_profile, pipeline, program_profiles
 from engine.intigriti_api import parse_program
 
+# The account question, answered for these tests: they are about the policy gate, the
+# rate and the headers, and every plan they make carries this decision so the run path
+# is not refusing them for a reason the test is not about.
+ELIGIBILITY = {
+    "reader": "scan_eligibility/1",
+    "handle": "acme",
+    "verdict": "allowed",
+    "reason": "allowed",
+    "note": "",
+    "unknown": [],
+    "evidence": {},
+}
+
+
+@pytest.fixture(autouse=True)
+def _eligibility_decision(monkeypatch):
+    real = pipeline.plan
+
+    def plan(*args, **kwargs):
+        kwargs.setdefault("eligibility", ELIGIBILITY)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "plan", plan)
+
+
 FIXTURES = Path(__file__).parent / "fixtures" / "intigriti"
 
 
