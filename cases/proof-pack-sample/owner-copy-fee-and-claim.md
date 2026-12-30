@@ -2,7 +2,7 @@ What the fee buys
 
 The 499 EUR fee buys the assessment and the pack. It is not contingent on the verdict.
 
-Once a case has been accepted and the pack delivered, the fee is due whether the verdict is supported, unsupported, or cannot_determine. An unsupported verdict is a completed assessment in which the evidence contradicts the claim. A cannot_determine verdict is a completed assessment in which the pack names the critical link that is missing, unbound, or inconclusive. Neither is non-delivery.
+Once a case has been accepted and the pack delivered, the fee is due whether the verdict is supported, not_supported, or cannot_determine. An not_supported verdict is a completed assessment in which the evidence contradicts the claim. A cannot_determine verdict is a completed assessment in which the pack names the critical link that is missing, unbound, or inconclusive. Neither is non-delivery.
 
 No pack fee is due for requesting a review, or while the identity of the files is unresolved before acceptance. If, after acceptance, we find that we cannot carry out the assessment we agreed to carry out for a reason within our control, we will not relabel that limitation cannot_determine; the undelivered part will not be charged, or will be refunded if already paid.
 

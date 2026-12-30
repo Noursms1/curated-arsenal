@@ -188,3 +188,19 @@ def test_a_claim_word_is_the_only_word_this_record_may_carry():
     record["state"] = "confirmed"
     record = claims._seal(record)
     assert any("not one of" in problem for problem in claims.verify(record))
+
+
+def test_a_record_carrying_the_old_token_is_refused_rather_than_read_as_the_new_one():
+    """The old value's fate, decided: refused by name, not silently re-read."""
+    record = _record(claims.NOT_SUPPORTED, place=claims.PLACE_EVENT)
+    assert claims.verify(record) == []
+    record["state"] = claims.LEGACY_UNSUPPORTED
+    record = claims._seal(record)
+    problems = claims.verify(record)
+    assert any("old name" in problem and "not_supported" in problem for problem in problems), problems
+    assert record["state"] not in claims.STATES
+
+
+def test_the_canonical_token_is_the_only_one_a_record_may_carry():
+    assert claims.STATES == (claims.CANNOT_DETERMINE, claims.SUPPORTED, claims.NOT_SUPPORTED)
+    assert "unsupported" not in claims.STATES

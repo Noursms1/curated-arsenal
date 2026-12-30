@@ -39,6 +39,10 @@ SCHEMA = "arsenal-verdict/1"
 CANNOT_DETERMINE = "cannot_determine"
 SUPPORTED = "supported"
 NOT_SUPPORTED = "not_supported"
+
+# The token this model used before the rename, kept only so a record that carries it is
+# refused by name instead of being read as the new one. Nothing writes it.
+LEGACY_UNSUPPORTED = "unsupported"
 STATES = (CANNOT_DETERMINE, SUPPORTED, NOT_SUPPORTED)
 
 OBSERVED = "observed"
@@ -321,7 +325,17 @@ def verify(record: Any) -> List[str]:
         problems.append("the record says it is a %r record; this is the claim record"
                         % (record_type,))
     state = record.get("state")
-    if state not in STATES:
+    if state == LEGACY_UNSUPPORTED:
+        # A decision, not a side effect of a rename: the old token is refused rather than
+        # read as the new one. A record that says `unsupported` was written under a
+        # vocabulary this model no longer has, and silently re-reading it as
+        # `not_supported` would hide that the record predates the rename. New writes carry
+        # the canonical token; an old one is refused by name, with the token to use.
+        problems.append(
+            "the state %r is the old name: this model stores %r, and a record carrying the "
+            "old token is refused rather than read as the new one"
+            % (state, NOT_SUPPORTED))
+    elif state not in STATES:
         problems.append("the state %r is not one of %s" % (state, ", ".join(STATES)))
     if state == CANNOT_DETERMINE and not reasons.known(record.get("reason")):
         problems.append("cannot_determine carries a named reason")

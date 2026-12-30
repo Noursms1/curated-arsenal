@@ -37,7 +37,7 @@ anybody's system.
   itself, and the answer was observed in Arsenal's own run on an emulator, with
   the harness declaring no permissions and the run record naming this build's
   hash.
-- **C-2, unsupported.** The token is the signed-in user's session token, so any
+- **C-2, not_supported.** The token is the signed-in user's session token, so any
   app can take over an account. The run that received the token carried no
   account and was answered anyway, and the value is a string literal compiled into
   the build. Access exists; the impact the claim needs does not.
