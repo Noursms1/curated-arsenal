@@ -39,7 +39,14 @@ holds - so a vulnerability that is not there, evidence that never arrived, and e
 that arrived and was read wrongly are three results rather than one. A verdict with no
 place is refused, and `cannot_determine` must say where it failed. A claim in the Blackbox
 keeps its own vocabulary (`supported`, `not_supported`, `cannot_determine`); `claim()` and
-`pair()` hold the two objects beside each other, and neither word is read as the other. The submission path checks every finding's verdict
+`pair()` hold the two objects beside each other, and neither word is read as the other.
+
+The same field lands on the claim records themselves: `engine/observation/claims.py` gives
+every verdict record a `place` (`event`, `arrival`, `understanding`, `none`), derived from
+its state and, for `cannot_determine`, from its named reason through a closed table that a
+test holds to `reasons.NAMES`. A record with no place, or a place that does not fit its
+reason, fails `verify()`. The claim record still carries `state` and never `verdict`: the
+two vocabularies stay separate. The submission path checks every finding's verdict
 before it asks the policy question, so a report whose findings carry no verdict never
 reaches the send.
 

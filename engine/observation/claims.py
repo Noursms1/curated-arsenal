@@ -46,6 +46,84 @@ CONTRADICTED = "contradicted"
 ABSENT = "absent"
 OUTCOMES = (OBSERVED, CONTRADICTED, ABSENT)
 
+# Where the failure sits, beside the state. The state says whether the evidence supports
+# the claim; this says where the chain broke, because "cannot_determine" alone cannot tell
+# evidence that never arrived from evidence that arrived and was read wrongly, and a claim
+# that could not be checked is not a claim that was checked and found false.
+#
+# The words are the claim's own axis, and they are not the vulnerability's vocabulary:
+# this record never carries `confirmed`, `not_confirmed` or a `verdict` key.
+PLACE_EVENT = "event"
+PLACE_ARRIVAL = "arrival"
+PLACE_UNDERSTANDING = "understanding"
+PLACE_NONE = "none"
+PLACES = (PLACE_EVENT, PLACE_ARRIVAL, PLACE_UNDERSTANDING, PLACE_NONE)
+
+PLACE_WORDS = {
+    PLACE_EVENT: "the event itself was not established",
+    PLACE_ARRIVAL: "the evidence did not arrive, arrived late, or has a gap in time",
+    PLACE_UNDERSTANDING: ("the evidence arrived and was read wrongly, as to its scope or "
+                          "its impact"),
+    PLACE_NONE: "no failure: the evidence arrived, was understood, and settled it",
+}
+
+# Every named reason maps to the place it puts the failure. The table is closed in the same
+# way `reasons.REASONS` is: `tests/test_observation_claims_place.py` asserts this covers
+# every reason, so a new reason cannot arrive without a place.
+PLACE_FOR_REASON = {
+    # nothing reached the target: the evidence never arrived
+    "out_of_scope": PLACE_ARRIVAL,
+    "scope_unverified": PLACE_ARRIVAL,
+    "scope_unknown": PLACE_ARRIVAL,
+    "class_ineligible": PLACE_ARRIVAL,
+    "class_unknown": PLACE_ARRIVAL,
+    "automation_not_stated": PLACE_ARRIVAL,
+    "automation_forbidden": PLACE_ARRIVAL,
+    "automation_needs_validation": PLACE_ARRIVAL,
+    "effect_not_read_only": PLACE_ARRIVAL,
+    "request_not_single": PLACE_ARRIVAL,
+    "identification_unmet": PLACE_ARRIVAL,
+    "rate_ceiling_unknown": PLACE_ARRIVAL,
+    "target_not_declared": PLACE_ARRIVAL,
+    "request_failed": PLACE_ARRIVAL,
+    "no_run": PLACE_ARRIVAL,
+    "run_refused": PLACE_ARRIVAL,
+    "run_failed": PLACE_ARRIVAL,
+    "control_refused": PLACE_ARRIVAL,
+    "policy_changed": PLACE_ARRIVAL,
+    "evidence_missing": PLACE_ARRIVAL,
+    # the run happened and the thing is not there
+    "observation_absent": PLACE_EVENT,
+    "control_absent": PLACE_EVENT,
+    # the evidence arrived and does not decide the claim
+    "control_matched": PLACE_UNDERSTANDING,
+    "observation_not_of_this_class": PLACE_UNDERSTANDING,
+}
+
+# The place each state carries when it is not a named-reason refusal.
+PLACE_FOR_STATE = {
+    SUPPORTED: PLACE_NONE,
+    UNSUPPORTED: PLACE_EVENT,
+}
+
+
+def place_for(state: str, reason: Optional[str] = None) -> str:
+    """Where the failure sits for this state, and for this reason when it has one.
+
+    `cannot_determine` is the only state that needs the reason to place it: the other two
+    are decided by what the evidence did. A reason this table does not carry is refused
+    rather than defaulted, because a default would put every unknown refusal in one place
+    and lose the distinction this field exists for.
+    """
+    if state in PLACE_FOR_STATE:
+        return PLACE_FOR_STATE[state]
+    if state != CANNOT_DETERMINE:
+        raise VerdictError("the state %r has no place of failure" % (state,))
+    place = PLACE_FOR_REASON.get(reason)
+    if place is None:
+        raise VerdictError("the reason %r has no place of failure recorded" % (reason,))
+    return place
+
 
 class VerdictError(ValueError):
     """A verdict that would claim more than its evidence carries."""
@@ -90,6 +168,8 @@ def first(submission_id: str, *, pins: Dict[str, Any], at: str,
         "revision": 1,
         "state": CANNOT_DETERMINE,
         "reason": "no_run",
+        # Nothing has run, so the failure is at arrival: the evidence never arrived.
+        "place": place_for(CANNOT_DETERMINE, "no_run"),
         "sentence": reasons.sentence("no_run"),
         "link": None,
         "contradiction": None,
@@ -166,6 +246,10 @@ def revise(previous: Dict[str, Any], *, observation: Dict[str, Any],
         "revision": int(previous.get("revision") or 0) + 1,
         "state": state,
         "reason": reason,
+        # Beside the state: where the chain broke. A supported claim has no failure; a
+        # contradicted one failed at the event; a cannot_determine takes the place its
+        # named reason puts it in.
+        "place": place_for(state, reason),
         "sentence": reasons.sentence(reason) if reason else None,
         "claim": (observation or {}).get("claim"),
         "detail": (observation or {}).get("detail"),
@@ -187,18 +271,19 @@ def is_failure(record: Dict[str, Any]) -> bool:
 
 
 def quote(record: Dict[str, Any]) -> str:
-    """The verdict in one line, with the reason it rests on."""
+    """The verdict in one line, with the reason it rests on and where it failed."""
     state = record.get("state")
     if state == CANNOT_DETERMINE:
-        return "cannot_determine (%s): %s" % (record.get("reason"),
-                                              reasons.sentence(record.get("reason")))
+        return "cannot_determine (%s, %s): %s" % (
+            record.get("reason"), record.get("place") or "place unrecorded",
+            reasons.sentence(record.get("reason")))
     if state == SUPPORTED:
         link = record.get("link") or {}
-        return "supported by run %s, evidence set %s" % (
+        return "supported by run %s, evidence set %s (no failure)" % (
             link.get("run_id"), canonical.short(link.get("evidence_set_hash")))
     if state == UNSUPPORTED:
         link = record.get("link") or {}
-        return "unsupported: contradicted by run %s, evidence set %s" % (
+        return "unsupported: contradicted by run %s, evidence set %s (the event is not there)" % (
             link.get("run_id"), canonical.short(link.get("evidence_set_hash")))
     return "not a verdict"
 
@@ -214,6 +299,19 @@ def verify(record: Any) -> List[str]:
         problems.append("the state %r is not one of %s" % (state, ", ".join(STATES)))
     if state == CANNOT_DETERMINE and not reasons.known(record.get("reason")):
         problems.append("cannot_determine carries a named reason")
+    place = record.get("place")
+    if place not in PLACES:
+        problems.append("the record says where it failed, one of %s" % ", ".join(PLACES))
+    elif state in STATES:
+        try:
+            expected = place_for(state, record.get("reason"))
+        except VerdictError as exc:
+            problems.append(str(exc))
+        else:
+            if place != expected:
+                problems.append(
+                    "the place %r does not fit %s (%s): the reason puts it at %r"
+                    % (place, state, record.get("reason"), expected))
     if state == UNSUPPORTED:
         contradiction = record.get("contradiction")
         if not isinstance(contradiction, dict) or not contradiction.get("detail"):
