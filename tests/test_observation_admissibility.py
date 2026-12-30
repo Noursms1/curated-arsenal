@@ -2,7 +2,7 @@
 """Admissibility is not the verdict.
 
 The defect this file guards: a real finding on a target the program will not
-accept being recorded as `unsupported`. The vulnerability is not less real
+accept being recorded as `not_supported`. The vulnerability is not less real
 because the scope does not cover it, and saying so loses the researcher's trust
 in one sentence.
 """
@@ -31,7 +31,7 @@ def test_an_out_of_scope_target_is_ineligible_not_unsupported():
     record = admissibility.ineligible("out_of_scope", detail="staging.example is not listed")
     assert record["state"] == admissibility.INELIGIBLE
     assert "not an entry" in record["sentence"]
-    assert record["state"] != "unsupported"
+    assert record["state"] != "not_supported"
 
 
 def test_the_two_records_meet_beside_each_other():
@@ -43,7 +43,7 @@ def test_the_two_records_meet_beside_each_other():
 
 def test_admissibility_cannot_produce_an_unsupported_verdict():
     with pytest.raises(admissibility.AdmissibilityIsNotVerdict):
-        admissibility.beside(verdict(claims.UNSUPPORTED, reason="class_ineligible"),
+        admissibility.beside(verdict(claims.NOT_SUPPORTED, reason="class_ineligible"),
                              admissibility.ineligible("class_ineligible"))
 
 

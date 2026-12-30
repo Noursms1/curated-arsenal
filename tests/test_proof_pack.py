@@ -68,14 +68,14 @@ def test_a_claim_is_supported_only_when_every_critical_link_is_arsenals_own():
 
 
 def test_a_contradiction_decides_the_claim_whatever_else_is_present():
-    """One contradicted link is unsupported even beside two strong links and a supplied one."""
+    """One contradicted link is not_supported even beside two strong links and a supplied one."""
     links = [_link(id="L1", tag=proof_pack.RECOMPUTED),
              _link(id="L2", tag=proof_pack.OBSERVED, source="a local run"),
              _link(id="L3", tag=proof_pack.CLIENT, source=None),
              _link(id="L4", tag=proof_pack.CONTRADICTED, source="L2",
                    shows="the value returned is a compiled constant")]
     verdict = proof_pack.judge(_claim(["L1", "L2", "L3", "L4"]), links)
-    assert verdict["verdict"] == proof_pack.UNSUPPORTED, verdict
+    assert verdict["verdict"] == proof_pack.NOT_SUPPORTED, verdict
     assert "compiled constant" in verdict["reason"]
 
 
@@ -163,14 +163,14 @@ def test_a_derived_link_from_an_observed_one_still_counts_as_walked():
 
 
 def test_the_mapping_from_a_weakest_link_to_a_verdict_is_one_table():
-    """`contradicted` is the only route to unsupported.
+    """`contradicted` is the only route to not_supported.
 
     The gap this closes: evidence that was checked and is inconclusive proves
     neither the claim nor its opposite, and the old definition had nowhere for it
-    to go, so it landed in `unsupported` - a stronger statement than the evidence
+    to go, so it landed in `not_supported` - a stronger statement than the evidence
     supports. The table is now explicit, and every tag is walked here.
     """
-    assert proof_pack.verdict_for_tag(proof_pack.CONTRADICTED) == proof_pack.UNSUPPORTED
+    assert proof_pack.verdict_for_tag(proof_pack.CONTRADICTED) == proof_pack.NOT_SUPPORTED
     for tag in (proof_pack.MISSING, proof_pack.CLIENT):
         assert proof_pack.verdict_for_tag(tag) == proof_pack.CANNOT_DETERMINE
     for tag in (proof_pack.RECOMPUTED, proof_pack.OBSERVED, proof_pack.QUOTED):
@@ -369,7 +369,7 @@ def test_every_claim_in_the_sample_sits_on_the_side_its_weakest_link_gives_it():
     assert by_id["C-1"]["tag"] == proof_pack.MISSING
     assert by_id["C-1"]["verdict"] == proof_pack.CANNOT_DETERMINE
     assert by_id["C-2"]["tag"] == proof_pack.CONTRADICTED
-    assert by_id["C-2"]["verdict"] == proof_pack.UNSUPPORTED
+    assert by_id["C-2"]["verdict"] == proof_pack.NOT_SUPPORTED
     assert by_id["C-3"]["tag"] == proof_pack.MISSING
     assert by_id["C-3"]["verdict"] == proof_pack.CANNOT_DETERMINE
 
@@ -380,15 +380,15 @@ def test_the_sample_lands_on_the_verdicts_its_evidence_gives():
     Claim 1 rested on an exported component and on a run that answered it. Neither
     records the caller's identity, so "any app can do this" is not carried, and the
     verdict is cannot_determine with that loop named. A pack that argues against an
-    unsupported claim may not present one of its own.
+    not_supported claim may not present one of its own.
     """
     _needs_sample()
     pack = _build(CASE_DIR)
     verdicts = {finding["id"]: finding["verdict"] for finding in pack["findings"]}
     assert verdicts == {"C-1": proof_pack.CANNOT_DETERMINE,
-                        "C-2": proof_pack.UNSUPPORTED,
+                        "C-2": proof_pack.NOT_SUPPORTED,
                         "C-3": proof_pack.CANNOT_DETERMINE}, verdicts
-    assert pack["counts"] == {proof_pack.SUPPORTED: 0, proof_pack.UNSUPPORTED: 1,
+    assert pack["counts"] == {proof_pack.SUPPORTED: 0, proof_pack.NOT_SUPPORTED: 1,
                               proof_pack.CANNOT_DETERMINE: 2}, pack["counts"]
     # Every cannot_determine names the link it is missing rather than trailing off.
     for finding in pack["findings"]:
@@ -435,7 +435,7 @@ def test_swapping_the_screenshot_falls_to_unsupported(tmp_path):
 
     after = _build(case)
     verdicts = {f["id"]: f["verdict"] for f in after["findings"]}
-    assert verdicts["C-3"] == proof_pack.UNSUPPORTED, verdicts
+    assert verdicts["C-3"] == proof_pack.NOT_SUPPORTED, verdicts
     link = [item for item in after["links"] if item["id"] == "L7"][0]
     assert link["tag"] == proof_pack.CONTRADICTED
     assert "not the one hashed at intake" in link["shows"]
@@ -451,7 +451,7 @@ def test_editing_a_timestamp_in_the_log_falls_to_unsupported(tmp_path):
 
     after = _build(case)
     verdicts = {f["id"]: f["verdict"] for f in after["findings"]}
-    assert verdicts["C-3"] == proof_pack.UNSUPPORTED, verdicts
+    assert verdicts["C-3"] == proof_pack.NOT_SUPPORTED, verdicts
     link = [item for item in after["links"] if item["id"] == "L5"][0]
     assert link["tag"] == proof_pack.CONTRADICTED
 
@@ -468,7 +468,7 @@ def test_deleting_the_build_hash_from_the_run_record_falls_to_cannot_determine(t
     after = _build(case)
     verdicts = {f["id"]: f["verdict"] for f in after["findings"]}
     assert verdicts["C-1"] == proof_pack.CANNOT_DETERMINE, verdicts
-    assert verdicts["C-2"] == proof_pack.UNSUPPORTED, verdicts
+    assert verdicts["C-2"] == proof_pack.NOT_SUPPORTED, verdicts
     link = [item for item in after["links"] if item["id"] == "L2"][0]
     assert link["tag"] == proof_pack.MISSING
     assert "cannot be bound" in link["shows"]

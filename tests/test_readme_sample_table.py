@@ -96,13 +96,13 @@ def test_each_claim_carries_the_verdict_the_pack_gives_it():
 
 def test_the_counts_sentence_is_the_packs_own_counts():
     pack = _pack()
-    counted = {"supported": 0, "unsupported": 0, "cannot_determine": 0}
+    counted = {"supported": 0, "not_supported": 0, "cannot_determine": 0}
     for finding in pack["findings"]:
         counted[finding["verdict"]] += 1
     block = _block(README.read_text(encoding="utf-8"))
-    sentence = "Counts from the pack: %d supported, %d unsupported, %d cannot_determine." % (
+    sentence = "Counts from the pack: %d supported, %d not_supported, %d cannot_determine." % (
         counted["supported"],
-        counted["unsupported"],
+        counted["not_supported"],
         counted["cannot_determine"],
     )
     assert sentence in block, "the README's counts sentence is not the pack's counts: %r" % sentence

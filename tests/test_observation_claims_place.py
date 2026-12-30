@@ -37,7 +37,7 @@ def _record(state, reason=None, *, place=None, pins=None):
         "claim": None,
         "detail": None,
         "link": {"run_id": "run-1", "evidence_set_hash": LINK_DIGEST},
-        "contradiction": {"detail": "the exchange contradicted it"} if state == claims.UNSUPPORTED else None,
+        "contradiction": {"detail": "the exchange contradicted it"} if state == claims.NOT_SUPPORTED else None,
         "admissibility": None,
         "pins": pins or _pins(),
         "engine_version": "test",
@@ -61,7 +61,7 @@ def test_a_supported_claim_carries_no_failure():
 
 
 def test_a_contradicted_claim_failed_at_the_event():
-    record = _record(claims.UNSUPPORTED, place=claims.PLACE_EVENT)
+    record = _record(claims.NOT_SUPPORTED, place=claims.PLACE_EVENT)
     assert claims.verify(record) == []
 
 

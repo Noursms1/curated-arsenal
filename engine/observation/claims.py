@@ -10,17 +10,17 @@ support the claim that the effect is real?
     supported         a run observed the effect, and the verdict names that run
                       and the evidence set hash it judged, so a later revision
                       can say exactly what changed.
-    unsupported       a run contradicted the claim. This is the only route to
-                      unsupported, and it requires the contradiction itself:
+    not_supported       a run contradicted the claim. This is the only route to
+                      not_supported, and it requires the contradiction itself:
                       the observation, the run, and the evidence set.
 
 Two rules ride with the states, because both were wrong in the model this
 replaces:
 
 * Admissibility is not a verdict. A target out of scope, or a class the policy
-  excludes, cannot make a claim unsupported - that is a separate record beside
+  excludes, cannot make a claim not_supported - that is a separate record beside
   the verdict (engine.observation.admissibility).
-* A verdict pins the evidence set it judged. Revision 2 that says "unsupported"
+* A verdict pins the evidence set it judged. Revision 2 that says "not_supported"
   where revision 1 said "cannot_determine" is readable only if both name the
   evidence they rested on.
 
@@ -38,8 +38,8 @@ SCHEMA = "arsenal-verdict/1"
 
 CANNOT_DETERMINE = "cannot_determine"
 SUPPORTED = "supported"
-UNSUPPORTED = "unsupported"
-STATES = (CANNOT_DETERMINE, SUPPORTED, UNSUPPORTED)
+NOT_SUPPORTED = "not_supported"
+STATES = (CANNOT_DETERMINE, SUPPORTED, NOT_SUPPORTED)
 
 OBSERVED = "observed"
 CONTRADICTED = "contradicted"
@@ -111,7 +111,7 @@ PLACE_FOR_REASON = {
 # The place each state carries when it is not a named-reason refusal.
 PLACE_FOR_STATE = {
     SUPPORTED: PLACE_NONE,
-    UNSUPPORTED: PLACE_EVENT,
+    NOT_SUPPORTED: PLACE_EVENT,
 }
 
 
@@ -231,8 +231,8 @@ def revise(previous: Dict[str, Any], *, observation: Dict[str, Any],
         contradiction = (observation or {}).get("contradiction")
         if not isinstance(contradiction, dict) or not contradiction.get("detail"):
             raise UnprovenContradiction(
-                "unsupported needs the contradiction itself, not the word for it")
-        state = UNSUPPORTED
+                "not_supported needs the contradiction itself, not the word for it")
+        state = NOT_SUPPORTED
         reason = None
         link = _link(run, evidence)
     elif outcome == OBSERVED:
@@ -301,9 +301,9 @@ def quote(record: Dict[str, Any]) -> str:
         link = record.get("link") or {}
         return "supported by run %s, evidence set %s (no failure)" % (
             link.get("run_id"), canonical.short(link.get("evidence_set_hash")))
-    if state == UNSUPPORTED:
+    if state == NOT_SUPPORTED:
         link = record.get("link") or {}
-        return "unsupported: contradicted by run %s, evidence set %s (the event is not there)" % (
+        return "not_supported: contradicted by run %s, evidence set %s (the event is not there)" % (
             link.get("run_id"), canonical.short(link.get("evidence_set_hash")))
     return "not a verdict"
 
@@ -344,11 +344,11 @@ def verify(record: Any) -> List[str]:
                 problems.append(
                     "the place %r does not fit %s (%s): the reason puts it at %r"
                     % (place, state, record.get("reason"), expected))
-    if state == UNSUPPORTED:
+    if state == NOT_SUPPORTED:
         contradiction = record.get("contradiction")
         if not isinstance(contradiction, dict) or not contradiction.get("detail"):
-            problems.append("unsupported carries the contradiction it rests on")
-    if state in (SUPPORTED, UNSUPPORTED):
+            problems.append("not_supported carries the contradiction it rests on")
+    if state in (SUPPORTED, NOT_SUPPORTED):
         link = record.get("link") or {}
         if not link.get("run_id"):
             problems.append("%s names the run that decided it" % state)

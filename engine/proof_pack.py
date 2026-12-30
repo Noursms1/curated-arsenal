@@ -25,7 +25,7 @@ Three of those are strong, and a claim is `supported` only when every link in it
 critical chain is one of them. The mapping is fixed here rather than left to a
 reviewer:
 
-    contradicted anywhere in a critical chain   -> unsupported
+    contradicted anywhere in a critical chain   -> not_supported
     missing or client_supplied_unverified       -> cannot_determine, never supported
     every critical link strong                  -> supported
 
@@ -79,13 +79,13 @@ from engine import ai_assistance
 from engine import verdict as run_verdict
 
 SUPPORTED = "supported"
-UNSUPPORTED = "unsupported"
+NOT_SUPPORTED = "not_supported"
 CANNOT_DETERMINE = "cannot_determine"
-VERDICTS = (SUPPORTED, UNSUPPORTED, CANNOT_DETERMINE)
+VERDICTS = (SUPPORTED, NOT_SUPPORTED, CANNOT_DETERMINE)
 
 MEANING = {
     SUPPORTED: "every critical link is Arsenal's own reading, run or quote",
-    UNSUPPORTED: "the evidence contradicts the claim",
+    NOT_SUPPORTED: "the evidence contradicts the claim",
     CANNOT_DETERMINE: ("a critical link is the customer's unverified evidence, is missing, "
                        "or was checked and is inconclusive, and the pack names which"),
 }
@@ -349,7 +349,7 @@ def claim(*, id: str, statement: str, chain: Sequence[str],
 
     `would_change` is the missing link in the customer's own terms: what evidence
     would move this verdict. It is a request, not a finding, and a claim without
-    one is refused, because a pack that says "unsupported" and stops has not told
+    one is refused, because a pack that says "not_supported" and stops has not told
     the customer what to send next.
     """
     if "verdict" in extra:
@@ -420,7 +420,7 @@ def weakest(tags: Iterable[str]) -> str:
 def verdict_for_tag(tag: str) -> str:
     """The verdict a claim's weakest link gives it. One mapping, in one place.
 
-    `contradicted` is the only route to `unsupported`: it is the one tag that says
+    `contradicted` is the only route to `not_supported`: it is the one tag that says
     the evidence says the opposite, so nothing weaker may be reported as if it
     did. `missing` and `client_supplied_unverified` are `cannot_determine`, and so
     is evidence that was checked and could not settle the question - a run the
@@ -434,7 +434,7 @@ def verdict_for_tag(tag: str) -> str:
     sample through it.
     """
     if tag == CONTRADICTED:
-        return UNSUPPORTED
+        return NOT_SUPPORTED
     if tag in STRONG:
         return SUPPORTED
     return CANNOT_DETERMINE
@@ -534,7 +534,7 @@ def judge(a_claim: Dict[str, Any], links: Sequence[Dict[str, Any]]) -> Dict[str,
         })
     tag = weakest(item["tag"] for item in chain)
     word = verdict_for_tag(tag)
-    if word == UNSUPPORTED:
+    if word == NOT_SUPPORTED:
         first = next(item for item in chain if item["tag"] == CONTRADICTED)
         reason = "the evidence contradicts the claim: %s (%s)" % (first["shows"], first["id"])
     elif word == CANNOT_DETERMINE:
@@ -1286,9 +1286,9 @@ def _render_coverage(add, coverage: Dict[str, Any]) -> None:
 
 
 def _render_finding(add, index: int, finding: Dict[str, Any], a_pack: Dict[str, Any]) -> None:
-    """One finding. An unsupported one gets the three boxes it exists to show."""
+    """One finding. An not_supported one gets the three boxes it exists to show."""
     verdict = finding.get("verdict")
-    if verdict == UNSUPPORTED:
+    if verdict == NOT_SUPPORTED:
         add("## Finding %d: this finding is not supported by the evidence you sent"
             % index)
     elif verdict == CANNOT_DETERMINE:
@@ -1298,7 +1298,7 @@ def _render_finding(add, index: int, finding: Dict[str, Any], a_pack: Dict[str, 
         add("## Finding %d: supported by the evidence" % index)
     add("")
 
-    if verdict == UNSUPPORTED:
+    if verdict == NOT_SUPPORTED:
         add("### The claim")
         add("")
         add(finding.get("statement"))

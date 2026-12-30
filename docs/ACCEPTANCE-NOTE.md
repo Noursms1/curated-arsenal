@@ -111,7 +111,7 @@ rests on it, is a further assessment unless this note expressly includes it.
 
 The fee buys the assessment and the pack and is not contingent on the verdict.
 Once the case is accepted and the pack delivered it is due whether the verdict is
-`supported`, `unsupported` or `cannot_determine`: an `unsupported` verdict is a
+`supported`, `not_supported` or `cannot_determine`: an `not_supported` verdict is a
 completed assessment in which the evidence contradicts the claim, and a
 `cannot_determine` verdict is a completed assessment in which the pack names the
 critical link that is missing, unbound or inconclusive.

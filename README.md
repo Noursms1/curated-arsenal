@@ -10,10 +10,10 @@ three claims about it, and the pack Arsenal produced from the files a customer s
 | claim, in the pack's words | verdict | weakest link |
 | --- | --- | --- |
 | Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token. | `cannot_determine` | `missing` |
-| The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent. | `unsupported` | `contradicted` |
+| The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent. | `not_supported` | `contradicted` |
 | The app leaks account session tokens to any caller. Screenshot of the returned token attached. | `cannot_determine` | `missing` |
 
-Counts from the pack: 0 supported, 1 unsupported, 2 cannot_determine.
+Counts from the pack: 0 supported, 1 not_supported, 2 cannot_determine.
 
 <!-- sample-table:end -->
 
@@ -22,7 +22,7 @@ Three verdicts, and what each one rests on:
 | verdict | what it rests on |
 | --- | --- |
 | `supported` | every critical link is Arsenal's own reading, run or quote |
-| `unsupported` | the evidence contradicts the claim |
+| `not_supported` | the evidence contradicts the claim |
 | `cannot_determine` | a critical link is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which |
 
 ## The claim the evidence does not support
@@ -33,7 +33,7 @@ Three verdicts, and what each one rests on:
 It is a strong claim, and a report written on it would go to a program. The run that received
 the token carried no account and was answered anyway, and the value is a string literal
 compiled into the build. Access exists; the impact the claim needs does not. The verdict is
-`unsupported`, and the pack shows the link that decides it.
+`not_supported`, and the pack shows the link that decides it.
 
 That is the answer a mobile-testing company pays for: not another list of warnings, but
 whether the claim it is about to send is carried by the evidence it has. A pack that agreed

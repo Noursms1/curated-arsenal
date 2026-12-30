@@ -15,12 +15,12 @@
  "vocabulary": {
   "verdicts": [
    "supported",
-   "unsupported",
+   "not_supported",
    "cannot_determine"
   ],
   "meaning": {
    "supported": "every critical link is Arsenal's own reading, run or quote",
-   "unsupported": "the evidence contradicts the claim",
+   "not_supported": "the evidence contradicts the claim",
    "cannot_determine": "a critical link is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which"
   },
   "tags": {
@@ -252,7 +252,7 @@
    "id": "C-2",
    "statement": "The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent.",
    "class": "android_intent_redirection",
-   "verdict": "unsupported",
+   "verdict": "not_supported",
    "tag": "contradicted",
    "reason": "the evidence contradicts the claim: the claim needs the returned value to be a session token issued to the signed-in user. The run that received it carried no account (account=none) and was answered anyway, and the value is a compiled constant (L3), so it is not issued per user and cannot be one user's session (L6)",
    "chain": [
@@ -431,7 +431,7 @@
  ],
  "counts": {
   "supported": 0,
-  "unsupported": 1,
+  "not_supported": 1,
   "cannot_determine": 2
  },
  "links": [
@@ -832,7 +832,7 @@
    {
     "phase": "intake (hash the supplied files)",
     "machine": "workstation",
-    "measured_elsewhere_seconds": 0.00013040000000330565,
+    "measured_elsewhere_seconds": 0.00012091999997210223,
     "why": "not measured on the record's machine",
     "seconds": null
    },
@@ -846,14 +846,14 @@
    {
     "phase": "pipeline run (three readers over the build)",
     "machine": "workstation",
-    "measured_elsewhere_seconds": 0.21753706800000572,
+    "measured_elsewhere_seconds": 0.1933900320000248,
     "why": "not measured on the record's machine",
     "seconds": null
    },
    {
     "phase": "pack assembly and verdicts",
     "machine": "workstation",
-    "measured_elsewhere_seconds": 0.22045698000000158,
+    "measured_elsewhere_seconds": 0.1960698880000109,
     "why": "not measured on the record's machine",
     "seconds": null
    },

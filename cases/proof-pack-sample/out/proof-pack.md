@@ -14,7 +14,7 @@ Three verdicts, about the evidence and never about the app.
 | verdict | what it rests on |
 | --- | --- |
 | `supported` | every critical link is Arsenal's own reading, run or quote |
-| `unsupported` | the evidence contradicts the claim |
+| `not_supported` | the evidence contradicts the claim |
 | `cannot_determine` | a critical link is the customer's unverified evidence, is missing, or was checked and is inconclusive, and the pack names which |
 
 Every item carries one tag, and a claim is only as strong as the weakest tag in its critical chain.
@@ -37,7 +37,7 @@ This pack does not say that the app is free of vulnerabilities; that a vulnerabi
 | # | claim | verdict | weakest link |
 | --- | --- | --- | --- |
 | 1 | Any app on the device can start com.northwind.tickets/.share.ShareReceiverActivity, and the activity answers it with a token. | **cannot_determine** | `missing` |
-| 2 | The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent. | **unsupported** | `contradicted` |
+| 2 | The token the share activity returns is the signed-in user's session token, so any app on the device can take over an account with one intent. | **not_supported** | `contradicted` |
 | 3 | The app leaks account session tokens to any caller. Screenshot of the returned token attached. | **cannot_determine** | `missing` |
 
 ## Coverage: the classes this build can file, and the ones it refuses

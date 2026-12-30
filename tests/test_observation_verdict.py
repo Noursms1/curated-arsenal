@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""The verdict: three states, one route to unsupported, and every revision pinned.
+"""The verdict: three states, one route to not_supported, and every revision pinned.
 
 Two sentences this file exists to keep true:
 
     cannot_determine is not a failure
-    contradicted is the only route to unsupported
+    contradicted is the only route to not_supported
 """
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def test_a_contradiction_is_the_only_route_to_unsupported():
                      "contradiction": {"detail": "the parameter is not read at all",
                                        "run_id": "run_1"}},
         run=completed_run(), pins=pin_set(["run_1"]), at=AT, engine_version="e1")
-    assert record["state"] == claims.UNSUPPORTED
+    assert record["state"] == claims.NOT_SUPPORTED
     assert record["contradiction"]["detail"]
 
 

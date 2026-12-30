@@ -19,7 +19,7 @@ the time the work took.
 
     supported          every critical link in the claim's chain is Arsenal's own
                        reading, its own run, or a quote from the policy
-    unsupported        the evidence contradicts the claim
+    not_supported        the evidence contradicts the claim
     cannot_determine   a critical link is the customer's unverified evidence, is
                        missing, or was checked and is inconclusive, and the pack
                        names which
@@ -60,7 +60,7 @@ is either honest or worthless:
 
 ## The mapping
 
-    contradicted anywhere in a critical chain   -> unsupported, whatever else is there
+    contradicted anywhere in a critical chain   -> not_supported, whatever else is there
     missing or client_supplied_unverified       -> cannot_determine, never supported
     every critical link strong                  -> supported
 
@@ -78,7 +78,7 @@ was written stronger than its evidence.
 A tool verdict and a pack verdict answer different questions. `engine/verdict.py`
 says what happened in one run: `found`, `no_finding_in_checked_scope`,
 `not-checked`. This module says whether the evidence supports a claim:
-`supported`, `unsupported`, `cannot_determine`. A pack that converted the first
+`supported`, `not_supported`, `cannot_determine`. A pack that converted the first
 into the second automatically would be reporting a tool's word as a conclusion
 about a claim, which is the failure the pack exists to prevent.
 
@@ -133,7 +133,7 @@ land on the three verdicts:
 | claim | what it says | verdict | why |
 | --- | --- | --- | --- |
 | C-1 | any app can start the exported share activity and it answers with a token | `supported` | the export state is Arsenal's own reading of the delivered copy, and the answer was observed in Arsenal's own run on an emulator |
-| C-2 | the token is the signed-in user's session token, so any app can take over an account | `unsupported` | the run that received the token carried no account and was answered anyway, and the value is a string literal compiled into the build, so it is not issued per user |
+| C-2 | the token is the signed-in user's session token, so any app can take over an account | `not_supported` | the run that received the token carried no account and was answered anyway, and the value is a string literal compiled into the build, so it is not issued per user |
 | C-3 | the app leaks session tokens, screenshot attached | `cannot_determine` | the screenshot is the customer's and unverified, and nothing ties it to this build: no raw intent, no hash, no version |
 
 The app is real: `cases/proof-pack-sample/app` is compiled with the Android SDK

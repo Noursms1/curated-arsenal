@@ -30,7 +30,7 @@ PACK = ROOT / "cases" / "proof-pack-sample" / "out" / "proof-pack.json"
 BEGIN = "<!-- sample-table:begin -->"
 END = "<!-- sample-table:end -->"
 
-VERDICTS = ("supported", "unsupported", "cannot_determine")
+VERDICTS = ("supported", "not_supported", "cannot_determine")
 
 
 def load_pack(path: Path = PACK) -> dict:
@@ -78,8 +78,8 @@ def render(pack: dict) -> str:
         lines.append("| %s | `%s` | `%s` |" % (statement, verdict, tag))
     lines += [
         "",
-        "Counts from the pack: %d supported, %d unsupported, %d cannot_determine."
-        % (counted["supported"], counted["unsupported"], counted["cannot_determine"]),
+        "Counts from the pack: %d supported, %d not_supported, %d cannot_determine."
+        % (counted["supported"], counted["not_supported"], counted["cannot_determine"]),
         "",
         END,
     ]

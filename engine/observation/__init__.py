@@ -10,8 +10,8 @@ keeps each of them honest on its own:
              that allowed it, the timing, the count of requests, and the reason
              when nothing was sent. engine.observation.runs
     verdict  what the run is worth as evidence for the claim: cannot_determine,
-             supported, or unsupported. Only a contradiction produces
-             unsupported, and a verdict pins the evidence set it judged.
+             supported, or not_supported. Only a contradiction produces
+             not_supported, and a verdict pins the evidence set it judged.
              engine.observation.claims
     admiss-  whether the program would accept the finding at all: eligible,
     ibility  ineligible or refused. It sits beside the verdict and never inside

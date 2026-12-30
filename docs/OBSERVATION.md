@@ -7,21 +7,21 @@ that sentence checkable, and about the three questions they keep apart:
 | question | record | states |
 | --- | --- | --- |
 | what did we send, and what came back? | the run (`engine/observation/runs.py`) | completed, refused, failed |
-| is the claim true? | the verdict (`engine/observation/claims.py`) | cannot_determine, supported, unsupported |
+| is the claim true? | the verdict (`engine/observation/claims.py`) | cannot_determine, supported, not_supported |
 | would the program accept it? | admissibility (`engine/observation/admissibility.py`) | eligible, ineligible, refused, not assessed |
 
 ## Why admissibility is not the verdict
 
 A target outside the program's scope, or a class its policy excludes, does not
 contradict that a vulnerability is real. It means the program will not take it.
-Folding that into `unsupported` tells a researcher his real finding was
+Folding that into `not_supported` tells a researcher his real finding was
 disproved because the program would not accept it - untrue, and the sentence
 that loses the customer.
 
 So admissibility sits beside the verdict. It has one route into it: a claim the
 program will not accept cannot be `supported` by this loop, because the loop
 should not have run it. `admissibility.beside()` refuses to build a record where
-a blocking state and an `unsupported` verdict appear together.
+a blocking state and an `not_supported` verdict appear together.
 
 ## The run
 
@@ -47,11 +47,11 @@ exchange and be proof of the redaction.
   clean result: a state with a named reason.
 * `supported` - a run observed the effect. The verdict names that run and the
   evidence set hash it judged.
-* `unsupported` - a run contradicted the claim. This is the only route to it, and
+* `not_supported` - a run contradicted the claim. This is the only route to it, and
   it requires the contradiction itself, not the word for it.
 
 Revisions are append-only: each links the hash of the one before it. A revision
-that says `unsupported` where the last said `cannot_determine` is readable only
+that says `not_supported` where the last said `cannot_determine` is readable only
 because both name the evidence they rested on.
 
 ## What a verdict stands on

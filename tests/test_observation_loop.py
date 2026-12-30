@@ -134,7 +134,7 @@ def test_a_target_outside_the_scope_is_ineligible_and_the_verdict_stays_undeterm
     result = observe(assets=[{"type": "exact", "value": "other.test"}])
     assert result["admissibility"]["state"] == "ineligible"
     assert result["verdict"]["state"] == claims.CANNOT_DETERMINE
-    assert result["verdict"]["state"] != claims.UNSUPPORTED
+    assert result["verdict"]["state"] != claims.NOT_SUPPORTED
 
 
 def test_an_excluded_class_is_ineligible_with_the_policys_own_words():
@@ -159,7 +159,7 @@ def test_unsupported_needs_the_contradiction_the_reproduction_declared_in_advanc
                        observed_when={"kind": "status_is", "value": 302},
                        contradicted_when={"kind": "status_is", "value": 404})
     result = observe(rep, send=lambda request: {"status": 404, "headers": {}, "body": b"gone"})
-    assert result["verdict"]["state"] == claims.UNSUPPORTED
+    assert result["verdict"]["state"] == claims.NOT_SUPPORTED
     assert result["verdict"]["contradiction"]["status"] == 404
 
 

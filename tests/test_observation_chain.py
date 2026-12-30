@@ -46,7 +46,7 @@ def test_an_entry_carries_its_position_and_links_the_one_before_it():
 
 def test_an_edited_payload_breaks_the_chain():
     entries = built()
-    entries[1]["payload"]["verdict"] = "unsupported"
+    entries[1]["payload"]["verdict"] = "not_supported"
     assert any("payload hash" in problem for problem in chain.verify(entries, key=KEY))
 
 
@@ -60,7 +60,7 @@ def test_a_removed_entry_is_a_gap_rather_than_a_shorter_story():
 def test_a_chain_rebuilt_by_whoever_edits_the_database_is_caught_by_the_anchor(tmp_path):
     """The point of the anchor: a self-consistent forgery still fails the signature."""
     entries = built()
-    entries[1]["payload"]["verdict"] = "unsupported"
+    entries[1]["payload"]["verdict"] = "not_supported"
     # Rebuild every hash the way someone with write access would.
     previous = chain.GENESIS
     for index, entry in enumerate(entries, start=1):

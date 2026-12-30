@@ -9,7 +9,7 @@ against:
 
 A target outside the program's scope, or a class its policy excludes, does not
 contradict that a vulnerability is real. It means the program will not take it.
-Recording that as ``unsupported`` tells a researcher his real finding was
+Recording that as ``not_supported`` tells a researcher his real finding was
 disproved because the program would not accept it, which is untrue and is the
 sentence that loses the customer.
 
@@ -17,7 +17,7 @@ So admissibility has its own states and its own named reasons, and exactly one
 route into the verdict: a claim that is ineligible or refused cannot be
 ``supported`` by this loop, because the loop should not have run it. ``beside()``
 is the only place the two records meet, and it refuses to build a record where an
-inadmissible claim has been called unsupported.
+inadmissible claim has been called not_supported.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ def beside(verdict: Dict[str, Any], admissibility: Dict[str, Any]) -> Dict[str, 
 
     A blocking admissibility and a ``supported`` verdict cannot both be true: if
     the program will not accept the claim, this loop has no business having run
-    it. And an ``unsupported`` verdict may not rest on admissibility at all -
+    it. And an ``not_supported`` verdict may not rest on admissibility at all -
     that is the modelling error this module exists to prevent.
     """
     state = (verdict or {}).get("state")
@@ -121,9 +121,9 @@ def beside(verdict: Dict[str, Any], admissibility: Dict[str, Any]) -> Dict[str, 
         raise AdmissibilityIsNotVerdict(
             "a claim the program will not accept cannot be supported: %s"
             % explain(admissibility))
-    if is_blocking(admissibility) and state == "unsupported":
+    if is_blocking(admissibility) and state == "not_supported":
         raise AdmissibilityIsNotVerdict(
-            "admissibility does not contradict a claim; an unsupported verdict needs "
+            "admissibility does not contradict a claim; an not_supported verdict needs "
             "a contradiction from a run: %s" % explain(admissibility))
     return {"verdict": verdict, "admissibility": admissibility}
 
