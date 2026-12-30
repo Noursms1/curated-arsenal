@@ -128,7 +128,8 @@
                 : "unrecognised target";
             summaryEl.innerText =
                 kind + " / " + (result.program ? "program " + result.program : "no program selected") +
-                " / " + runnable + " of " + items.length + " can run";
+                " / " + runnable + " of " + items.length + " can run" +
+                perspectiveLine(result.perspective);
 
             const verdict = result.policy || null;
             if (verdict && verdict.status === "blocked") {
@@ -166,6 +167,18 @@
                     (item.origin === "program" ? '<span class="suggest-tag">from the program</span>' : "") +
                     "</div>";
                 html += '<div class="suggest-reason">' + esc(item.reason || "") + "</div>";
+                if (item.perspective && item.perspective.question) {
+                    html += '<div class="suggest-question">' + esc(item.perspective.question.asks) + "</div>";
+                }
+                /* The note belongs to the rows that answer a named question and to the
+                 * ones the perspective demotes. An unranked row is uncovered, not
+                 * recommended against: printing "unranked" beside it would say the
+                 * opposite of what is true, on a phone, once per row. */
+                const pState = item.perspective && item.perspective.state;
+                if (item.perspective && item.perspective.note &&
+                        (pState === "answers" || pState === "demoted")) {
+                    html += '<div class="suggest-perspective">' + esc(item.perspective.note) + "</div>";
+                }
                 if (!ok) {
                     html += '<div class="suggest-refusal"><strong>Refused, cannot be run:</strong> ' +
                         esc(item.refused_reason || "no reason recorded") + "</div>";
@@ -186,6 +199,25 @@
             noteEl.className = "suggest-note" + (notes.length ? " warn" : "");
             listEl.addEventListener("change", updateButton);
             updateButton();
+        }
+
+        /* What the perspective did to this panel, in one line: the rows that answer a
+         * question it names, out of the rows shown. It is a count about the argument,
+         * so it never says anything about whether a row may run. */
+        function perspectiveLine(perspective) {
+            if (!perspective || !perspective.counts) {
+                return "";
+            }
+            const counts = perspective.counts;
+            /* Two denominators, both named: the questions this target type is asked,
+             * and the questions the perspective holds across every type it covers. */
+            const kinds = (perspective.target_types || []).length;
+            return "\n" + (perspective.name || perspective.id) +
+                ": " + counts.answering_a_question + " of " + counts.rows +
+                " rows answer a question it names, " + counts.questions_answered +
+                " of " + counts.questions_named + " questions it asks about this target" +
+                (kinds ? " (it asks " + (perspective.questions_total || counts.questions_named) +
+                    " across " + kinds + " target types)" : "");
         }
 
         function ticked() {

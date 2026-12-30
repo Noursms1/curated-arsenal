@@ -47,6 +47,7 @@ from engine import (artefacts, audit, binding, contract, tally as tally_module, 
                     pipeline, policy_read, program_profiles, program_rules, recon,
                     hunt_population,
                     refusals as refusals_module, step_log, step_policy,
+                    perspective as perspective_layer,
                     runner, scan_planner, sessions, validation, container,
                     verdict as verdict_model,
                     tool_lines as tool_lines_model,
@@ -4497,10 +4498,25 @@ def api_tool_suggestions():
                 "class_filter": verdict.get("class_filter"),
             }
         )
+    # The perspective is the last thing to touch the rows, and the only thing that
+    # orders them. It runs after the gate has answered every row, it copies the gate's
+    # fields through untouched, and it adds one key of its own - so a perspective can
+    # change which question the panel opens with and can never change whether a row
+    # may run. "perspective": "none" turns it off and leaves the panel as it was.
+    perspective_id = str(body.get("perspective") or perspective_layer.DEFAULT_ID).strip()
+    try:
+        chosen = perspective_layer.load(perspective_id)
+    except perspective_layer.PerspectiveError as exc:
+        raise ApiDenied("invalid_request", str(exc), 400,
+                        {"reason": "invalid_perspective"})
+    candidates, perspective_block = perspective_layer.annotate(
+        candidates, chosen, plan["detected_type"]
+    )
     return call.respond(
         result={
             "target": target,
             "detected_type": plan["detected_type"],
+            "perspective": perspective_block,
             "program": program or None,
             "program_source": source or None,
             "scope_source": scope_note,

@@ -65,6 +65,18 @@ APK_NAME = "northwind-tickets-4.2.1.apk"
 TOKEN = "NW-DEMO-TOKEN-0001"
 
 
+def _perspective():
+    """The argument layer the pack is written with.
+
+    One loader call, and the same one on the write path and the check path: a pack that
+    rendered with a perspective when it was written and without one when it was checked
+    would fail a check for a reason that is not the pack.
+    """
+    from engine import perspective
+
+    return perspective.load(perspective.DEFAULT_ID)
+
+
 def _now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -957,7 +969,7 @@ def write(pack: dict, case_dir: str = CASE_DIR) -> dict:
     # its own measurement in it. The alternative is a time record that omits the
     # step it is measuring.
     started = time.monotonic()
-    proof_pack.render(pack)
+    proof_pack.render(pack, _perspective())
     formatting = phases_for_record(
         [{"phase": "formatting (render the pack)",
           "seconds": time.monotonic() - started, "machine": machine()}],
@@ -965,7 +977,7 @@ def write(pack: dict, case_dir: str = CASE_DIR) -> dict:
     pack["time"]["phases"].extend(formatting)
     pack["time"]["total_seconds"] = sum(p["seconds"] for p in pack["time"]["phases"]
                                         if p.get("seconds") is not None)
-    rendered = proof_pack.render(pack)
+    rendered = proof_pack.render(pack, _perspective())
     with open(md_path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(rendered)
     return {"json": json_path, "markdown": md_path}
@@ -980,7 +992,7 @@ def _render_for_check(pack: dict) -> str:
     """
     copy = json.loads(json.dumps(pack))
     started = time.monotonic()
-    proof_pack.render(copy)
+    proof_pack.render(copy, _perspective())
     formatting = phases_for_record(
         [{"phase": "formatting (render the pack)",
           "seconds": time.monotonic() - started, "machine": machine()}],
@@ -988,7 +1000,7 @@ def _render_for_check(pack: dict) -> str:
     copy["time"]["phases"].extend(formatting)
     copy["time"]["total_seconds"] = sum(phase["seconds"] for phase in copy["time"]["phases"]
                                         if phase.get("seconds") is not None)
-    return proof_pack.render(copy)
+    return proof_pack.render(copy, _perspective())
 
 
 def _normalised_markdown(text: str) -> str:
