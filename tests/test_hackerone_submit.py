@@ -85,7 +85,8 @@ def test_send_posts_once_and_returns_what_came_back(monkeypatch):
         return Response()
 
     monkeypatch.setattr("requests.post", fake_post)
-    result = submit.send(_report(), username="nsmso", token="t")
+    approved = submit.approval_for(_report(), approved_by="Nour", at="2026-12-30T08:00:00Z")
+    result = submit.send(approved, username="nsmso", token="t")
     assert result["sent"] is True
     assert result["status"] == 201
     assert result["created_id"] == "42"
@@ -109,7 +110,8 @@ def test_a_refused_submission_reports_the_body_and_does_not_retry(monkeypatch):
         return Response()
 
     monkeypatch.setattr("requests.post", fake_post)
-    result = submit.send(_report(), username="nsmso", token="t")
+    approved = submit.approval_for(_report(), approved_by="Nour", at="2026-12-30T08:00:00Z")
+    result = submit.send(approved, username="nsmso", token="t")
     assert result["sent"] is False
     assert result["status"] == 422
     assert "Invalid weakness" in result["body"]

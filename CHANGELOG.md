@@ -8,6 +8,42 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `gates/run-path-and-verdicts`
+
+### The run path refuses a plan with no eligibility decision, and a report leaves on the person's word
+`engine/pipeline.py`, `engine/hackerone_submit.py`, `engine/finding_verdict.py`,
+`tests/test_pipeline.py`, `tests/test_hackerone_submit.py`,
+`tests/test_finding_verdict.py`, `tests/test_submission_approval.py`,
+`tests/test_step_policy.py`, `tests/test_surface.py`,
+`tests/test_validation_stage.py`, `tests/test_bugcrowd_native.py`,
+`docs/ROUTE-SCOPE.md`, `CHANGELOG.md`.
+
+Two questions the policy gate was never asked, and one vocabulary a report had no
+word for.
+
+`pipeline.plan()` and `pipeline.run()` now require an eligibility decision from
+`engine.scan_eligibility` and refuse without one: the policy question ("does this
+program permit automated testing") and the account question ("may this account scan
+this asset now") are separate, and a permitted policy is not evidence that the program
+is taking reports or that the account joined it. A plan that carries no decision is
+refused with `eligibility_not_decided`, and a decision that is blocked is refused with
+the reason it names - `program_not_open`, `automation_not_stated`, `evidence_unknown`,
+`asset_type_not_covered`. Nothing in the run path re-derives eligibility; it obeys the
+decision it was given, so the population query and a single scan cannot disagree.
+
+A finding's verdict is one of three words - `confirmed`, `not_confirmed`,
+`cannot_determine` - and each carries its evidence, its asset and the reason for it. A
+fourth word is refused by name. The submission path checks every finding's verdict
+before it asks the policy question, so a report whose findings carry no verdict never
+reaches the send.
+
+And no report leaves without the person's word on that report. `hackerone_submit.send()`
+requires an `approval` record naming who approved it, when, and the sha256 of the body
+that would be sent; an approval for an earlier draft, or for another report to the same
+program, does not carry. The command line asks for `--approve <name>` beside
+`--confirm <title>`. A policy that permits the step is not the person having read the
+text.
+
 ## Unreleased - branch `attestation/owner-query`
 
 ### A key can ask whether its own program's attestation ran, at which version, and since when

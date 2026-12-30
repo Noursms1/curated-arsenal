@@ -351,7 +351,15 @@ def test_the_send_refuses_on_the_step_reading_not_on_a_second_gate():
         "poc": "curl", "reproduction_steps": ["open"], "evidence": ["s.png"]})
     assert allowed["verdict"] == step_policy.VERDICT_UNSETTLED
     approved = step_policy.approve(allowed, approver="nour")
-    assert hackerone_submit.submission_refusal({"submission_step": approved}) is None
+    # The step reading carries, and the send is refused for the other question it asks:
+    # the person's word on this report. Two questions, two refusals - the reading is not
+    # re-decided here, and the report is not sent on the reading alone.
+    carried = hackerone_submit.submission_refusal({"submission_step": approved})
+    assert carried is not None
+    assert "No approval is recorded for this report" in carried["reason"]
+    approved_report = hackerone_submit.approval_for(
+        {"submission_step": approved}, approved_by="nour", at="2026-12-30T08:00:00Z")
+    assert hackerone_submit.submission_refusal(approved_report) is None
 
 
 def test_a_condition_the_evidence_cannot_answer_is_unsettled_and_asks_once():

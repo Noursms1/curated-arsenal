@@ -20,12 +20,18 @@ from __future__ import annotations
 
 from datetime import datetime
 
+import hashlib
 import json
 from typing import Any, Dict, List, Optional, Tuple
 
 API_URL = "https://api.hackerone.com/v1/hackers/reports"
 SEVERITIES = ("none", "low", "medium", "high", "critical")
 MAX_TITLE = 200
+
+# The approval a send needs, as the shape it is recorded in: who said it, when, and the
+# hash of the body they were shown. The hash is what binds the approval to this report:
+# an approval for a report that has since changed is an approval for a different report.
+APPROVAL_FIELDS = ("approved_by", "at", "body_sha256")
 
 # The API takes a numeric weakness id from HackerOne's own taxonomy. A title
 # alone is not one, so a compose without an id says so instead of guessing.
@@ -206,6 +212,91 @@ def compose(report: Dict[str, Any], *, username: str = "") -> Dict[str, Any]:
     }
 
 
+def body_sha256(report: Dict[str, Any]) -> str:
+    """The hash of the exact body this report would send.
+
+    The approval is bound to this number rather than to the report's title or its
+    program: a title can name two reports, and a program names every report to it. The
+    hash covers the attributes the API receives, so an edit to any sentence a person
+    read changes it, and the approval stops carrying.
+    """
+    body = json.dumps(payload(report), sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+def approval_for(report: Dict[str, Any], *, approved_by: str,
+                 at: Optional[str] = None) -> Dict[str, Any]:
+    """This report with the person's approval recorded against its own body.
+
+    Called after the text has been shown, with the name of the person who read it. It
+    returns a new report rather than mutating the one shown, so the document a person
+    read and the document that carries their approval are the same document.
+    """
+    name = str(approved_by or "").strip()
+    if not name:
+        raise SubmitError("an approval needs the person who gave it")
+    approved = dict(report)
+    approved["approval"] = {
+        "approved_by": name,
+        "at": at or datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+        "body_sha256": body_sha256(report),
+    }
+    return approved
+
+
+def approval_refusal(report: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Why this report may not be sent without the person's word on this report.
+
+    Nothing here keeps a standing permission and nothing infers one. A policy that
+    permits the step is a fact about the program; it is not the person having read this
+    report. So the send requires an approval record, and the record has to name the
+    body it approved - an approval given for an earlier draft, or for another report to
+    the same program, does not carry.
+    """
+    approval = report.get("approval")
+    if not isinstance(approval, dict):
+        return {
+            "allowed": False,
+            "reason": ("No approval is recorded for this report, and a send speaks as the "
+                       "account holder: the report is shown to them and sent on their word, "
+                       "not on the policy's permission."),
+            "verdict": None,
+            "conditions": [],
+            "blocked": [],
+            "needs_approval": True,
+        }
+    missing = [name for name in APPROVAL_FIELDS
+               if not str(approval.get(name) or "").strip()]
+    if missing:
+        return {
+            "allowed": False,
+            "reason": ("The approval recorded for this report is incomplete: %s. An "
+                       "approval that does not say who gave it, when, or what they read "
+                       "cannot be checked against this report." % ", ".join(missing)),
+            "verdict": None,
+            "conditions": [],
+            "blocked": [],
+            "needs_approval": True,
+            "approval_missing": missing,
+        }
+    expected = body_sha256(report)
+    recorded = str(approval.get("body_sha256") or "").strip().lower()
+    if recorded != expected:
+        return {
+            "allowed": False,
+            "reason": ("The approval on this report was given for a different body: it "
+                       "records %s and this report hashes to %s, so the text the person "
+                       "read is not the text that would be sent."
+                       % (recorded[:12] or "(none)", expected[:12])),
+            "verdict": None,
+            "conditions": [],
+            "blocked": [],
+            "needs_approval": True,
+            "body_changed": {"approved": recorded, "current": expected},
+        }
+    return None
+
+
 def _approved_by_the_person(reading: Dict[str, Any],
                             approver: Optional[str] = None) -> Dict[str, Any]:
     """This reading with the person's approval attached, if one is recorded for it.
@@ -269,6 +360,23 @@ def submission_refusal(report: Dict[str, Any],
     implying the conditions were read.
     """
     reading = report.get("submission_step")
+    # The finding's own verdict first: a report whose findings do not each carry one of
+    # the three words, with their evidence, their asset and the reason, is not a report
+    # whose policy question is worth asking yet.
+    from . import finding_verdict
+
+    verdict_problems = finding_verdict.check_findings(report.get("findings") or [])
+    if verdict_problems:
+        return {
+            "allowed": False,
+            "reason": ("A finding's verdict is one of confirmed, not_confirmed or "
+                       "cannot_determine, and each carries its evidence, its asset and the "
+                       "reason for it: %s" % "; ".join(verdict_problems)),
+            "verdict": None,
+            "conditions": [],
+            "blocked": [],
+            "verdict_problems": verdict_problems,
+        }
     if isinstance(reading, dict) and reading.get("verdict"):
         from . import step_policy
 
@@ -333,6 +441,12 @@ def submission_refusal(report: Dict[str, Any],
                 "blocked": [row.get("id") for row in blocking],
             }
     decision = report.get("class_filter")
+    # The person's word on this report, last, because it is the last thing between the
+    # text and the network. It is required whatever the policy said: a permitted step is
+    # not a person having read this report.
+    approval = approval_refusal(report)
+    if approval:
+        return approval
     if not isinstance(decision, dict):
         return None
     from . import class_filter
@@ -344,12 +458,26 @@ def submission_refusal(report: Dict[str, Any],
 
 def send(report: Dict[str, Any], *, username: str, token: str,
          timeout: int = 30, approver: Optional[str] = None) -> Dict[str, Any]:
-    """One POST, one attempt. The caller has already shown the text and said send.
+    """One POST, one attempt, after the person has approved this exact report.
+
+    The approval is the report's own `approval` record, bound to the hash of the body
+    that would be sent; `approval_for()` writes it after the text has been shown. A
+    report that carries no approval, or whose body changed after the approval, comes
+    back refused and nothing is sent.
 
     No retry: a failed submission that is retried blindly can create the same
     report twice, and a duplicate is worse than a failure. What came back is
     returned as it arrived, so the caller can read it and decide.
     """
+    import requests
+
+    # Ready first: a report missing a field is answered with the field, not with the
+    # approval it has not been offered yet. Both gates still have to pass; this is the
+    # order the answers are useful in.
+    issues = problems(report)
+    if issues:
+        return {"sent": False, "status": None, "problems": issues,
+                "body": None, "error": "the report is not ready to send"}
     refusal = submission_refusal(report, approver)
     if refusal:
         return {"sent": False, "status": 0, "refused": True,
@@ -359,12 +487,6 @@ def send(report: Dict[str, Any], *, username: str, token: str,
                 "quote": refusal.get("quote"),
                 "conditions": refusal.get("conditions") or [],
                 "blocked_classes": refusal.get("blocked") or []}
-    import requests
-
-    issues = problems(report)
-    if issues:
-        return {"sent": False, "status": None, "problems": issues,
-                "body": None, "error": "the report is not ready to send"}
     body = payload(report)
     try:
         response = requests.post(API_URL, auth=(username, token), timeout=timeout,
@@ -410,6 +532,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--out", help="where to write the composed report (compose only)")
     parser.add_argument("--username", default=os.environ.get("HACKERONE_USERNAME", ""))
     parser.add_argument("--confirm", help="send only: the exact title being submitted")
+    parser.add_argument("--approve", help=("send only: the name of the person who read this "
+                                            "report and approved this exact body"))
     args = parser.parse_args(argv)
 
     with open(args.report, "r", encoding="utf-8") as handle:
@@ -441,10 +565,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     if str(args.confirm or "") != str(report.get("title") or ""):
         print("refusing to send: --confirm must be the exact title of this report", file=sys.stderr)
         return 2
+    if not str(args.approve or "").strip():
+        print("refusing to send: --approve must name the person who read this report; "
+              "a policy that permits the step is not their word on this text", file=sys.stderr)
+        return 2
     if not token:
         print("HACKERONE_TOKEN is not set; nothing was sent.", file=sys.stderr)
         return 2
-    result = send(report, username=args.username, token=token)
+    approved = approval_for(report, approved_by=str(args.approve))
+    print("approval recorded for body %s" % approved["approval"]["body_sha256"][:12], file=sys.stderr)
+    result = send(approved, username=args.username, token=token)
     print(json.dumps(result, indent=2))
     return 0 if result.get("sent") else 1
 
