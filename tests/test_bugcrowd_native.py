@@ -40,6 +40,16 @@ from engine import (  # noqa: E402
     pipeline,
 )
 
+ELIGIBILITY = {
+    "reader": "scan_eligibility/1",
+    "handle": "acme",
+    "verdict": "allowed",
+    "reason": "allowed",
+    "note": "",
+    "unknown": [],
+    "evidence": {},
+}
+
 SCRIPTS = BASE_DIR / "data" / "scripts"
 TOKEN = "Token fixture123:fixture456"
 
@@ -448,6 +458,7 @@ def test_the_pipeline_stops_starting_checks_when_the_watch_trips():
               for index in range(3)]
     planned = {
         "state": "ready", "gate": gate, "rate": {"per_minute": 300},
+        "eligibility": ELIGIBILITY,
         "limits": {"workers": 1, "max_requests": 10, "check_timeout_seconds": 5,
                    "per_host_per_minute": 300},
         "checks": checks, "class_runs": [],
@@ -469,6 +480,7 @@ def test_the_pipeline_stops_starting_checks_when_the_watch_trips():
 
 def test_a_run_without_a_bugcrowd_gate_carries_no_watch():
     planned = {"state": "ready", "gate": {"status": "allowed"},
+               "eligibility": ELIGIBILITY,
                "limits": {"workers": 1, "max_requests": 1, "check_timeout_seconds": 5},
                "checks": [], "class_runs": []}
     result = pipeline.run(planned, runner_fn=lambda *a, **k: {}, script_for=lambda tool: "/tmp/x.py",

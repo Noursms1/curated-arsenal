@@ -15,6 +15,17 @@ import pytest
 from conftest import PROGRAM, SCOPE_HOST
 from engine import findings, pipeline, validation
 
+ELIGIBILITY = {
+    "reader": "scan_eligibility/1",
+    "handle": "acme",
+    "verdict": "allowed",
+    "reason": "allowed",
+    "note": "",
+    "unknown": [],
+    "evidence": {},
+}
+
+
 TOOLS = [{"id": "xss_reflected", "name": "XSS Reflected", "deprecated": False}]
 CONTRACTS = {
     "xss_reflected": {
@@ -82,6 +93,7 @@ def _report(entries=None):
 def _plan(**kwargs):
     kwargs.setdefault("profile", ALLOWED)
     kwargs.setdefault("allow_unstated_posture", True)
+    kwargs.setdefault("eligibility", ELIGIBILITY)
     return pipeline.plan(_report(), TOOLS, contracts=CONTRACTS, detection_only=False,
                          **kwargs)
 

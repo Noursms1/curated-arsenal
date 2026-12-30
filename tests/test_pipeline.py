@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from engine import pipeline
+from engine import pipeline, scan_eligibility
 
 TOOLS = [
     {"id": "xss_stored", "name": "XSS Stored", "category": "Web", "deprecated": False},
@@ -83,9 +83,21 @@ def _entry(tool_id="xss_stored", endpoint="/search", parameter="q", method="GET"
 NO_HEADER = {"required_headers": {"headers": {}, "problems": [], "explicitly_none": True}}
 
 
+ELIGIBILITY = {
+    "reader": "scan_eligibility/1",
+    "handle": "acme",
+    "verdict": "allowed",
+    "reason": "allowed",
+    "note": "",
+    "unknown": [],
+    "evidence": {},
+}
+
+
 def _plan(report, tools, **kwargs):
-    """pipeline.plan for a program whose profile says no header is required."""
+    """pipeline.plan for a program whose header and eligibility questions are answered."""
     kwargs.setdefault("profile", NO_HEADER)
+    kwargs.setdefault("eligibility", ELIGIBILITY)
     return pipeline.plan(report, tools, **kwargs)
 
 
@@ -95,6 +107,89 @@ def _profile(state="forbidden", quote="Automated scanning is not permitted."):
         "name": "Acme",
         "automation": {"state": state, "quote": quote, "section": "Rules"},
     }
+
+
+def test_a_plan_with_no_eligibility_decision_is_refused():
+    """The account question is asked beside the policy question, and no answer is unknown."""
+    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS,
+                            detection_only=False, profile=NO_HEADER)
+    assert planned["state"] == "refused"
+    assert planned["reason"] == "eligibility_not_decided"
+    assert planned["checks"] == []
+    assert planned["eligibility"] is None
+    assert "policy is not evidence" in planned["sentence"]
+
+
+def test_a_paused_program_is_refused_by_the_decision_the_eligibility_reader_made():
+    """The run path does not decide eligibility: it carries the decision and obeys it."""
+    paused = scan_eligibility.decision(
+        "acme",
+        {"state": "open", "submission_state": "paused", "offers_bounties": True},
+        {"handle": "acme", "automation": {"state": "allowed",
+                                          "quote": "Automated scanning is permitted.",
+                                          "section": "Rules"},
+         "policy_read": {"at": "2026-12-30T08:00:00Z"}},
+        [{"asset_identifier": "app.example", "asset_type": "URL"}],
+        verified_at="2026-12-30T08:00:00Z")
+    assert paused["verdict"] == "blocked"
+    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS,
+                            detection_only=False, profile=NO_HEADER, eligibility=paused)
+    assert planned["state"] == "refused"
+    assert planned["reason"] == "program_not_open"
+    assert "paused" in planned["sentence"]
+    assert planned["checks"] == []
+
+
+def _decision(profile: dict, record: dict = None) -> dict:
+    """A decision from the reader, for a program read two hours ago."""
+    import datetime
+
+    moment = (datetime.datetime.now(datetime.timezone.utc)
+              - datetime.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    profile = dict(profile)
+    profile.setdefault("handle", "acme")
+    profile.setdefault("name", "Acme")
+    profile.setdefault("source", {"url": "https://hackerone.com/acme", "fetched_at": moment,
+                                  "retrieved_via": "HackerOne public program record (team.policy)"})
+    profile.setdefault("policy_read", {"at": moment, "sha256": "a" * 64})
+    return scan_eligibility.decision(
+        "acme",
+        record or {"handle": "acme", "name": "Acme", "state": "public_mode",
+                   "submission_state": "open", "offers_bounties": True},
+        profile,
+        [{"asset_identifier": "app.example", "asset_type": "URL"}],
+        verified_at=moment)
+
+
+def test_a_silent_policy_is_refused_by_the_same_decision():
+    silent = _decision({"automation": {"state": "not_stated", "quote": None,
+                                       "section": "Program Rules"}})
+    assert silent["verdict"] == "blocked"
+    assert silent["reason"] == "automation_not_stated"
+    planned = pipeline.plan(_report([_entry()]), TOOLS, contracts=CONTRACTS,
+                            detection_only=False, profile=NO_HEADER, eligibility=silent)
+    assert planned["state"] == "refused"
+    assert planned["reason"] == "automation_not_stated"
+
+
+def test_a_plan_with_an_allowed_decision_is_ready_and_carries_it():
+    planned = _plan(_report([_entry()]), TOOLS, contracts=CONTRACTS, detection_only=False)
+    assert planned["state"] == "ready"
+    assert planned["eligibility"]["verdict"] == "allowed"
+
+
+def test_a_hand_built_plan_with_no_eligibility_decision_does_not_run():
+    """A caller that builds the plan itself cannot skip the gate by leaving a key out."""
+    planned = {"state": "ready", "gate": {"status": "allowed"},
+               "limits": {"workers": 1, "max_requests": 1, "check_timeout_seconds": 5},
+               "checks": [{"check_id": "c1", "tool_id": "xss_stored", "host": "app.example",
+                           "url": "https://app.example/", "endpoint": "/", "argv": []}],
+               "class_runs": []}
+    result = pipeline.run(planned, approved_hosts=APPROVED, target="app.example",
+                          runner_fn=lambda *a, **k: {}, script_for=lambda tool: "/tmp/x.py")
+    assert result["state"] == "refused"
+    assert result["reason"] == "eligibility_not_decided"
+    assert result["attempted"] == 0
 
 
 def test_a_program_with_no_profile_at_all_is_refused_before_anything_is_planned():

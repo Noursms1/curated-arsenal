@@ -549,6 +549,7 @@ def plan(
     script_for: Optional[Any] = None,
     classes: Optional[Sequence[Dict[str, Any]]] = None,
     allow_unstated_posture: bool = False,
+    eligibility: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """What the pipeline would run, and why, before it runs anything.
 
@@ -593,6 +594,12 @@ def plan(
     result: Dict[str, Any] = {
         "step": STEP,
         "gate": gate,
+        # The account question, decided by `engine.scan_eligibility` and carried on the
+        # plan. It is not answered here: the eligibility record needs the platform's own
+        # program record, its scope and the time they were read, and this function has
+        # none of them. A plan built without a decision is refused by `run()`, so the
+        # absence cannot read as a permission.
+        "eligibility": eligibility if isinstance(eligibility, dict) else None,
         # The profile the gate decided under, kept so the run's own validation
         # stage asks the program the same question the plan did. A stage that
         # re-read the rules from somewhere else could disagree with the gate that
@@ -633,6 +640,23 @@ def plan(
                 else "The map listed no endpoint a catalogue tool can test, so the pipeline has "
                 "nothing to run."
             ),
+        )
+        return result
+
+    decision = result.get("eligibility") or {}
+    if decision.get("verdict") != "allowed":
+        # Policy first, then the account. A program whose policy permits a scan is not
+        # therefore a program this account may scan now: the submission state, the asset
+        # type and the verification of every field are a second question, decided in one
+        # place (`engine.scan_eligibility`) and answered here. No decision is `unknown`,
+        # and unknown does not run.
+        result.update(
+            state="refused",
+            reason=decision.get("reason") or "eligibility_not_decided",
+            sentence=decision.get("note") or (
+                "No eligibility decision was supplied for this run, so the run does not "
+                "start: a program's policy is not evidence that this account may scan it "
+                "now."),
         )
         return result
 
@@ -900,6 +924,35 @@ def run(
             "reason": planned.get("reason"),
             "sentence": planned.get("sentence"),
             "gate": planned.get("gate"),
+            "limits": planned.get("limits"),
+            "rate": planned.get("rate"),
+            "headers": planned.get("headers") or {},
+            "findings": [],
+            "diagnostics": [],
+            "context": [],
+            "callbacks": callbacks_model.summarise([]),
+            "results": [],
+            "attempted": 0,
+            "ran": 0,
+            "could_not_run": 0,
+            "classes": _run_classes(class_runs, fetch_fn)["classes"],
+        }
+
+    eligibility_decision = planned.get("eligibility")
+    if not isinstance(eligibility_decision, dict) or eligibility_decision.get("verdict") != "allowed":
+        # A plan carries the eligibility decision it was made under, and a plan without
+        # one is a plan whose account question was never asked. That is `unknown`, and
+        # unknown does not run: the alternative is a caller that builds the plan by hand
+        # and skips the gate by leaving a key out.
+        return {
+            "state": "refused",
+            "reason": (eligibility_decision or {}).get("reason") if isinstance(eligibility_decision, dict)
+                      else "eligibility_not_decided",
+            "sentence": (eligibility_decision or {}).get("note") if isinstance(eligibility_decision, dict)
+                        else ("No eligibility decision was supplied for this run, so the run "
+                              "does not start."),
+            "gate": planned.get("gate"),
+            "eligibility": eligibility_decision if isinstance(eligibility_decision, dict) else None,
             "limits": planned.get("limits"),
             "rate": planned.get("rate"),
             "headers": planned.get("headers") or {},
