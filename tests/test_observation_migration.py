@@ -3,9 +3,11 @@
 
 Refusing the old token on the read path protects the vocabulary. It would also strand every
 record written before the rename, so the migration is explicit and one record at a time, and
-the record carries its origin afterwards: the token it was written with, the hash it had, and
-which fields the migration supplied. These tests hold that the provenance is on the record,
-inside the hash, and that the migration adds no evidence of its own.
+the record carries its origin afterwards: the token it was written with, the hash it had, the
+fields the migration supplied, and the fields it deliberately did not. These tests hold that
+the provenance is on the record, inside the hash, that the migration adds no evidence of its
+own, and that a place the record never had stays absent with its reason rather than being
+derived from the state.
 """
 from __future__ import annotations
 
@@ -73,17 +75,37 @@ def test_the_origin_hash_is_the_hash_the_record_had_before_it_was_rewritten():
     assert record["hash"] != old["hash"]
 
 
-def test_the_migration_names_the_fields_it_supplied():
+def test_the_migration_names_the_field_it_supplied():
     record = migration.migrate(_old_record(), at=AT)["record"]
-    assert record[claims.MIGRATED]["filled"] == ["record_type", "place"]
+    assert record[claims.MIGRATED]["filled"] == ["record_type"]
     assert record["record_type"] == claims.RECORD_CLAIM
-    assert record["place"] == claims.place_for(claims.NOT_SUPPORTED)
+
+
+def test_the_place_is_left_absent_and_never_derived_from_the_state():
+    result = migration.migrate(_old_record(), at=AT)
+    record = result["record"]
+    assert "place" not in record
+    assert claims.place_of(record) == claims.PLACE_UNKNOWN
+    assert list(result["absent"]) == ["place"]
+    assert "not derived from the state" in result["absent"]["place"]
+    assert record[claims.MIGRATED]["absent"] == result["absent"]
+
+
+def test_the_absence_is_reported_as_incomplete_and_not_as_a_defect():
+    result = migration.migrate(_old_record(), at=AT)
+    assert result["problems"] == []
+    assert [item["field"] for item in result["incomplete"]] == ["place"]
+    assert result["incomplete"][0]["problem"] == claims.PLACE_ABSENT
+    assert "not derived" in result["incomplete"][0]["reason"]
+    # The record itself still says it is incomplete: nothing here is read as a clean place.
+    assert claims.PLACE_ABSENT in claims.verify(result["record"])
 
 
 def test_a_field_the_record_already_carried_is_not_claimed_by_the_migration():
     old = _old_record(place=claims.PLACE_EVENT, record_type=claims.RECORD_CLAIM)
     record = migration.migrate(old, at=AT)["record"]
     assert record[claims.MIGRATED]["filled"] == []
+    assert record[claims.MIGRATED]["absent"] == {}
     assert record["place"] == claims.PLACE_EVENT
 
 
@@ -101,8 +123,9 @@ def test_a_migration_that_names_another_origin_is_refused():
     record["hash"] = claims.digest_of(record)
     problems = claims.verify(record)
     assert problems == [
+        claims.PLACE_ABSENT,
         "a migration records the token the record was written with ('unsupported'); "
-        "this one says 'not_confirmed'"
+        "this one says 'not_confirmed'",
     ]
 
 
@@ -111,7 +134,8 @@ def test_a_migration_without_the_old_hash_is_refused():
     record[claims.MIGRATED]["original_hash"] = None
     record["hash"] = claims.digest_of(record)
     assert claims.verify(record) == [
-        "the migration keeps the hash the record had before it was rewritten"
+        claims.PLACE_ABSENT,
+        "the migration keeps the hash the record had before it was rewritten",
     ]
 
 
@@ -163,6 +187,31 @@ def test_the_migration_does_not_invent_the_contradiction_it_does_not_have():
     ]
 
 
+def test_a_migration_cannot_supply_and_leave_one_field_absent():
+    record = migration.migrate(_old_record(), at=AT)["record"]
+    record[claims.MIGRATED]["filled"] = ["record_type", "place"]
+    record[claims.MIGRATED]["absent"] = {"place": "it never said where it failed"}
+    record["hash"] = claims.digest_of(record)
+    assert ("the field 'place' is both supplied and left absent by the migration"
+            in claims.verify(record))
+
+
+def test_a_migration_cannot_call_a_field_absent_when_the_record_carries_it():
+    record = migration.migrate(_old_record(place=claims.PLACE_EVENT), at=AT)["record"]
+    record[claims.MIGRATED]["absent"] = {"place": "it never said where it failed"}
+    record["hash"] = claims.digest_of(record)
+    assert ("the migration says it left 'place' absent, and the record carries it"
+            in claims.verify(record))
+
+
+def test_a_migration_that_claims_to_supply_a_field_it_did_not_is_refused():
+    record = migration.migrate(_old_record(), at=AT)["record"]
+    record[claims.MIGRATED]["filled"] = ["record_type", "detail"]
+    record["hash"] = claims.digest_of(record)
+    assert ("the migration says it supplied 'detail', and the record does not carry it"
+            in claims.verify(record))
+
+
 def test_a_place_the_new_state_does_not_allow_is_kept_and_reported():
     result = migration.migrate(_old_record(place=claims.PLACE_ARRIVAL), at=AT)
     assert result["record"]["place"] == claims.PLACE_ARRIVAL
@@ -183,12 +232,14 @@ def test_every_outcome_is_counted_beside_the_total():
     report = migration.migrate_all(records, at=AT)
     assert report["total"] == 4
     assert report["migrated"] == 3
-    assert report["verifiable"] == 2
+    assert report["complete"] == 1
+    assert report["incomplete"] == 1
     assert report["unverifiable"] == 1
     assert len(report["refused"]) == 1
     assert report["refused"][0]["index"] == 1
     assert "there is nothing here to migrate" in report["refused"][0]["why"]
     assert report["migrated"] + len(report["refused"]) == report["total"]
-    assert report["verifiable"] + report["unverifiable"] == report["migrated"]
+    assert (report["complete"] + report["incomplete"] + report["unverifiable"]
+            == report["migrated"])
     assert report["records"][1][claims.MIGRATED]["from_state"] == "unsupported"
     assert all(canonical.is_digest(record["hash"]) for record in report["records"])

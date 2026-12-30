@@ -74,6 +74,12 @@ PLACES = (PLACE_EVENT, PLACE_ARRIVAL, PLACE_UNDERSTANDING, PLACE_NONE)
 # said where it failed did not say nothing failed, and an unknown is not a clean result.
 PLACE_UNKNOWN = "unknown"
 
+# The sentence `verify()` reports for a record that carries no place at all. `incomplete()`
+# hands the same string back, so a caller can tell an absence from a defect without reading
+# the words: the absence is the record's, the defect is not.
+PLACE_ABSENT = ("the place is unknown: this record was written before the field existed, "
+                "and it does not say where it failed")
+
 # The kind of record, on the record. The state words are the claim's, and the record says
 # which object it is so a reader never has to infer it from the word inside.
 RECORD_CLAIM = "claim"
@@ -315,6 +321,33 @@ def place_of(record: Dict[str, Any]) -> str:
     return stored if stored else PLACE_UNKNOWN
 
 
+def incomplete(record: Any) -> List[Dict[str, str]]:
+    """The fields this record does not carry, each with the reason it does not.
+
+    A record written before a field existed never said what that field records. The absence
+    is reported, never filled: a state implies a place under this model, and deriving the
+    place from it would put an observation on the record that the record never made. The
+    reason comes from the record's own migration block when it has one, and `problem` is the
+    exact sentence `verify()` reports, so incompleteness is distinguishable from a defect by
+    asking rather than by reading the words.
+    """
+    out: List[Dict[str, str]] = []
+    if not isinstance(record, dict):
+        return out
+    block = record.get(MIGRATED)
+    reasons = block.get("absent") if isinstance(block, dict) else None
+    if not str(record.get("place") or "").strip():
+        reason = ""
+        if isinstance(reasons, dict):
+            reason = str(reasons.get("place") or "").strip()
+        out.append({
+            "field": "place",
+            "reason": reason or "the record was written before the place field existed",
+            "problem": PLACE_ABSENT,
+        })
+    return out
+
+
 def quote(record: Dict[str, Any]) -> str:
     """The verdict in one line, with the reason it rests on and where it failed."""
     state = record.get("state")
@@ -361,14 +394,11 @@ def verify(record: Any) -> List[str]:
     if state == CANNOT_DETERMINE and not reasons.known(record.get("reason")):
         problems.append("cannot_determine carries a named reason")
     place = record.get("place")
-    if place not in PLACES:
-        # A record with no place at all is an old one: it reads as unknown, and it is
-        # reported as missing an answer rather than as a record that failed nowhere.
-        if not str(place or "").strip():
-            problems.append("the place is unknown: this record was written before the "
-                            "field existed, and it does not say where it failed")
-        else:
-            problems.append("the record says where it failed, one of %s" % ", ".join(PLACES))
+    if not str(place or "").strip():
+        problems.extend(item["problem"] for item in incomplete(record)
+                        if item["field"] == "place")
+    elif place not in PLACES:
+        problems.append("the record says where it failed, one of %s" % ", ".join(PLACES))
     elif state in STATES:
         try:
             expected = place_for(state, record.get("reason"))
@@ -406,9 +436,17 @@ def verify(record: Any) -> List[str]:
 def _migration_problems(record: Dict[str, Any]) -> List[str]:
     """What a record's `migrated` block has to say, when it has one.
 
-    The block is the record's own account of where it came from. It is checked like any
-    other claim on the record: the origin is the old token by name, the record now reads
-    as that token's new name, and the pre-migration hash is kept.
+    The block is the record's own account of where it came from, and it is checked like any
+    other claim on the record: the origin is the old token by name, the record now reads as
+    that token's new name, the pre-migration hash is kept, and the fields the migration says
+    it supplied are on the record while the fields it says it left absent are not.
+
+    What this check cannot do, stated here so no reader takes it for more: it establishes
+    that the migration's account of itself is well formed and consistent with the record it
+    sits on. It does not establish that the record it describes ever existed. `original_hash`
+    is a fingerprint the migration asserts; it becomes evidence only when someone compares it
+    against a copy of the old record or an external reference, and that comparison is not
+    this function's.
     """
     block = record.get(MIGRATED)
     if block is None:
@@ -429,6 +467,26 @@ def _migration_problems(record: Dict[str, Any]) -> List[str]:
     filled = block.get("filled")
     if not isinstance(filled, list) or not all(isinstance(name, str) for name in filled):
         problems.append("the migration names the fields it supplied, as a list")
+        filled = []
+    for name in filled:
+        if not str(record.get(name) or "").strip():
+            problems.append(
+                "the migration says it supplied %r, and the record does not carry it"
+                % (name,))
+    absent = block.get("absent")
+    if absent is not None and not isinstance(absent, dict):
+        problems.append("the migration names the fields it left absent, with the reason")
+    elif isinstance(absent, dict):
+        for name, reason in absent.items():
+            if not isinstance(name, str) or not str(reason or "").strip():
+                problems.append("the migration names the fields it left absent, with the "
+                                "reason")
+            elif name in filled:
+                problems.append("the field %r is both supplied and left absent by the "
+                                "migration" % (name,))
+            elif str(record.get(name) or "").strip():
+                problems.append("the migration says it left %r absent, and the record "
+                                "carries it" % (name,))
     if not str(block.get("by") or "").strip():
         problems.append("the migration says what ran it")
     if not str(block.get("at") or "").strip():
