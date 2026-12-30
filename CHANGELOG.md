@@ -16,7 +16,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 `tests/test_finding_verdict.py`, `tests/test_submission_approval.py`,
 `tests/test_step_policy.py`, `tests/test_surface.py`,
 `tests/test_validation_stage.py`, `tests/test_bugcrowd_native.py`,
-`docs/ROUTE-SCOPE.md`, `CHANGELOG.md`.
+`app.py`, `tests/test_scan_route_eligibility.py`, `docs/ROUTE-SCOPE.md`, `CHANGELOG.md`.
 
 Two questions the policy gate was never asked, and one vocabulary a report had no
 word for.
@@ -36,6 +36,13 @@ A finding's verdict is one of three words - `confirmed`, `not_confirmed`,
 fourth word is refused by name. The submission path checks every finding's verdict
 before it asks the policy question, so a report whose findings carry no verdict never
 reaches the send.
+
+The scan route (`/api/recon`) builds that decision from the platform's own program
+record, read in the same request: its state, its submission state, whether it pays
+bounties, its structured scope, and the policy text the freshness check compares against.
+When the record cannot be read - no credentials, an unreadable record, another platform's
+record - the route supplies no decision and the plan is refused with
+`eligibility_not_decided`. There is no fallback to allowed.
 
 And no report leaves without the person's word on that report. `hackerone_submit.send()`
 requires an `approval` record naming who approved it, when, and the sha256 of the body

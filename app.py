@@ -1323,6 +1323,52 @@ def _scope_lookup(body: Dict[str, Any], program: str):
     return _hackerone_lookup(), source
 
 
+def _scan_eligibility(body: Dict[str, Any], program: str, profile: Any, source: str):
+    """The eligibility decision this run is planned under, or None when it cannot be made.
+
+    The decision is `engine.scan_eligibility.decision` and it is built from the platform's
+    own program record read in this request - its state, its submission state, whether it
+    pays bounties - plus the structured scope and the profile's reading of the policy. It
+    is never assembled from the profile alone: a policy that permits scanning is not
+    evidence that the program is taking reports, and a decision built from half the
+    evidence would say it had read fields it never read.
+
+    None means no decision could be made, and the run path refuses on that with
+    `eligibility_not_decided`. Nothing here falls back to allowed: a refusal that names
+    the missing read is the answer, and an assumed permission is the defect these gates
+    exist to stop.
+    """
+    from engine import hackerone_api, scan_eligibility
+
+    if not program:
+        return None
+    if str(source or "").strip().lower() not in ("", "hackerone"):
+        # The other platforms' program records do not carry HackerOne's fields, and a
+        # decision built from them would name evidence nobody read. No decision.
+        return None
+    credentials = _hackerone_credentials()
+    if not credentials:
+        return None
+    username, token = credentials
+    try:
+        detail = hackerone_api.fetch_program_detail(program, username, token, fresh=True)
+    except hackerone_api.HackerOneError:
+        # An unreadable program record is not a decision either. The refusal says so.
+        return None
+    assets = detail.get("assets") or []
+    return scan_eligibility.decision(
+        program,
+        {"handle": detail.get("handle") or program,
+         "state": detail.get("state"),
+         "submission_state": detail.get("submission_state"),
+         "offers_bounties": detail.get("offers_bounties")},
+        profile,
+        assets,
+        texts={program: detail.get("policy") or ""},
+        verified_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    )
+
+
 def _program_profile(body: Dict[str, Any], program: str):
     """The profile this run's gate and rate read, from the source the caller named.
 
@@ -5322,10 +5368,15 @@ def api_recon():
         # The profile is the source's: an Intigriti program's rules are built
         # from its fields, a HackerOne program's from the profile a person read.
         profile, _program_record = _program_profile(body, program)
+        # The account question, decided from the platform's own record read here. When it
+        # cannot be read the plan is refused with `eligibility_not_decided` rather than
+        # planned and hoped for.
+        eligibility = _scan_eligibility(body, program, profile, _program_source(body))
         planned = pipeline.plan(
             report,
             registry().public_tools(),
             profile=profile,
+            eligibility=eligibility,
             # One attestation travels to the planner; each platform's gate reads
             # the questions it asks out of it, and neither reads the other's.
             attestation=_intigriti_attestation(body) or _bugcrowd_attestation(body),
