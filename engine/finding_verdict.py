@@ -62,19 +62,6 @@ VERDICTS = (CONFIRMED, NOT_CONFIRMED, CANNOT_DETERMINE)
 # The words a caller may type, mapped to the stored word. The owner's three, with the
 # spellings a person actually writes: "not confirmed", "cannot determine", "can't
 # determine". Anything else is refused by `verdict()`.
-_WORDS = {
-    "confirmed": CONFIRMED,
-    "confirm": CONFIRMED,
-    "not confirmed": NOT_CONFIRMED,
-    "not_confirmed": NOT_CONFIRMED,
-    "notconfirmed": NOT_CONFIRMED,
-    "unconfirmed": NOT_CONFIRMED,
-    "cannot determine": CANNOT_DETERMINE,
-    "cannot_determine": CANNOT_DETERMINE,
-    "cant determine": CANNOT_DETERMINE,
-    "can't determine": CANNOT_DETERMINE,
-    "undetermined": CANNOT_DETERMINE,
-}
 
 # The claim vocabulary, for a claim in the Blackbox. A different object, so a different
 # set of words: a claim is supported or not supported, and the shared `cannot_determine`
@@ -84,13 +71,6 @@ CLAIM_SUPPORTED = "supported"
 CLAIM_NOT_SUPPORTED = "not_supported"
 CLAIM_WORDS = (CLAIM_SUPPORTED, CLAIM_NOT_SUPPORTED, CANNOT_DETERMINE)
 
-_CLAIM_ALIASES = {
-    "supported": CLAIM_SUPPORTED,
-    "support": CLAIM_SUPPORTED,
-    "not supported": CLAIM_NOT_SUPPORTED,
-    "not_supported": CLAIM_NOT_SUPPORTED,
-    "unsupported": CLAIM_NOT_SUPPORTED,
-}
 
 REQUIRED_FIELDS = ("verdict", "asset", "reason", "evidence", "place")
 
@@ -146,9 +126,9 @@ class VerdictError(ValueError):
 def normalise(word: Any) -> str:
     """The stored word for a typed one, or a refusal naming both vocabularies."""
     text = str(word or "").strip().lower()
-    if text in _WORDS:
-        return _WORDS[text]
-    if text in _CLAIM_ALIASES.values() or text in CLAIM_WORDS:
+    if text in VERDICTS:
+        return text
+    if text in CLAIM_WORDS:
         raise VerdictError(
             "%r is the claim vocabulary; a vulnerability is one of %s, and the two are "
             "not unified" % (str(word or ""), ", ".join(VERDICTS)))
@@ -328,11 +308,9 @@ def check_findings(findings: Optional[Iterable[Any]]) -> List[str]:
 def normalise_claim(word: Any) -> str:
     """The stored word for a claim, or a refusal naming the claim vocabulary."""
     text = str(word or "").strip().lower()
-    if text in _CLAIM_ALIASES:
-        return _CLAIM_ALIASES[text]
     if text in CLAIM_WORDS:
         return text
-    if text in _WORDS.values():
+    if text in VERDICTS:
         raise VerdictError(
             "%r is the vulnerability vocabulary; a claim in the Blackbox is one of %s"
             % (str(word or ""), ", ".join(CLAIM_WORDS)))
