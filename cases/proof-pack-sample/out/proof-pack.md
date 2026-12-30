@@ -32,6 +32,39 @@ Every item carries one tag, and a claim is only as strong as the weakest tag in 
 
 This pack does not say that the app is free of vulnerabilities; that a vulnerability is confirmed; that a report will be accepted or paid; that the customer is authorised, beyond what their own policy file says.
 
+## How this pack argues
+
+Reads a run the way the person who triages it will: what is claimed, what proves it, and what the program's own sentence allows.
+
+This section is a perspective (`triager`), distilled on 2026-12-30. It decides the order of the questions below and the words around them, and it decides no verdict: every verdict in this pack is computed from the tags in `engine/proof_pack.py`, and a perspective that disagreed with one would change no word of it.
+
+It is distilled from this repository's own refusal record and the catalogue it ships, not a person's public writing. There is no named individual behind this perspective, and none is claimed.
+
+| the reviewer asks | what this pack answers with |
+| --- | --- |
+| What is claimed? | 3 claim(s): 1 unsupported, 2 cannot determine. |
+| What proves it? | the weakest link in each claim's chain: `missing`, `contradicted`, `missing`. |
+| What does it refuse to say? | 4 thing(s), in the pack's own words: `that the app is free of vulnerabilities`, `that a vulnerability is confirmed`, `that a report will be accepted or paid`, `that the customer is authorised, beyond what their own policy file says`. |
+| What is still missing? | 4 gap(s), by what each one needs: `the vendor's build identity`, `a policy sentence covering static analysis of a supplied build`, `the researcher attestation`, `L8`. |
+| What did the run not touch? | 3 tool run(s) recorded, each with the requests it sent: `apk_surface`, `android_manifest_audit`, `apk_deeplink_map`. |
+| What is the artefact? | `northwind-tickets-4.2.1.apk`, 8595 bytes, tagged `client_supplied_unverified`. |
+| How much of the taxonomy can this build describe? | 14 of 16 library classes mapped, 2 refused. |
+| How long did it take, and what was not measured? | 1 of 7 phase(s) measured; not measured: `intake (hash the supplied files)`, `pipeline run (three readers over the build)`, `pack assembly and verdicts`, `human review` and 2 more. |
+
+### Where this perspective stops
+
+The argument above is only as good as these limits, so they travel with it:
+
+- This is a snapshot of judgement, not a measurement: it ranks the catalogue as it stood at the commit named above, and a tool added after that is unranked.
+- It cannot tell you whether a finding is a duplicate. Neither the HackerOne API nor this repository holds a program's report history - the eight questions the API cannot answer are listed in engine/class_selection.py.
+- It cannot judge severity, exploitability or payout. It can only ask whether the evidence supports the claim.
+- It cannot make a forbidden tool allowed, or an allowed one forbidden. Permission is the gate's, read from the program's own sentence, and this layer is not consulted for it.
+- It cannot see the target. Every fact in a pack comes from a recorded run; the perspective only decides the order of the questions.
+- It does not know a program's private history: its prior reports, its triagers' habits, or the reports another researcher already has open.
+- Distillation keeps the frameworks and loses the intuition: where a human reviewer would smell something, this layer has nothing to say.
+
+And the boundaries this layer may not cross, in its own words: the program's policy gate (engine/program_rules.py, engine/step_policy.py); the scope gate (engine/engagements.py authorize); the class filter (engine/class_filter.py); a run's verdict, or a pack's verdicts (engine/proof_pack.py judge and expected_verdict); whether a row is runnable or ticked.
+
 ## The verdicts
 
 | # | claim | verdict | weakest link |

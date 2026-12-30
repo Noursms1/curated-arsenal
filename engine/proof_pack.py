@@ -923,8 +923,15 @@ def _cell(text: Any) -> str:
     return str("" if text is None else text).replace("|", "\\|").replace("\n", " ")
 
 
-def render(a_pack: Dict[str, Any]) -> str:
+def render(a_pack: Dict[str, Any],
+           perspective: Optional[Dict[str, Any]] = None) -> str:
     """The pack as a reader reads it, with the tag on every item.
+
+    `perspective` is the argument layer: when one is passed, its section is written
+    from this pack's own facts and placed with the vocabulary, before the verdicts.
+    It changes no verdict and no cell - the section says in its own first paragraph
+    that it decides no verdict, and `render(pack)` without it produces the document
+    this build produced before the layer existed, byte for byte.
 
     This function refuses to print `supported` for a finding whose own chain
     carries a tag that cannot support it. The refusal is here rather than in a
@@ -994,6 +1001,11 @@ def render(a_pack: Dict[str, Any]) -> str:
     add("")
     add("This pack does not say %s." % "; ".join(NOT_SAID))
     add("")
+
+    if perspective is not None:
+        from engine import perspective as perspective_module
+
+        lines.extend(perspective_module.argument(a_pack, perspective))
 
     counts = a_pack.get("counts") or {}
     add("## The verdicts")

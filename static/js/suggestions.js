@@ -128,7 +128,8 @@
                 : "unrecognised target";
             summaryEl.innerText =
                 kind + " / " + (result.program ? "program " + result.program : "no program selected") +
-                " / " + runnable + " of " + items.length + " can run";
+                " / " + runnable + " of " + items.length + " can run" +
+                perspectiveLine(result.perspective);
 
             const verdict = result.policy || null;
             if (verdict && verdict.status === "blocked") {
@@ -166,6 +167,14 @@
                     (item.origin === "program" ? '<span class="suggest-tag">from the program</span>' : "") +
                     "</div>";
                 html += '<div class="suggest-reason">' + esc(item.reason || "") + "</div>";
+                if (item.perspective && item.perspective.question) {
+                    html += '<div class="suggest-question">' + esc(item.perspective.question.asks) + "</div>";
+                }
+                /* The perspective's note is the argument, never the permission: a row
+                 * it does not recommend still carries the gate's own answer above. */
+                if (item.perspective && item.perspective.note && !item.perspective.recommended) {
+                    html += '<div class="suggest-perspective">' + esc(item.perspective.note) + "</div>";
+                }
                 if (!ok) {
                     html += '<div class="suggest-refusal"><strong>Refused, cannot be run:</strong> ' +
                         esc(item.refused_reason || "no reason recorded") + "</div>";
@@ -186,6 +195,20 @@
             noteEl.className = "suggest-note" + (notes.length ? " warn" : "");
             listEl.addEventListener("change", updateButton);
             updateButton();
+        }
+
+        /* What the perspective did to this panel, in one line: the rows that answer a
+         * question it names, out of the rows shown. It is a count about the argument,
+         * so it never says anything about whether a row may run. */
+        function perspectiveLine(perspective) {
+            if (!perspective || !perspective.counts) {
+                return "";
+            }
+            const counts = perspective.counts;
+            return "\n" + (perspective.name || perspective.id) +
+                ": " + counts.answering_a_question + " of " + counts.rows +
+                " rows answer a question it names, " + counts.questions_answered +
+                " of " + counts.questions_named + " questions covered";
         }
 
         function ticked() {

@@ -8,6 +8,44 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `perspective/triager-layer`
+
+### The panel and the pack argue from a perspective, and the gate does not know it exists
+`engine/perspective.py`, `data/perspectives/triager.json`, `app.py`,
+`engine/proof_pack.py`, `scripts/build_proof_pack_sample.py`,
+`static/js/suggestions.js`, `static/css/style.css`, `docs/PERSPECTIVE.md`,
+`tests/test_perspective.py`, `tests/test_perspective_gate_equivalence.py`,
+`cases/proof-pack-sample/out/proof-pack.md`, `CHANGELOG.md`.
+
+A list of tools is not advice. The panel shows eight of 175, and until now what decided
+which eight came first was registry order plus a short leading list. The perspective
+layer adds the missing half of that decision - which tool answers which question - as
+data, not as code: five layers in `data/perspectives/triager.json` (expression, mental
+models, the questions and the tools that answer them, what it refuses to recommend, and
+its honest boundaries), loaded by `engine/perspective.py`.
+
+`POST /api/tool_suggestions` now orders its rows by the perspective, names the question
+each row answers, and says which rows answer nothing it asks. `proof_pack.render(pack,
+perspective)` writes a "How this pack argues" section from the pack's own facts, before
+the verdicts. `"perspective": "none"` turns the layer off and the panel is what it was.
+
+The invariant, and the reason this is one change rather than two: **a perspective decides
+the order of the questions and never decides permission.** The scope gate, the policy
+gate and the class filter do not import the layer and are not consulted by it, and
+`annotate()` copies every gate field through untouched. `tests/test_perspective_gate_equivalence.py`
+runs the real panel three times - no perspective, the shipped one, and an adversarial one
+that names every tool as its favourite and carries the keys a layer might hope the panel
+reads - and asserts every row's gate answer is identical across all three. Order may
+differ; membership and permission may not.
+
+The shipped perspective is distilled from this repository's own refusal record
+(`docs/ANTI-PATTERNS.md`, `docs/METHOD.md`, `docs/HUNTING.md`,
+`docs/DUPLICATE-PREVENTION.md`, `docs/NEGATIVES.md`) and the catalogue at the commit it
+names, using the Nuwa distillation method (MIT). No individual is behind it and none is
+claimed. It names 14 questions over 4 target types, refuses to open the panel with a
+sweep, and states seven things it cannot do - the first being that it cannot tell whether
+a finding is a duplicate.
+
 ## Unreleased - branch `attestation/owner-query`
 
 ### A key can ask whether its own program's attestation ran, at which version, and since when
