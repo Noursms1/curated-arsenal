@@ -67,11 +67,21 @@ REASON_UNDATED = "profile_undated"
 REASON_CHANGED = "profile_changed"
 REASON_WITHDRAWN = "automation_withdrawn"
 REASON_NOT_STATED = "automation_not_stated"
+REASON_NOT_COVERED = "asset_type_not_covered"
+REASON_SCOPE_UNKNOWN = "automation_scope_unknown"
 REASON_UNKNOWN = "evidence_unknown"
 
 REASONS = (REASON_ALLOWED, REASON_NOT_LISTED, REASON_NOT_OPEN, REASON_NO_PROFILE,
            REASON_UNREADABLE, REASON_EXPIRED, REASON_UNDATED, REASON_CHANGED,
-           REASON_WITHDRAWN, REASON_NOT_STATED, REASON_UNKNOWN)
+           REASON_WITHDRAWN, REASON_NOT_STATED, REASON_NOT_COVERED,
+           REASON_SCOPE_UNKNOWN, REASON_UNKNOWN)
+
+# What a clause covers. A clause that names asset types covers exactly those; one
+# that names none covers the assets it was read for. The second is a wider reading
+# than the first on purpose: a clause cannot name a type it does not know, and the
+# alternative - refusing every program-wide permission - would read as silence.
+APPLIES_EVERY_ASSET = "every_asset_read"
+APPLIES_NAMED_TYPES = "named_asset_types"
 
 
 def _now() -> str:
@@ -176,8 +186,44 @@ def _asset_evidence(assets: Optional[Sequence[Any]], read_at: Optional[str]):
     return asset_field, type_field
 
 
+def _normalise_type(value: Any) -> str:
+    return str(value or "").strip().lower().replace(" ", "_").replace("-", "_")
+
+
+def _clause_scope(entry: Mapping[str, Any], scope_types: Sequence[str]) -> Dict[str, Any]:
+    """Which asset types the automation clause covers, and which it does not.
+
+    A clause that names asset types is restricted to exactly those: an asset of
+    another type never inherits it. A clause that names none covers every asset
+    the read covered. A named type that no scope entry matches is a reading this
+    decision cannot place, so the scope is unknown and the decision closes - a
+    clause read against the wrong vocabulary is not a permission for anything.
+    """
+    named = entry.get("applies_to_asset_types")
+    scope = [kind for kind in (_normalise_type(value) for value in scope_types) if kind]
+    if named is None:
+        return {"applies_to": APPLIES_EVERY_ASSET, "named": [], "covered": sorted(set(scope)),
+                "uncovered": [], "state": VERIFIED,
+                "note": "the clause names no asset type, so it covers the assets it was read for"}
+    if not isinstance(named, (list, tuple)) or not named:
+        return {"applies_to": APPLIES_NAMED_TYPES, "named": [], "covered": [], "uncovered": [],
+                "state": UNKNOWN,
+                "note": "the clause's asset-type list is empty or not a list, so it covers nothing it names"}
+    wanted = [_normalise_type(value) for value in named if _normalise_type(value)]
+    unmapped = [value for value in wanted if value not in scope]
+    covered = sorted(set(kind for kind in scope if kind in wanted))
+    uncovered = sorted(set(kind for kind in scope if kind not in wanted))
+    record = {"applies_to": APPLIES_NAMED_TYPES, "named": sorted(set(wanted)),
+              "covered": covered, "uncovered": uncovered, "state": VERIFIED}
+    if unmapped:
+        record["state"] = UNKNOWN
+        record["note"] = ("no scope entry has the named type: %s" % ", ".join(sorted(set(unmapped))))
+    return record
+
+
 def _automation_clause(profile: Optional[Mapping[str, Any]],
-                       read_at: Optional[str]) -> Dict[str, Any]:
+                       read_at: Optional[str],
+                       scope_types: Sequence[str] = ()) -> Dict[str, Any]:
     """The automation sentence, verbatim, with the state the reader recorded.
 
     `program_profiles.automation_state` applies the section rule and the
@@ -199,6 +245,14 @@ def _automation_clause(profile: Optional[Mapping[str, Any]],
         return field(None, SOURCE_PROFILE, read_at=clause_read_at,
                      note="the profile records no automation field")
     record = field(state, SOURCE_PROFILE, quote=quote, read_at=clause_read_at)
+    scope = _clause_scope(entry, scope_types)
+    record["scope"] = scope
+    if scope["state"] != VERIFIED:
+        # A clause whose named types cannot be placed in the scope is not a
+        # permission for the assets that were read: the field is unknown.
+        record["state"] = UNKNOWN
+        record["value"] = None
+        record["note"] = scope.get("note")
     if section:
         record["section"] = section
     if policy_read.get("sha256"):
@@ -245,7 +299,8 @@ def decision(handle: str,
     asset_field, type_field = _asset_evidence(assets, read_at)
     evidence["asset"] = asset_field
     evidence["asset_type"] = type_field
-    evidence["automation_clause"] = _automation_clause(profile, read_at)
+    scope_types = list(type_field.get("value") or [])
+    evidence["automation_clause"] = _automation_clause(profile, read_at, scope_types)
     evidence["verified_at"] = field(read_at, "this read" if read_at else None,
                                     note=None if read_at else
                                     "the caller passed no verification time")
@@ -280,16 +335,30 @@ def decision(handle: str,
             note = freshness.get("note") or ""
 
     automation = evidence["automation_clause"].get("value")
+    clause_scope = evidence["automation_clause"].get("scope") or {}
     if reason is None:
         if automation == program_profiles.AUTOMATION_FORBIDDEN:
             reason = REASON_WITHDRAWN
             note = ("this program's policy forbids automated testing: %s"
                     % (evidence["automation_clause"].get("quote") or "the profile records a prohibition"))
+        elif clause_scope.get("state") != VERIFIED:
+            # The clause named asset types this read cannot place, so it is not a
+            # permission for any asset here - named before the silence reason,
+            # because the clause may permit automation and still not reach these.
+            reason = REASON_SCOPE_UNKNOWN
+            note = clause_scope.get("note") or "the clause's asset types could not be placed in the scope"
         elif automation not in PERMITTING_STATES:
             reason = REASON_NOT_STATED
             note = ("the policy does not explicitly permit automated testing for this asset type: %s"
                     % (evidence["automation_clause"].get("quote")
                        or "the policy was not read for automation"))
+    if reason is None and clause_scope.get("uncovered"):
+        # The clause names asset types and the scope holds others. Those assets do
+        # not inherit it, and a scan of this set would touch them.
+        reason = REASON_NOT_COVERED
+        note = ("the clause covers %s and the scope holds %s, which the clause does not name"
+                % (", ".join(clause_scope.get("named") or []) or "nothing",
+                   ", ".join(clause_scope.get("uncovered") or [])))
 
     unknown = [name for name in EVIDENCE_FIELDS if evidence.get(name, {}).get("state") != VERIFIED]
     if reason is None and unknown:
@@ -307,4 +376,8 @@ def decision(handle: str,
         "evidence": evidence,
         "freshness": freshness.get("state"),
         "automation": automation,
+        # The list the verdict applied, so a reader can see whether a permission
+        # was program-wide or bound to the asset types it names.
+        "applies_to": clause_scope.get("applies_to"),
+        "applied_asset_types": clause_scope.get("covered") or [],
     }

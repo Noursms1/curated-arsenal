@@ -158,3 +158,42 @@ def test_an_undated_profile_cannot_authorize_a_step_and_says_undated():
     result = _decide(profile=profile)
     assert result["verdict"] == "blocked"
     assert result["reason"] == scan_eligibility.REASON_UNDATED
+
+
+# --------------------------------------------- the clause covers what it names
+def _named_profile(types, state="allowed"):
+    profile = _profile(state=state)
+    profile["automation"]["applies_to_asset_types"] = types
+    return profile
+
+
+def test_a_clause_that_names_asset_types_covers_exactly_those():
+    assets = [{"asset_identifier": "acme.test", "asset_type": "WILDCARD"}]
+    result = _decide(profile=_named_profile(["WILDCARD"]), assets=assets)
+    assert result["verdict"] == "allowed", result
+    assert result["applies_to"] == scan_eligibility.APPLIES_NAMED_TYPES
+    assert result["applied_asset_types"] == ["wildcard"]
+
+
+def test_an_asset_type_the_clause_does_not_name_never_inherits_it():
+    assets = [{"asset_identifier": "acme.test", "asset_type": "WILDCARD"},
+              {"asset_identifier": "api.acme.test", "asset_type": "API"}]
+    result = _decide(profile=_named_profile(["WILDCARD"]), assets=assets)
+    assert result["verdict"] == "blocked"
+    assert result["reason"] == scan_eligibility.REASON_NOT_COVERED
+    assert "api" in result["note"]
+
+
+def test_a_named_type_the_scope_cannot_place_is_unknown_and_closes():
+    assets = [{"asset_identifier": "acme.test", "asset_type": "WILDCARD"}]
+    result = _decide(profile=_named_profile(["SOURCE_CODE"]), assets=assets)
+    assert result["verdict"] == "blocked"
+    assert result["reason"] == scan_eligibility.REASON_SCOPE_UNKNOWN
+    assert result["evidence"]["automation_clause"]["state"] == "unknown"
+
+
+def test_a_clause_that_names_no_type_covers_the_assets_it_was_read_for():
+    result = _decide()
+    assert result["verdict"] == "allowed"
+    assert result["applies_to"] == scan_eligibility.APPLIES_EVERY_ASSET
+    assert result["applied_asset_types"] == ["wildcard"]
