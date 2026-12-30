@@ -229,12 +229,57 @@ def test_a_record_with_no_place_reads_as_unknown_not_as_no_failure():
     assert fv.place_of({"place": "arrival"}) == fv.PLACE_ARRIVAL
 
 
+# ---------------------------------------- the rejections, each with its reason
+
+
 def test_a_result_that_is_not_confirmed_cannot_carry_no_failure():
-    """The rule, stated once: `none` belongs to a result that found the thing."""
+    """`none` says nothing failed, and a result that did not settle the claim failed."""
     for word in ("not_confirmed", "cannot_determine"):
-        with pytest.raises(fv.VerdictError):
+        with pytest.raises(fv.VerdictError) as raised:
             fv.verdict(word, asset="a", reason="r", evidence=["e"], place="none")
-    with pytest.raises(fv.VerdictError):
-        fv.claim("not_supported", asset="a", reason="r", evidence=["e"], place="none")
-    with pytest.raises(fv.VerdictError):
-        fv.claim("cannot_determine", asset="a", reason="r", evidence=["e"], place="none")
+        assert "cannot carry the place" in str(raised.value)
+        assert "the failure has to be named" in str(raised.value)
+    for word in ("not_supported", "cannot_determine"):
+        with pytest.raises(fv.VerdictError) as raised:
+            fv.claim(word, asset="a", reason="r", evidence=["e"], place="none")
+        assert "the failure has to be named" in str(raised.value)
+
+
+def test_a_confirmed_or_supported_result_cannot_carry_a_failure():
+    for word in ("event", "arrival", "understanding"):
+        with pytest.raises(fv.VerdictError) as raised:
+            fv.verdict("confirmed", asset="a", reason="r", evidence=["e"], place=word)
+        assert "no step failed" in str(raised.value)
+        with pytest.raises(fv.VerdictError) as raised:
+            fv.claim("supported", asset="a", reason="r", evidence=["e"], place=word)
+        assert "no step failed" in str(raised.value)
+
+
+def test_a_claim_record_carrying_a_vulnerability_word_is_refused_by_its_type():
+    record = {"record_type": "claim", "verdict": "confirmed", "asset": "a", "reason": "r",
+              "evidence": ["e"], "place": "none"}
+    problems = fv.problems(record, claim=True)
+    assert any("which is the vulnerability vocabulary" in problem for problem in problems), problems
+
+
+def test_a_vulnerability_record_carrying_a_claim_word_is_refused_by_its_type():
+    record = {"record_type": "vulnerability", "verdict": "supported", "asset": "a",
+              "reason": "r", "evidence": ["e"], "place": "none"}
+    problems = fv.problems(record)
+    assert any("which is the claim vocabulary" in problem for problem in problems), problems
+
+
+def test_an_old_record_with_no_place_reads_as_unknown_and_is_not_counted_as_no_failure():
+    legacy = {"record_type": "vulnerability", "verdict": "not_confirmed", "asset": "a",
+              "reason": "r", "evidence": ["e"]}
+    assert fv.place_of(legacy) == fv.PLACE_UNKNOWN
+    assert fv.PLACE_UNKNOWN not in fv.PLACES, "unknown is missing information, not a fifth place"
+    counted = fv.tally([legacy,
+                        fv.verdict("confirmed", asset="a", reason="r", evidence=["e"],
+                                   place="none"),
+                        fv.verdict("cannot determine", asset="a", reason="r", evidence=["e"],
+                                   place="arrival")])
+    assert counted["none"] == 1
+    assert counted["arrival"] == 1
+    assert counted["unknown"] == 1
+    assert counted["counted"] == 2 and counted["total"] == 3

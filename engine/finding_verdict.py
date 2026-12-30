@@ -290,6 +290,13 @@ def problems(record: Dict[str, Any], *, claim: bool = False) -> List[str]:
     elif stored_type != expected_type:
         out.append("the record says it is a %r record and it is being read as a %r one"
                    % (stored_type, expected_type))
+    word = str(record.get("verdict") or "").strip().lower()
+    other_vocabulary = (CLAIM_WORDS if not claim else VERDICTS)
+    if word in other_vocabulary and word not in (CLAIM_WORDS if claim else VERDICTS):
+        out.append(
+            "a %r record carries %r, which is the %s vocabulary: the kind of record decides "
+            "the words it may carry"
+            % (expected_type, word, "claim" if not claim else "vulnerability"))
     try:
         reader(record.get("verdict"))
     except VerdictError as exc:
@@ -402,4 +409,28 @@ def pair_problems(record: Dict[str, Any]) -> List[str]:
     if claim_record is not None:
         for problem in problems(claim_record, claim=True):
             out.append("claim: %s" % problem)
+    return out
+
+
+def tally(records: Any, *, claim: bool = False) -> Dict[str, Any]:
+    """How many records sit in each place, with the unknowns counted beside them.
+
+    `unknown` is not a fifth place: it is the absence of an answer, and it is reported on
+    its own line so it is never read as `none`. `counted` is the four places together and
+    `total` is every record handed in, so the two denominators are visible rather than
+    folded into one.
+    """
+    counts = {place: 0 for place in PLACES}
+    unknown = 0
+    for record in records or []:
+        place = place_of(record)
+        if place in counts:
+            counts[place] += 1
+        else:
+            unknown += 1
+    out: Dict[str, Any] = dict(counts)
+    out["unknown"] = unknown
+    out["counted"] = sum(counts.values())
+    out["total"] = out["counted"] + unknown
+    out["record_type"] = RECORD_CLAIM if claim else RECORD_VULNERABILITY
     return out

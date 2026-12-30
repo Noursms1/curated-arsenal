@@ -167,3 +167,24 @@ def test_an_old_record_with_no_place_reads_as_unknown_not_as_no_failure():
     assert claims.place_of(record) != claims.PLACE_NONE
     assert "place unknown" in claims.quote(record)
     assert any("place is unknown" in problem for problem in claims.verify(record))
+
+
+def test_an_unknown_row_is_not_counted_under_no_failure():
+    good = _record(claims.SUPPORTED, place=claims.PLACE_NONE)
+    legacy = claims.first("sub-1", pins=_pins(), at="2026-12-30T08:00:00Z",
+                          engine_version="test")
+    del legacy["place"]
+    legacy = claims._seal(legacy)
+    counted = claims.tally([good, legacy])
+    assert counted["none"] == 1
+    assert counted["unknown"] == 1
+    assert counted["counted"] == 1 and counted["total"] == 2
+    assert claims.PLACE_UNKNOWN not in claims.PLACES
+
+
+def test_a_claim_word_is_the_only_word_this_record_may_carry():
+    record = _record(claims.SUPPORTED, place=claims.PLACE_NONE)
+    assert record["state"] in claims.STATES
+    record["state"] = "confirmed"
+    record = claims._seal(record)
+    assert any("not one of" in problem for problem in claims.verify(record))

@@ -365,3 +365,26 @@ def verify(record: Any) -> List[str]:
     if record.get("hash") != _hash(record):
         problems.append("the record's hash does not cover its contents")
     return problems
+
+
+def tally(records: Any) -> Dict[str, Any]:
+    """How many claim records sit in each place, with the unknowns beside them.
+
+    `unknown` is the absence of an answer - a record written before the field existed -
+    and it is never counted as `none`. `counted` is the four places and `total` is every
+    record handed in.
+    """
+    counts = {place: 0 for place in PLACES}
+    unknown = 0
+    for record in records or []:
+        place = place_of(record)
+        if place in counts:
+            counts[place] += 1
+        else:
+            unknown += 1
+    out: Dict[str, Any] = dict(counts)
+    out["unknown"] = unknown
+    out["counted"] = sum(counts.values())
+    out["total"] = out["counted"] + unknown
+    out["record_type"] = RECORD_CLAIM
+    return out
