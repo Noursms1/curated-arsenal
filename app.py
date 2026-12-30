@@ -5688,7 +5688,12 @@ def _hunt_population(result: Dict[str, Any], username: str = "") -> Dict[str, An
         if policy:
             texts[handle] = policy
     try:
-        return hunt_population.members(programs, texts=texts)
+        # The list was read by this request, so that read is the verification
+        # time for the platform's fields. The scope was not read here, so the
+        # asset fields stay unknown and no member is authorized by this answer.
+        return hunt_population.members(
+            programs, texts=texts,
+            verified_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     except Exception as exc:  # noqa: BLE001 - a population that cannot be computed is named
         # The list is still the list. A population that could not be computed says
         # so rather than showing an empty set that reads as "nothing to hunt".

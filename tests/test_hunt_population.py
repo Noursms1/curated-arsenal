@@ -90,11 +90,38 @@ def test_a_program_nobody_profiled_is_named_not_silently_dropped():
     assert result["excluded_count"] == 1
 
 
-def test_a_policy_silent_about_automation_stays_in_and_says_the_step_needs_a_decision():
-    silent = _profile(state="not_stated", quote=None)
-    result = hunt_population.members([_open("acme")], _set({"acme": silent}))
-    assert result["handles"] == ["acme"]
-    assert "needs the user's decision" in result["members"][0]["note"]
+def test_a_policy_silent_about_automation_leaves_the_set():
+    """Silence is not permission: no automated scan, and the reason is recorded."""
+    for state, quote in (("not_stated", None),
+                         ("not_prohibited_in_snapshot", "Nothing here forbids scanning.")):
+        silent = _profile(state=state, quote=quote)
+        result = hunt_population.members([_open("acme")], _set({"acme": silent}))
+        assert result["handles"] == [], state
+        assert result["excluded"][0]["reason"] == hunt_population.REASON_NOT_STATED
+        assert "does not explicitly permit automated testing" in result["excluded"][0]["note"]
+
+
+def test_a_member_carries_the_evidence_and_is_not_authorized_without_it():
+    """Membership is a fact about profiles; a scan needs evidence of its own."""
+    result = hunt_population.members([_open("acme")], _set({"acme": _profile()}))
+    member = result["members"][0]
+    assert member["scan_authorized"] is False
+    assert result["authorized"] == []
+    assert set(member["eligibility"]["unknown"]) >= {"asset", "asset_type", "verified_at"}
+    assert member["eligibility"]["reason"] == "evidence_unknown"
+
+
+def test_a_member_with_its_scope_and_read_time_is_authorized():
+    result = hunt_population.members(
+        [dict(_open("acme"), offers_bounties=True)],
+        _set({"acme": _profile()}),
+        assets={"acme": [{"asset_identifier": "acme.test", "asset_type": "WILDCARD"}]},
+        verified_at=_hours_ago(0.1))
+    member = result["members"][0]
+    assert member["scan_authorized"] is True
+    assert result["authorized"] == ["acme"]
+    assert member["eligibility"]["evidence"]["asset"]["value"] == ["acme.test"]
+    assert member["eligibility"]["evidence"]["automation_clause"]["quote"] == AUTOMATION_QUOTE
 
 
 # --------------------------------------------------------------- leaving
@@ -109,9 +136,18 @@ def test_a_closed_program_leaves_the_set():
 
 def test_a_state_this_app_does_not_know_is_not_read_as_closed():
     """A value nobody recognises must not silently remove a program from the set."""
-    record = dict(_open("acme"), state="sandbox_mode", submission_state="paused")
+    record = dict(_open("acme"), state="sandbox_mode", submission_state="reviewing")
     result = hunt_population.members([record], _set({"acme": _profile()}))
     assert result["handles"] == ["acme"]
+
+
+def test_a_program_whose_submissions_are_paused_leaves_the_set():
+    """Paused is not closed, and it is still not scanned until it reopens."""
+    record = dict(_open("acme"), submission_state="paused")
+    result = hunt_population.members([record], _set({"acme": _profile()}))
+    assert result["handles"] == []
+    assert result["excluded"][0]["reason"] == hunt_population.REASON_CLOSED
+    assert "paused" in result["excluded"][0]["note"]
 
 
 def test_a_program_no_longer_in_the_accounts_list_leaves_the_set():

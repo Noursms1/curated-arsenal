@@ -36,27 +36,30 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
-from . import program_profiles
+from . import program_profiles, scan_eligibility
 
 READER = "hunt_population/1"
 
 # What the platform's record says about a program that is no longer work.
 # HackerOne's `state` names how the program is published and its `submission_state`
 # says whether reports are taken; a program that takes no reports is not a program
-# a hunt can run over, whether it is "disabled" or "paused" for good.
-CLOSED_STATES = ("closed", "archived")
-CLOSED_SUBMISSION_STATES = ("closed", "disabled")
+# a hunt can run over, whether it is "disabled" or "paused" for good. The lists
+# live in `engine.scan_eligibility`, which makes the same call per asset, so the
+# population and a single scan cannot drift apart on what "paused" means.
+CLOSED_STATES = scan_eligibility.CLOSED_STATES
+CLOSED_SUBMISSION_STATES = scan_eligibility.CLOSED_SUBMISSION_STATES
 
 REASON_NO_PROFILE = "no_profile"
 REASON_UNREADABLE = "profile_unreadable"
 REASON_EXPIRED = "profile_expired"
 REASON_CHANGED = "profile_changed"
 REASON_WITHDRAWN = "automation_withdrawn"
+REASON_NOT_STATED = "automation_not_stated"
 REASON_CLOSED = "program_closed"
 REASON_NOT_LISTED = "program_not_listed"
 
 REASONS = (REASON_NO_PROFILE, REASON_UNREADABLE, REASON_EXPIRED, REASON_CHANGED,
-           REASON_WITHDRAWN, REASON_CLOSED, REASON_NOT_LISTED)
+           REASON_WITHDRAWN, REASON_NOT_STATED, REASON_CLOSED, REASON_NOT_LISTED)
 
 
 def closed_reason(program: Any) -> Optional[str]:
@@ -105,7 +108,9 @@ def members(programs: Optional[Iterable[Any]] = None,
             profiles: Any = None,
             texts: Optional[Mapping[str, str]] = None,
             *,
-            now: Any = None) -> Dict[str, Any]:
+            assets: Optional[Mapping[str, Iterable[Any]]] = None,
+            now: Any = None,
+            verified_at: Any = None) -> Dict[str, Any]:
     """The programs a hunt would run over now, and why each other one is out.
 
     `programs` is the platform's current list for this account, as
@@ -117,10 +122,22 @@ def members(programs: Optional[Iterable[Any]] = None,
     A program the caller lists and nobody has profiled is reported as
     `no_profile` rather than dropped: the population is not the list, and the
     difference between the two is the work nobody has done.
+
+    Membership is not a permission to scan. Each member carries the eligibility
+    record `engine.scan_eligibility.decision` produces - the program type, the
+    submission state, the asset and its type, the automation sentence verbatim,
+    and when each was read - and `scan_authorized` is true only when every one of
+    those is verified and permits. A caller that holds the program's scope and
+    the time it was read passes them as `assets` and `verified_at`; a caller that
+    does not (the program list does not carry a scope) gets members whose scan is
+    not authorized, with the fields that are missing named in the record. The
+    `authorized` list is the set a scan may run over, and it is empty rather than
+    assumed when the evidence is not here.
     """
     index = _profile_index(profiles)
     platform = _program_index(programs)
     texts = texts or {}
+    assets = assets or {}
 
     rows: List[Dict[str, Any]] = []
     excluded: List[Dict[str, Any]] = []
@@ -160,6 +177,20 @@ def members(programs: Optional[Iterable[Any]] = None,
                     "this program's policy forbids automated testing: %s"
                     % (quote or "the profile records a prohibition"))
             continue
+        if automation not in scan_eligibility.PERMITTING_STATES:
+            # Silence is not permission. A policy that does not explicitly permit
+            # automated testing for the asset type is out of the set a hunt runs
+            # over, and it is named with the reason rather than kept in with a
+            # caveat: a caveat on a row is a permission as soon as somebody reads
+            # the row instead of the caveat.
+            exclude(handle, REASON_NOT_STATED,
+                    "the policy does not explicitly permit automated testing: %s"
+                    % ((program_profiles.field_of(profile, "automation") or {}).get("quote")
+                       or "the policy is silent about automation"))
+            continue
+        eligibility = scan_eligibility.decision(
+            handle, record, profile, assets.get(handle),
+            texts=texts, now=now, verified_at=verified_at)
         rows.append({
             "handle": handle,
             "name": record.get("name") or profile.get("name"),
@@ -167,20 +198,25 @@ def members(programs: Optional[Iterable[Any]] = None,
             "freshness": freshness.get("state"),
             "read_at": freshness.get("last_read_at"),
             "age_hours": freshness.get("age_hours"),
-            # A program whose policy is silent about automation is in the set and
-            # each of its steps still needs the person's decision. Saying so here
-            # keeps that from reading as a permission.
-            "note": (None if automation in (program_profiles.AUTOMATION_ALLOWED,
-                                            program_profiles.AUTOMATION_NEEDS_VALIDATION)
-                     else "the policy does not settle automated testing, so each step "
-                          "needs the user's decision"),
+            "scan_authorized": eligibility["verdict"] == "allowed",
+            "eligibility": eligibility,
+            # `needs_validation` permits the run and adds a condition on it: the
+            # program closes automated findings nobody validated. It is said here
+            # so the condition travels with the membership.
+            "note": ("this program closes automated findings that were not validated"
+                     if automation == program_profiles.AUTOMATION_NEEDS_VALIDATION else None),
         })
 
+    authorized = [row["handle"] for row in rows if row["scan_authorized"]]
     return {
         "reader": READER,
         "count": len(rows),
         "members": rows,
         "handles": [row["handle"] for row in rows],
+        # The set an automated scan may run over. Membership is a fact about the
+        # profiles; this is the set the evidence permits, and it is smaller.
+        "authorized": authorized,
+        "authorized_count": len(authorized),
         "excluded": excluded,
         "excluded_count": len(excluded),
         "fresh_for_hours": program_profiles.FRESH_FOR_HOURS,
