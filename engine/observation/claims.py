@@ -45,6 +45,13 @@ NOT_SUPPORTED = "not_supported"
 LEGACY_UNSUPPORTED = "unsupported"
 STATES = (CANNOT_DETERMINE, SUPPORTED, NOT_SUPPORTED)
 
+# The block a migration writes onto a record it rewrote (engine.observation.migrate). It
+# names the token the record was written with, so a migrated record still says that it
+# predates the rename rather than reading as one written under the new name. The record's
+# own hash covers this block like every other field, so it cannot be added to or edited
+# without the hash noticing.
+MIGRATED = "migrated"
+
 OBSERVED = "observed"
 CONTRADICTED = "contradicted"
 ABSENT = "absent"
@@ -161,6 +168,20 @@ def _hash(record: Dict[str, Any]) -> str:
 def _seal(record: Dict[str, Any]) -> Dict[str, Any]:
     record["hash"] = _hash(record)
     return record
+
+
+def seal(record: Dict[str, Any]) -> Dict[str, Any]:
+    """The record with the hash that covers it.
+
+    Public so a migration can re-seal a record it rewrote without reaching for a private
+    name: two ways of sealing would be two hashes for one record.
+    """
+    return _seal(record)
+
+
+def digest_of(record: Dict[str, Any]) -> str:
+    """The digest this record's contents have, without the stored hash."""
+    return _hash(record)
 
 
 def _link(run: Optional[Dict[str, Any]], evidence_set: str) -> Dict[str, Any]:
@@ -376,8 +397,42 @@ def verify(record: Any) -> List[str]:
         if previous.get("revision") != record["revision"] - 1 or not canonical.is_digest(
                 previous.get("hash")):
             problems.append("a later revision links the one before it")
+    problems.extend(_migration_problems(record))
     if record.get("hash") != _hash(record):
         problems.append("the record's hash does not cover its contents")
+    return problems
+
+
+def _migration_problems(record: Dict[str, Any]) -> List[str]:
+    """What a record's `migrated` block has to say, when it has one.
+
+    The block is the record's own account of where it came from. It is checked like any
+    other claim on the record: the origin is the old token by name, the record now reads
+    as that token's new name, and the pre-migration hash is kept.
+    """
+    block = record.get(MIGRATED)
+    if block is None:
+        return []
+    if not isinstance(block, dict):
+        return ["the migration block names the token the record was written with"]
+    problems: List[str] = []
+    if block.get("from_state") != LEGACY_UNSUPPORTED:
+        problems.append(
+            "a migration records the token the record was written with (%r); this one says %r"
+            % (LEGACY_UNSUPPORTED, block.get("from_state")))
+    if record.get("state") != NOT_SUPPORTED:
+        problems.append(
+            "a migrated record reads as %r, the new name of the old token, not %r"
+            % (NOT_SUPPORTED, record.get("state")))
+    if not canonical.is_digest(block.get("original_hash")):
+        problems.append("the migration keeps the hash the record had before it was rewritten")
+    filled = block.get("filled")
+    if not isinstance(filled, list) or not all(isinstance(name, str) for name in filled):
+        problems.append("the migration names the fields it supplied, as a list")
+    if not str(block.get("by") or "").strip():
+        problems.append("the migration says what ran it")
+    if not str(block.get("at") or "").strip():
+        problems.append("the migration says when it ran")
     return problems
 
 
