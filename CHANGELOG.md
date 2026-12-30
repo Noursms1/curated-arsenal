@@ -15,6 +15,7 @@ Dates are the day the work landed on `main`. Entries are newest first.
 `engine/proof_pack.py`, `scripts/build_proof_pack_sample.py`,
 `static/js/suggestions.js`, `static/css/style.css`, `docs/PERSPECTIVE.md`,
 `tests/test_perspective.py`, `tests/test_perspective_gate_equivalence.py`,
+`skills/engine-answers/perspective-cannot-move-a-gate.md`,
 `cases/proof-pack-sample/out/proof-pack.md`, `CHANGELOG.md`.
 
 A list of tools is not advice. The panel shows eight of 175, and until now what decided
