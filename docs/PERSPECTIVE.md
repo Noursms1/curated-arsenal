@@ -4,9 +4,9 @@ A perspective is how a careful reviewer decides which tool answers which questio
 mental models, the heuristics, what it refuses to recommend, and the boundaries of what
 it cannot do. It is data (`data/perspectives/<id>.json`), loaded by `engine/perspective.py`.
 
-It exists because a list of tools is not advice. The catalogue holds 175 tools; the
-panel shows eight. Something decides which eight, and in what order, and until this
-layer existed that something was registry order plus a short leading list.
+It exists because a list of tools is not advice. The catalogue is far longer than the
+panel's shortlist. Something decides which rows make the shortlist, and in what order,
+and until this layer existed that something was registry order plus a short leading list.
 
 ## The one line this document exists for
 
@@ -92,7 +92,7 @@ Its five layers, as the method names them:
 
 ## Its honest boundaries
 
-The file states seven, and the argument section of every pack it writes repeats them.
+The file states them, and the argument section of every pack it writes repeats them.
 The two that matter most for this repository:
 
 - it cannot tell you whether a finding is a duplicate, because neither the HackerOne API
