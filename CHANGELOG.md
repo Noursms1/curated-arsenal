@@ -33,7 +33,13 @@ decision it was given, so the population query and a single scan cannot disagree
 
 A finding's verdict is one of three words - `confirmed`, `not_confirmed`,
 `cannot_determine` - and each carries its evidence, its asset and the reason for it. A
-fourth word is refused by name. The submission path checks every finding's verdict
+fourth word is refused by name. Beside the word sits the place it failed - `event`,
+`arrival`, `understanding` or `none`, with `other_places` for the rest when more than one
+holds - so a vulnerability that is not there, evidence that never arrived, and evidence
+that arrived and was read wrongly are three results rather than one. A verdict with no
+place is refused, and `cannot_determine` must say where it failed. A claim in the Blackbox
+keeps its own vocabulary (`supported`, `not_supported`, `cannot_determine`); `claim()` and
+`pair()` hold the two objects beside each other, and neither word is read as the other. The submission path checks every finding's verdict
 before it asks the policy question, so a report whose findings carry no verdict never
 reaches the send.
 

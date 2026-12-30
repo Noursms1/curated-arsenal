@@ -22,13 +22,14 @@ def test_the_words_a_person_writes_are_stored_in_one_spelling():
                           ("not confirmed", fv.NOT_CONFIRMED),
                           ("cannot determine", fv.CANNOT_DETERMINE),
                           ("can't determine", fv.CANNOT_DETERMINE)):
-        record = fv.verdict(typed, asset="https://api.acme.test/", reason="r", evidence=["e"])
+        record = fv.verdict(typed, asset="https://api.acme.test/", reason="r", evidence=["e"],
+                       place="none" if stored == fv.CONFIRMED else "event")
         assert record["verdict"] == stored
 
 
 def test_a_fourth_word_is_refused_and_both_vocabularies_are_named():
     with pytest.raises(fv.VerdictError) as raised:
-        fv.verdict("likely", asset="a", reason="r", evidence=["e"])
+        fv.verdict("likely", asset="a", reason="r", evidence=["e"], place="none")
     message = str(raised.value)
     assert "'likely'" in message
     assert "confirmed" in message and "cannot_determine" in message
@@ -36,23 +37,24 @@ def test_a_fourth_word_is_refused_and_both_vocabularies_are_named():
 
 def test_a_verdict_without_an_asset_is_refused():
     with pytest.raises(fv.VerdictError):
-        fv.verdict("confirmed", asset="  ", reason="r", evidence=["e"])
+        fv.verdict("confirmed", asset="  ", reason="r", evidence=["e"], place="none")
 
 
 def test_a_verdict_without_a_reason_is_refused():
     with pytest.raises(fv.VerdictError):
-        fv.verdict("confirmed", asset="a", reason="", evidence=["e"])
+        fv.verdict("confirmed", asset="a", reason="", evidence=["e"], place="none")
 
 
 def test_a_verdict_without_evidence_is_refused():
     with pytest.raises(fv.VerdictError):
-        fv.verdict("cannot determine", asset="a", reason="r", evidence=[])
+        fv.verdict("cannot determine", asset="a", reason="r", evidence=[], place="event")
 
 
 def test_a_verdict_carries_the_asset_the_reason_and_the_evidence():
     record = fv.verdict("confirmed", asset="https://api.acme.test/",
                         reason="the response carried the header absent everywhere else",
-                        evidence=[{"request": "GET /", "response": "HTTP/1.1 200"}])
+                        evidence=[{"request": "GET /", "response": "HTTP/1.1 200"}],
+                        place="none")
     assert record["asset"] == "https://api.acme.test/"
     assert record["evidence"]
 
@@ -60,20 +62,129 @@ def test_a_verdict_carries_the_asset_the_reason_and_the_evidence():
 def test_cannot_determine_is_not_a_failure_and_still_carries_evidence():
     record = fv.verdict("cannot determine", asset="a",
                         reason="the control could not be reached, so the absence proves nothing",
-                        evidence=["the control request timed out"])
+                        evidence=["the control request timed out"], place="arrival")
     assert record["verdict"] == fv.CANNOT_DETERMINE
     assert "control" in record["reason"]
 
 
 def test_check_findings_names_the_position_and_the_problem():
     problems = fv.check_findings([
-        {"verdict": "confirmed", "asset": "a", "reason": "r", "evidence": ["e"]},
-        {"verdict": "probably", "asset": "", "reason": "", "evidence": []},
+        {"verdict": "confirmed", "asset": "a", "reason": "r", "evidence": ["e"], "place": "none"},
+        {"verdict": "probably", "asset": "", "reason": "", "evidence": [], "place": ""},
     ])
     assert any(problem.startswith("finding 2:") for problem in problems)
     assert not any(problem.startswith("finding 1:") for problem in problems)
-    assert len(problems) == 4, "the bad word, the asset, the reason and the evidence"
+    assert len(problems) == 5, "the bad word, the asset, the reason, the evidence and the place"
 
 
 def test_an_empty_set_of_findings_has_no_problems():
     assert fv.check_findings([]) == []
+
+
+# ------------------------------------------------- where it failed, beside the result
+
+
+def test_a_verdict_without_a_place_is_refused():
+    with pytest.raises(fv.VerdictError):
+        fv.verdict("cannot determine", asset="a", reason="r", evidence=["e"], place="")
+    assert any("place" in problem for problem in fv.problems(
+        {"verdict": "cannot determine", "asset": "a", "reason": "r", "evidence": ["e"]}))
+
+
+def test_a_word_outside_the_place_vocabulary_is_refused_by_name():
+    with pytest.raises(fv.VerdictError) as raised:
+        fv.verdict("cannot determine", asset="a", reason="r", evidence=["e"], place="somewhere")
+    assert "event" in str(raised.value) and "understanding" in str(raised.value)
+
+
+def test_a_confirmed_verdict_cannot_carry_a_failure():
+    with pytest.raises(fv.VerdictError):
+        fv.verdict("confirmed", asset="a", reason="r", evidence=["e"], place="arrival")
+
+
+def test_cannot_determine_must_say_where_it_failed():
+    with pytest.raises(fv.VerdictError):
+        fv.verdict("cannot determine", asset="a", reason="r", evidence=["e"], place="none")
+
+
+def test_more_than_one_place_is_recorded_beside_the_primary():
+    record = fv.verdict("cannot determine", asset="a", reason="r", evidence=["e"],
+                        place="arrival", other_places=["understanding"])
+    assert record["place"] == "arrival"
+    assert record["other_places"] == ["understanding"]
+    assert "did not arrive" in fv.reading(record) and "read wrongly" in fv.reading(record)
+
+
+def test_a_place_repeated_as_a_secondary_is_refused():
+    with pytest.raises(fv.VerdictError):
+        fv.verdict("not confirmed", asset="a", reason="r", evidence=["e"],
+                   place="event", other_places=["event"])
+
+
+def test_the_three_results_the_word_alone_collapsed_now_read_differently():
+    absent = fv.verdict("not confirmed", asset="a", reason="the check ran", evidence=["e"],
+                        place="event")
+    never_arrived = fv.verdict("cannot determine", asset="a", reason="no reply", evidence=["e"],
+                               place="arrival")
+    misread = fv.verdict("cannot determine", asset="a", reason="read as out of scope",
+                         evidence=["e"], place="understanding")
+    sentences = {fv.reading(absent), fv.reading(never_arrived), fv.reading(misread)}
+    assert len(sentences) == 3, sentences
+
+
+# ------------------------------------- the claim vocabulary, and the two objects
+
+
+def test_a_claim_is_supported_and_a_vulnerability_is_confirmed_and_they_are_not_one_word():
+    claim_record = fv.claim("supported", asset="a", reason="r", evidence=["e"], place="none")
+    assert claim_record["verdict"] == fv.CLAIM_SUPPORTED
+    with pytest.raises(fv.VerdictError) as raised:
+        fv.verdict("supported", asset="a", reason="r", evidence=["e"], place="none")
+    assert "claim vocabulary" in str(raised.value)
+    with pytest.raises(fv.VerdictError):
+        fv.claim("confirmed", asset="a", reason="r", evidence=["e"], place="none")
+
+
+def test_a_supported_claim_with_no_confirmed_vulnerability_keeps_both_words():
+    """The claim is supported; nothing is confirmed. One word for both would lose that."""
+    claim_record = fv.claim("supported", asset="https://api.acme.test/",
+                            reason="the response supports the sentence the claim states",
+                            evidence=["GET / -> 200"], place="none")
+    vulnerability = fv.verdict("not confirmed", asset="https://api.acme.test/",
+                               reason="no vulnerability is present at that endpoint",
+                               evidence=["GET / -> 200 with no injectable parameter"],
+                               place="event", other_places=["understanding"])
+    record = fv.pair(vulnerability, claim_record)
+    assert fv.pair_problems(record) == []
+    assert record["claim"]["verdict"] == fv.CLAIM_SUPPORTED
+    assert record["vulnerability"]["verdict"] == fv.NOT_CONFIRMED
+    assert record["vulnerability"]["place"] == fv.PLACE_EVENT
+    assert record["vulnerability"]["other_places"] == [fv.PLACE_UNDERSTANDING]
+    assert fv.reading(record["claim"], claim=True).startswith("supported")
+    assert fv.reading(record["vulnerability"]).startswith("not_confirmed: the event itself")
+
+
+def test_a_confirmed_vulnerability_whose_broader_claim_is_not_supported():
+    """The vulnerability is there; the sentence around it is wider than the evidence."""
+    vulnerability = fv.verdict("confirmed", asset="https://api.acme.test/",
+                               reason="the injection fired and returned the row",
+                               evidence=["GET /search?q=1' -> SQL error and row"], place="none")
+    claim_record = fv.claim("not supported", asset="https://api.acme.test/",
+                            reason="the claim says every endpoint; one endpoint was shown",
+                            evidence=["GET /search only"], place="understanding",
+                            other_places=["arrival"])
+    record = fv.pair(vulnerability, claim_record)
+    assert fv.pair_problems(record) == []
+    assert record["vulnerability"]["verdict"] == fv.CONFIRMED
+    assert record["vulnerability"]["place"] == fv.PLACE_NONE
+    assert record["claim"]["verdict"] == fv.CLAIM_NOT_SUPPORTED
+    assert record["claim"]["place"] == fv.PLACE_UNDERSTANDING
+    assert record["claim"]["other_places"] == [fv.PLACE_ARRIVAL]
+    assert fv.reading(record["claim"], claim=True).startswith("not_supported: the evidence arrived")
+
+
+def test_a_pair_reports_each_object_in_its_own_vocabulary():
+    record = fv.pair({"verdict": "supported", "asset": "a", "reason": "r",
+                      "evidence": ["e"], "place": "none"}, None)
+    problems = fv.pair_problems(record)
+    assert any("claim vocabulary" in problem for problem in problems)

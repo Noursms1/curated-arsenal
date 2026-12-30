@@ -25,6 +25,8 @@ def _finding(**over):
         "asset": "https://www.tumblr.com/",
         "reason": "the header is absent and the control shows it present elsewhere",
         "evidence": [{"label": "validation response", "excerpt": "HTTP/1.1 200 OK"}],
+        # Where it failed: nothing did, for a confirmed finding.
+        "place": "none",
     }
     finding.update(over)
     return finding
