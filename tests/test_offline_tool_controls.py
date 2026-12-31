@@ -7,6 +7,7 @@ about a real target is worth reading.
 """
 import json
 import os
+import resource
 import subprocess
 import sys
 
@@ -48,6 +49,59 @@ def test_cidr_calculator_answers_the_network_it_was_given():
     assert body["network"] == "10.0.0.0"
     assert body["broadcast"] == "10.0.0.255"
     assert body["total_hosts"] == 254
+
+
+def test_cidr_calculator_handles_a_large_network_without_enumerating_hosts():
+    script = os.path.join(SCRIPTS, "cidr_subnet_calculator.py")
+    wrapper = (
+        "import resource, runpy, sys\n"
+        "script, cidr = sys.argv[1:]\n"
+        "sys.argv = [script, cidr]\n"
+        "runpy.run_path(script, run_name='__main__')\n"
+        "print('RSS_KIB=%d' % resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", wrapper, script, "10.0.0.0/8"],
+        capture_output=True, text=True,
+        timeout=30,  # Secondary hang guard; peak RSS below is the actual assertion.
+    )
+    assert done.returncode == 0, done.stderr[-300:]
+    output, rss_line = done.stdout.splitlines()
+    body = json.loads(output)
+    assert body["first_host"] == "10.0.0.1"
+    assert body["last_host"] == "10.255.255.254"
+    assert body["total_hosts"] == 16777214
+    peak_kib = int(rss_line.removeprefix("RSS_KIB="))
+    assert peak_kib < 64 * 1024, (
+        "the /8 calculation exceeded the 64 MiB peak-RSS bound "
+        "(child peak: %d KiB)" % peak_kib
+    )
+
+
+def test_cidr_calculator_keeps_ipv4_small_subnet_host_semantics():
+    single = json.loads(_run("cidr_subnet_calculator.py", "192.0.2.7/32").stdout)
+    pair = json.loads(_run("cidr_subnet_calculator.py", "192.0.2.6/31").stdout)
+    assert (single["first_host"], single["last_host"], single["total_hosts"]) == (
+        "192.0.2.7", "192.0.2.7", 1,
+    )
+    assert (pair["first_host"], pair["last_host"], pair["total_hosts"]) == (
+        "192.0.2.6", "192.0.2.7", 2,
+    )
+
+
+def test_cidr_calculator_keeps_ipv6_host_semantics():
+    slash126 = json.loads(_run("cidr_subnet_calculator.py", "2001:db8::/126").stdout)
+    slash127 = json.loads(_run("cidr_subnet_calculator.py", "2001:db8::/127").stdout)
+    slash128 = json.loads(_run("cidr_subnet_calculator.py", "2001:db8::/128").stdout)
+    assert (slash126["first_host"], slash126["last_host"], slash126["total_hosts"]) == (
+        "2001:db8::1", "2001:db8::3", 4,
+    )
+    assert (slash127["first_host"], slash127["last_host"], slash127["total_hosts"]) == (
+        "2001:db8::", "2001:db8::1", 2,
+    )
+    assert (slash128["first_host"], slash128["last_host"], slash128["total_hosts"]) == (
+        "2001:db8::", "2001:db8::", 1,
+    )
 
 
 def test_wallet_validator_accepts_a_checksummed_address_and_refuses_a_wrong_one():

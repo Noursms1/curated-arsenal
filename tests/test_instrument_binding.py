@@ -34,8 +34,10 @@ def _git(root):
     if head.returncode == 0 and head.stdout.strip():
         return head.stdout.strip()
     for command in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "tree"]):
-        subprocess.run(["git", "-C", str(root)] + command, check=True, capture_output=True,
-                       env=environment)
+        git = ["git", "-C", str(root)]
+        if command[0] == "commit":
+            git.extend(["-c", "commit.gpgsign=false"])
+        subprocess.run(git + command, check=True, capture_output=True, env=environment)
     return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True,
                           capture_output=True, text=True, env=environment).stdout.strip()
 
