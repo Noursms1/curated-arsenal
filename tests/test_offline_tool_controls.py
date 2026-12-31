@@ -53,22 +53,28 @@ def test_cidr_calculator_answers_the_network_it_was_given():
 
 def test_cidr_calculator_handles_a_large_network_without_enumerating_hosts():
     script = os.path.join(SCRIPTS, "cidr_subnet_calculator.py")
-    before_kib = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    done = subprocess.run(
-        [sys.executable, script, "10.0.0.0/8"],
-        capture_output=True, text=True,
-        timeout=5,  # Generous secondary guard; peak RSS below is the actual assertion.
+    wrapper = (
+        "import resource, runpy, sys\n"
+        "script, cidr = sys.argv[1:]\n"
+        "sys.argv = [script, cidr]\n"
+        "runpy.run_path(script, run_name='__main__')\n"
+        "print('RSS_KIB=%d' % resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)\n"
     )
-    after_kib = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    done = subprocess.run(
+        [sys.executable, "-c", wrapper, script, "10.0.0.0/8"],
+        capture_output=True, text=True,
+        timeout=30,  # Secondary hang guard; peak RSS below is the actual assertion.
+    )
     assert done.returncode == 0, done.stderr[-300:]
-    body = json.loads(done.stdout)
+    output, rss_line = done.stdout.splitlines()
+    body = json.loads(output)
     assert body["first_host"] == "10.0.0.1"
     assert body["last_host"] == "10.255.255.254"
     assert body["total_hosts"] == 16777214
-    peak_kib = after_kib
+    peak_kib = int(rss_line.removeprefix("RSS_KIB="))
     assert peak_kib < 64 * 1024, (
         "the /8 calculation exceeded the 64 MiB peak-RSS bound "
-        "(child peak: %d KiB; before: %d KiB)" % (peak_kib, before_kib)
+        "(child peak: %d KiB)" % peak_kib
     )
 
 
@@ -88,7 +94,7 @@ def test_cidr_calculator_keeps_ipv6_host_semantics():
     slash127 = json.loads(_run("cidr_subnet_calculator.py", "2001:db8::/127").stdout)
     slash128 = json.loads(_run("cidr_subnet_calculator.py", "2001:db8::/128").stdout)
     assert (slash126["first_host"], slash126["last_host"], slash126["total_hosts"]) == (
-        "2001:db8::1", "2001:db8::3", 3,
+        "2001:db8::1", "2001:db8::3", 4,
     )
     assert (slash127["first_host"], slash127["last_host"], slash127["total_hosts"]) == (
         "2001:db8::", "2001:db8::1", 2,

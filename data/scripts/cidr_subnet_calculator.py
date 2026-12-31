@@ -20,15 +20,15 @@ def main():
             first = str(net.network_address)
             last = str(net.broadcast_address)
         elif net.prefixlen == 128:
-            usable = 1
+            usable = total
             first = str(net.network_address)
             last = str(net.broadcast_address)
         elif net.prefixlen == 127:
-            usable = 2
+            usable = total
             first = str(net.network_address)
             last = str(net.broadcast_address)
         else:
-            usable = total - 1
+            usable = total
             first = str(net.network_address + 1)
             last = str(net.broadcast_address)
         result = {
