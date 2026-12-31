@@ -8,6 +8,31 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `feat/cadence`
+
+### A schedule a program's own policy allows, and a comparison that refuses two different measurements
+`engine/cadence.py`, `engine/history.py`, `scripts/cadence.py`, `docs/CADENCE.md`,
+`tests/test_cadence.py`, `tests/test_run_identity.py`.
+
+`engine/cadence` derives one program's cadence from the policy read the app already holds:
+the rate is read from the program's own words with the reader `engine.estate` paces a
+single run by, and the gap before the next pass is the pass's own paced window at that
+number, so two passes never overlap. A policy that forbids automation is refused by name
+with its sentence; a policy that states no rate produces no schedule, because there is no
+default interval anywhere in the module; a reading that is stale, changed or undated
+refuses the schedule, and a program nobody has profiled is not scheduled on a keyword
+match. A wildcard asset makes the window a lower bound, and a lower bound does not fire.
+
+`engine.history` now derives a run's identity - program, policy version, scope, tool
+versions - and `history.compare` refuses to diff two runs that were not made on the same
+measurement, naming every field that differs. A difference a person recorded with a reason
+is carried rather than hidden, and a component nobody recorded marks the comparison
+`identity_unknown` instead of passing as sameness. `history.diff` gained `changed`: a
+finding present in both passes whose substance moved, with both sides and the field names.
+
+`scripts/cadence.py` prints the answer over the policy texts this tree holds, with the
+programs it cannot plan counted rather than dropped.
+
 ## Unreleased - branch `feat/apk-code-index`
 
 ### An APK's code as an inventory, with its denominators kept apart
