@@ -21,8 +21,8 @@ before it runs rather than finding out in production.
 | --- | --- | --- | --- | --- |
 | chain | 8 | 7 | 7 | 7 |
 | dns_recon | 8 | 6 | 7 | 8 |
+| malware | 7 | 6 | 7 | 7 |
 | web_surface | 7 | 1 | 1 | 7 |
-| malware | 6 | 5 | 6 | 6 |
 | network | 6 | 6 | 6 | 6 |
 | recon_web | 6 | 6 | 6 | 6 |
 | apk_analysis | 5 | 5 | 5 | 5 |
@@ -43,9 +43,9 @@ before it runs rather than finding out in production.
 | other | 1 | 1 | 1 | 1 |
 | redirect | 1 | 1 | 1 | 0 |
 | sqli | 1 | 1 | 1 | 0 |
-| **total** | **94** | **78** | **81** | **86** |
+| **total** | **95** | **79** | **82** | **87** |
 
-24 families over 94 live tools, generated from the rows below and
+24 families over 95 live tools, generated from the rows below and
 `data/tool_families.json` by `scripts/tool_matrix.py`.
 
 <!-- families:end -->
@@ -90,6 +90,7 @@ before it runs rather than finding out in production.
 | `http_security_header_scanner` | headers_cors | yes | ok, 7 finding(s), 7 with a pair | read, 2 defects left: `verify=False` (now in diagnostics); still flags the absence of the deprecated `X-XSS-Protection`. The 403/302 guard and the pair are fixed | Reads an HTTP response and reports missing or weak security headers. It needs network acce | **green** |
 | `websecscanner` | headers_cors | none | ok, 2 finding(s), 2 with a pair | read: one pass over CORS, methods and headers; findings now carry request and status lines | Checks CORS, allowed HTTP methods and security headers for a URL. It needs network access. | **green** |
 | `android_manifest_audit` | malware | `scripts/mobile_control.py`: a zip with a manifest declaring `debuggable`, `allowBackup` and targetSdk 21, and a clean manifest at targetSdk 34 | 2 findings vs 0 | read: **parses a synthetic container, not a real APK**. It reports debuggable and backup and does not report a dangerous permission (`READ_SMS`) - recorded as a coverage gap, not a defect | **green** |
+| `apk_code_index` | malware | `tests/apk_code_index_fixtures.py`: a three-DEX APK whose classes, methods, strings and endpoints are written by the builder, four corruptions of one DEX, and an item ending on the file's last byte beside the same item one byte past it | every count is the builder's; each corruption refuses the package with `dex_malformed` naming the DEX; the boundary item is read and the one-past item is refused | read: the fixtures are built byte by byte, so the counts, the string indices and the offsets are what was written rather than what a reader reported; the ceilings are exercised at the limit and one past it, and a cut run is `partial` with `exact: false` | Inventories the code an APK carries: classes, methods, strings and endpoints with their DEX and offset, defined and referenced kept apart, no decompilation claimed | **green** |
 | `file_signature_verifier` | malware | a real PNG and PDF, a text file named `.png`, a real text file | "1 with a type that contradicts the extension", the genuine files clean | read: it only flagged a mismatch when the bytes were an executable or archive, so a text file named `.png` was reported as `unknown` with **no finding**. It now reports an extension that promises a format the bytes do not match | **green** |
 | `ios_app_plist_audit` | malware | a zip with `Payload/App.app/Info.plist` carrying `NSAllowsArbitraryLoads` and file sharing, and a clean one | 2 findings vs 0 | read: **parses a synthetic container**. The ATS flag and the sharing flag are both caught | **green** |
 | `macro_extraction_v533` | malware | none - an OLE compound document is expensive to synthesise well | not tested | read: a bad fixture would produce a weaker claim than an honest `cannot_determine`, so it stays unproven by choice | **cannot_determine** |
@@ -156,7 +157,7 @@ Computed from the rows below by `tests/test_docs_numbers.py`; a status change in
 | status | tools |
 | --- | --- |
 | cannot_determine | 5 |
-| green | 78 |
+| green | 79 |
 | unmeasured | 7 |
 | works, no finding | 4 |
-| **total** | **94** |
+| **total** | **95** |

@@ -2270,6 +2270,20 @@
    "stdin": "",
    "stdout_tail": "Report written to yara_report.json\n",
    "tool_id": "yara_rule_tester_validate_rules_against"
+  },
+  {
+   "argv": [
+    "--apk",
+    "/tmp/arsenal-work/re.apk"
+   ],
+   "duration_ms": 141,
+   "evidence": "test.example.fixture: completed; 2 DEX, 4 defined class(es) against 4 referenced type(s), 0 defined method(s) against 0 referenced method(s), 29 string(s) with ",
+   "exit_code": 0,
+   "status": "works",
+   "stderr_tail": "",
+   "stdin": "",
+   "stdout_tail": "test.example.fixture: completed; 2 DEX, 4 defined class(es) against 4 referenced type(s), 0 defined method(s) against 0 referenced method(s), 29 string(s) with 5 endpoint(s).\n  classes.dex    3 class(es), 0 method(s) defined, 20 string(s), 3 endpoint(s)\n  classes2.dex   1 class(es), 0 method(s) defined, 9 string(s), 2 endpoint(s)\n",
+   "tool_id": "apk_code_index"
   }
  ]
 }

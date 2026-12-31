@@ -1,6 +1,6 @@
 # Android Manifest Audit
 
-Reviews the merged Android manifest inside an APK you maintain: package, declared SDK levels, debug, backup and cleartext flags, and every component the platform would expose, with the declared and the effective android:exported value side by side. Reads plain XML or compiled AXML, needs no network, Android SDK or device, and extracts nothing to disk.
+Reviews the merged Android manifest inside an APK you maintain: package, declared SDK levels, debug, backup and cleartext flags, every component the manifest declares by name with its declared and effective android:exported value, and which of them the platform would expose. Reads plain XML or compiled AXML, needs no network, Android SDK or device, and extracts nothing to disk.
 
 - **Group:** `build_audit`
 - **Verified:** works - ran against a synthetic APK and printed the manifest report
@@ -29,6 +29,12 @@ with `exported_basis` naming the rule that produced the second one, and an
 came from (declared, or the platform's fallback to minSdk). A component the
 platform would expose is always named; nothing is dropped for lacking the
 attribute.
+
+Every component is named in `named`, exported or not, with the same entry shape
+the exported list uses, and `named_total`, `named_listed` and `named_omitted` say
+how many the manifest declares and how many rows were printed. Before that, a
+manifest of five components read as three names and two counts: the two that were
+not exported appeared only as numbers, so a reader had nothing to search for.
 
 The version this replaced listed only the declared true values. On a targetSdk 28
 superapp that is a fraction of the reachable surface: on the build this was

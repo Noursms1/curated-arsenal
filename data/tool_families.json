@@ -7,6 +7,7 @@
     "advanced_scanner": "recon_web",
     "android_manifest_audit": "malware",
     "api_key_leak_v5": "secrets",
+    "apk_code_index": "malware",
     "apk_deeplink_map": "apk_analysis",
     "apk_provenance": "apk_analysis",
     "apk_surface": "apk_analysis",

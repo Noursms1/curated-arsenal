@@ -12,6 +12,7 @@
         "android_manifest_audit",
         "api_key_leak",
         "api_key_leak_v5",
+        "apk_code_index",
         "apk_deeplink_map",
         "apk_provenance",
         "apk_surface",

@@ -8,15 +8,15 @@ Which tools a key may run.
 
 | set | tools | named one by one |
 | --- | --- | --- |
-| `legacy_full_ops` | 175 | yes |
+| `legacy_full_ops` | 176 | yes |
 | `owner-hunt` | 5 | yes |
 
 ## Which key is on which set
 
 | key | set | tools it may run | review by | state |
 | --- | --- | --- | --- | --- |
-| `nour-laptop` | `legacy_full_ops` | 175 | 2027-01-25 | active |
-| `nour-phone` | `legacy_full_ops` | 175 | 2027-01-25 | active |
+| `nour-laptop` | `legacy_full_ops` | 176 | 2027-01-25 | active |
+| `nour-phone` | `legacy_full_ops` | 176 | 2027-01-25 | active |
 | `verify-deploy` | **none** | 0 | - | revoked |
 | `live-check` | **none** | 0 | - | revoked |
 | `live-ui` | **none** | 0 | - | revoked |
@@ -39,6 +39,7 @@ Nothing. The refusal is `ops_not_assigned` and it names the key, so an unassigne
 
 
 <!-- END generated: op sets -->
+
 
 
 
