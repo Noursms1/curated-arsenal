@@ -1337,9 +1337,9 @@
    "occurrence": 1,
    "kind": "constructor",
    "role": "server bind",
-   "destination": "loopback_control",
+   "destination": "wildcard_bind",
    "guard": "none_stated",
-   "note": "a bind is not a connect, so net_guard does not see it; the port is local"
+   "note": "a bind is not a connect, so net_guard does not see it; it binds the wildcard address on every interface, reads the port the OS assigned, and closes before the port is used - it never listens and holds nothing after it returns"
   },
   {
    "file": "data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py",

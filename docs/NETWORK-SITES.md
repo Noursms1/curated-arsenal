@@ -32,13 +32,14 @@ A site is a syntactic call, not a connection: a constructor builds an object and
 | `tool_target` | 207 | whatever a registry tool decides to request; the request belongs to the run |
 | `operator_host` | 21 | the host an operator script was pointed at |
 | `test_fixture` | 17 | a loopback fixture a test starts for itself |
-| `loopback_control` | 9 | a control server or client on 127.0.0.1 |
+| `loopback_control` | 8 | a control server or client on 127.0.0.1 |
 | `platform_api` | 8 | a bug-bounty platform's own API, at a module constant |
 | `deployment_service` | 6 | this deployment's own store, notification or pilot endpoint, from its configuration |
 | `oast_provider` | 6 | the out-of-band callback server |
 | `target_itself` | 6 | the program's target, through the caller's fetch or the tool's own request |
 | `fixed_third_party` | 3 | an archive, certificate-transparency or intelligence endpoint, at a module constant |
 | `session_verification` | 3 | the host the session belongs to |
+| `wildcard_bind` | 1 | a bind on the wildcard address, every interface, to learn a free port; the socket closes before the port is used |
 
 ## Guard states
 
@@ -52,6 +53,11 @@ A site is a syntactic call, not a connection: a constructor builds an object and
 | `code_enforced` | 5 | a check in this tree refuses a destination it was not given; `where` names it |
 | `injected_fetch` | 3 | the request is made by a caller-supplied callable; this site is the default |
 | `none_stated` | 3 | nothing at this site states a limit; `note` says what is true instead |
+
+## Two axes over the same rows
+
+The two tables above are two axes over one population, not two populations. Every site carries one destination class and one guard state, and it appears once in each table: the destination says where the call points, the guard says what limits it there. Nothing is counted twice, and not because the sets are disjoint - they are not the same question, so a site answering both is one row with two answers. The eight `scripts/` control sites carry `loopback_control` and `loopback_only` at once. 11 destination class(es) and 8 guard state(s) each sum to the same 286 registered site(s).
+
 
 ## The contracts, written once
 
@@ -215,7 +221,7 @@ Identity is file, function, call and the call's order inside that function; the 
 | 128 | `data/scripts/reentrancy.py:62` | `fetch_bytecode` | `requests.get` | call | client | tool_target | tool_child_guard |
 | 129 | `data/scripts/reentrancy_scanner.py:14` | `fetch_source` | `requests.get` | call | client | tool_target | tool_child_guard |
 | 130 | `data/scripts/reentrancy_v88.py:27` | `fetch_contract_source` | `requests.get` | call | client | tool_target | tool_child_guard |
-| 131 | `data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py:315` | `find_free_port` | `socket.socket` | constructor | server bind | loopback_control | none_stated - a bind is not a connect, so net_guard does not see it; the port is local |
+| 131 | `data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py:315` | `find_free_port` | `socket.socket` | constructor | server bind | wildcard_bind | none_stated - a bind is not a connect, so net_guard does not see it; it binds the wildcard address on every interface, reads the port the OS assigned, and closes before the port is used - it never listens and holds nothing after it returns |
 | 132 | `data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py:73` | `safe_request` | `requests.request` | call | client | tool_target | tool_child_guard |
 | 133 | `data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py:88` | `_fetch_following` | `requests.request` | call | client | tool_target | tool_child_guard |
 | 134 | `data/scripts/smart_contract_scanner_reentrancy_intege.py:38` | `rate_limited_request` | `urllib.request.Request` | constructor | client | tool_target | tool_child_guard |

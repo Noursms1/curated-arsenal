@@ -120,6 +120,7 @@ DESTINATIONS = {
     "tool_target": "whatever a registry tool decides to request; the request belongs to the run",
     "operator_host": "the host an operator script was pointed at",
     "loopback_control": "a control server or client on 127.0.0.1",
+    "wildcard_bind": "a bind on the wildcard address, every interface, to learn a free port; the socket closes before the port is used",
     "test_fixture": "a loopback fixture a test starts for itself",
 }
 
@@ -629,6 +630,22 @@ def network_document(sites: Sequence[Dict[str, Any]], registry: Dict[str, Any],
             lines.append("| `%s` | %d | %s |" % (name, count, GUARD_STATES[name]))
         else:
             lines.append("| `%s` | %d | the contract of that name, written below |" % (name, count))
+    lines += [
+        "",
+        "## Two axes over the same rows",
+        "",
+        "The two tables above are two axes over one population, not two populations. Every site "
+        "carries one destination class and one guard state, and it appears once in each table: "
+        "the destination says where the call points, the guard says what limits it there. Nothing "
+        "is counted twice, and not because the sets are disjoint - they are not the same question, "
+        "so a site answering both is one row with two answers. The eight `scripts/` control sites "
+        "carry `loopback_control` and `loopback_only` at once. %d destination class(es) and %d "
+        "guard state(s) each sum to the same %d registered site(s)."
+        % (len(set(row["destination"] for row in registered.values())),
+           len(set(row["guard"] for row in registered.values())),
+           len(registered)),
+        "",
+    ]
     lines += ["", "## The contracts, written once", ""]
     for name, contract in sorted((registry.get("contracts") or {}).items()):
         lines.append("**`%s`** - %s" % (name, contract.get("condition") or ""))
