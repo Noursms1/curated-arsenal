@@ -11,14 +11,26 @@ def main():
     try:
         net = ipaddress.ip_network(cidr, strict=False)
         total = net.num_addresses
-        offset = 1 if net.version == 4 and total > 2 else 0
-        first = str(net.network_address + offset)
-        last = str(net.broadcast_address - offset)
-        # For IPv4 subtract network and broadcast addresses if more than 2 addresses
         if net.version == 4 and total > 2:
             usable = total - 2
-        else:
+            first = str(net.network_address + 1)
+            last = str(net.broadcast_address - 1)
+        elif net.version == 4:
             usable = total
+            first = str(net.network_address)
+            last = str(net.broadcast_address)
+        elif net.prefixlen == 128:
+            usable = 1
+            first = str(net.network_address)
+            last = str(net.broadcast_address)
+        elif net.prefixlen == 127:
+            usable = 2
+            first = str(net.network_address)
+            last = str(net.broadcast_address)
+        else:
+            usable = total - 1
+            first = str(net.network_address + 1)
+            last = str(net.broadcast_address)
         result = {
             "cidr": cidr,
             "network": str(net.network_address),
