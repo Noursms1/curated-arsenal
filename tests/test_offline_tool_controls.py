@@ -7,9 +7,10 @@ about a real target is worth reading.
 """
 import json
 import os
-import resource
 import subprocess
 import sys
+
+import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "data", "scripts")
@@ -51,30 +52,66 @@ def test_cidr_calculator_answers_the_network_it_was_given():
     assert body["total_hosts"] == 254
 
 
-def test_cidr_calculator_handles_a_large_network_without_enumerating_hosts():
-    script = os.path.join(SCRIPTS, "cidr_subnet_calculator.py")
-    wrapper = (
-        "import resource, runpy, sys\n"
-        "script, cidr = sys.argv[1:]\n"
-        "sys.argv = [script, cidr]\n"
-        "runpy.run_path(script, run_name='__main__')\n"
-        "print('RSS_KIB=%d' % resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)\n"
-    )
+# The child reports its own peak RSS, read from its own /proc/self/status.
+#
+# Not `resource.getrusage(RUSAGE_SELF).ru_maxrss`: that high-water mark lives in
+# the signal struct, is inherited across fork and survives exec, so a child of a
+# large parent reports the parent's size. Measured here with the same child and
+# the same tool: 10 MiB under a small parent, 214 MiB under a 200 MiB one. A test
+# that reports the size of the pytest process instead of the tool is red on a
+# loaded runner for a reason that has nothing to do with the tool.
+#
+# VmHWM is the peak resident set of this process's own address space, which exec
+# replaces, so it starts at the interpreter's own footprint and ends at this run's
+# peak. It is the tool's allocation and nothing else.
+_CHILD_RSS = (
+    "import runpy, sys\n"
+    "def peak_kib():\n"
+    "    for line in open('/proc/self/status'):\n"
+    "        if line.startswith('VmHWM:'):\n"
+    "            return int(line.split()[1])\n"
+    "    raise SystemExit('no VmHWM in /proc/self/status')\n"
+    "script, cidr = sys.argv[1:]\n"
+    "base = peak_kib()\n"
+    "sys.argv = [script, cidr]\n"
+    "runpy.run_path(script, run_name='__main__')\n"
+    "print('RSS_BASE_KIB=%d' % base)\n"
+    "print('RSS_KIB=%d' % peak_kib())\n"
+)
+
+STATUS = "/proc/self/status"
+
+
+def _child_peak_kib(script, cidr, timeout=30):
+    """Run the script in a child, and return (output, base_kib, peak_kib).
+
+    The peak is the child's own: see `_CHILD_RSS`.
+    """
     done = subprocess.run(
-        [sys.executable, "-c", wrapper, script, "10.0.0.0/8"],
+        [sys.executable, "-c", _CHILD_RSS, script, cidr],
         capture_output=True, text=True,
-        timeout=30,  # Secondary hang guard; peak RSS below is the actual assertion.
+        timeout=timeout,  # Hang guard; the peak below is the assertion.
     )
     assert done.returncode == 0, done.stderr[-300:]
-    output, rss_line = done.stdout.splitlines()
+    lines = done.stdout.splitlines()
+    output = lines[0]
+    base_kib = int(lines[1].removeprefix("RSS_BASE_KIB="))
+    peak_kib = int(lines[2].removeprefix("RSS_KIB="))
+    return output, base_kib, peak_kib
+
+
+def test_cidr_calculator_handles_a_large_network_without_enumerating_hosts():
+    if not os.access(STATUS, os.R_OK):
+        pytest.skip("no %s to read the child's own peak RSS on this platform" % STATUS)
+    script = os.path.join(SCRIPTS, "cidr_subnet_calculator.py")
+    output, base_kib, peak_kib = _child_peak_kib(script, "10.0.0.0/8")
     body = json.loads(output)
     assert body["first_host"] == "10.0.0.1"
     assert body["last_host"] == "10.255.255.254"
     assert body["total_hosts"] == 16777214
-    peak_kib = int(rss_line.removeprefix("RSS_KIB="))
     assert peak_kib < 64 * 1024, (
         "the /8 calculation exceeded the 64 MiB peak-RSS bound "
-        "(child peak: %d KiB)" % peak_kib
+        "(child peak: %d KiB, before the run: %d KiB)" % (peak_kib, base_kib)
     )
 
 
