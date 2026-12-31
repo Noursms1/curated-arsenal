@@ -398,7 +398,7 @@ Zero, and checked rather than assumed. No `crons` entry in `vercel.json` and no 
 | 349 | `scripts/tally.py` | `scripts.tally.__main__` | cli script | calls SystemExit,main | 180 |
 | 350 | `scripts/tls_control.py` | `scripts.tls_control.__main__` | cli script | calls exit,main | 114 |
 | 351 | `scripts/tool_matrix.py` | `scripts.tool_matrix.__main__` | cli script | calls SystemExit,main | 218 |
-| 352 | `scripts/tree_inventory.py` | `scripts.tree_inventory.__main__` | cli script | calls SystemExit,main | 797 |
+| 352 | `scripts/tree_inventory.py` | `scripts.tree_inventory.__main__` | cli script | calls SystemExit,main | 815 |
 | 353 | `scripts/tunnel_control.py` | `scripts.tunnel_control.__main__` | cli script | calls exit,main | 109 |
 | 354 | `scripts/verify_signed_sample.py` | `scripts.verify_signed_sample.__main__` | cli script | calls exit,main | 233 |
 | 355 | `scripts/verify_tools.py` | `scripts.verify_tools.__main__` | cli script | calls exit,main | 1128 |
