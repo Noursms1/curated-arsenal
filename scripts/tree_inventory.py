@@ -743,12 +743,16 @@ def entrypoints_document(scan: Dict[str, Any]) -> str:
         "",
         "## Every entrypoint",
         "",
-        "| # | file | qualified name | kind | detail | line |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "Identity is the file, the qualified name and the kind. No line number is carried: a line "
+        "moves when anything above it changes length, and a document that has to be regenerated "
+        "for an edit that moved no entrypoint is noise, not evidence.",
+        "",
+        "| # | file | qualified name | kind | detail |",
+        "| --- | --- | --- | --- | --- |",
     ]
     for index, row in enumerate(rows, 1):
-        lines.append("| %d | `%s` | `%s` | %s | %s | %d |" % (
-            index, row["file"], row["qualified"], row["kind"], row["detail"], row["line"]))
+        lines.append("| %d | `%s` | `%s` | %s | %s |" % (
+            index, row["file"], row["qualified"], row["kind"], row["detail"]))
     lines += ["", "<!-- END generated: entrypoints -->", ""]
     return "\n".join(lines)
 
