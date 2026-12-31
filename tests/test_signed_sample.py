@@ -198,8 +198,10 @@ def _proposal_module():
 def _repo(tmp_path):
     """A git repository with one committed file, and the case directory in it."""
     def run(*args):
-        subprocess.run(["git", "-C", str(tmp_path), *args], check=True,
-                       capture_output=True, text=True)
+        git = ["git", "-C", str(tmp_path)]
+        if args[0] == "commit":
+            git.extend(["-c", "commit.gpgsign=false"])
+        subprocess.run([*git, *args], check=True, capture_output=True, text=True)
     run("init", "-q")
     run("config", "user.email", "test@example.com")
     run("config", "user.name", "test")

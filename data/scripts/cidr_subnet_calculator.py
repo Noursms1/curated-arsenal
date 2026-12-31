@@ -10,10 +10,10 @@ def main():
         cidr = sys.stdin.read().strip()
     try:
         net = ipaddress.ip_network(cidr, strict=False)
-        hosts = list(net.hosts())
-        first = str(hosts[0]) if hosts else str(net.network_address)
-        last = str(hosts[-1]) if hosts else str(net.broadcast_address)
         total = net.num_addresses
+        offset = 1 if net.version == 4 and total > 2 else 0
+        first = str(net.network_address + offset)
+        last = str(net.broadcast_address - offset)
         # For IPv4 subtract network and broadcast addresses if more than 2 addresses
         if net.version == 4 and total > 2:
             usable = total - 2

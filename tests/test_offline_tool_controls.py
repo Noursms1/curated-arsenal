@@ -50,6 +50,29 @@ def test_cidr_calculator_answers_the_network_it_was_given():
     assert body["total_hosts"] == 254
 
 
+def test_cidr_calculator_handles_a_large_network_without_enumerating_hosts():
+    done = subprocess.run(
+        [sys.executable, os.path.join(SCRIPTS, "cidr_subnet_calculator.py"), "10.0.0.0/8"],
+        capture_output=True, text=True, timeout=5,
+    )
+    assert done.returncode == 0, done.stderr[-300:]
+    body = json.loads(done.stdout)
+    assert body["first_host"] == "10.0.0.1"
+    assert body["last_host"] == "10.255.255.254"
+    assert body["total_hosts"] == 16777214
+
+
+def test_cidr_calculator_keeps_ipv4_small_subnet_host_semantics():
+    single = json.loads(_run("cidr_subnet_calculator.py", "192.0.2.7/32").stdout)
+    pair = json.loads(_run("cidr_subnet_calculator.py", "192.0.2.6/31").stdout)
+    assert (single["first_host"], single["last_host"], single["total_hosts"]) == (
+        "192.0.2.7", "192.0.2.7", 1,
+    )
+    assert (pair["first_host"], pair["last_host"], pair["total_hosts"]) == (
+        "192.0.2.6", "192.0.2.7", 2,
+    )
+
+
 def test_wallet_validator_accepts_a_checksummed_address_and_refuses_a_wrong_one():
     good = json.loads(_run("wallet_address_validator.py",
                            "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed").stdout)
