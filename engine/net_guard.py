@@ -24,10 +24,22 @@ Four rules, and each of them is a test:
     explicit dotted suffix. It permits the connection; it never adds a header.
 
 What this does not cover, and says so: a tool that opens a socket itself
-(engine.runner documents that it has no egress control) and a binary with its
-own HTTP client, such as nuclei, whose connections this patch never sees. For
-those the scope list is the only limit, which is why the static check in CI
-looks for new connection sites outside the modules allowed to have them.
+(engine.runner documents that it has no egress control), a binary with its own
+HTTP client, such as nuclei, whose connections this patch never sees, and a bind
+or a UDP send, which are not connects and are never patched. For those the scope
+list is the only limit.
+
+What covers the gap, at two levels. `scripts/net_sites.py` is the module-level
+check: a module that imports its own client is either in `LISTED` with the reason
+it may, or in `KNOWN_UNGUARDED` with a decision row in
+`config/net_sites_decisions.json`, and `tests/test_net_sites.py` fails when that
+list grows without one. `scripts/tree_inventory.py` is the site-level inventory:
+it walks this tree's syntax, writes `docs/NETWORK-SITES.md` from the reviewed
+registry in `config/network_sites.json`, and `tests/test_tree_inventory.py` fails
+when a syntactic network API site is not registered or a registered row no longer
+names one. Both are syntax walks, so neither sees a call built at run time or a
+binary outside this tree, and the inventory states those limits where a reader
+meets them.
 """
 from __future__ import annotations
 
