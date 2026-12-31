@@ -8,6 +8,36 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `feat/tree-inventory`
+
+### Two inventories from one syntax walk: the network sites, and the entrypoints
+`scripts/tree_inventory.py`, `config/network_sites.json`, `docs/NETWORK-SITES.md`,
+`docs/ENTRYPOINTS.md`, `tests/test_tree_inventory.py`.
+
+`engine/net_guard.py` said a static check looked for new connection sites outside the
+modules allowed to have them. No such check existed, which is why a branch could add an
+in-process HTTP caller and stay green. `scripts/tree_inventory.py` is that walk, as a
+syntax walk and not a text search, and it produces two inventories whose denominators are
+kept apart and never added together.
+
+**The network sites.** Every syntactic network API call in the tree, each with its role
+(client, server bind, udp, probe), its destination class and its guard state as two
+separate fields. A site is registered by file, function, call and the call's order inside
+that function; a site that nobody registered fails the check, and a registered row that no
+longer names a site is reported stale. The shared tool-child guard is one contract with
+its condition written once, not a property repeated on every row, and each engine site
+carries its own state because it sits outside that guard.
+
+**The entrypoints.** A route decorator in `app.py` and a `__main__` guard, with the
+deployment's start command and the modules the app starts by name as kinds on rows that
+are already counted. The CI workflows and `tests/` are named exclusions, scheduled jobs are
+zero by check rather than by assumption, and module-level execution with no `__main__`
+guard is listed with its count so its absence is not written as a fact.
+
+Both documents say what the walk cannot see: a call built at run time and an external
+binary that opens its own connection are outside a syntax walk, so "zero dynamic" means
+zero inside these patterns and not zero in the program.
+
 ## Unreleased - branch `feat/apk-code-index`
 
 ### An APK's code as an inventory, with its denominators kept apart

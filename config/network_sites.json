@@ -1,0 +1,2902 @@
+{
+ "version": 1,
+ "denominator": "syntactic network API sites",
+ "measured_at": "7d59894be4dd945c38884283ba4f10688b2c8c38",
+ "limits": [
+  "The scan is syntactic: it reads Python syntax trees and nothing else. It does not prove the absence of a call built at run time (getattr, a table of functions, an eval) or of an external binary that opens its own network connection.",
+  "'Zero dynamic' in this inventory means zero inside the patterns the scanner knows, not zero in the program.",
+  "A site is a syntactic call, not a connection. A constructor builds an object; the connection happens at the call that follows it."
+ ],
+ "contracts": {
+  "tool_child_guard": {
+   "condition": "the site runs inside a tool child that engine.runner started with a scope list",
+   "statement": "engine.net_guard patches the child's connects and refuses a host outside the list; an empty list refuses every connection; a guard that cannot install becomes a deny-all.",
+   "where": "engine/runner.py:663-668, engine/program_headers.py:63-100, engine/net_guard.py:1-40",
+   "does_not_cover": [
+    "a tool that opens its own socket (engine/net_guard.py:34-40)",
+    "a binary with its own HTTP client, such as nuclei (same)",
+    "a bind or a UDP send, which is not a connect"
+   ]
+  },
+  "loopback_only": {
+   "condition": "the socket binds or reaches 127.0.0.1 only",
+   "statement": "a control server or its client on loopback; it never leaves the machine.",
+   "where": "the module docstring of each scripts/ control server"
+  },
+  "test_fixture": {
+   "condition": "the file lives under tests/",
+   "statement": "a loopback server or client a test starts for itself; not shipped code.",
+   "where": "tests/"
+  }
+ },
+ "sites": [
+  {
+   "file": "data/scripts/access_control.py",
+   "function": "safe_request",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_domain_scanner_v2.py",
+   "function": "fetch_url",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_domain_scanner_v2.py",
+   "function": "scan_port",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "probe",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_domain_scanner_v2.py",
+   "function": "scan_port",
+   "call": "sock.connect_ex (socket.socket)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "probe",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_domain_scanner_v2.py",
+   "function": "fetch_url",
+   "call": "urllib.request.build_opener",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_domain_scanner_v2.py",
+   "function": "fetch_url",
+   "call": "urllib.request.build_opener",
+   "occurrence": 2,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_domain_scanner_v2.py",
+   "function": "check_robots_txt",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_domain_scanner_v2.py",
+   "function": "get_ssl_info",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_domain_scanner_v2.py",
+   "function": "fetch_url",
+   "call": "opener.open (urllib.request.build_opener)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_domain_scanner_v2.py",
+   "function": "check_robots_txt",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_scanner.py",
+   "function": "AdvancedScanner._fetch_headers_fallback",
+   "call": "http.client.HTTPSConnection",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_scanner.py",
+   "function": "AdvancedScanner._fetch_headers_fallback",
+   "call": "conn.request (http.client.HTTPSConnection)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_scanner.py",
+   "function": "AdvancedScanner._safe_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_scanner.py",
+   "function": "AdvancedScanner.scan_port",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "probe",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/advanced_scanner.py",
+   "function": "AdvancedScanner.check_ssl",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/api_key_leak.py",
+   "function": "scan_url",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/api_key_leak.py",
+   "function": "scan_github_repo",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/api_key_leak.py",
+   "function": "scan_github_repo",
+   "call": "requests.get",
+   "occurrence": 2,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/api_key_leak_v5.py",
+   "function": "query_github_secret_scanning",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/asn_ip_range_mapper_given_domain_find_al.py",
+   "function": "rate_limited_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/bypass_403.py",
+   "function": "_send",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/bypass_403.py",
+   "function": "bypass_403.fetch_for_replay",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/certificate_transparency.py",
+   "function": "fetch_crtsh",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/certificate_transparency.py",
+   "function": "fetch_certspotter",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/certificate_transparency_v11.py",
+   "function": "safe_request",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cloud_assets.py",
+   "function": "safe_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cloud_assets_v66.py",
+   "function": "CloudRecon.__init__",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cloud_metadata.py",
+   "function": "safe_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cloud_metadata_ssrf_tester_aws_gcp_azure.py",
+   "function": "rate_limited_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cloud_metadata_ssrf_tester_aws_gcp_azure.py",
+   "function": "_fetch",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cloud_metadata_v104.py",
+   "function": "safe_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cloud_metadata_v4.py",
+   "function": "safe_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cookie_security_analyzer.py",
+   "function": "fetch_url",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cookie_security_analyzer.py",
+   "function": "main",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/cors_misconfig_probe.py",
+   "function": "fetch",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/crtsh.py",
+   "function": "build_session",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/crtsh.py",
+   "function": "_query_crtsh_once",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/crtsh_subdomain_enumerator.py",
+   "function": "fetch_subdomains",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/csrf.py",
+   "function": "run_self_test",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/csrf.py",
+   "function": "main",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/csrf.py",
+   "function": "fetch_url",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/csrf.py",
+   "function": "submit_form",
+   "call": "session.post (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/csrf.py",
+   "function": "submit_form",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/csrf_tester_token_presence_token_validat.py",
+   "function": "run_assessment",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/csrf_tester_token_presence_token_validat.py",
+   "function": "rate_limited_get",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/csrf_tester_token_presence_token_validat.py",
+   "function": "rate_limited_post",
+   "call": "session.post (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/csrf_tester_token_presence_token_validat.py",
+   "function": "rate_limited_post",
+   "call": "session.post (requests.Session)",
+   "occurrence": 2,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/dns_axfr_tester.py",
+   "function": "send_axfr",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/domain_scanner.py",
+   "function": "build_opener",
+   "call": "urllib.request.build_opener",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/domain_scanner.py",
+   "function": "fetch_url",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/domain_scanner_v2.py",
+   "function": "build_opener",
+   "call": "urllib.request.build_opener",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/domain_scanner_v2.py",
+   "function": "fetch_url",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/email_breach.py",
+   "function": "safe_request",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/email_breach_aggregator_hibp_leakcheck_d.py",
+   "function": "safe_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/email_breach_v421.py",
+   "function": "breach_check",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/email_breach_v421.py",
+   "function": "gravatar_check",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/erc20_allowance_checker.py",
+   "function": "query_allowance",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/erc20_allowance_reader.py",
+   "function": "_fetch",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/erc20_approval_checker.py",
+   "function": "query_allowance",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/gas_price_analyzer.py",
+   "function": "fetch_eth_gas_prices",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/github_secret_scanner_search_org_repos_f.py",
+   "function": "safe_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/github_secrets.py",
+   "function": "safe_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/gql_assessor.py",
+   "function": "_fetch",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/gql_assessor.py",
+   "function": "_request",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/graphql_introspection.py",
+   "function": "send_graphql_request",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/graphql_introspection_v92.py",
+   "function": "perform_introspection",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/graphql_security_scanner_introspection_f.py",
+   "function": "_fetch",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/hardcoded_keys.py",
+   "function": "scan_url",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/http_methods_tester.py",
+   "function": "test_single_method",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/http_methods_tester.py",
+   "function": "_fetch_for_replay",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/http_security_header_scanner.py",
+   "function": "main",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/idor_test.py",
+   "function": "safe_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/idor_test_v82.py",
+   "function": "IDORTester._request",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/integer_overflow.py",
+   "function": "fetch_contract_source",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/integer_overflow.py",
+   "function": "fetch_contract_bytecode",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/integer_overflow_v62.py",
+   "function": "fetch_contract_source",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/integer_overflow_v62.py",
+   "function": "fetch_contract_bytecode",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/integer_overflow_v62.py",
+   "function": "simulate_overflow",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/ip_geolocation_lookup.py",
+   "function": "main",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/ipv6_http_range_scanner.py",
+   "function": "_fetch",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/ipv6_http_scanner.py",
+   "function": "scan_network",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/ipv6_range_port_scanner.py",
+   "function": "scan_range",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/ipv6_range_port_scanner.py",
+   "function": "scan_range",
+   "call": "sock.connect (socket.socket)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/is_contract_checker.py",
+   "function": "is_contract",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/jwt_analysis.py",
+   "function": "fetch_jwks",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/jwt_analysis_v58.py",
+   "function": "fetch_jwks",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/jwt_forge.py",
+   "function": "rate_limited_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/jwt_tester.py",
+   "function": "safe_request",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/leak_monitor.py",
+   "function": "check_password_pwned",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/leak_monitor.py",
+   "function": "check_email_hibp",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/leak_monitor.py",
+   "function": "check_leakcheck",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/leak_monitor_v2.py",
+   "function": "check_password_pwned",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/leak_monitor_v2.py",
+   "function": "check_email_hibp",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/leak_monitor_v2.py",
+   "function": "check_leakcheck",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/macro_extraction.py",
+   "function": "vt_lookup",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/macro_extraction_v533.py",
+   "function": "query_virustotal",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/nuclei_scan.py",
+   "function": "probe_target",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/nuclei_scan.py",
+   "function": "probe_target",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/oauth_2_0_misconfig_tester_redirect_uri.py",
+   "function": "_rate_limited_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/oauth_misconfig.py",
+   "function": "test_token_endpoint",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/oauth_misconfig.py",
+   "function": "test_redirect_uri",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/oauth_misconfig.py",
+   "function": "test_exposed_client_secret",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/oauth_misconfig.py",
+   "function": "discover_endpoints",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/oauth_misconfig_v112.py",
+   "function": "safe_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/open_redirect.py",
+   "function": "safe_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/open_redirect_checker.py",
+   "function": "test_redirect",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/open_redirect_v1.py",
+   "function": "test_url_for_open_redirect",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/passive_enum.py",
+   "function": "<module>",
+   "call": "urllib.request.build_opener",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/passive_enum.py",
+   "function": "root_request",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/passive_enum.py",
+   "function": "ct_names",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/passive_enum.py",
+   "function": "ct_names",
+   "call": "urllib.request.Request",
+   "occurrence": 2,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/passive_enum.py",
+   "function": "ct_names",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/passive_enum.py",
+   "function": "ct_names",
+   "call": "urllib.request.urlopen",
+   "occurrence": 2,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/passive_enum.py",
+   "function": "root_request",
+   "call": "_OPENER.open (urllib.request.build_opener)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/pe_analysis.py",
+   "function": "query_virustotal",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/pe_analysis_v17.py",
+   "function": "query_virustotal",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/pe_analysis_v96.py",
+   "function": "query_virustotal",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/port_scanner.py",
+   "function": "fetch_subdomains",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/port_scanner.py",
+   "function": "grab_banner",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/port_scanner.py",
+   "function": "is_host_alive",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "probe",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/port_scanner_v4.py",
+   "function": "fetch_subdomains",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/port_scanner_v4.py",
+   "function": "grab_banner",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/port_scanner_v4.py",
+   "function": "is_host_alive",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "probe",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/port_scanner_v41_final.py",
+   "function": "fetch_subdomains",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/port_scanner_v41_final.py",
+   "function": "grab_banner",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/port_scanner_v41_final.py",
+   "function": "is_host_alive",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "probe",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/reentrancy.py",
+   "function": "fetch_source",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/reentrancy.py",
+   "function": "fetch_bytecode",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/reentrancy_scanner.py",
+   "function": "fetch_source",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/reentrancy_v88.py",
+   "function": "fetch_contract_source",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py",
+   "function": "find_free_port",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "server bind",
+   "destination": "loopback_control",
+   "guard": "none_stated",
+   "note": "a bind is not a connect, so net_guard does not see it; the port is local"
+  },
+  {
+   "file": "data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py",
+   "function": "safe_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/rest_api_fuzzer_endpoint_discovery_metho.py",
+   "function": "_fetch_following",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/smart_contract_scanner_reentrancy_intege.py",
+   "function": "rate_limited_request",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/smart_contract_scanner_reentrancy_intege.py",
+   "function": "rate_limited_request",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/snmp_community_tester.py",
+   "function": "test_community",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "udp",
+   "destination": "tool_target",
+   "guard": "none_stated",
+   "note": "a datagram send is not a connect, so net_guard does not see it"
+  },
+  {
+   "file": "data/scripts/social_media.py",
+   "function": "safe_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/social_media_osint_username_enumeration.py",
+   "function": "SocialMediaOSINT.__init__",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/social_media_v17.py",
+   "function": "safe_request",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/social_media_v74.py",
+   "function": "fetch_twitter_info",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/social_media_v74.py",
+   "function": "fetch_instagram_info",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/social_media_v74.py",
+   "function": "fetch_reddit_info",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/sql_injection_error_based_time_based_boo.py",
+   "function": "SQLiScanner.__init__",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/sqli.py",
+   "function": "request",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/sqli_v343.py",
+   "function": "safe_request",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/ssrf.py",
+   "function": "request_url",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/ssrf_fetch_probe.py",
+   "function": "exchange",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/ssrf_v7.py",
+   "function": "_fetch",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_archive_fetcher.py",
+   "function": "fetch_subdomains",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_enum.py",
+   "function": "fetch_crtsh",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_enum.py",
+   "function": "fetch_crtsh",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_enum.py",
+   "function": "probe_http",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_enumeration.py",
+   "function": "crt_sh_lookup",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_enumeration_v2.py",
+   "function": "safe_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_enumeration_v70.py",
+   "function": "crtsh_subdomains",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_finder_via_certificate_transpa.py",
+   "function": "rate_limited_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_takeover.py",
+   "function": "http_check",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_takeover_dangling_cname_s3_her.py",
+   "function": "http_probe",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_takeover_v0.py",
+   "function": "fetch_http_signature",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_takeover_v78.py",
+   "function": "fetch_http",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subdomain_takeover_v78.py",
+   "function": "fetch_http",
+   "call": "requests.get",
+   "occurrence": 2,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum.py",
+   "function": "build_session",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum.py",
+   "function": "query_wayback",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum.py",
+   "function": "query_crtsh",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum.py",
+   "function": "query_hackertarget",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum1.py",
+   "function": "build_session",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum1.py",
+   "function": "query_wayback",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum1.py",
+   "function": "query_crtsh",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum1.py",
+   "function": "query_hackertarget",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum1.py",
+   "function": "query_otx",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum1.py",
+   "function": "query_urlscan",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/subenum1.py",
+   "function": "probe_hosts",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/surface_map.py",
+   "function": "<module>",
+   "call": "urllib.request.build_opener",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/surface_map.py",
+   "function": "fetch",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/surface_map.py",
+   "function": "fetch",
+   "call": "_OPENER.open (urllib.request.build_opener)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/target_secret_exposure.py",
+   "function": "build",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tcp_connect_scanner.py",
+   "function": "scan_port",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "probe",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tcp_connect_scanner.py",
+   "function": "scan_port",
+   "call": "sock.connect_ex (socket.socket)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "probe",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tcp_port_scanner.py",
+   "function": "scan_host",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_analysis.py",
+   "function": "http_head_over_tls",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_analysis.py",
+   "function": "get_certificate",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_analysis.py",
+   "function": "get_cipher_suites",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_analysis.py",
+   "function": "http_head_over_tls",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_analysis.py",
+   "function": "check_tls_versions",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
+   "function": "fetch_http_security_headers",
+   "call": "http.client.HTTPSConnection",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
+   "function": "fetch_http_security_headers",
+   "call": "conn.request (http.client.HTTPSConnection)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
+   "function": "fetch_cert_chain",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
+   "function": "test_protocol",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
+   "function": "get_negotiated_cipher",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/tls_ssl_analyzer_cert_chain_cipher_suite.py",
+   "function": "detect_supported_protocols",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/token_allowance_checker.py",
+   "function": "_call_rpc",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/token_approval_checker.py",
+   "function": "get_allowance",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/wallet_activity_tracker_transactions_tok.py",
+   "function": "rate_limited_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/wayback_machine_url_extractor_js_files_f.py",
+   "function": "rate_limited_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/wayback_urls.py",
+   "function": "fetch_cdx",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/weak_crypto_detector_md5_sha1_des_usage.py",
+   "function": "fetch_content",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/weak_hash.py",
+   "function": "fetch_url",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/weak_hash.py",
+   "function": "check_pwned_sha1",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/websecscanner.py",
+   "function": "fetch_url",
+   "call": "requests.options",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/websecscanner.py",
+   "function": "fetch_url",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/wprecon.py",
+   "function": "WPRecon.__init__",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/xss_reflected.py",
+   "function": "_fetch_for_replay",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/xss_stored.py",
+   "function": "run_scan",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/xss_stored.py",
+   "function": "safe_get",
+   "call": "session.get (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/xss_stored.py",
+   "function": "safe_post",
+   "call": "session.post (requests.Session)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/yara_matching.py",
+   "function": "fetch_remote_rule",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/yara_matching_v108.py",
+   "function": "load_rules",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "data/scripts/yara_rule_tester_validate_rules_against.py",
+   "function": "rate_limited_request",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "tool_target",
+   "guard": "tool_child_guard"
+  },
+  {
+   "file": "engine/access.py",
+   "function": "RedisRestStateStore._command",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "deployment_service",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/access_notifications.py",
+   "function": "_post_json",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "deployment_service",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/access_notifications.py",
+   "function": "_post_json",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "deployment_service",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/bugcrowd_api.py",
+   "function": "_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "platform_api",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/credential_check.py",
+   "function": "_default_probe",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "platform_api",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/hackerone_api.py",
+   "function": "fetch_identity",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "platform_api",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/hackerone_api.py",
+   "function": "_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "platform_api",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/hackerone_api.py",
+   "function": "fetch_program_scope",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "platform_api",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/hackerone_submit.py",
+   "function": "send",
+   "call": "requests.post",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "platform_api",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/hackerone_submit.py",
+   "function": "weaknesses",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "platform_api",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/intigriti_api.py",
+   "function": "_get",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "platform_api",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/oast.py",
+   "function": "register",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "oast_provider",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/oast.py",
+   "function": "deregister",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "oast_provider",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/oast.py",
+   "function": "_poll_once",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "oast_provider",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/oast.py",
+   "function": "register",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "oast_provider",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/oast.py",
+   "function": "deregister",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "oast_provider",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/oast.py",
+   "function": "verify",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "oast_provider",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/observation/loop.py",
+   "function": "_http_send",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "target_itself",
+   "guard": "none_stated",
+   "note": "the request is the researcher's and allow_redirects is off; nothing checks the host here"
+  },
+  {
+   "file": "engine/pilot.py",
+   "function": "_post_json",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "deployment_service",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/pilot.py",
+   "function": "_get_json",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "deployment_service",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/pilot.py",
+   "function": "_post_json",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "deployment_service",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "engine/pipeline.py",
+   "function": "_default_fetch",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "target_itself",
+   "guard": "code_enforced",
+   "where": "engine/pipeline.py:scope_hosts_for"
+  },
+  {
+   "file": "engine/pipeline.py",
+   "function": "_default_fetch",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "target_itself",
+   "guard": "code_enforced",
+   "where": "engine/pipeline.py:scope_hosts_for"
+  },
+  {
+   "file": "engine/replay.py",
+   "function": "send",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "target_itself",
+   "guard": "injected_fetch"
+  },
+  {
+   "file": "engine/sessions.py",
+   "function": "_fetch",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "session_verification",
+   "guard": "code_enforced",
+   "where": "engine/sessions.py:verify_url"
+  },
+  {
+   "file": "engine/sessions.py",
+   "function": "_fetch",
+   "call": "urllib.request.build_opener",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "session_verification",
+   "guard": "code_enforced",
+   "where": "engine/sessions.py:verify_url"
+  },
+  {
+   "file": "engine/sessions.py",
+   "function": "_fetch",
+   "call": "opener.open (urllib.request.build_opener)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "session_verification",
+   "guard": "code_enforced",
+   "where": "engine/sessions.py:verify_url"
+  },
+  {
+   "file": "engine/sources/archive.py",
+   "function": "_fetch",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "fixed_third_party",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/sources/endpoints.py",
+   "function": "from_spec",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "target_itself",
+   "guard": "injected_fetch"
+  },
+  {
+   "file": "engine/sources/http.py",
+   "function": "fetch",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "fixed_third_party",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/surface.py",
+   "function": "_default_fetch",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "fixed_third_party",
+   "guard": "constant_destination"
+  },
+  {
+   "file": "engine/validation.py",
+   "function": "_default_send",
+   "call": "requests.request",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "target_itself",
+   "guard": "injected_fetch"
+  },
+  {
+   "file": "scripts/ci_evidence.py",
+   "function": "_fetch",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/ci_evidence.py",
+   "function": "_fetch",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/dns_control.py",
+   "function": "serve",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "udp",
+   "destination": "loopback_control",
+   "guard": "loopback_only"
+  },
+  {
+   "file": "scripts/dns_control.py",
+   "function": "serve",
+   "call": "socket.socket",
+   "occurrence": 2,
+   "kind": "constructor",
+   "role": "server bind",
+   "destination": "loopback_control",
+   "guard": "loopback_only"
+  },
+  {
+   "file": "scripts/dns_control.py",
+   "function": "control",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "server bind",
+   "destination": "loopback_control",
+   "guard": "loopback_only"
+  },
+  {
+   "file": "scripts/investigate.py",
+   "function": "_preflight",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/mirror_scan.py",
+   "function": "probe",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/mirror_scan.py",
+   "function": "scopes",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/mirror_scan.py",
+   "function": "probe",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/mirror_scan.py",
+   "function": "main",
+   "call": "urllib.request.build_opener",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/mirror_scan.py",
+   "function": "scopes",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/mirror_scan.py",
+   "function": "main",
+   "call": "opener.open (urllib.request.build_opener)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/mirror_scan.py",
+   "function": "main",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/preflight.py",
+   "function": "_fetch",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/preflight.py",
+   "function": "_fetch",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/serve_scan.py",
+   "function": "fetch",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/serve_scan.py",
+   "function": "fetch",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/snmp_control.py",
+   "function": "serve",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "udp",
+   "destination": "loopback_control",
+   "guard": "loopback_only"
+  },
+  {
+   "file": "scripts/snmp_control.py",
+   "function": "control",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "udp",
+   "destination": "loopback_control",
+   "guard": "loopback_only"
+  },
+  {
+   "file": "scripts/sync_scope.py",
+   "function": "fetch",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/tls_control.py",
+   "function": "_free_port",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "server bind",
+   "destination": "loopback_control",
+   "guard": "loopback_only"
+  },
+  {
+   "file": "scripts/tls_control.py",
+   "function": "start_server",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "loopback_control",
+   "guard": "loopback_only"
+  },
+  {
+   "file": "scripts/tunnel_control.py",
+   "function": "_free_port",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "server bind",
+   "destination": "loopback_control",
+   "guard": "loopback_only"
+  },
+  {
+   "file": "scripts/window_scan.py",
+   "function": "_get",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/window_scan.py",
+   "function": "gh_commit_files",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/window_scan.py",
+   "function": "_get",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/window_scan.py",
+   "function": "gh_commits_since",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/window_scan.py",
+   "function": "gh_commit_files",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "scripts/window_scan.py",
+   "function": "gh_commits_since",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "operator_host",
+   "guard": "operator_set_destination"
+  },
+  {
+   "file": "tests/fixtures/verdict_control/counts_real.py",
+   "function": "<module>",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_control_twins.py",
+   "function": "test_the_clean_host_serves_nothing_but_the_typename_probe",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_control_twins.py",
+   "function": "test_the_clean_host_serves_nothing_but_the_typename_probe",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_control_twins.py",
+   "function": "test_the_clean_host_serves_nothing_but_the_typename_probe",
+   "call": "urllib.request.urlopen",
+   "occurrence": 2,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_csrf_noise_floor.py",
+   "function": "_validate",
+   "call": "requests.Session",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_no_redirect_invariant.py",
+   "function": "test_a_following_opener_does_reach_the_second_server",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_nuclei_scan.py",
+   "function": "closed_port",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "server bind",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_redirect_locale_twin.py",
+   "function": "test_the_locale_twin_answers_302_with_the_payload_on_its_own_host",
+   "call": "urllib.request.build_opener",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_redirect_locale_twin.py",
+   "function": "test_the_locale_twin_answers_302_with_the_payload_on_its_own_host",
+   "call": "opener.open (urllib.request.build_opener)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_redirect_locale_twin.py",
+   "function": "test_the_locale_twin_answers_302_with_the_payload_on_its_own_host",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_requests_sent.py",
+   "function": "test_one_request_is_one",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_requests_sent.py",
+   "function": "test_a_redirect_hop_is_counted",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_requests_sent.py",
+   "function": "test_the_envelope_carries_the_count",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_requests_sent.py",
+   "function": "test_a_tool_that_builds_its_own_payload_can_add_it",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_requests_sent.py",
+   "function": "test_a_request_that_never_connected_still_counts",
+   "call": "socket.socket",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "server bind",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_requests_sent.py",
+   "function": "test_a_request_that_never_connected_still_counts",
+   "call": "requests.get",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_scope_read.py",
+   "function": "test_a_connection_attempt_under_the_same_lock_fails",
+   "call": "socket.create_connection",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  }
+ ]
+}
