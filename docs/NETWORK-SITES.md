@@ -12,6 +12,10 @@ A site is a syntactic call, not a connection: a constructor builds an object and
 - 'Zero dynamic' in this inventory means zero inside the patterns the scanner knows, not zero in the program.
 - A site is a syntactic call, not a connection. A constructor builds an object; the connection happens at the call that follows it.
 
+## The check this sits beside
+
+`scripts/net_sites.py` decides at module level: a module that imports its own client is either listed with the reason it may open a connection, or recorded as unguarded with a decision row in `config/net_sites_decisions.json`, and `tests/test_net_sites.py` fails when that list grows without one. This inventory is the level below it: every syntactic site inside those modules, each with its role, its destination class and its guard state, and a registry that fails when a site is not registered. A module can be listed there and still carry a site whose destination is wrong; that is what this walk is for, and neither check replaces the other.
+
 ## Roles
 
 | role | site(s) | what it is |

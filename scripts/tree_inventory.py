@@ -12,6 +12,13 @@ from the code:
 They are two documents and two populations. Nothing here sums them: a route is not a
 connection, and a site inside a tool script is not an entrypoint of the product.
 
+**The check this sits beside.** `scripts/net_sites.py` decides at module level: a module that
+imports its own client is either listed with the reason it may, or recorded as unguarded with
+a decision row, and `tests/test_net_sites.py` fails when that list grows without one. This
+walk is the level below it: every site inside those modules, with a role, a destination class
+and a guard state, and a registry that fails when a site is not registered. Neither replaces
+the other, and this document says so where a reader meets the population.
+
 **What the network walk counts, and what it does not.** It reads Python syntax trees. It
 resolves import aliases per module, tracks objects built from `requests.Session()`,
 `httpx.Client()`, `httpx.AsyncClient()`, `aiohttp.ClientSession()`,
@@ -575,6 +582,17 @@ def network_document(sites: Sequence[Dict[str, Any]], registry: Dict[str, Any],
     for limit in registry.get("limits") or []:
         lines.append("- %s" % limit)
     lines += [
+        "",
+        "## The check this sits beside",
+        "",
+        "`scripts/net_sites.py` decides at module level: a module that imports its own client is "
+        "either listed with the reason it may open a connection, or recorded as unguarded with a "
+        "decision row in `config/net_sites_decisions.json`, and `tests/test_net_sites.py` fails "
+        "when that list grows without one. This inventory is the level below it: every syntactic "
+        "site inside those modules, each with its role, its destination class and its guard "
+        "state, and a registry that fails when a site is not registered. A module can be listed "
+        "there and still carry a site whose destination is wrong; that is what this walk is for, "
+        "and neither check replaces the other.",
         "",
         "## Roles",
         "",
