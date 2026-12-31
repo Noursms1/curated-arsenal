@@ -362,7 +362,8 @@ def test_an_unknown_state_is_refused_rather_than_defaulting_to_allowed():
     """A state this code does not recognise is not evidence that the stage may run."""
     import apk_provenance
 
-    for state in ("permitted", "bounded", "offline", "not_governed"):
+    for state in ("permitted", "bounded", "offline", "not_governed",
+                  "offline_no_service_contact"):
         assert apk_provenance.policy_refusal(
             {"program": "p", "stage": "produce", "state": state}) is None, state
     for state in ("bounded-ish", "allowed", "unknown", None):
@@ -398,3 +399,106 @@ def test_grab_permits_produce_and_carries_its_own_closures_only():
     assert any("no modified-APK" in line for line in constraints["absent_clauses"])
     assert constraints["record_constraints"]
     assert all(item["not_a_policy_quote"] is True for item in constraints["record_constraints"])
+
+
+# ---------------------------------------------------------------------------
+# A program whose policy permits automation: recorded at the stage the traffic
+# happens, and with an asset list that decides which package a run is for
+# ---------------------------------------------------------------------------
+def _policy():
+    import apk_provenance
+
+    return apk_provenance.load_policy()
+
+
+def test_amazonvrp_offline_stages_open_without_being_recorded_as_a_permission():
+    """Unpacking and reading a package already in hand contacts no service.
+
+    The program permits automated scanners against its service, with a rate
+    ceiling. That sentence neither authorises an offline read nor forbids it, so
+    the stage is recorded as offline_no_service_contact: open, and carrying no
+    quote, because there is no sentence to quote.
+    """
+    import apk_provenance
+
+    policy = _policy()
+    for stage in ("unpack", "analyse"):
+        record = apk_provenance.policy_for(policy, "amazonvrp", stage)
+        assert record["state"] == "offline_no_service_contact", stage
+        assert record["quote"] is None, stage
+        assert apk_provenance.policy_refusal(record) is None, stage
+
+
+def test_amazonvrp_produce_carries_the_policys_own_ceiling():
+    import apk_provenance
+
+    record = apk_provenance.policy_for(_policy(), "amazonvrp", "produce")
+    assert record["state"] == "bounded"
+    assert apk_provenance.policy_refusal(record) is None
+    constraints = record["constraints"]
+    assert "5 requests per second" in constraints["rate"]
+    assert "amazonvrpresearcher_" in constraints["identification"]
+    with open(os.path.join(BASE_DIR, "data", "policies", "amazonvrp.md"), encoding="utf-8") as handle:
+        copy = handle.read()
+    assert record["quote"] in copy
+    for item in constraints["policy_quotes"]:
+        assert item["quote"] in copy, item["quote"]
+
+
+def test_a_package_the_record_does_not_list_is_refused_by_name():
+    """The listed package is the asset; an older one with a similar name is not."""
+    path, _facts = signed("amazon-lookalike.apk")
+    body = refusals(run("--apk", path, "--program", "amazonvrp", "--stage", "analyse",
+                        "--package", "com.amazon.mShop.android", "--json"))
+    assert body["refusal"] == "package_not_a_listed_asset"
+    assert "not one of the 31 packages" in body["detail"]
+
+
+def test_a_run_that_does_not_name_its_package_is_refused():
+    path, _facts = signed("amazon-unnamed.apk")
+    body = refusals(run("--apk", path, "--program", "amazonvrp", "--stage", "analyse", "--json"))
+    assert body["refusal"] == "package_not_named"
+
+
+def test_a_non_production_asset_is_refused():
+    import apk_provenance
+
+    policy = {"programs": {"p": {"package_list_enforced": True, "package_ids": [
+        {"id": "com.example.app", "production": False, "evidence": "listed as a beta build"}]}}}
+    refusal = apk_provenance.asset_refusal(policy, "p", "com.example.app")
+    assert refusal[0] == "asset_non_production_out_of_scope"
+    assert "out of scope" in refusal[1]
+
+
+def test_a_documented_experimental_asset_is_refused():
+    import apk_provenance
+
+    policy = {"programs": {"p": {"package_list_enforced": True, "package_ids": [
+        {"id": "com.example.app", "documented_experimental": True}]}}}
+    refusal = apk_provenance.asset_refusal(policy, "p", "com.example.app")
+    assert refusal[0] == "asset_documented_experimental_out_of_scope"
+    assert "no experimental warning" in refusal[1]
+
+
+def test_a_record_that_does_not_enforce_a_package_list_keeps_its_old_behaviour():
+    import apk_provenance
+
+    policy = {"programs": {"p": {"package_ids": [{"id": "com.example.app"}]}}}
+    assert apk_provenance.asset_refusal(policy, "p", "com.other.app") is None
+
+
+def test_an_unknown_program_is_still_refused_with_no_record():
+    import apk_provenance
+
+    record = apk_provenance.policy_for(_policy(), "no-such-program", "analyse")
+    refusal = apk_provenance.policy_refusal(record)
+    assert refusal[0] == "stage_silent_in_policy"
+
+
+def test_every_recorded_stage_state_is_one_the_gate_reads():
+    import apk_provenance
+
+    known = set(apk_provenance.STAGE_OPEN_STATES) | {"forbidden", "silent"}
+    for handle, record in (_policy().get("programs") or {}).items():
+        for stage, entry in (record.get("stages") or {}).items():
+            assert entry.get("state") in known, (handle, stage, entry.get("state"))
