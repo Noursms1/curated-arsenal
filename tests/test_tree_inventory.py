@@ -268,11 +268,41 @@ def test_the_two_documents_are_current():
 
 
 def test_the_two_denominators_are_never_summed():
+    """Neither document may state a total that adds the two populations together.
+
+    The check is on the sentence a summing document would carry, not on the bare
+    number. A digit string collides with a line reference: `engine/hackerone_api.py:644`
+    is a real row in the network table, and once the entrypoint population is 358 the
+    sum is 644, so a bare-number check fails on a coincidence and says nothing about
+    the rule it is supposed to keep.
+    """
     network = open(os.path.join(ROOT, "docs", "NETWORK-SITES.md"), encoding="utf-8").read()
     entries = open(os.path.join(ROOT, "docs", "ENTRYPOINTS.md"), encoding="utf-8").read()
     assert "Denominator: syntactic network API sites" in network
     assert "Denominator: E1+E2" in entries
     sites = len(inventory.scan_network_sites())
     entrypoints = len(inventory.scan_entrypoints()["rows"])
-    assert str(sites + entrypoints) not in network + entries, (
-        "the two populations are never added together")
+    total = sites + entrypoints
+    summed = [
+        "%d site(s) and %d entrypoint(s)" % (sites, entrypoints),
+        "%d entrypoint(s) and %d site(s)" % (entrypoints, sites),
+        "%d sites and %d entrypoints" % (sites, entrypoints),
+        "%d entrypoints and %d sites" % (entrypoints, sites),
+        "%d site(s) and entrypoint(s)" % total,
+        "%d entrypoints and sites" % total,
+        "total of %d" % total,
+        "%d in total" % total,
+        "%d together" % total,
+    ]
+    for document, name in ((network, "docs/NETWORK-SITES.md"),
+                           (entries, "docs/ENTRYPOINTS.md")):
+        lowered = document.lower()
+        for sentence in summed:
+            assert sentence.lower() not in lowered, (
+                "%s states a total that adds the two populations together: %r"
+                % (name, sentence))
+        for line in document.splitlines():
+            if "site" in line.lower() and "entrypoint" in line.lower():
+                assert str(total) not in line, (
+                    "%s adds the two populations together on one line: %r"
+                    % (name, line.strip()))
