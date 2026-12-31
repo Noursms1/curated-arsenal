@@ -227,6 +227,23 @@
           "vector": {
             "Accuracy": 8,
             "Coverage": 6,
+            "Ease of Use": 8,
+            "Speed": 8,
+            "Stealth": 9
+          },
+          "count": 2,
+          "state": "none",
+          "frozen_at": "2026-12-23",
+          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
+          "records": [
+            "apk_code_index",
+            "ssrf_fetch_probe"
+          ]
+        },
+        {
+          "vector": {
+            "Accuracy": 8,
+            "Coverage": 6,
             "Ease of Use": 9,
             "Speed": 9,
             "Stealth": 10
@@ -389,22 +406,6 @@
         {
           "vector": {
             "Accuracy": 8,
-            "Coverage": 6,
-            "Ease of Use": 8,
-            "Speed": 8,
-            "Stealth": 9
-          },
-          "count": 1,
-          "state": "none",
-          "frozen_at": "2026-12-23",
-          "would_need": "a measurement - a control per tool family, recall and precision on a fixture, mapped to these five axes - or a recorded decision naming who set it and when, or a quote with its source and the date it was read, or removal from the page",
-          "records": [
-            "ssrf_fetch_probe"
-          ]
-        },
-        {
-          "vector": {
-            "Accuracy": 8,
             "Coverage": 7,
             "Ease of Use": 6,
             "Speed": 6,
@@ -485,7 +486,7 @@
       ]
     },
     "tool_confidence_score": {
-      "where": "nowhere on a page, and it does not order the tool listing: that list is in registry order. The only place the score acts is app.py's _group_canonical, which picks the canonical tool in a group by it. The workbench says so above its tool list.",
+      "where": "the order of the tool listing (app.py sorts by it)",
       "groups": [
         {
           "value": 88,

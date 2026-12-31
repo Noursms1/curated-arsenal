@@ -1039,7 +1039,7 @@
       "merge_status": "canonical",
       "metrics": {
         "Accuracy": 8,
-        "Coverage": 7,
+        "Coverage": 6,
         "Ease of Use": 8,
         "Speed": 8,
         "Stealth": 9
