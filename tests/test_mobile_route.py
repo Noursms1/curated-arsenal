@@ -301,3 +301,31 @@ def test_the_route_reads_the_repository_record_rather_than_a_copy():
     assert gate(result, "stage")["state"] == "open"
     assert gate(result, "stage")["evidence"]["state"] == "permitted"
     assert "malformed Intents" in gate(result, "stage")["quote"]
+
+
+def test_an_offline_no_service_contact_stage_opens_and_carries_no_quote():
+    """A stage that reads a package already in hand contacts no service.
+
+    It opens the path the way `offline` does, and it carries no quote because no
+    sentence of the policy authorises it: the automation clause is about scanners
+    against a service, and this stage sends nothing.
+    """
+    record = {"stages": {"analyse": {"state": "offline_no_service_contact"}}}
+    gate = mobile_route.gate_stage("amazonvrp", record, {"stage": "analyse"})
+    assert gate["state"] == mobile_route.OPEN
+    assert gate["quote"] is None
+
+
+def test_the_amazonvrp_record_opens_its_offline_stages_and_bounds_produce():
+    """The record in the repository, read by the gate rather than trusted by eye."""
+    import json
+
+    with open(mobile_route.POLICY_FILE, encoding="utf-8") as handle:
+        policy = json.load(handle)
+    record = policy["programs"]["amazonvrp"]
+    for stage in ("unpack", "analyse"):
+        gate = mobile_route.gate_stage("amazonvrp", record, {"stage": stage})
+        assert gate["state"] == mobile_route.OPEN, stage
+    produce = mobile_route.gate_stage("amazonvrp", record, {"stage": "produce"})
+    assert produce["state"] == mobile_route.BOUNDED
+    assert "5 requests per second" in produce["constraints"]["rate"]

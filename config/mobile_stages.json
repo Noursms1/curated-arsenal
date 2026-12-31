@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "What each program's live policy says about the four Android stages. Read on 2026-12-22 from the program's HackerOne policy page, or from its Intigriti page where that is where the program runs; the quote is the sentence the state rests on, and a stage with no sentence is 'silent' rather than 'permitted', because silence is not permission. The states are: not_governed (the stage touches no program asset, so the policy has nothing to say about it), permitted (a sentence allows it), bounded (a sentence sets an explicit ceiling on what a proof may do while presupposing a legitimate proof exists, so the stage is neither granted outright nor refused: it runs, and the constraints travel with the result), forbidden (a sentence forbids it), silent (the policy does not address it). Every program also carries basis_strength (explicit, implied or none - how directly the policy states the basis for its produce decision) and accepting_submissions (false when the program's page carried a closed-submissions notice when it was read; that gate is asked before any stage judgement, because a program that is not accepting reports cannot be hunted whatever its stages say). A tool asked for a stage the record does not permit refuses and quotes the record, so the decision is in the file rather than in the operator's intent. A produce record's constraints may also carry the quotes the proof bounds read, by kind: result (the class that decides whether a tool's output is a report at all), environment (root, modified builds, runtime manipulation), interaction (what the victim has to do), mobile_class (the mobile exclusions), rate and accounts. engine/mobile_proof.py reads those kinds and refuses in four named classes; a kind the record does not carry leaves that refusal without a quote rather than with an invented one.",
+  "_comment": "What each program's live policy says about the four Android stages. Read on 2026-12-22 from the program's HackerOne policy page, or from its Intigriti page where that is where the program runs; the quote is the sentence the state rests on, and a stage with no sentence is 'silent' rather than 'permitted', because silence is not permission. The states are: not_governed (the stage touches no program asset, so the policy has nothing to say about it), permitted (a sentence allows it), bounded (a sentence sets an explicit ceiling on what a proof may do while presupposing a legitimate proof exists, so the stage is neither granted outright nor refused: it runs, and the constraints travel with the result), forbidden (a sentence forbids it), silent (the policy does not address it). Every program also carries basis_strength (explicit, implied or none - how directly the policy states the basis for its produce decision) and accepting_submissions (false when the program's page carried a closed-submissions notice when it was read; that gate is asked before any stage judgement, because a program that is not accepting reports cannot be hunted whatever its stages say). A tool asked for a stage the record does not permit refuses and quotes the record, so the decision is in the file rather than in the operator's intent. A produce record's constraints may also carry the quotes the proof bounds read, by kind: result (the class that decides whether a tool's output is a report at all), environment (root, modified builds, runtime manipulation), interaction (what the victim has to do), mobile_class (the mobile exclusions), rate and accounts. engine/mobile_proof.py reads those kinds and refuses in four named classes; a kind the record does not carry leaves that refusal without a quote rather than with an invented one. Two additions on 2026-12-31. First, the state 'offline_no_service_contact': the stage reads a package already in hand and sends no request to anyone, so a clause about scanners and tools against a service neither authorises it nor forbids it, and recording it as a permission would claim something the policy never gave. It opens the stage exactly as 'offline' does. Second, a program record may carry package_list_enforced, and then its package_ids decide which package a run is for: a package the record does not list is refused as not the asset, and a listed package marked production false or documented_experimental true is refused as out of scope. The other records predate the field and keep their behaviour until each is read again.",
   "stages": {
     "discover": "Enumerate the program's Android assets from its live scope and obtain each package with its provenance proved.",
     "unpack": "Decode the package: manifest, resources, DEX, native libraries.",
@@ -15,6 +15,275 @@
     "_why": "Obtaining a copy from a third-party source and proving its signature touches no program asset, and reading a package already held is the offline class the catalogue already runs under (config/program_rules.json). Building an app that talks to the program's product is testing, and testing is what a policy governs."
   },
   "programs": {
+    "amazonvrp": {
+      "checked": "2026-12-31",
+      "basis_strength": "explicit",
+      "accepting_submissions": true,
+      "source": "https://hackerone.com/amazonvrp/policy_scopes",
+      "policy_copy": "data/policies/amazonvrp.md",
+      "identification_header": "amazonvrpresearcher_<h1username>",
+      "package_list_enforced": true,
+      "scope_read": {
+        "read_at": "2026-12-31T07:58+02:00",
+        "read_by": "live scope tab, read with the researcher's own session",
+        "asset_type_label": "Android: Play Store",
+        "entries": 31,
+        "unique_packages": 31,
+        "program_assets_in_scope": 103,
+        "note": "31 Android entries on the scope tab, all In scope and Eligible. The count is the Android subset of the 103 assets the program header states; it is not a count of the whole scope."
+      },
+      "exclusions": {
+        "non_production_assets": {
+          "quote": "Anything that is non-production asset (e.g. - test, qa, integ, preprod, gamma, beta, user-aliases, regions)",
+          "section": "Out-of-Scope Assets",
+          "note": "The program's own words put this class out of scope. A host or package in this class is not a finding, whatever the app does with it."
+        },
+        "documented_experimental_features": {
+          "rule": "A feature their documentation calls experimental is out of scope even when it emits no experimental warning.",
+          "note": "The program's policy uses 'experimental' only about the rewards programme itself, so no asset here is marked experimental today. The rule is recorded so that an asset that later is marked experimental is refused by the record rather than by an operator's memory."
+        },
+        "signal_requirement": {
+          "note": "The program page states a past-year Signal requirement of 0.0 or higher, with trial reports for researchers below it. This is submission friction, not a testing limit, so it rides in the record and changes how a report is filed rather than whether a stage may run.",
+          "source": "program page sidebar, read 2026-12-31T07:58+02:00"
+        }
+      },
+      "stages": {
+        "discover": {
+          "state": "not_governed",
+          "quote": null,
+          "section": null,
+          "note": "Reading the program's scope tab and its package ids is a platform read, and obtaining a copy from a third-party mirror while proving its signature touches no program asset, which is the class rule this file already applies to discover. The state is not flat: any step that would touch the program's own service is not part of this stage, and if one were added it would be governed by stages.produce.constraints, never by this state.",
+          "constraints": {
+            "program_service_contact": "none",
+            "third_party_and_platform_reads": "the program's scope tab and a package mirror, neither of which is the program's own service",
+            "if_a_step_touches_the_program_service": "governed by stages.produce.constraints, not by this stage's state"
+          }
+        },
+        "unpack": {
+          "state": "offline_no_service_contact",
+          "quote": null,
+          "section": null,
+          "note": "Decoding a package already in hand sends no request to anyone. The scanning clause governs automated scanners and tools against a service, so it neither authorises this stage nor forbids it: the stage sits outside that clause entirely, and the state says exactly that rather than borrowing a permission the policy never gave."
+        },
+        "analyse": {
+          "state": "offline_no_service_contact",
+          "quote": null,
+          "section": null,
+          "note": "Reading the decoded package for components, guards, secrets, certificates and behaviour is offline and contacts no service. Like unpack, it is neither permitted nor forbidden by the scanning clause, because that clause is about requests to a service and this stage makes none."
+        },
+        "produce": {
+          "state": "bounded",
+          "quote": "Limited usage of automated scanners/tools is allowed with above User-Agent applied.",
+          "section": "How to Conduct Testing",
+          "note": "The only stage that talks to Amazon, and the policy governs it in its own words: a mandatory User-Agent, a ceiling of 5 requests per second to a single service, and an account created on the HackerOne alias. The stage runs, and the ceiling travels with the result.",
+          "constraints": {
+            "purpose": "a demonstrated security impact reached through a listed Amazon app against a listed Amazon asset; the app is itself a listed asset, so the stage is not refused, and what a report stands on is the impact.",
+            "rate": "not more than 5 requests per second to a single service",
+            "identification": "every request carries the User-Agent string amazonvrpresearcher_<h1username>",
+            "accounts": "accounts are created with the researcher's HackerOne alias address",
+            "policy_quotes": [
+              {
+                "kind": "rate",
+                "quote": "Scanners/tools must be configured to not send more than 5 requests per second to a single service."
+              },
+              {
+                "kind": "accounts",
+                "quote": "Use the User-Agent string `amazonvrpresearcher_yourh1username` while testing."
+              }
+            ]
+          }
+        }
+      },
+      "note": "Read 2026-12-31 from the program's live scope tab and the policy copy already in data/policies/amazonvrp.md. The Android asset list is the scope tab's own Android subset, carried with its denominator and read time. Automation is permitted by the program's text with a User-Agent requirement and a rate ceiling; that permission is recorded at the produce stage, where the only traffic in this chain happens, and nowhere else.",
+      "package_ids": [
+        {
+          "id": "com.amazon.aba.application",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.aba.application"
+        },
+        {
+          "id": "com.amazon.amazonvideo.livingroom",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.astro",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.astro"
+        },
+        {
+          "id": "com.amazon.avod.thirdpartyclient",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.avod.thirdpartyclient"
+        },
+        {
+          "id": "com.amazon.clouddrive.photos",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.dee.app",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.enterprise.access.android",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.firetv.recast.blaster.aosp",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.flex.rabbit",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.flex.rabbit"
+        },
+        {
+          "id": "com.amazon.helix.prod",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.helix.prod"
+        },
+        {
+          "id": "com.amazon.kindle",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.mShop.android.business.shopping",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.mShop.android.business.shopping"
+        },
+        {
+          "id": "com.amazon.mShop.android.shopping",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.mShop.android.shopping"
+        },
+        {
+          "id": "com.amazon.mp3",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.mp3"
+        },
+        {
+          "id": "com.amazon.mp3.automotiveOS",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.mp3.automotiveOS"
+        },
+        {
+          "id": "com.amazon.music.tv",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.music.tv"
+        },
+        {
+          "id": "com.amazon.primenow.seller.android",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.relay",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.relay"
+        },
+        {
+          "id": "com.amazon.sellerflexmobile",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.sellermobile.android",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.sellermobile.android"
+        },
+        {
+          "id": "com.amazon.sft.rangoli.seller.app",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.sft.rangoli.seller.app"
+        },
+        {
+          "id": "com.amazon.shopperpanel.android.mobile.app",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.storm.lightning.client.aosp",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.swa.mobileapp",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.tahoe.grownups",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.tahoe.grownups"
+        },
+        {
+          "id": "com.amazon.tails",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.technician.android",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible"
+        },
+        {
+          "id": "com.amazon.warhol.android",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.warhol.android"
+        },
+        {
+          "id": "com.amazon.ziggy.android",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=com.amazon.ziggy.android"
+        },
+        {
+          "id": "in.amazon.mShop.android.business.shopping",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=in.amazon.mShop.android.business.shopping"
+        },
+        {
+          "id": "in.amazon.mShop.android.shopping",
+          "asset_type": "GOOGLE_PLAY_APP_ID",
+          "production": true,
+          "evidence": "live scope read 2026-12-31T07:58+02:00 from https://hackerone.com/amazonvrp/policy_scopes: the entry appears as 'Android: Play Store', state 'In scope', severity Critical, Eligible, Play listing https://play.google.com/store/apps/details?id=in.amazon.mShop.android.shopping&hl=en_US"
+        }
+      ]
+    },
     "coinbase": {
       "checked": "2026-12-22",
       "basis_strength": "none",

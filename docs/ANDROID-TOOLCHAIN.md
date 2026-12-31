@@ -307,11 +307,17 @@ on, read from the program's live HackerOne policy page on 2026-12-22.
 | playtika | none recorded | silent | none | none recorded: the policy governs traffic from scripts and pays mobile best-practice findings only with a working proof of concept | yes | "All HTTP requests sent as part of this Program - including manual testing, browser traffic, Burp/proxy replay, scripts, and scanners - must include the HTTP header X-Bug-Bounty: [Your-H1 handle]" |
 | grab | `com.grabtaxi.passenger`, `com.grabtaxi.driver2`, `com.grab.merchant`, `com.grabpay.merchant` | permitted | explicit | Frida and Appmon runtime work closed; the crash-only result closed and the leak admitted; the Android list names no modified-APK or unofficial-system clause; a separate harness, the store build and no repack are this record's own choices, not a Grab rule | yes | "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is commonly in scope)" |
 | gojek | `com.gojek.app`, `com.gojek.partner` | permitted | explicit | Frida, Appmon and any other hooking tool from a rooted or jailbroken environment closed; a modified APK or IPA through an unofficial system closed; the crash-only result closed and the leak admitted; and the program is closed to submissions, which gates every stage before this one | **no** - "Gojek is not accepting submissions at this time." | "Crashes due to malformed Intents sent to exported Activity/Service/BroadcastReceiver (exploiting these for sensitive data leakage is in scope) but if you can interact with a service to leak data then please let us know." |
+| amazonvrp | 31 Android Play Store packages - the scope tab's Android subset of the 103 assets the program header states, read live on 2026-12-31 | bounded | explicit | a mandatory User-Agent `amazonvrpresearcher_<h1username>`, at most 5 requests per second to a single service, and an account on the HackerOne alias; non-production assets out of scope by the program's own words; no asset here is documented experimental, and one that later is would be refused by the record | yes | "Limited usage of automated scanners/tools is allowed with above User-Agent applied." |
 
 - **not governed** - obtaining a copy from a third party and proving its signature
   touches no program asset.
 - **offline** - reading a package already held, the class `config/program_rules.json`
   already runs under.
+- **offline_no_service_contact** - the stage reads a package already in hand and sends
+  no request to anyone. A clause about scanners and tools against a service neither
+  authorises it nor forbids it, so the state opens the stage the way `offline` does and
+  carries no quote: recording it as a permission would claim something the policy never
+  gave. Amazon's `unpack` and `analyse` are the first stages recorded this way.
 - **permitted** - a sentence in the policy admits the stage, and the note in the record
   carries that sentence and its bounds. A permitted stage runs.
 - **bounded** - a sentence sets an explicit ceiling on what a proof may do while
@@ -329,6 +335,16 @@ discover it was not permitted. A program with no record refuses every governed s
 `accepting_submissions` is asked first: Gojek's stage record permits produce and that
 permission is not an open door, so a run there is refused as
 `program_not_accepting_submissions` before any stage is judged.
+
+**The asset list is part of the gate.** A record may carry `package_list_enforced`,
+and then its `package_ids` decide which package a run is for: a package the record
+does not list is refused as `package_not_a_listed_asset` (a package with a similar
+name is not a substitute), and a listed package marked `production: false` or
+`documented_experimental: true` is refused as out of scope before the file is opened.
+Amazon's record is the first to carry it, with the 31 Android packages its scope tab
+listed, the read time and the denominator. The older records predate the field and
+keep their behaviour until each is read again, which is a rollout rather than a rule
+their authors never wrote.
 
 **Two rows that must not be flattened.** Grab's Android list closes Frida and Appmon
 runtime work and names no clause about a repackaged APK; Gojek's closes the same

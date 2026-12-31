@@ -76,7 +76,11 @@ STATES = (OPEN, BOUNDED, CLOSED, UNKNOWN)
 
 # A stage state that lets the stage run. `bounded` is not in this list because it
 # is not the same answer: it runs, and the ceiling travels with it.
-STAGE_OPEN_STATES = ("permitted", "not_governed", "offline")
+# `offline_no_service_contact` says the stage reads a package already in hand and
+# sends no request to anyone, so a clause about scanners against a service neither
+# authorises it nor forbids it; it opens the stage the way `offline` does, and the
+# name keeps it from reading as a permission the policy never gave.
+STAGE_OPEN_STATES = ("permitted", "not_governed", "offline", "offline_no_service_contact")
 
 # The classes this module can name. The first three are the tool's own; the rest
 # are the gates the tool never had, and they follow its naming.

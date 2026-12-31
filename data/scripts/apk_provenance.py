@@ -146,6 +146,26 @@ def load_policy():
         return None
 
 
+# The states a stage record may carry and still let the stage run. `bounded` is
+# here because it runs with a ceiling that travels in the result, and
+# `offline_no_service_contact` because a stage that reads a package already in
+# hand contacts no service: a policy clause about scanners against a service
+# neither authorises it nor forbids it, so recording it as a permission would
+# claim something the policy never gave.
+STAGE_OPEN_STATES = (
+    "permitted",
+    "bounded",
+    "not_governed",
+    "offline",
+    "offline_no_service_contact",
+)
+
+# A record that carries this field makes its package_ids the list a run is
+# checked against. Records written before the field keep their old behaviour
+# rather than being refused by a rule they never carried.
+PACKAGE_LIST_ENFORCED = "package_list_enforced"
+
+
 def policy_for(policy, program, stage):
     """The record of what the program's policy says about this stage."""
     if not policy or not program:
@@ -201,7 +221,7 @@ def policy_refusal(record):
     if not record:
         return None
     state = record.get("state")
-    if state in ("permitted", "bounded", "not_governed", "offline"):
+    if state in STAGE_OPEN_STATES:
         return None
     kind = "stage_forbidden_by_policy" if state == "forbidden" else "stage_silent_in_policy"
     if state == "forbidden":
@@ -212,6 +232,49 @@ def policy_refusal(record):
                   "%s" % (record["stage"], record["program"],
                            ("; " + record["note"]) if record.get("note") else ""))
     return kind, detail
+
+
+def asset_refusal(policy, program, package):
+    """(class, detail) when the package is not the asset the program lists.
+
+    Asked only for a program whose record enforces its package list, and asked
+    before the file is opened, so the refusal names the asset rather than the
+    bytes. Three refusals live here: a package the record does not list (a
+    similar name is not a substitute), a listed package the record marks
+    non-production (the program's own text puts that class out of scope), and a
+    listed package marked as documented experimental (out of scope even when it
+    emits no experimental warning).
+    """
+    if not policy or not program:
+        return None
+    record = (policy.get("programs") or {}).get(program) or {}
+    if not record.get(PACKAGE_LIST_ENFORCED):
+        return None
+    listed = record.get("package_ids") or []
+    if not package:
+        return ("package_not_named",
+                "%s enforces its package list, so a run there has to name the package it is for; "
+                "one of %d listed assets" % (program, len(listed)))
+    wanted = package.strip().lower()
+    for entry in listed:
+        if (entry.get("id") or "").strip().lower() != wanted:
+            continue
+        if entry.get("production") is False:
+            return ("asset_non_production_out_of_scope",
+                    "%s is listed for %s as a non-production asset, and the program's own text puts "
+                    "non-production assets out of scope%s"
+                    % (package, program,
+                       (": " + entry["evidence"]) if entry.get("evidence") else ""))
+        if entry.get("documented_experimental") is True:
+            return ("asset_documented_experimental_out_of_scope",
+                    "%s is an asset their documentation calls experimental, which the program puts "
+                    "out of scope even when it emits no experimental warning%s"
+                    % (package, (": " + entry["evidence"]) if entry.get("evidence") else ""))
+        return None
+    return ("package_not_a_listed_asset",
+            "%s is not one of the %d packages %s lists in scope, so it is not the asset this run is "
+            "for; a package with a similar name is not a substitute"
+            % (package, len(listed), program))
 
 
 # ---------------------------------------------------------------------------
@@ -890,6 +953,12 @@ def main(argv=None):
     blocked = policy_refusal(policy_record)
     if blocked:
         return _refuse(blocked[0], blocked[1])
+    # The program's own asset list decides whether this package is the asset the
+    # run is for. Asked here, before the file is opened, so a package that is not
+    # the listed one is refused by name rather than read and reported on.
+    wrong_asset = asset_refusal(load_policy(), args.program, args.package)
+    if wrong_asset:
+        return _refuse(wrong_asset[0], wrong_asset[1])
 
     _contract.count_reads()
 
