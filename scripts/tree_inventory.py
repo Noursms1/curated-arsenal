@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import sys
@@ -159,6 +160,36 @@ def walked_files() -> List[str]:
             if name.endswith(".py"):
                 found.append(os.path.relpath(os.path.join(root, name), ROOT).replace(os.sep, "/"))
     return sorted(found)
+
+
+def python_tree_hash(files: Optional[Sequence[str]] = None) -> str:
+    """A hash over the paths and the contents of the Python files this walk reads.
+
+    Python only, on purpose. The registry this is written into is JSON and the documents
+    are generated from it, so a data edit or a regeneration must not invalidate the
+    measurement of the code it measured. Paths are part of the input, so a rename moves it.
+    """
+    digest = hashlib.sha256()
+    for rel in sorted(files if files is not None else walked_files()):
+        digest.update(rel.encode("utf-8"))
+        digest.update(b"\0")
+        with open(os.path.join(ROOT, rel), "rb") as handle:
+            digest.update(hashlib.sha256(handle.read()).digest())
+        digest.update(b"\0")
+    return digest.hexdigest()[:16]
+
+
+def hash_problem(registry: Dict[str, Any],
+                 files: Optional[Sequence[str]] = None) -> Optional[str]:
+    """Whether the registry's measured hash still names this tree, and why not."""
+    measured = str(registry.get("measured_python_tree_hash") or "").strip()
+    if not measured:
+        return "the registry carries no measured_python_tree_hash"
+    current = python_tree_hash(files)
+    if measured != current:
+        return ("measured_python_tree_hash is %s but the Python files in this tree hash to "
+                "%s: the measurement is stale" % (measured, current))
+    return None
 
 
 def _source(rel: str) -> str:
@@ -577,6 +608,13 @@ def network_document(sites: Sequence[Dict[str, Any]], registry: Dict[str, Any],
         "A site is a syntactic call, not a connection: a constructor builds an object and the "
         "connection happens at the call that follows it. The two are counted apart.",
         "",
+        "**Measured at `%s` over the %d Python files this walk reads.** The hash covers their "
+        "paths and their contents and nothing else: not this registry, not the documents "
+        "generated from it, so a data edit does not invalidate the measurement of the code. "
+        "`--check` recomputes it and fails when it has moved." % (
+            registry.get("measured_python_tree_hash") or "no recorded hash",
+            len(walked_files())),
+        "",
         "## What this inventory cannot say",
         "",
     ]
@@ -819,11 +857,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                   % (os.path.relpath(path, ROOT), args.inventory))
             return 1
         if args.inventory == "network":
-            problems = registry_problems(scan_network_sites(), load_registry())
+            registry = load_registry()
+            problems = registry_problems(scan_network_sites(), registry)
             if any(problems.values()):
                 for name, rows in problems.items():
                     for row in rows:
                         print("%s: %s" % (name, row))
+                return 1
+            stale_hash = hash_problem(registry)
+            if stale_hash:
+                print(stale_hash)
                 return 1
         print("the inventory is current: %d %s" % (
             summary.get("sites") or summary.get("entrypoints"),

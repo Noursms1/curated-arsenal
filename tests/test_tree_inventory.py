@@ -169,6 +169,32 @@ def test_a_none_stated_row_without_a_note_is_reported():
     assert any("no note" in str(row.get("why")) for row in problems["stale"])
 
 
+def test_the_registry_measures_the_tree_and_not_the_moment():
+    """Two named fields, because `measured_at` was neither a time nor a commit."""
+    registry = inventory.load_registry()
+    assert "measured_at" not in registry
+    assert registry.get("base_commit") == "7d59894be4dd945c38884283ba4f10688b2c8c38"
+    assert registry.get("measured_python_tree_hash")
+    assert inventory.hash_problem(registry) is None
+
+
+def test_a_hash_from_an_older_tree_is_stale():
+    """A fixture carrying an old hash fails, so the field is a measurement and not a note."""
+    registry = dict(inventory.load_registry())
+    registry["measured_python_tree_hash"] = "0000000000000000"
+    problem = inventory.hash_problem(registry)
+    assert problem and "stale" in problem
+    assert "0000000000000000" in problem
+
+
+def test_the_hash_moves_when_the_python_files_move():
+    """The check that cannot fail is the check that proves nothing."""
+    one = inventory.python_tree_hash(["app.py"])
+    two = inventory.python_tree_hash(["app.py", "scripts/tree_inventory.py"])
+    assert one != two
+    assert len(one) == 16 and all(c in "0123456789abcdef" for c in one)
+
+
 def test_a_row_registered_twice_is_reported():
     sites = _sites("import requests\ndef go(url):\n    requests.get(url)\n")
     problems = inventory.registry_problems(sites, _registry(_row(), _row()))
