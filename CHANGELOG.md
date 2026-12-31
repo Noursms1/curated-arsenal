@@ -14,11 +14,12 @@ Dates are the day the work landed on `main`. Entries are newest first.
 `scripts/tree_inventory.py`, `config/network_sites.json`, `docs/NETWORK-SITES.md`,
 `docs/ENTRYPOINTS.md`, `tests/test_tree_inventory.py`.
 
-`engine/net_guard.py` said a static check looked for new connection sites outside the
-modules allowed to have them. No such check existed, which is why a branch could add an
-in-process HTTP caller and stay green. `scripts/tree_inventory.py` is that walk, as a
-syntax walk and not a text search, and it produces two inventories whose denominators are
-kept apart and never added together.
+`engine/net_guard.py` said a static check looked for new connection sites outside the modules
+allowed to have them. The old guard sentence named a module-level check: scripts/net_sites.py,
+with LISTED, KNOWN_UNGUARDED, and config/net_sites_decisions.json. That check existed; it
+decided on modules, not sites, and never examined the 208 tool sites.
+`scripts/tree_inventory.py` is that walk, as a syntax walk and not a text search, and it
+produces two inventories whose denominators are kept apart and never added together.
 
 **The network sites.** Every syntactic network API call in the tree, each with its role
 (client, server bind, udp, probe), its destination class and its guard state as two
