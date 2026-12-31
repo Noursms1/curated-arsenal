@@ -8,6 +8,37 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
+## Unreleased - branch `feat/authenticated-crawl`
+
+### An authenticated crawl: the walk behind one account's login, bounded and read-only
+`engine/crawl.py`, `scripts/crawl.py`, `tests/test_crawl.py`, `tests/crawl_fixtures.py`,
+`docs/CRAWL.md`, `skills/engine-answers/authenticated-crawl-what-may-a-session-carry.md`.
+
+The gap was that every check is a point probe: a URL, an endpoint or a token, answered about
+as an anonymous visitor. `engine/crawl.py` walks the pages behind one account's own session
+on one host, and refuses to start unless the session is verified and the user's own, the
+policy was read and is current, automation and authenticated testing are both allowed, the
+seed is inside the program's asset list, the bounds were stated by the caller, and the
+policy states a rate.
+
+The walk sends `GET` or `HEAD` and nothing else, never submits a form, skips a path whose own
+words say it changes state, and stops by name on a 401 (`session_expired`), a 429
+(`rate_limited`), a redirect to a sign-in page (`redirect_to_sign_in`) or a challenge path -
+none of them retried. Every URL and every redirect target is checked against the host and the
+asset list before it is fetched, and a host seen in a link is recorded as discovered and never
+walked.
+
+The session is a reference, not a value: the plan and the record carry its label, its program,
+its host and its proof block, never a cookie or a header. A page is kept as a URL, a status, a
+content type, a digest and a title, never as a body; the record is scrubbed against the
+session's own secrets and refused if one survives. The retention period is declared with every
+record.
+
+The proof is a local app on loopback with five fixtures - a successful login, an expired
+session, an off-scope redirect, a rate limit and a 403 - and the app that stands for an
+off-scope host is asserted to have received nothing. No session has been opened against a real
+program, and no route calls the crawl yet.
+
 ## Unreleased - branch `feat/apk-code-index`
 
 ### An APK's code as an inventory, with its denominators kept apart
