@@ -2,7 +2,7 @@
  "version": 1,
  "denominator": "syntactic network API sites",
  "base_commit": "7d59894be4dd945c38884283ba4f10688b2c8c38",
- "measured_python_tree_hash": "a4338b10af435136",
+ "measured_python_tree_hash": "2ee925ea77124544",
  "limits": [
   "The scan is syntactic: it reads Python syntax trees and nothing else. It does not prove the absence of a call built at run time (getattr, a table of functions, an eval) or of an external binary that opens its own network connection.",
   "'Zero dynamic' in this inventory means zero inside the patterns the scanner knows, not zero in the program.",
