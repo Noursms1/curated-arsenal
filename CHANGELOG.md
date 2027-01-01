@@ -109,7 +109,7 @@ programs it cannot plan counted rather than dropped.
 
 The gap was that every check is a point probe: a URL, an endpoint or a token, answered about
 as an anonymous visitor. `engine/crawl.py` walks the pages behind one account's own session
-on one origin, and refuses to start unless the session is verified and the user's own, the
+on one host, and refuses to start unless the session is verified and the user's own, the
 policy was read and is current, automation and authenticated testing are both allowed, the
 seed is inside the program's asset list, the bounds were stated by the caller, and the
 policy states a rate.
