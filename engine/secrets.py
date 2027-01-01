@@ -21,6 +21,7 @@ leak.
 """
 from __future__ import annotations
 
+import hashlib
 import math
 import os
 import re
@@ -67,6 +68,17 @@ def redact(value: str) -> str:
     return "%s...%s (%d chars)" % (value[:4], value[-2:], len(value))
 
 
+def fingerprint(value: str) -> str:
+    """A stable name for a value, so a baseline can name a hit without holding it.
+
+    Sixteen hex characters of SHA-256. Two runs over the same value agree, two
+    different values do not, and the digest is not a way back to the credential: a
+    baseline that carried the value would be a second copy of the secret, which is the
+    leak this module exists to report rather than repeat.
+    """
+    return hashlib.sha256(value.encode("utf-8", "replace")).hexdigest()[:16]
+
+
 def _line_of(text: str, index: int) -> int:
     return text.count("\n", 0, index) + 1
 
@@ -101,8 +113,14 @@ def _looks_like_a_value(value: str) -> bool:
     return has_letter and has_other
 
 
-def scan_text(text: str, *, path: str = "<memory>") -> List[Dict[str, Any]]:
-    """Every credential-shaped value in this text, with its score and its place."""
+def scan_text(text: str, *, path: str = "<memory>",
+              fingerprints: bool = False) -> List[Dict[str, Any]]:
+    """Every credential-shaped value in this text, with its score and its place.
+
+    `fingerprints` adds a digest of the value to each hit. A baseline needs it to name
+    the same hit across two runs, because the value itself is redacted here and a line
+    number moves; it is off by default so a caller that prints a hit is unchanged.
+    """
     hits: List[Dict[str, Any]] = []
     seen = set()
     for name, pattern, description in SHAPES:
@@ -111,7 +129,7 @@ def scan_text(text: str, *, path: str = "<memory>") -> List[Dict[str, Any]]:
             if (name, match.start()) in seen:
                 continue
             seen.add((name, match.start()))
-            hits.append({
+            hit = {
                 "path": path,
                 "line": _line_of(text, match.start()),
                 "shape": name,
@@ -120,7 +138,10 @@ def scan_text(text: str, *, path: str = "<memory>") -> List[Dict[str, Any]]:
                 "value_redacted": redact(value),
                 "validation": "not_validated",
                 "reason": "validation is per provider and was not attempted",
-            })
+            }
+            if fingerprints:
+                hit["fingerprint"] = fingerprint(value)
+            hits.append(hit)
     for match in ASSIGNMENT.finditer(text):
         name, value = match.group(1), match.group(2)
         if any(h["value_redacted"] == redact(value) for h in hits):
@@ -134,7 +155,7 @@ def scan_text(text: str, *, path: str = "<memory>") -> List[Dict[str, Any]]:
         score = shannon_entropy(value)
         if score < MIN_ASSIGNMENT_ENTROPY:
             continue
-        hits.append({
+        hit = {
             "path": path,
             "line": _line_of(text, match.start()),
             "shape": "assignment:%s" % name.lower(),
@@ -143,11 +164,20 @@ def scan_text(text: str, *, path: str = "<memory>") -> List[Dict[str, Any]]:
             "value_redacted": redact(value),
             "validation": "not_validated",
             "reason": "no provider shape, so there is no harmless identity check to make",
-        })
+        }
+        if fingerprints:
+            hit["fingerprint"] = fingerprint(value)
+        hits.append(hit)
     return hits
 
 
-def scan_paths(paths: Iterable[str], *, skip_dirs=(".git", "__pycache__", "node_modules")) -> List[Dict[str, Any]]:
+# A file larger than this is not read: a scan that stops somewhere has to say where,
+# and the gate that uses this counts what it skipped rather than calling the rest clean.
+MAX_BYTES = 2 * 1024 * 1024
+
+
+def scan_paths(paths: Iterable[str], *, skip_dirs=(".git", "__pycache__", "node_modules"),
+               fingerprints: bool = False) -> List[Dict[str, Any]]:
     """Scan files or directories, text only, with a size cap per file."""
     hits: List[Dict[str, Any]] = []
     for path in paths:
@@ -155,13 +185,15 @@ def scan_paths(paths: Iterable[str], *, skip_dirs=(".git", "__pycache__", "node_
             for dirpath, dirnames, filenames in os.walk(path):
                 dirnames[:] = [d for d in dirnames if d not in skip_dirs]
                 for name in filenames:
-                    hits.extend(_scan_file(os.path.join(dirpath, name)))
+                    hits.extend(_scan_file(os.path.join(dirpath, name),
+                                           fingerprints=fingerprints))
         else:
-            hits.extend(_scan_file(path))
+            hits.extend(_scan_file(path, fingerprints=fingerprints))
     return hits
 
 
-def _scan_file(path: str, cap: int = 2 * 1024 * 1024) -> List[Dict[str, Any]]:
+def _scan_file(path: str, cap: int = MAX_BYTES,
+               fingerprints: bool = False) -> List[Dict[str, Any]]:
     try:
         if os.path.getsize(path) > cap:
             return []
@@ -171,4 +203,4 @@ def _scan_file(path: str, cap: int = 2 * 1024 * 1024) -> List[Dict[str, Any]]:
         return []
     if b"\x00" in raw[:1024]:
         return []  # binary
-    return scan_text(raw.decode("utf-8", "replace"), path=path)
+    return scan_text(raw.decode("utf-8", "replace"), path=path, fingerprints=fingerprints)

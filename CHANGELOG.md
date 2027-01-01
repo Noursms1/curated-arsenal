@@ -10,6 +10,40 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## Unreleased
 
+### The secrets gate reads the tree with the engine, and names what it finds
+`scripts/committed_secrets.py`, `cases/committed-secrets-baseline.json`,
+`.github/workflows/ci.yml`, `engine/secrets.py`, `docs/SECRETS.md`,
+`tests/test_committed_secrets_gate.py`, `docs/ENTRYPOINTS.md`, `config/network_sites.json`,
+`docs/NETWORK-SITES.md`.
+
+The CI job called "no committed secrets" ran one case-sensitive `grep` over five extensions, with a
+pattern that stopped at a quotation mark: a quoted `api_key = "..."` in a `.py` passed it, and so
+did a `ghp_...` in a `.sh` and a PEM header in a `.txt`. The job now runs
+`scripts/committed_secrets.py`, which puts every tracked file through
+`engine.secrets.scan_paths` - the detector the repository already had and had never pointed at
+itself. On the five cases the grep let through, the module found every one, so the detector was
+never the gap.
+
+A hit is named in `cases/committed-secrets-baseline.json` by path, detector, shape, a 16-character
+fingerprint of the value and the number of copies, not by line, and the baseline carries the reason
+each one is allowed: measured on `main` at `edd18e8` over 1,309 tracked files (1,301 scanned, 8
+binary and named), 134 hits - 51 the precision layer accepts, each with a written reason, and 83 it
+refuses, each carrying its own, over 128 entries. The two counts stay apart, and the commit that
+carries the gate adds three files and no hit. A hit that is not in the file fails the job, and so
+does an entry that is gone or whose count changed, so the number is re-taken rather than carried. A
+tracked `.env` or `.env.*` fails by name; only `.env.example` and `.env.sample` may be tracked.
+
+`engine.secrets.fingerprint` is new, and `scan_text` and `scan_paths` take `fingerprints=False`, so
+a caller that prints a hit is unchanged. The gate's break-glass test plants a secret in a temporary
+tree and requires it to fail, and the fixtures for the five missed cases are assembled at run time,
+so the test file holds no key-shaped literal of its own. The output carries the path, the line, the
+shape and the redacted value; the raw value never reaches the log.
+
+Two generated documents move with it, because two Python files were added: the entrypoint inventory
+goes from 358 to 359 (`cli script` from 250 to 251) and the network-site inventory re-measures the
+Python tree hash and its file count. Neither new file opens a network site, so the site rows are
+unchanged.
+
 ### Two inventories from one syntax walk: the network sites, and the entrypoints
 `scripts/tree_inventory.py`, `config/network_sites.json`, `docs/NETWORK-SITES.md`,
 `docs/ENTRYPOINTS.md`, `tests/test_tree_inventory.py`.

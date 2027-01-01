@@ -25,6 +25,46 @@ and `AKIAIOSFODNN7CONTROL` in the control server; the Slack match is `xoxb-01234
 a test fixture; the `YourApiKeyToken` placeholder in `integer_overflow_v62.py` is Etherscan's own
 documentation string. **No live credential is in the working tree.**
 
+That 42 was six directories rather than the tracked tree. The gate below measures the tree, and the
+number it found there is larger for that reason, not because the tree got worse.
+
+## The gate: every tracked file, every run
+
+`.github/workflows/ci.yml` named a job "no committed secrets" and ran one case-sensitive `grep`
+over five extensions, with a pattern that stopped at a quotation mark. On the cases it let through -
+a quoted `api_key = "..."` in a `.py`, a quoted `PASSWORD = "..."`, a `ghp_...` in a `.sh`, a PEM
+header in a `.txt`, an `sk_live_...` in a `.md` - this module found every one. The detector was
+never the gap: nothing called it on this repository's own tree.
+
+`scripts/committed_secrets.py` is that caller, and the job now runs `--check`. Measured at
+`edd18e8` over the tracked tree: **1,309 tracked files, 1,301 scanned, 8 binary and named rather
+than skipped silently, 134 hits**. The commit that carries the gate adds three files - the gate, its
+test and the baseline - and no hit, so the measurement in the file reads 1,312 tracked and 1,304
+scanned with the same 134 hits.
+
+Every hit is named in `cases/committed-secrets-baseline.json` by path, detector, shape, a
+16-character fingerprint of the value and the number of copies, never by line: a line number moves
+when a line is added above it. The precision layer's verdict is recorded for each, and the two
+verdicts are kept apart, entry by entry, because the same value can sit in a value in one file and in
+prose in another:
+
+| what the precision layer said | hits |
+| --- | --- |
+| accepted | 51 |
+| refused | 83 |
+| total | 134 |
+
+An accepted hit cannot enter the baseline without a written reason; a refused one carries the
+layer's own. A hit that appears fails the gate, and so does an entry that is gone or whose count
+changed, because the
+file is a measurement and a measurement that is not re-taken is a claim about a tree that no longer
+exists. A tracked `.env` or `.env.*` fails by name whatever it holds; only `.env.example` and
+`.env.sample` may be tracked.
+
+The gate prints the path, the line, the shape and the redacted value. The raw value never leaves the
+module, and `engine.secrets.fingerprint` exists so a baseline can name a hit without holding one:
+sixteen hex characters of SHA-256, which match across two runs and do not lead back to a credential.
+
 ## What the detector may claim, and what it may not
 
 The capability statement is one approved sentence, kept verbatim in
@@ -54,5 +94,6 @@ the world**: one real credential in a real corpus would settle it, and this repo
 
 ## What it does not do yet
 
-The surfaces that matter most are not wired: JS bundles, the GitHub org (history, not only the
-current tree), and provider validation. Each is a caller of this module rather than a change to it.
+This repository's own tree is now one caller of the module; three surfaces that matter more are
+still not wired: JS bundles, the GitHub org (history, not only the current tree), and provider
+validation. Each is another caller of this module rather than a change to it.
