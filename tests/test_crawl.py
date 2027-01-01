@@ -450,7 +450,7 @@ def test_a_redirect_to_a_sign_in_page_stops_the_walk():
     record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
     assert record["outcome"] == "stopped"
     assert record["stop"]["reason"] == crawl.REDIRECT_TO_SIGN_IN
-    assert record["coverage"]["complete"] is False
+    assert record["coverage"]["frontier_exhausted"] is False
 
 
 def test_a_refused_page_is_recorded_as_a_response_and_not_as_an_error():
@@ -469,7 +469,7 @@ def test_a_401_is_a_named_session_expiry_and_stops_the_walk():
     assert record["outcome"] == "stopped"
     assert record["stop"]["reason"] == crawl.SESSION_EXPIRED
     assert transport.urls == ["https://app.acme.test/", "https://app.acme.test/one"]
-    assert record["coverage"]["complete"] is False
+    assert record["coverage"]["frontier_exhausted"] is False
 
 
 def test_a_429_stops_the_walk_and_is_not_retried():
@@ -502,7 +502,7 @@ def test_the_depth_bound_stops_the_walk_and_names_what_it_did_not_fetch():
     assert any(row["reason"] == crawl.DEPTH_BUDGET for row in record["skipped"])
 
 
-def test_a_crawl_cut_by_its_budget_says_so_and_never_reads_as_complete():
+def test_a_crawl_cut_by_its_budget_says_so_and_never_reads_as_exhausted():
     site = {
         "https://app.acme.test/": ('<title>a</title><a href="/one">1</a><a href="/two">2</a>'
                                    '<a href="/three">3</a>'),
@@ -514,14 +514,14 @@ def test_a_crawl_cut_by_its_budget_says_so_and_never_reads_as_complete():
     record = crawl.run(_plan(max_requests=2), _session(), fetch=transport, sleep=lambda _: None)
     assert len(transport.urls) == 2
     assert record["coverage"]["capped"] is True
-    assert record["coverage"]["complete"] is False
+    assert record["coverage"]["frontier_exhausted"] is False
     assert record["coverage"]["not_fetched_total"] >= 1
     assert record["coverage"]["not_fetched"][0]["reason"] == crawl.REQUEST_BUDGET
 
 
-def test_a_crawl_that_reached_the_end_of_the_frontier_is_complete():
+def test_a_crawl_that_reached_the_end_of_the_frontier_is_exhausted():
     record = _walk()
-    assert record["coverage"]["complete"] is True
+    assert record["coverage"]["frontier_exhausted"] is True
     assert record["coverage"]["capped"] is False
     assert record["outcome"] == "walked"
 
@@ -857,5 +857,130 @@ def test_fixture_a_403_is_a_response_and_not_a_stop():
 
     assert record["outcome"] == "walked"
     assert record["responses"][0]["status"] == 403
-    assert record["coverage"]["complete"] is True
+    assert record["coverage"]["frontier_exhausted"] is True
     assert record["pages"] == []
+
+
+# ------------------------------------ what the proof says, and what a record keeps
+JWT = ("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0."
+       "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U")
+
+
+def test_the_plan_says_which_proof_level_the_session_reached():
+    with_marker = _plan()["session"]["verified"]
+    assert with_marker["proof_level"] == sessions.PROOF_IDENTITY
+
+    without = _plan(session=_session(verified={
+        "authenticated": True, "url": "https://app.acme.test/account",
+        "status": 200, "anonymous_status": 401,
+    }))["session"]["verified"]
+    assert without["proof_level"] == sessions.PROOF_AUTHENTICATED_ONLY
+    assert "marker" not in without
+
+
+def test_a_stored_proof_cannot_claim_an_identity_it_never_reached():
+    with pytest.raises(sessions.SessionError) as refused:
+        sessions.normalise(_session(verified={
+            "authenticated": True, "url": "https://app.acme.test/account",
+            "status": 200, "anonymous_status": 401, "proof_level": "identity",
+        }))
+    assert refused.value.code == "unverified_session"
+
+
+def test_a_session_without_an_owner_is_not_walked():
+    plan = _plan(session=_session(owner=None))
+    assert plan["state"] == crawl.REFUSED
+    assert crawl.SESSION_UNATTRIBUTED in plan["reasons"]
+
+
+def test_the_plan_names_the_seal_time_and_says_the_age_is_unknown():
+    block = _plan()["session"]
+    assert "created_at" not in block, "a seal time is not a capture time"
+    assert "sealed_at" in block
+    assert block["age"]["known"] is False
+
+
+def test_a_seed_that_cannot_be_recorded_is_refused_by_name():
+    plan = _plan(seed="https://app.acme.test/?token=SEKRET-9f2")
+    assert plan["state"] == crawl.REFUSED
+    assert crawl.SEED_NOT_RECORDABLE in plan["reasons"]
+
+
+def test_a_secret_in_a_link_leaves_the_record_and_not_the_request():
+    site = {
+        "https://app.acme.test/": ('<title>a</title>'
+                                   '<a href="/reports?access_token=SEKRET-9f2">r</a>'),
+        "https://app.acme.test/reports?access_token=SEKRET-9f2": "<title>Reports</title>",
+    }
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+
+    assert "https://app.acme.test/reports?access_token=SEKRET-9f2" in transport.urls
+    assert record["pages"][1]["url"] ==         "https://app.acme.test/reports?access_token=[redacted]"
+    assert "SEKRET-9f2" not in json.dumps(record)
+
+
+def test_a_value_shaped_like_a_jwt_is_redacted_whatever_its_name():
+    site = {
+        "https://app.acme.test/": '<title>a</title><a href="/x?q=%s">x</a>' % JWT,
+        "https://app.acme.test/x?q=" + JWT: "<title>X</title>",
+    }
+    record = crawl.run(_plan(), _session(), fetch=_Transport(site), sleep=lambda _: None)
+    assert record["pages"][1]["url"] == "https://app.acme.test/x?q=[redacted]"
+    assert JWT not in json.dumps(record)
+
+
+def test_a_query_that_names_no_secret_is_kept_as_it_was():
+    site = {
+        "https://app.acme.test/": '<title>a</title><a href="/reports?id=7&page=2">r</a>',
+        "https://app.acme.test/reports?id=7&page=2": "<title>Reports</title>",
+    }
+    record = crawl.run(_plan(), _session(), fetch=_Transport(site), sleep=lambda _: None)
+    assert record["pages"][1]["url"] == "https://app.acme.test/reports?id=7&page=2"
+
+
+def test_a_form_action_carries_its_secret_out_of_the_record():
+    site = {"https://app.acme.test/": ('<title>a</title>'
+                                       '<form action="/search?api_key=abcd1234ef">'
+                                       '<input name="q"></form>')}
+    record = crawl.run(_plan(), _session(), fetch=_Transport(site), sleep=lambda _: None)
+    assert record["pages"][0]["forms"] == ["https://app.acme.test/search?api_key=[redacted]"]
+
+
+def test_a_fragment_is_never_recorded():
+    site = {
+        "https://app.acme.test/": '<title>a</title><a href="/reports#top">r</a>',
+        "https://app.acme.test/reports": "<title>Reports</title>",
+    }
+    record = crawl.run(_plan(), _session(), fetch=_Transport(site), sleep=lambda _: None)
+    assert record["pages"][1]["url"] == "https://app.acme.test/reports"
+
+
+def test_a_walk_whose_pages_all_answered_403_says_so_in_its_statuses():
+    transport = _Transport({}, statuses={"https://app.acme.test/": 403})
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+
+    assert "complete" not in record["coverage"], "the old name is gone, not aliased"
+    assert record["coverage"]["frontier_exhausted"] is True
+    assert record["coverage"]["statuses"] == {"403": 1}
+    assert record["coverage"]["stop"] is None
+
+
+def test_a_stopped_walk_names_its_stop_and_a_cut_one_names_the_cap_it_touched():
+    stopped = crawl.run(
+        _plan(), _session(),
+        fetch=_Transport({}, statuses={"https://app.acme.test/": 429},
+                         headers={"https://app.acme.test/": {"retry-after": "60"}}),
+        sleep=lambda _: None)
+    assert stopped["coverage"]["frontier_exhausted"] is False
+    assert stopped["coverage"]["stop"] == crawl.RATE_LIMITED
+    assert stopped["coverage"]["statuses"] == {"429": 1}
+
+    cut = crawl.run(_plan(max_requests=1), _session(),
+                    fetch=_Transport(SITE), sleep=lambda _: None)
+    assert cut["coverage"]["capped"] is True
+    assert cut["coverage"]["caps_touched"] == ["max_requests"]
+
+    shallow = crawl.run(_plan(max_depth=0), _session(),
+                        fetch=_Transport(SITE), sleep=lambda _: None)
+    assert shallow["coverage"]["caps_touched"] == ["max_depth"]

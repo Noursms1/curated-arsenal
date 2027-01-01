@@ -122,9 +122,13 @@ def main(argv: Optional[list] = None) -> int:
         print("pace: one request every %s seconds, from the policy's own rate"
               % plan["pace"].get("interval_seconds"))
         print("retention: %s days" % plan["retention"]["days"])
+        proof = plan["session"].get("verified") or {}
         print("session: %s (%s), proof at %s" % (
-            plan["session"]["label"], plan["session"]["host"],
-            (plan["session"].get("verified") or {}).get("url")))
+            plan["session"]["label"], plan["session"]["host"], proof.get("url")))
+        print("proof: %s with the session, %s without it, level %s" % (
+            proof.get("status"), proof.get("anonymous_status"), proof.get("proof_level")))
+        print("sealed at %s; the account's own capture time is not recorded"
+              % plan["session"].get("sealed_at"))
     return 0
 
 

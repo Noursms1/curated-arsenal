@@ -22,9 +22,15 @@ code that enforces it and the test that fails if the enforcement is removed.
 ## The session is referenced, never carried
 
 The plan holds `sessions.metadata_of(session)`: the label, the program, the host, whether
-the account is the user's, the proof block, the creation time and the owner. It holds no
-cookie, no header and no token, and `run` takes the material as a separate argument, so a
-plan can be printed, logged or attached to a report without it.
+the account is the user's, the proof block with its level, the owner, and the time the
+session was stored, named `sealed_at`. The proof level is the claim the block is allowed to
+make: `identity` when a marker the page carries for this account matched, `authenticated_only`
+when the page only refused an anonymous visitor, and a stored block that claims the first
+without a marker is `unverified_session`. The owner is required - a session that names nobody
+is `session_unattributed` - and `age.known` is false, because the capture time is not
+recorded anywhere the plan can read. It holds no cookie, no header and no token, and `run`
+takes the material as a separate argument, so a plan can be printed, logged or attached to a
+report without it.
 `test_the_plan_carries_the_session_labels_and_never_its_material` fails if a cookie value
 appears in the plan.
 
@@ -75,8 +81,8 @@ walk as `rate_limited` with the program's `Retry-After`, and is not retried eith
 
 ## What it walks
 
-Every URL is checked before it is fetched: the host, the asset list, and the state-changing
-words. A link to another host is recorded as `off_host` and never fetched; a redirect's
+Every URL is checked before it is fetched: the normalized origin of the seed - scheme, host
+and effective port - the asset list, and the state-changing words. A link to another host is recorded as `off_host` and never fetched; a redirect's
 target is checked by the same rules before it is followed
 (`test_a_link_to_another_host_is_named_and_never_fetched`,
 `test_a_redirect_off_the_session_host_is_recorded_and_not_followed`). Nothing is guessed:
@@ -98,11 +104,19 @@ for those secrets; a record that still holds one is refused with `material_in_re
 rather than returned (`test_a_record_that_still_carries_the_material_is_refused_not_returned`,
 and `test_a_page_that_echoes_the_session_is_recorded_redacted` for the page that prints the
 cookie in its title). An address or a run of seven digits or more is redacted by shape
-(`test_an_address_or_a_long_number_in_a_page_is_taken_out_of_the_record`).
+(`test_an_address_or_a_long_number_in_a_page_is_taken_out_of_the_record`). A recorded URL
+carries no secret-shaped value either: the fragment is dropped, a parameter whose name is a
+credential has its value replaced, and a value shaped like a JWT is replaced whatever its
+name - while the request itself goes out as it was found
+(`test_a_secret_in_a_link_leaves_the_record_and_not_the_request`,
+`test_a_value_shaped_like_a_jwt_is_redacted_whatever_its_name`,
+`test_a_query_that_names_no_secret_is_kept_as_it_was`,
+`test_a_form_action_carries_its_secret_out_of_the_record`).
 
 The retention period is declared with every plan and every record: thirty days, carried as
-`retention: {days: 30, declared_at, note}`. The declaration travels; the deletion belongs
-to whoever holds the store.
+`retention: {days: 30, declared_at, note}`. The declaration travels; the deletion belongs to
+whoever holds the store, and the first wiring of a record to a store is forbidden until that
+deletion is implemented and tested in the same slice that wires it.
 
 ## Bounds are stated, never defaulted
 
@@ -113,10 +127,13 @@ refused (`bounds_over_ceiling`) rather than clamped, so a typed extra zero canno
 thousands of requests under a program's name. The pace is `engine.estate.rate_for`, the one
 number a run already uses, and a profile that states no rate is `rate_not_stated`.
 
-A walk that was cut says so: `coverage.complete` is true only when the frontier ran out with
-no stop and no cap, and `capped`, `not_fetched_total` and `outcome` name what happened
-(`test_a_crawl_cut_by_its_budget_says_so_and_never_reads_as_complete`,
-`test_a_crawl_that_reached_the_end_of_the_frontier_is_complete`).
+A walk that was cut says so, and what it reached is not called coverage:
+`coverage.frontier_exhausted` is true only when the frontier ran out with no stop and no cap,
+and the same block carries a count of every status the walk met, the reason it stopped, and
+which cap cut it, so a walk whose pages all answered 403 shows 403 rather than reading as
+coverage (`test_a_crawl_cut_by_its_budget_says_so_and_never_reads_as_exhausted`,
+`test_a_crawl_that_reached_the_end_of_the_frontier_is_exhausted`,
+`test_a_walk_whose_pages_all_answered_403_says_so_in_its_statuses`).
 
 ## What this record does not claim
 

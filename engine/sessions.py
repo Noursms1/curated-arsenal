@@ -50,6 +50,14 @@ MAX_LABEL = 64
 
 REDACTED = "[redacted]"
 
+# Two proofs, and they are not the same claim. A page that answers 401 to an anonymous
+# request and 200 with the session proves the session is signed in; it does not prove which
+# account is behind it. Only a marker the page carries for this account does that, so the
+# record says which of the two it has instead of calling both "verified".
+PROOF_IDENTITY = "identity"
+PROOF_AUTHENTICATED_ONLY = "authenticated_only"
+PROOF_LEVELS = (PROOF_IDENTITY, PROOF_AUTHENTICATED_ONLY)
+
 # A header that would change how the request itself is framed is not session
 # material; sending it would rewrite the request rather than authenticate it.
 FORBIDDEN_HEADERS = frozenset({
@@ -233,6 +241,17 @@ def _verified(block: Any) -> Dict[str, Any]:
     marker = str(block.get("marker") or "").strip()
     if marker:
         out["marker"] = marker[:200]
+    # The level is read from what the proof carries, never from what it says about itself:
+    # a block claiming identity without a marker would be a stronger claim than the proof.
+    out["proof_level"] = PROOF_IDENTITY if marker else PROOF_AUTHENTICATED_ONLY
+    claimed = str(block.get("proof_level") or "").strip()
+    if claimed and claimed != out["proof_level"]:
+        raise SessionError(
+            "unverified_session",
+            "The proof says it reached %r, and what it carries is %r: a marker is what "
+            "makes a proof about the account rather than about being signed in."
+            % (claimed, out["proof_level"]),
+        )
     return out
 
 
@@ -423,6 +442,7 @@ def verify_url(session: Dict[str, Any], url: str, marker: Optional[str] = None,
     if marker:
         out["marker"] = marker
     out["anonymous_status"] = anonymous_status
+    out["proof_level"] = PROOF_IDENTITY if marker else PROOF_AUTHENTICATED_ONLY
     return out
 
 
@@ -465,6 +485,20 @@ def _belongs_to(session: Dict[str, Any], owner: Optional[Dict[str, Any]]) -> boo
     return belongs_to(session, owner)
 
 
+def _proof_block(value: Any) -> Any:
+    """The proof block as a reader keeps it: the level read from what it carries.
+
+    A block that arrives from storage or from a caller is not trusted about its own
+    strength: the level is the marker, not the claim.
+    """
+    if not isinstance(value, dict):
+        return value
+    block = dict(value)
+    marker = str(block.get("marker") or "").strip()
+    block["proof_level"] = PROOF_IDENTITY if marker else PROOF_AUTHENTICATED_ONLY
+    return block
+
+
 def metadata_of(session: Dict[str, Any]) -> Dict[str, Any]:
     """What may be shown or recorded: the labels, never the material."""
     return {
@@ -472,7 +506,7 @@ def metadata_of(session: Dict[str, Any]) -> Dict[str, Any]:
         "program": session.get("program"),
         "host": session.get("host"),
         "account_owned": bool(session.get("account_owned")),
-        "verified": session.get("verified"),
+        "verified": _proof_block(session.get("verified")),
         "created_at": session.get("created_at"),
         # Who stored it. A session sealed before this field existed has no owner,
         # and an ownerless session is admin-only until it is claimed.

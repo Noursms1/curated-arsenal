@@ -75,7 +75,9 @@ KIND_SILENCE = "silence"
 NO_SESSION = "no_session"
 SESSION_UNVERIFIED = "session_unverified"
 SESSION_NOT_OWNED = "session_not_owned"
+SESSION_UNATTRIBUTED = "session_unattributed"
 SEED_NOT_HTTP = "seed_not_http"
+SEED_NOT_RECORDABLE = "seed_not_recordable"
 SEED_OFF_HOST = "seed_off_host"
 POLICY_NOT_HELD = "policy_not_held"
 POLICY_CHANGED = "policy_changed"
@@ -96,7 +98,9 @@ KINDS = {
     NO_SESSION: KIND_SILENCE,
     SESSION_UNVERIFIED: KIND_REFUSAL,
     SESSION_NOT_OWNED: KIND_REFUSAL,
+    SESSION_UNATTRIBUTED: KIND_REFUSAL,
     SEED_NOT_HTTP: KIND_REFUSAL,
+    SEED_NOT_RECORDABLE: KIND_REFUSAL,
     SEED_OFF_HOST: KIND_REFUSAL,
     POLICY_NOT_HELD: KIND_SILENCE,
     POLICY_CHANGED: KIND_REFUSAL,
@@ -407,11 +411,17 @@ def _normalise_url(url: Any, base: Optional[str] = None) -> Optional[str]:
 
 
 def _url_key(url: str) -> str:
-    """Two spellings of one page are one page. The scheme and the host are folded."""
+    """Two spellings of one page are one page, and the key is a digest.
+
+    The comparison is made on a hash of the normalised URL rather than on its text, so a
+    URL carrying a credential in its query is told apart from another without that value
+    being the thing two rows are matched by.
+    """
     normalised = _normalise_url(url) or str(url or "")
     parts = urlsplit(normalised)
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/",
-                       parts.query, ""))
+    canonical = urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path or "/",
+                            parts.query, ""))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _segments(url: str) -> List[str]:
@@ -476,6 +486,82 @@ def personal_free(value: Any) -> Any:
         return value
     out = _EMAIL_RE.sub(sessions.REDACTED, value)
     return _LONG_DIGITS_RE.sub(sessions.REDACTED, out)
+
+
+# A parameter whose value is a credential wherever a URL is recorded. The names are
+# matched case-insensitively, and a name that contains one of SECRET_NAME_PARTS is treated
+# the same way, so `X-Api-Key` and `refreshToken` are caught without being listed one by
+# one. This is a reading of the name, and the document says so: a credential under a name
+# that says nothing (`?q=`) is caught only when the value itself looks like one.
+SECRET_PARAM_NAMES = frozenset({
+    "token", "access_token", "refresh_token", "id_token", "api_key", "apikey", "key",
+    "secret", "client_secret", "sig", "signature", "session", "sessionid", "auth",
+    "authorization", "password", "passwd", "code", "state", "otp", "jwt",
+})
+SECRET_NAME_PARTS = ("token", "secret", "password", "signature")
+
+# Above the names: a value shaped like a JWT is a credential whatever its parameter is
+# called. Three base64url runs separated by dots, the first one a JSON header, which is
+# why it starts `eyJ`.
+_JWT_RE = re.compile(r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}(?![A-Za-z0-9_-])")
+
+
+def _names_a_secret(name: Any) -> bool:
+    """Whether this parameter's name says its value is a credential."""
+    low = str(name or "").strip().lower()
+    if not low:
+        return False
+    if low in SECRET_PARAM_NAMES:
+        return True
+    return any(part in low for part in SECRET_NAME_PARTS)
+
+
+def _redact_query(query: Any) -> str:
+    """A query with every secret-shaped value replaced and everything else left alone."""
+    text = str(query or "")
+    if not text:
+        return text
+    kept = []
+    for chunk in text.split("&"):
+        if not chunk:
+            continue
+        name, separator, _value = chunk.partition("=")
+        if separator and _names_a_secret(name):
+            kept.append("%s=%s" % (name, sessions.REDACTED))
+        else:
+            kept.append(chunk)
+    return "&".join(kept)
+
+
+def _recordable(url: Any) -> bool:
+    """Whether this URL is the same before and after it is recorded.
+
+    A plan is a record, and the crawl asks for the seed the plan carries: a seed that
+    recording would change would be requested in its changed form, so it is refused by
+    name rather than sent wrong.
+    """
+    return record_url(url) == url
+
+
+def record_url(value: Any) -> Any:
+    """A URL as a record keeps it: no fragment, no secret-shaped value, no JWT.
+
+    The request goes out with the URL as it was found; this is the form that is printed,
+    recorded and compared. The fragment is dropped because it is never sent, a value whose
+    parameter name says it carries a credential is replaced, and a value shaped like a JWT
+    is replaced whatever its name. What is left is filtered for an address and a long run
+    of digits, the same way a title is.
+    """
+    if not isinstance(value, str) or not value:
+        return value
+    text, _ = urldefrag(value)
+    try:
+        parts = urlsplit(text)
+    except ValueError:
+        return personal_free(text)
+    rebuilt = urlunsplit((parts.scheme, parts.netloc, parts.path,
+                          _redact_query(parts.query), ""))
+    return personal_free(_JWT_RE.sub(sessions.REDACTED, rebuilt))
 
 
 def _path_scoped_assets(assets: Optional[Sequence[Any]]) -> List[str]:
@@ -576,6 +662,14 @@ def plan(*, session: Optional[Mapping[str, Any]], seed: Any,
     else:
         program = str(session.get("program") or "") or None
         session_meta = sessions.metadata_of(dict(session))
+        # The stored time is when the session was sealed, not when the account was
+        # captured, and nothing here records that second time: the plan says both.
+        session_meta["sealed_at"] = session_meta.pop("created_at", None)
+        session_meta["age"] = {
+            "known": False,
+            "note": ("The time this account was captured is not recorded, so the age of the "
+                     "session is unknown. sealed_at is when the session was stored."),
+        }
         verified = session.get("verified") if isinstance(session.get("verified"), Mapping) else {}
         if verified.get("authenticated") is not True:
             reasons.append(_refusal(
@@ -592,12 +686,29 @@ def plan(*, session: Optional[Mapping[str, Any]], seed: Any,
                 "a crawl would walk somebody else's account under this app's name.",
                 {"label": session.get("label")},
             ))
+        if not session.get("owner"):
+            reasons.append(_refusal(
+                SESSION_UNATTRIBUTED,
+                "A crawl walks an account, so the session it carries says whose account it is. "
+                "This one carries no owner: an unclaimed session is not walked on somebody's "
+                "account, and the owner is what makes the walk answerable to a person.",
+                {"label": session.get("label")},
+            ))
 
     if seed_url is None:
         reasons.append(_refusal(
             SEED_NOT_HTTP,
             "The seed must be an http or https URL: a crawl starts at a page.",
             {"seed": str(seed or "")},
+        ))
+    elif not _recordable(seed_url):
+        reasons.append(_refusal(
+            SEED_NOT_RECORDABLE,
+            "This seed cannot be recorded without changing it: it carries a secret-shaped "
+            "parameter value, a value shaped like a JWT, an address or a long run of digits. "
+            "The plan is a record and the crawl asks for the seed the plan carries, so a seed "
+            "that redaction would rewrite is refused by name instead of sent rewritten.",
+            {"seed": record_url(seed_url)},
         ))
     elif session_meta is not None and host != str(session_meta.get("host") or ""):
         reasons.append(_refusal(
@@ -766,7 +877,7 @@ def plan(*, session: Optional[Mapping[str, Any]], seed: Any,
         "refusals": kept,
         "program": program,
         "host": host,
-        "seed": {"url": personal_free(seed_url), "host": host} if seed_url else None,
+        "seed": {"url": record_url(seed_url), "host": host} if seed_url else None,
         "session": session_meta,
         "policy": {
             "read": read is not None,
@@ -899,8 +1010,8 @@ def _form_actions(text: str, base: str) -> List[str]:
     for attributes in _FORM_RE.findall(text or ""):
         found = _ACTION_RE.search(attributes)
         raw = found.group(1) if found else ""
-        out.append(personal_free(_normalise_url(raw, base) if raw.strip()
-                                 else _normalise_url(base) or "") or "")
+        out.append(record_url(_normalise_url(raw, base) if raw.strip()
+                              else _normalise_url(base) or "") or "")
     return out
 
 
@@ -975,34 +1086,34 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
             continue
         key = _url_key(url)
         if key in seen:
-            skipped.append({"url": personal_free(url), "reason": ALREADY_SEEN})
+            skipped.append({"url": record_url(url), "reason": ALREADY_SEEN})
             continue
         seen.add(key)
         if depth > max_depth:
-            skipped.append({"url": personal_free(url), "reason": DEPTH_BUDGET, "depth": depth})
+            skipped.append({"url": record_url(url), "reason": DEPTH_BUDGET, "depth": depth})
             continue
         origin = _origin_of(url)
         if origin is None:
-            skipped.append({"url": personal_free(url), "reason": ORIGIN_UNREADABLE})
+            skipped.append({"url": record_url(url), "reason": ORIGIN_UNREADABLE})
             continue
         if origin[1] != str(plan.get("host")):
-            skipped.append({"url": personal_free(url), "reason": OFF_HOST, "host": origin[1]})
+            skipped.append({"url": record_url(url), "reason": OFF_HOST, "host": origin[1]})
             if origin[1]:
                 discovered.add(str(origin[1]))
             continue
         allowed, why = _in_scope(assets, url, seed_origin)
         if not allowed:
-            skipped.append({"url": personal_free(url), "reason": why})
+            skipped.append({"url": record_url(url), "reason": why})
             continue
         word = _state_changing(url)
         if word:
-            skipped.append({"url": personal_free(url), "reason": STATE_CHANGING_PATH, "word": word})
+            skipped.append({"url": record_url(url), "reason": STATE_CHANGING_PATH, "word": word})
             continue
         if sent >= max_requests:
             capped = True
             dropped += 1
             if len(not_fetched) < MAX_NOT_FETCHED_KEPT:
-                not_fetched.append({"url": personal_free(url), "reason": REQUEST_BUDGET,
+                not_fetched.append({"url": record_url(url), "reason": REQUEST_BUDGET,
                                     "depth": depth})
             continue
         if sent and interval:
@@ -1011,7 +1122,7 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
         try:
             status, found, text = do_fetch(url, headers, verb)
         except CrawlError as failed:
-            stop = {"reason": failed.code, "url": personal_free(url), "depth": depth,
+            stop = {"reason": failed.code, "url": record_url(url), "depth": depth,
                     "message": failed.message}
             break
         sent += 1
@@ -1020,15 +1131,15 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
         status = int(status)
 
         if status == 401:
-            responses.append({"url": personal_free(url), "status": status, "depth": depth,
+            responses.append({"url": record_url(url), "status": status, "depth": depth,
                               "content_type": content_type, "session_applied": True})
-            stop = {"reason": SESSION_EXPIRED, "url": personal_free(url), "status": status,
+            stop = {"reason": SESSION_EXPIRED, "url": record_url(url), "status": status,
                     "depth": depth}
             break
         if status == 429:
-            responses.append({"url": personal_free(url), "status": status, "depth": depth,
+            responses.append({"url": record_url(url), "status": status, "depth": depth,
                               "content_type": content_type, "session_applied": True})
-            stop = {"reason": RATE_LIMITED, "url": personal_free(url), "status": status,
+            stop = {"reason": RATE_LIMITED, "url": record_url(url), "status": status,
                     "retry_after": str(found.get("retry-after") or "") or None,
                     "depth": depth}
             break
@@ -1054,14 +1165,14 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
             elif depth + 1 > max_depth:
                 reason = DEPTH_BUDGET
             redirects.append({
-                "url": personal_free(url), "status": status,
-                "location": personal_free(location), "target": personal_free(target),
+                "url": record_url(url), "status": status,
+                "location": record_url(location), "target": record_url(target),
                 "followed": reason is None, "reason": reason,
                 "depth": depth, "session_applied": True,
             })
             if reason in (CHALLENGE_REQUIRED, REDIRECT_TO_SIGN_IN):
-                stop = {"reason": reason, "url": personal_free(url), "status": status,
-                        "target": personal_free(target), "depth": depth}
+                stop = {"reason": reason, "url": record_url(url), "status": status,
+                        "target": record_url(target), "depth": depth}
                 break
             if reason is None and target:
                 frontier.append((target, depth + 1))
@@ -1073,7 +1184,7 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
             links = _links(text, url)
             forms = _form_actions(text, url)
             pages.append({
-                "url": personal_free(url),
+                "url": record_url(url),
                 "status": status,
                 "depth": depth,
                 "content_type": content_type,
@@ -1089,8 +1200,18 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
                 frontier.append((link, depth + 1))
             continue
 
-        responses.append({"url": personal_free(url), "status": status, "depth": depth,
+        responses.append({"url": record_url(url), "status": status, "depth": depth,
                           "content_type": content_type, "session_applied": True})
+
+    status_counts: Dict[str, int] = {}
+    for row in pages + responses + redirects:
+        key = str(row.get("status"))
+        status_counts[key] = status_counts.get(key, 0) + 1
+    caps_touched = []
+    if capped:
+        caps_touched.append("max_requests")
+    if any(row.get("reason") == DEPTH_BUDGET for row in skipped):
+        caps_touched.append("max_depth")
 
     record: Dict[str, Any] = {
         "reader": READER,
@@ -1135,11 +1256,18 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
             "already_seen": sum(1 for row in skipped if row["reason"] == ALREADY_SEEN),
         },
         "coverage": {
-            "complete": bool(not stop and not capped and not frontier),
+            "frontier_exhausted": bool(not stop and not capped and not frontier),
+            "statuses": status_counts,
+            "stop": (stop or {}).get("reason"),
             "capped": capped,
+            "caps_touched": caps_touched,
             "frontier_remaining": len(frontier),
             "not_fetched": not_fetched,
             "not_fetched_total": dropped,
+            "note": ("frontier_exhausted says the discovered frontier ran out with no stop "
+                     "and no cap. It is not a claim that the area behind the login was "
+                     "covered: a walk whose pages all answered 403 ends with it true, and its "
+                     "statuses say 403."),
         },
         "retention": {"days": RETENTION_DAYS, "declared_at": at, "note": RETENTION_NOTE},
         "material": {
