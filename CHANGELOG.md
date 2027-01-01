@@ -76,8 +76,9 @@ policy states a rate.
 The walk sends `GET` or `HEAD` and nothing else, never submits a form, skips a path whose own
 words say it changes state, and stops by name on a 401 (`session_expired`), a 429
 (`rate_limited`), a redirect to a sign-in page (`redirect_to_sign_in`) or a challenge path -
-none of them retried. Every URL and every redirect target is checked against the host and the
-asset list before it is fetched, and a host seen in a link is recorded as discovered and never
+none of them retried. Every URL and every redirect target is checked against the normalized
+origin (scheme, host, and effective port) of the seed and the asset list, with each redirect
+checked before it is followed, and a host seen in a link is recorded as discovered and never
 walked.
 
 The session is a reference, not a value: the plan and the record carry its label, its program,
