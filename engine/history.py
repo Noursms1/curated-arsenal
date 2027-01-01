@@ -16,7 +16,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from engine import access
 from engine import counts as counts_mod
@@ -195,7 +195,10 @@ def make_run(*, program: Optional[str], target: str, route: str,
              conduct: Optional[Dict[str, Any]] = None,
              identification: Optional[Dict[str, Any]] = None,
              scope_rule: Optional[Dict[str, Any]] = None,
-             owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+             owner: Optional[Dict[str, Any]] = None,
+             scope_assets: Optional[Iterable[Dict[str, Any]]] = None,
+             scope_sha256: Optional[str] = None,
+             schedule: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One run record, ready to append.
 
     A field this record cannot fill is written as null with the reason, never
@@ -269,6 +272,18 @@ def make_run(*, program: Optional[str], target: str, route: str,
             "rule": None,
             "reason": "the route named no scope rule for this run",
         },
+        # The whole list of assets a pass was authorised against, when the run covered a
+        # program's list rather than one target. Null says this run was not that kind of
+        # run; an empty list would claim it covered nothing, which is a different claim.
+        "scope_assets": [dict(item) for item in scope_assets or ()] or None,
+        # The hash of the whole asset list a pass was authorised against, whether or not
+        # the list itself is kept here. A program's list can run to hundreds of assets and
+        # the history is capped in bytes, so the identity is always kept and the list is
+        # kept only when the caller decides it is small enough to be worth reading.
+        "scope_sha256": str(scope_sha256 or "") or None,
+        # The schedule that fired this run, when one did: its plan, its pace and the two
+        # hashes the plan stood on. Null on a run a person started.
+        "schedule": dict(schedule) if schedule else None,
     }
     # Every count the record carries names what it counted and over what, so a
     # zero can be read as a measured silence rather than as a clean target.
@@ -375,12 +390,33 @@ def _key(finding: Dict[str, Any]) -> str:
     return str(finding.get("fingerprint") or finding.get("id") or finding.get("title") or "")
 
 
+# The fields that make one finding the same finding with different substance. A
+# timestamp and a source's own `reported_at` are deliberately absent: they move on every
+# run, and a diff that called every finding "changed" because it was seen again would be
+# a diff nobody reads.
+_SUBSTANCE = ("title", "severity", "confidence", "finding_kind", "target", "asset",
+              "tool", "checked", "why_it_matters", "remediation", "evidence")
+
+
+def substance(finding: Dict[str, Any]) -> str:
+    """The part of a finding that a comparison is about, as one canonical string."""
+    material = {key: (finding or {}).get(key) for key in _SUBSTANCE if key in (finding or {})}
+    return json.dumps(material, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
 def diff(previous: Optional[Dict[str, Any]], current: Dict[str, Any]) -> Dict[str, Any]:
-    """New, gone and unchanged findings between two runs on the same target.
+    """New, gone, still there and changed findings between two runs on the same target.
 
     With no previous run, every finding is new and nothing is gone: a first run
     has nothing to be compared against, and saying so is not the same as saying
     the target was clean before.
+
+    `changed` is a finding that is in both runs and is not the same finding in both: its
+    severity moved, its evidence grew, its remediation was rewritten. It is kept apart
+    from `unchanged` because "still there" and "still there, and different" are two
+    different answers, and folding the second into the first hides the only one a reader
+    would act on. `unchanged` is therefore the findings whose substance is identical, and
+    `changed` carries both sides so the move can be read without opening either run.
     """
     current_findings = (current or {}).get("findings") or []
     if not previous:
@@ -390,15 +426,216 @@ def diff(previous: Optional[Dict[str, Any]], current: Dict[str, Any]) -> Dict[st
             "new": list(current_findings),
             "gone": [],
             "unchanged": [],
+            "changed": [],
         }
     before = {_key(finding): finding for finding in previous.get("findings") or []}
     after = {_key(finding): finding for finding in current_findings}
+    unchanged, changed = [], []
+    for key, finding in after.items():
+        if key not in before:
+            continue
+        was = before[key]
+        if substance(was) == substance(finding):
+            unchanged.append(finding)
+        else:
+            changed.append({
+                "key": key,
+                "title": finding.get("title") or was.get("title"),
+                "previous": was,
+                "current": finding,
+                "fields": sorted(field for field in _SUBSTANCE
+                                 if (was or {}).get(field) != (finding or {}).get(field)),
+            })
     return {
         "has_previous": True,
         "previous_run_id": previous.get("run_id"),
         "new": [finding for key, finding in after.items() if key not in before],
         "gone": [finding for key, finding in before.items() if key not in after],
-        "unchanged": [finding for key, finding in after.items() if key in before],
+        "unchanged": unchanged,
+        "changed": changed,
+    }
+
+
+IDENTITY_FIELDS = ("program", "policy_sha256", "scope_sha256", "tools_sha256")
+
+SAME = "same"
+DIFFERS = "differs"
+UNKNOWN = "unknown"
+
+
+def _sha(material: str) -> str:
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+def assets_sha256(assets: Optional[Iterable[Dict[str, Any]]]) -> Optional[str]:
+    """The hash that names the asset list a pass was authorised against.
+
+    An empty list has no hash: "this pass covered nothing" and "nobody recorded what it
+    covered" are different claims, and one hash cannot stand for both.
+    """
+    rows = []
+    for item in assets or ():
+        if not isinstance(item, dict):
+            continue
+        endpoint = str(item.get("endpoint") or item.get("value") or "").strip()
+        kind = str(item.get("type") or "").strip().lower()
+        if not endpoint:
+            continue
+        rows.append("%s|%s" % (kind, endpoint))
+    if not rows:
+        return None
+    return _sha("\n".join(sorted(rows)))
+
+
+def tools_sha256(tools: Optional[Iterable[Dict[str, Any]]]) -> Tuple[Optional[str], List[str]]:
+    """The hash that names the tools and versions a run used, and what it could not name.
+
+    A tool with no version makes the whole hash unknown rather than hashing the tools
+    that do carry one: a hash that silently leaves a tool out would compare two runs as
+    the same measurement when one of them used something the other did not.
+    """
+    rows, unknown = [], []
+    for tool in tools or ():
+        if not isinstance(tool, dict):
+            continue
+        tool_id = str(tool.get("id") or tool.get("tool_id") or "").strip()
+        version = str(tool.get("version") or tool.get("tool_version") or "").strip()
+        if not tool_id:
+            continue
+        if not version:
+            unknown.append(tool_id)
+            continue
+        rows.append("%s@%s" % (tool_id, version))
+    if unknown or not rows:
+        return None, sorted(set(unknown))
+    return _sha("\n".join(sorted(rows))), []
+
+
+def identity_of(run: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """What a run stood on: its program, its policy version, its scope and its tools.
+
+    The four together are what makes two runs comparable. A component the run does not
+    carry is `None` and is listed in `unknown`: it is not filled from the other run, not
+    defaulted, and not treated as equal to another run's silence.
+    """
+    run = run or {}
+    policy = run.get("policy")
+    policy_sha = None
+    if isinstance(policy, dict):
+        policy_sha = str(policy.get("sha256") or "") or None
+    elif isinstance(policy, str) and policy.strip():
+        # A run kept before the reference was a record carries the text itself. Its hash
+        # is still the version it stood on, so it is taken rather than read as unknown.
+        policy_sha = _sha(policy)
+    scope_sha = str(run.get("scope_sha256") or "") or None
+    if scope_sha is None:
+        scope_sha = assets_sha256(run.get("scope_assets"))
+    if scope_sha is None:
+        scope = run.get("scope") if isinstance(run.get("scope"), dict) else None
+        scope_sha = assets_sha256([scope] if scope else None)
+    tools_sha, tools_unknown = tools_sha256(run.get("tools"))
+    out = {
+        "program": run.get("program") or None,
+        "policy_sha256": policy_sha or None,
+        "scope_sha256": scope_sha,
+        "tools_sha256": tools_sha,
+        "tools_without_version": tools_unknown,
+    }
+    out["unknown"] = [field for field in IDENTITY_FIELDS if not out.get(field)]
+    return out
+
+
+def _field_state(left: Any, right: Any) -> str:
+    if left in (None, "") or right in (None, ""):
+        return UNKNOWN
+    return SAME if str(left) == str(right) else DIFFERS
+
+
+def compare(previous: Optional[Dict[str, Any]], current: Dict[str, Any],
+            accept: Iterable[Dict[str, Any]] = ()) -> Dict[str, Any]:
+    """Whether two runs may be compared at all, and the diff when they may.
+
+    Two runs are one measurement repeated only when the program, the policy version, the
+    scope and the tool versions are the same. A finding that appears because the program
+    widened its scope, or because a tool was upgraded, is not a finding the target gained,
+    and a diff that reported it as one would be a claim about the target made from a
+    change on our side.
+
+    So a field that differs is a refusal that names it. A caller may record the difference
+    and its reason in `accept`, and then the comparison proceeds with the difference
+    carried in the result: the point is not to forbid the comparison, it is to forbid an
+    unexplained one.
+
+    A field that is unknown on either side is not a difference and it is not sameness. The
+    diff is still produced, marked `identity_unknown`, with the fields named, because a run
+    kept before this record carried its identity is still worth comparing on its findings
+    as long as nothing claims the two were the same measurement.
+    """
+    previous = previous or {}
+    left = identity_of(previous)
+    right = identity_of(current or {})
+    differences, unknown = [], []
+    for field in IDENTITY_FIELDS:
+        state = _field_state(left.get(field), right.get(field))
+        if state == DIFFERS:
+            differences.append({"field": field,
+                                "previous": left.get(field),
+                                "current": right.get(field)})
+        elif state == UNKNOWN:
+            unknown.append(field)
+    accepted, unused = [], []
+    allowed = {}
+    for item in accept or ():
+        if not isinstance(item, dict):
+            continue
+        field = str(item.get("field") or "")
+        reason = str(item.get("reason") or "").strip()
+        if not field or not reason:
+            continue
+        allowed[field] = reason
+    unexplained = []
+    for difference in differences:
+        reason = allowed.pop(difference["field"], None)
+        if reason:
+            accepted.append(dict(difference, reason=reason))
+        else:
+            unexplained.append(difference)
+    unused = [{"field": field, "reason": reason} for field, reason in allowed.items()]
+    if unexplained:
+        names = ", ".join(item["field"] for item in unexplained)
+        return {
+            "state": "incomparable",
+            "comparable": False,
+            "identity": {"previous": left, "current": right},
+            "differences": differences,
+            "accepted": accepted,
+            "unexplained": unexplained,
+            "accept_unused": unused,
+            "unknown": unknown,
+            "diff": None,
+            "refusal": {
+                "code": "runs_not_comparable",
+                "sentence": (
+                    "These two runs were not made on the same measurement: %s. A difference "
+                    "is not a change on the target, so nothing is reported as new, gone or "
+                    "changed until the difference is recorded with its reason." % names),
+            },
+        }
+    return {
+        "state": "identity_unknown" if unknown else "comparable",
+        "comparable": True,
+        "identity": {"previous": left, "current": right},
+        "differences": differences,
+        "accepted": accepted,
+        "unexplained": [],
+        "accept_unused": unused,
+        "unknown": unknown,
+        "diff": diff(previous, current),
+        "caveat": (("The policy version, scope or tool versions of these runs are not "
+                    "recorded (%s), so this comparison is on findings only and does not "
+                    "claim the two were the same measurement." % ", ".join(unknown))
+                   if unknown else None),
+        "refusal": None,
     }
 
 
@@ -619,6 +856,11 @@ class History:
                 "source": ref["source"],
                 "read_at": ref["read_at"],
             }
+        # A record keeps no copy of its own identity. The identity is derived from the
+        # fields a comparison reads (engine.history.identity_of), so a stored copy could
+        # only ever be a second answer that goes stale when one of those fields moves -
+        # and the history is capped in bytes, so it would be paid for on every run.
+        entry = {key: value for key, value in entry.items() if key != "identity"}
         taken = {str(row.get("run_id") or "") for row in doc["runs"]}
         if entry.get("run_id") in taken:
             base = str(entry["run_id"])
@@ -691,6 +933,7 @@ class History:
                 list((entry or {}).get("findings") or []),
             ))
             return self.append(entry)
+        entry = {key: value for key, value in dict(entry).items() if key != "identity"}
         doc = self._load()
         for index, row in enumerate(doc["runs"]):
             if str(row.get("run_id") or "").strip() == wanted:
@@ -717,8 +960,11 @@ class History:
             wanted = _comparison_target(target)
             rows = [row for row in rows
                     if _comparison_target(row.get("target_raw") or row.get("target")) == wanted]
-        rows = list(reversed(rows))
-        return rows[:max(1, int(limit))]
+        rows = list(reversed(rows))[:max(1, int(limit))]
+        # The identity travels with the answer and not with the record: it is derived
+        # from the run's own fields, so a reader gets it without the store paying for a
+        # second copy that can go stale.
+        return [dict(row, identity=identity_of(row)) for row in rows]
 
     def run(self, run_id: str,
             owner: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
@@ -731,7 +977,7 @@ class History:
             if row.get("run_id") == run_id:
                 if owner is not None and not belongs_to(row, owner):
                     return None
-                return row
+                return dict(row, identity=identity_of(row))
         return None
 
     def claim_unowned(self, owner: Dict[str, Any]) -> Dict[str, Any]:
@@ -767,16 +1013,29 @@ class History:
         }
 
     def latest_with_diff(self, program: Optional[str], target: str,
-                         owner: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """The target's last two runs, and what changed between them."""
+                         owner: Optional[Dict[str, Any]] = None,
+                         accept: Iterable[Dict[str, Any]] = ()) -> Dict[str, Any]:
+        """The target's last two runs, and what changed between them.
+
+        The two runs are compared only when they were made on the same measurement; when
+        they were not, `diff` is None and `comparison` names what differs. A caller that
+        has decided the difference is one it can read past records the difference and its
+        reason in `accept`, and the diff is produced with the difference carried.
+        """
         rows = self.runs(program=program, target=target, limit=2, owner=owner)
         if not rows:
             return {"target": target, "program": program, "run": None,
-                    "previous": None, "diff": diff(None, {"findings": []})}
+                    "previous": None, "diff": diff(None, {"findings": []}),
+                    "comparison": None}
         current = rows[0]
         previous = rows[1] if len(rows) > 1 else None
+        if previous is None:
+            return {"target": target, "program": program, "run": current,
+                    "previous": None, "diff": diff(None, current), "comparison": None}
+        comparison = compare(previous, current, accept=accept)
         return {"target": target, "program": program, "run": current,
-                "previous": previous, "diff": diff(previous, current)}
+                "previous": previous, "diff": comparison["diff"],
+                "comparison": comparison}
 
     def storage(self) -> Dict[str, Any]:
         """What the history is using, and what has been dropped to stay inside."""

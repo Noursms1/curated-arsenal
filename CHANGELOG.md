@@ -8,7 +8,59 @@ relies on is.
 Dates are the day the work landed on `main`. Entries are newest first.
 
 
-## Unreleased - branch `feat/authenticated-crawl`
+## Unreleased
+
+### Two inventories from one syntax walk: the network sites, and the entrypoints
+`scripts/tree_inventory.py`, `config/network_sites.json`, `docs/NETWORK-SITES.md`,
+`docs/ENTRYPOINTS.md`, `tests/test_tree_inventory.py`.
+
+`engine/net_guard.py` said a static check looked for new connection sites outside the modules
+allowed to have them. The old guard sentence named a module-level check: scripts/net_sites.py,
+with LISTED, KNOWN_UNGUARDED, and config/net_sites_decisions.json. That check existed; it
+decided on modules, not sites, and never examined the 208 tool sites.
+`scripts/tree_inventory.py` is that walk, as a syntax walk and not a text search, and it
+produces two inventories whose denominators are kept apart and never added together.
+
+**The network sites.** Every syntactic network API call in the tree, each with its role
+(client, server bind, udp, probe), its destination class and its guard state as two
+separate fields. A site is registered by file, function, call and the call's order inside
+that function; a site that nobody registered fails the check, and a registered row that no
+longer names a site is reported stale. The shared tool-child guard is one contract with
+its condition written once, not a property repeated on every row, and each engine site
+carries its own state because it sits outside that guard.
+
+**The entrypoints.** A route decorator in `app.py` and a `__main__` guard, with the
+deployment's start command and the modules the app starts by name as kinds on rows that
+are already counted. The CI workflows and `tests/` are named exclusions, scheduled jobs are
+zero by check rather than by assumption, and module-level execution with no `__main__`
+guard is listed with its count so its absence is not written as a fact.
+
+Both documents say what the walk cannot see: a call built at run time and an external
+binary that opens its own connection are outside a syntax walk, so "zero dynamic" means
+zero inside these patterns and not zero in the program.
+
+### A schedule a program's own policy allows, and a comparison that refuses two different measurements
+`engine/cadence.py`, `engine/history.py`, `scripts/cadence.py`, `docs/CADENCE.md`,
+`tests/test_cadence.py`, `tests/test_run_identity.py`.
+
+`engine/cadence` derives one program's cadence from the policy read the app already holds:
+the rate is read from the program's own words with the reader `engine.estate` paces a
+single run by, and the gap before the next pass is the pass's own paced window at that
+number, so two passes never overlap. A policy that forbids automation is refused by name
+with its sentence; a policy that states no rate produces no schedule, because there is no
+default interval anywhere in the module; a reading that is stale, changed or undated
+refuses the schedule, and a program nobody has profiled is not scheduled on a keyword
+match. A wildcard asset makes the window a lower bound, and a lower bound does not fire.
+
+`engine.history` now derives a run's identity - program, policy version, scope, tool
+versions - and `history.compare` refuses to diff two runs that were not made on the same
+measurement, naming every field that differs. A difference a person recorded with a reason
+is carried rather than hidden, and a component nobody recorded marks the comparison
+`identity_unknown` instead of passing as sameness. `history.diff` gained `changed`: a
+finding present in both passes whose substance moved, with both sides and the field names.
+
+`scripts/cadence.py` prints the answer over the policy texts this tree holds, with the
+programs it cannot plan counted rather than dropped.
 
 ### An authenticated crawl: the walk behind one account's login, bounded and read-only
 `engine/crawl.py`, `scripts/crawl.py`, `tests/test_crawl.py`, `tests/crawl_fixtures.py`,
