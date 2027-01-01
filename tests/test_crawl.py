@@ -581,6 +581,115 @@ def test_every_reason_the_module_can_give_is_in_the_table():
     assert table[crawl.SCOPE_UNKNOWN] == crawl.KIND_SILENCE
 
 
+# --------------------------------------------------------------- the origin
+# What is in scope is an origin: a scheme, a host and the port the request would reach.
+# A host name alone says nothing about the other two, so a link that keeps the host and
+# changes either one is a different origin and is never fetched.
+
+def test_a_different_scheme_on_the_same_host_is_never_fetched():
+    site = {"https://app.acme.test/": '<html><a href="http://app.acme.test/plain">plain</a></html>'}
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert "http://app.acme.test/plain" not in transport.urls
+    assert any(row["reason"] == crawl.OUT_OF_SCOPE for row in record["skipped"])
+
+
+def test_a_different_port_on_the_same_host_is_never_fetched():
+    site = {"https://app.acme.test/": '<html><a href="https://app.acme.test:8443/admin">a</a></html>'}
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert all(":8443" not in url for url in transport.urls)
+    assert any(row["reason"] == crawl.OUT_OF_SCOPE for row in record["skipped"])
+
+
+def test_the_default_port_written_explicitly_is_the_same_origin():
+    site = {"https://app.acme.test/": '<html><a href="https://app.acme.test:443/account">a</a></html>'}
+    transport = _Transport(site)
+    crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert "https://app.acme.test/account" in transport.urls
+
+
+def test_a_host_with_a_trailing_dot_is_the_same_origin():
+    site = {"https://app.acme.test/": '<html><a href="https://app.acme.test./account">a</a></html>'}
+    transport = _Transport(site)
+    crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert "https://app.acme.test/account" in transport.urls
+
+
+def test_a_url_with_userinfo_is_named_and_never_fetched():
+    site = {"https://app.acme.test/":
+            '<html><a href="https://user:pw@app.acme.test/account">a</a></html>'}
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert all("user:pw" not in url for url in transport.urls)
+    assert any(row["reason"] == crawl.ORIGIN_UNREADABLE for row in record["skipped"])
+
+
+def test_a_percent_encoded_host_is_named_and_never_fetched():
+    site = {"https://app.acme.test/": '<html><a href="https://app%2Eacme.test/account">a</a></html>'}
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == ["https://app.acme.test/"]
+    assert any(row["reason"] == crawl.ORIGIN_UNREADABLE for row in record["skipped"])
+
+
+def test_a_numeric_host_that_is_not_an_address_is_named_and_never_fetched():
+    site = {"https://app.acme.test/": '<html><a href="https://2130706433/account">a</a></html>'}
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == ["https://app.acme.test/"]
+    assert any(row["reason"] == crawl.ORIGIN_UNREADABLE for row in record["skipped"])
+
+
+def test_a_redirect_to_another_origin_is_recorded_and_never_requested():
+    url = "https://app.acme.test/"
+    transport = _Transport({url: "<html>x</html>"}, statuses={url: 302},
+                           headers={url: {"location": "https://elsewhere.test/landing"}})
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == [url]
+    assert record["redirects"][0]["followed"] is False
+    assert record["redirects"][0]["reason"] == crawl.OFF_HOST
+
+
+def test_a_redirect_to_a_weaker_scheme_is_recorded_and_never_requested():
+    url = "https://app.acme.test/"
+    transport = _Transport({url: "<html>x</html>"}, statuses={url: 302},
+                           headers={url: {"location": "http://app.acme.test/account"}})
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == [url]
+    assert record["redirects"][0]["reason"] == crawl.OUT_OF_SCOPE
+
+
+def test_an_asset_written_as_a_url_authorises_only_that_origin():
+    plan = _plan(seed="http://app.acme.test:8080/", assets=["http://app.acme.test:8080"])
+    site = {"http://app.acme.test:8080/": (
+        '<html><a href="http://app.acme.test:8080/account">inside</a>'
+        '<a href="http://app.acme.test/">other port</a></html>')}
+    transport = _Transport(site)
+    crawl.run(plan, _session(), fetch=transport, sleep=lambda _: None)
+    assert "http://app.acme.test:8080/account" in transport.urls
+    assert "http://app.acme.test/" not in transport.urls
+
+
+def test_a_bare_host_asset_inherits_the_seed_scheme_and_port():
+    plan = _plan(seed="http://app.acme.test:8080/", assets=["app.acme.test"])
+    site = {"http://app.acme.test:8080/": (
+        '<html><a href="http://app.acme.test:8080/account">inside</a>'
+        '<a href="https://app.acme.test/secure">other scheme</a></html>')}
+    transport = _Transport(site)
+    crawl.run(plan, _session(), fetch=transport, sleep=lambda _: None)
+    assert "http://app.acme.test:8080/account" in transport.urls
+    assert all(not url.startswith("https://") for url in transport.urls)
+
+
+def test_a_seed_outside_the_origin_its_assets_authorise_is_refused():
+    """Same host, different scheme: the asset names https, the seed is http."""
+    plan = _plan(seed="http://app.acme.test/", assets=["https://app.acme.test"])
+    assert plan["state"] == crawl.REFUSED
+    assert plan["reasons"] == [crawl.SEED_OUT_OF_SCOPE]
+    assert plan["refusals"][0]["detail"]["origin"] == "http://app.acme.test:80"
+
+
 # ------------------------------------------------- the five local fixtures
 def _fixture_plan(site, *, seed="/", sid=VALID_SID, **over):
     kwargs = dict(

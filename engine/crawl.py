@@ -47,6 +47,7 @@ seen in a link is recorded as discovered, and it never widens the scope it was g
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import re
 import time
@@ -125,6 +126,7 @@ DEPTH_BUDGET = "depth_budget"
 REQUEST_BUDGET = "request_budget"
 ALREADY_SEEN = "already_seen"
 NOT_HTTP = "not_http"
+ORIGIN_UNREADABLE = "origin_unreadable"
 
 # Why a walk stopped before its frontier ran out. A stop is a named state: a session that
 # has expired, a rate the program set, a challenge this module does not answer. None of
@@ -231,14 +233,125 @@ def _now(now: Any = None) -> str:
     return contract.isoformat(now or contract.utc_now())
 
 
+ORIGIN_PORTS = {"http": 80, "https": 443}
+
+
+def _canonical_host(raw: str) -> Optional[str]:
+    """One host, one spelling: lower case, no trailing dot, IDNA, a canonical address.
+
+    None for a host that is not a name. A numeric form that is not a valid address
+    (`2130706433`, `0x7f000001`, `0177.0.0.1`) and a host carrying a percent sign are
+    spellings a reader cannot check against a scope entry, so they are refused rather than
+    normalised into something that only looks in scope.
+    """
+    host = (raw or "").strip().lower().rstrip(".")
+    if not host:
+        return None
+    try:
+        host = host.encode("idna").decode("ascii")
+    except (UnicodeError, UnicodeDecodeError):
+        return None
+    if "%" in host:
+        return None
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        pass
+    if _looks_like_a_number(host):
+        return None
+    return host
+
+
+def _looks_like_a_number(host: str) -> bool:
+    if host.startswith(("0x", "-0x", "+0x")):
+        return True
+    labels = [label for label in host.split(".") if label]
+    return bool(labels) and all(label.isdigit() for label in labels)
+
+
 def _host_of(url: str) -> Optional[str]:
     try:
         parts = urlsplit(str(url or "").strip())
-        if parts.scheme not in ("http", "https") or not parts.hostname:
+        if parts.scheme not in ORIGIN_PORTS or not parts.hostname:
             return None
-        return scope.normalise_host(parts.hostname)
+        return _canonical_host(parts.hostname)
     except Exception:  # noqa: BLE001 - a URL nobody can read has no host
         return None
+
+
+def _origin_of(url: str) -> Optional[Tuple[str, str, int]]:
+    """The origin a request would go to: scheme, host and effective port.
+
+    One recorded meaning for each of the three - the scheme in lower case, the host through
+    `_canonical_host`, and the port the request would actually reach, which is the written
+    one or 80 and 443 when it is left out. None when the URL cannot be read as an origin: a
+    scheme a crawl does not send, no host, a userinfo part, a host `_canonical_host`
+    refuses, or a port no request can go to.
+    """
+    text = str(url or "").strip()
+    if not text:
+        return None
+    try:
+        parts = urlsplit(text)
+    except ValueError:
+        return None
+    scheme = (parts.scheme or "").lower()
+    if scheme not in ORIGIN_PORTS or not parts.hostname:
+        return None
+    if parts.username is not None or parts.password is not None:
+        return None
+    host = _canonical_host(parts.hostname)
+    if host is None:
+        return None
+    try:
+        port = parts.port
+    except ValueError:
+        return None
+    if port is None:
+        port = ORIGIN_PORTS[scheme]
+    if not 0 < port < 65536:
+        return None
+    return scheme, host, port
+
+
+def _origin_text(origin: Optional[Tuple[str, str, int]]) -> str:
+    """An origin as a reader sees it: scheme, host, port. Never a URL with a path."""
+    if not origin:
+        return "an origin this module cannot read"
+    scheme, host, port = origin
+    return "%s://%s:%d" % (scheme, host, port)
+
+
+def _in_scope(assets: Sequence[Mapping[str, str]], url: str,
+              seed_origin: Optional[Tuple[str, str, int]]) -> Tuple[bool, Optional[str]]:
+    """Whether this URL's origin is one the asset list authorises, and why not.
+
+    An asset written as a URL authorises that origin and only that origin: its own scheme,
+    host and port. An asset written as a bare host, a wildcard or a network authorises that
+    host inside the seed's origin, because a name says nothing about a scheme or a port and
+    the seed is the origin the caller stated. A path is not constrained: this model cannot
+    express a path scope, and a program whose scope is path-restricted is not walked until
+    it can.
+    """
+    origin = _origin_of(url)
+    if origin is None:
+        return False, ORIGIN_UNREADABLE
+    scheme, host, port = origin
+    for asset in assets or ():
+        value = str(asset.get("value") or "")
+        kind = str(asset.get("kind") or "")
+        stated = asset.get("origin")
+        if stated is not None:
+            if tuple(stated) != origin:
+                continue
+        elif seed_origin is not None and (scheme, port) != (seed_origin[0], seed_origin[2]):
+            continue
+        try:
+            if hostmatch.matches_parsed(kind, value, host):
+                return True, None
+        except Exception:  # noqa: BLE001 - an entry the matcher cannot read matches nothing
+            continue
+    return False, OUT_OF_SCOPE
 
 
 def _normalise_url(url: Any, base: Optional[str] = None) -> Optional[str]:
@@ -260,9 +373,13 @@ def _normalise_url(url: Any, base: Optional[str] = None) -> Optional[str]:
         parts = urlsplit(text)
     except ValueError:
         return None
-    if parts.scheme not in ("http", "https") or not parts.hostname:
+    if parts.scheme not in ORIGIN_PORTS or not parts.hostname:
         return None
-    host = scope.normalise_host(parts.hostname)
+    if parts.username is not None or parts.password is not None:
+        return None
+    host = _canonical_host(parts.hostname)
+    if host is None:
+        return None
     netloc = host
     if parts.port and not ((parts.scheme == "http" and parts.port == 80)
                            or (parts.scheme == "https" and parts.port == 443)):
@@ -343,28 +460,33 @@ def personal_free(value: Any) -> Any:
     return _LONG_DIGITS_RE.sub(sessions.REDACTED, out)
 
 
-def _assets_of(assets: Optional[Sequence[Any]]) -> Optional[List[Dict[str, str]]]:
+def _assets_of(assets: Optional[Sequence[Any]]) -> Optional[List[Dict[str, Any]]]:
     """The asset list as the plan carries it: labels, never a secret, never a guess.
 
     None and an empty list stay different. None is "no scope was read"; an empty list is
     "the scope was read and nothing in it may be touched".
+
+    An entry written as a URL carries its own origin and authorises that origin and no
+    other; the host matcher still runs on its host, so a URL entry cannot authorise more
+    hosts than the host it names. An entry written as a bare host, a wildcard or a network
+    carries no origin of its own and inherits the seed's scheme and port.
     """
     if assets is None:
         return None
-    out = []
-    for asset in scope.parse_assets(list(assets)):
-        out.append({"kind": asset.kind, "value": asset.value, "label": asset.label})
-    return out
-
-
-def _in_assets(assets: Sequence[Mapping[str, str]], host: str) -> bool:
-    for asset in assets or ():
-        try:
-            if hostmatch.matches_parsed(str(asset.get("kind")), str(asset.get("value")), host):
-                return True
-        except Exception:  # noqa: BLE001 - an entry the matcher cannot read matches nothing
+    out: List[Dict[str, Any]] = []
+    for entry in list(assets):
+        text = str(entry or "").strip()
+        if "://" in text:
+            origin = _origin_of(text)
+            if origin is None:
+                continue
+            kind, value, _port = hostmatch.parse(origin[1])
+            out.append({"kind": kind, "value": value, "label": text, "origin": origin})
             continue
-    return False
+        for asset in scope.parse_assets([entry]):
+            out.append({"kind": asset.kind, "value": asset.value, "label": asset.label,
+                        "origin": None})
+    return out
 
 
 def _automation(read: Any) -> Dict[str, Any]:
@@ -515,12 +637,18 @@ def plan(*, session: Optional[Mapping[str, Any]], seed: Any,
                 "nothing to walk. An unknown scope is not an empty one." % (program or "this program"),
                 {"program": program},
             ))
-        elif not _in_assets(known_assets, host or ""):
-            reasons.append(_refusal(
-                SEED_OUT_OF_SCOPE,
-                "%s is not an asset %s lists, so it is not crawled." % (host, program or "this program"),
-                {"host": host, "program": program},
-            ))
+        else:
+            seed_origin = _origin_of(str(seed_url))
+            allowed, why = _in_scope(known_assets, str(seed_url), seed_origin)
+            if not allowed:
+                reasons.append(_refusal(
+                    SEED_OUT_OF_SCOPE,
+                    "%s is not an origin %s lists, so it is not crawled. An asset authorises "
+                    "a scheme, a host and a port, and a path scope cannot be expressed here."
+                    % (_origin_text(seed_origin), program or "this program"),
+                    {"host": host, "program": program, "reason": why,
+                     "origin": _origin_text(seed_origin)},
+                ))
 
     bounds: Dict[str, Any] = {}
     if not reasons:
@@ -676,6 +804,24 @@ def _title(text: str) -> Optional[str]:
     return personal_free(title[:MAX_TITLE]) or None
 
 
+def _absolute_href(raw: str, base: str) -> Optional[str]:
+    """A link a crawl would have to read, kept as written so the record can name it.
+
+    A userinfo part, a percent-encoded host or a numeric host that is not an address has no
+    origin, so it is never fetched; it is kept here only so the walk can say it saw the link
+    and why it did not open it.
+    """
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    try:
+        joined = urljoin(base, text)
+        scheme = (urlsplit(joined).scheme or "").lower()
+    except ValueError:
+        return None
+    return joined if scheme in ORIGIN_PORTS else None
+
+
 def _links(text: str, base: str) -> List[str]:
     out: List[str] = []
     seen = set()
@@ -684,6 +830,9 @@ def _links(text: str, base: str) -> List[str]:
             continue
         target = _normalise_url(raw, base)
         if not target:
+            unreadable = _absolute_href(raw, base)
+            if unreadable:
+                out.append(unreadable)
             continue
         key = _url_key(target)
         if key in seen:
@@ -749,6 +898,7 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
                            "The plan's bounds are outside what this module makes.")
 
     assets = (plan.get("scope") or {}).get("assets") or []
+    seed_origin = _origin_of(str((plan.get("seed") or {}).get("url") or ""))
     interval = (plan.get("pace") or {}).get("interval_seconds")
     do_fetch = fetch or _http_fetch
     do_sleep = sleep or time.sleep
@@ -780,13 +930,18 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
         if depth > max_depth:
             skipped.append({"url": personal_free(url), "reason": DEPTH_BUDGET, "depth": depth})
             continue
-        if _host_of(url) != str(plan.get("host")):
-            skipped.append({"url": personal_free(url), "reason": OFF_HOST, "host": _host_of(url)})
-            if _host_of(url):
-                discovered.add(str(_host_of(url)))
+        origin = _origin_of(url)
+        if origin is None:
+            skipped.append({"url": personal_free(url), "reason": ORIGIN_UNREADABLE})
             continue
-        if not _in_assets(assets, _host_of(url) or ""):
-            skipped.append({"url": personal_free(url), "reason": OUT_OF_SCOPE})
+        if origin[1] != str(plan.get("host")):
+            skipped.append({"url": personal_free(url), "reason": OFF_HOST, "host": origin[1]})
+            if origin[1]:
+                discovered.add(str(origin[1]))
+            continue
+        allowed, why = _in_scope(assets, url, seed_origin)
+        if not allowed:
+            skipped.append({"url": personal_free(url), "reason": why})
             continue
         word = _state_changing(url)
         if word:
@@ -837,9 +992,11 @@ def run(plan: Mapping[str, Any], session: Mapping[str, Any], *,
                 reason = CHALLENGE_REQUIRED
             elif _sign_in_path(target):
                 reason = REDIRECT_TO_SIGN_IN
-            elif _host_of(target) != str(plan.get("host")):
+            elif _origin_of(target) is None:
+                reason = ORIGIN_UNREADABLE
+            elif _origin_of(target)[1] != str(plan.get("host")):
                 reason = OFF_HOST
-            elif not _in_assets(assets, _host_of(target) or ""):
+            elif not _in_scope(assets, target, seed_origin)[0]:
                 reason = OUT_OF_SCOPE
             elif _state_changing(target):
                 reason = STATE_CHANGING_PATH
