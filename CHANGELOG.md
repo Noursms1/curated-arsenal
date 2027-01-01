@@ -10,6 +10,47 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## Unreleased
 
+### What the crawl keeps, and what its proof claims
+`engine/crawl.py`, `engine/sessions.py`, `scripts/crawl.py`, `tests/test_crawl.py`,
+`docs/CRAWL.md`.
+
+Six things the crawl said more loosely than it enforced, each now named in the code and in
+the contract.
+
+**The proof has a level.** A page that answers 401 to an anonymous request and 200 with the
+session proves the session is signed in; it does not prove which account is behind it. The
+proof block carries `proof_level` now: `identity` when a marker the page carries for this
+account matched, `authenticated_only` when there is no marker. A stored block that claims
+`identity` without a marker is refused as `unverified_session`, and `scripts/crawl.py` prints
+the two statuses and the level, never the marker's value.
+
+**The owner is required, and the time is named for what it is.** A session that names no
+owner is `session_unattributed` and is not walked: an unclaimed session does not get walked
+on somebody's account. The stored time is carried as `sealed_at`, with `age.known` false and
+the capture time recorded as unknown, instead of being read as a creation time it never was.
+
+**A recorded URL carries no secret-shaped value.** The fragment is dropped; a parameter whose
+name is a credential - `token`, `api_key`, `secret`, `sig`, `session`, `auth`, `password`,
+`code`, `state`, `otp`, `jwt` and the rest, or any name containing `token`, `secret`,
+`password` or `signature` - has its value replaced; and a value shaped like a JWT is replaced
+whatever its name. The request itself goes out with the URL as it was found, and two URLs are
+told apart by a hash of the normalized URL rather than by their text. A seed that redaction
+would rewrite is refused as `seed_not_recordable`, because the plan is a record and the walk
+asks for the seed the plan carries.
+
+**Coverage says what it measures.** `coverage.complete` is `coverage.frontier_exhausted` now,
+with no alias, and beside it the same block carries a count of every status the walk met, the
+reason it stopped, and which of the two caps actually cut it. A walk whose pages all answered
+403 shows 403 on its first line instead of reading as coverage of what is behind the login.
+
+**The scope is an origin in the contract too.** `docs/CRAWL.md` said host in its title, in C4
+and in C13 while the code checked the normalized origin; all three say origin, and C13
+carries the redirect sentence and the refusal of an asset that names a path.
+
+**Retention is a condition, not a note.** The contract says the first wiring of a crawl
+record to a store is forbidden until the thirty-day deletion is implemented and tested in the
+same slice that wires it.
+
 ### Two inventories from one syntax walk: the network sites, and the entrypoints
 `scripts/tree_inventory.py`, `config/network_sites.json`, `docs/NETWORK-SITES.md`,
 `docs/ENTRYPOINTS.md`, `tests/test_tree_inventory.py`.
@@ -61,6 +102,36 @@ finding present in both passes whose substance moved, with both sides and the fi
 
 `scripts/cadence.py` prints the answer over the policy texts this tree holds, with the
 programs it cannot plan counted rather than dropped.
+
+### An authenticated crawl: the walk behind one account's login, bounded and read-only
+`engine/crawl.py`, `scripts/crawl.py`, `tests/test_crawl.py`, `tests/crawl_fixtures.py`,
+`docs/CRAWL.md`, `skills/engine-answers/authenticated-crawl-what-may-a-session-carry.md`.
+
+The gap was that every check is a point probe: a URL, an endpoint or a token, answered about
+as an anonymous visitor. `engine/crawl.py` walks the pages behind one account's own session
+on one host, and refuses to start unless the session is verified and the user's own, the
+policy was read and is current, automation and authenticated testing are both allowed, the
+seed is inside the program's asset list, the bounds were stated by the caller, and the
+policy states a rate.
+
+The walk sends `GET` or `HEAD` and nothing else, never submits a form, skips a path whose own
+words say it changes state, and stops by name on a 401 (`session_expired`), a 429
+(`rate_limited`), a redirect to a sign-in page (`redirect_to_sign_in`) or a challenge path -
+none of them retried. Every URL and every redirect target is checked against the normalized
+origin (scheme, host, and effective port) of the seed and the asset list, with each redirect
+checked before it is followed, and a host seen in a link is recorded as discovered and never
+walked.
+
+The session is a reference, not a value: the plan and the record carry its label, its program,
+its host and its proof block, never a cookie or a header. A page is kept as a URL, a status, a
+content type, a digest and a title, never as a body; the record is scrubbed against the
+session's own secrets and refused if one survives. The retention period is declared with every
+record.
+
+The proof is a local app on loopback with five fixtures - a successful login, an expired
+session, an off-scope redirect, a rate limit and a 403 - and the app that stands for an
+off-scope host is asserted to have received nothing. No session has been opened against a real
+program, and no route calls the crawl yet.
 
 ## Unreleased - branch `feat/apk-code-index`
 
