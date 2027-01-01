@@ -2,7 +2,7 @@
  "version": 1,
  "denominator": "syntactic network API sites",
  "base_commit": "7d59894be4dd945c38884283ba4f10688b2c8c38",
- "measured_python_tree_hash": "2ee925ea77124544",
+ "measured_python_tree_hash": "b7e489168ee4f90a",
  "limits": [
   "The scan is syntactic: it reads Python syntax trees and nothing else. It does not prove the absence of a call built at run time (getattr, a table of functions, an eval) or of an external binary that opens its own network connection.",
   "'Zero dynamic' in this inventory means zero inside the patterns the scanner knows, not zero in the program.",
@@ -2154,6 +2154,42 @@
    "guard": "constant_destination"
   },
   {
+   "file": "engine/crawl.py",
+   "function": "_http_fetch",
+   "call": "urllib.request.Request",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "target_itself",
+   "guard": "code_enforced",
+   "where": "engine/crawl.py:run",
+   "note": "the check refuses, before the fetch, any URL whose normalised origin is not among the seed's and the assets' origins, skips state-changing paths, and does not admit a path scope"
+  },
+  {
+   "file": "engine/crawl.py",
+   "function": "_http_fetch",
+   "call": "urllib.request.build_opener",
+   "occurrence": 1,
+   "kind": "constructor",
+   "role": "client",
+   "destination": "target_itself",
+   "guard": "code_enforced",
+   "where": "engine/crawl.py:run",
+   "note": "the check refuses, before the fetch, any URL whose normalised origin is not among the seed's and the assets' origins, skips state-changing paths, and does not admit a path scope"
+  },
+  {
+   "file": "engine/crawl.py",
+   "function": "_http_fetch",
+   "call": "opener.open (urllib.request.build_opener)",
+   "occurrence": 1,
+   "kind": "call",
+   "role": "client",
+   "destination": "target_itself",
+   "guard": "code_enforced",
+   "where": "engine/crawl.py:run",
+   "note": "the check refuses, before the fetch, any URL whose normalised origin is not among the seed's and the assets' origins, skips state-changing paths, and does not admit a path scope"
+  },
+  {
    "file": "engine/credential_check.py",
    "function": "_default_probe",
    "call": "requests.get",
@@ -2764,6 +2800,16 @@
    "function": "test_the_clean_host_serves_nothing_but_the_typename_probe",
    "call": "urllib.request.urlopen",
    "occurrence": 2,
+   "kind": "call",
+   "role": "client",
+   "destination": "test_fixture",
+   "guard": "test_fixture"
+  },
+  {
+   "file": "tests/test_crawl.py",
+   "function": "test_fixture_a_successful_login_is_the_only_thing_that_answers_200",
+   "call": "urllib.request.urlopen",
+   "occurrence": 1,
    "kind": "call",
    "role": "client",
    "destination": "test_fixture",
