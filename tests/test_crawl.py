@@ -682,6 +682,91 @@ def test_a_bare_host_asset_inherits_the_seed_scheme_and_port():
     assert all(not url.startswith("https://") for url in transport.urls)
 
 
+def test_a_unicode_host_and_its_punycode_are_one_origin():
+    plan = _plan(seed="https://xn--mnchen-3ya.test/", assets=["xn--mnchen-3ya.test"],
+                 session=_session(host="xn--mnchen-3ya.test"))
+    site = {"https://xn--mnchen-3ya.test/":
+            '<html><a href="https://münchen.test/account">a</a></html>'}
+    transport = _Transport(site)
+    crawl.run(plan, _session(host="xn--mnchen-3ya.test"), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == ["https://xn--mnchen-3ya.test/",
+                              "https://xn--mnchen-3ya.test/account"]
+
+
+def test_a_label_over_sixty_three_characters_is_refused():
+    long_label = "a" * 64 + ".test"
+    site = {"https://app.acme.test/":
+            '<html><a href="https://%s/account">a</a></html>' % long_label}
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == ["https://app.acme.test/"]
+    assert any(row["reason"] == crawl.ORIGIN_UNREADABLE for row in record["skipped"])
+
+
+def test_a_sharp_s_host_is_not_folded_onto_its_ascii_twin():
+    """The IDNA fold turns faß into fass; a scope written for fass must not admit it."""
+    plan = _plan(seed="https://fass.test/", assets=["fass.test"],
+                 session=_session(host="fass.test"))
+    site = {"https://fass.test/": '<html><a href="https://faß.test/account">a</a></html>'}
+    transport = _Transport(site)
+    record = crawl.run(plan, _session(host="fass.test"), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == ["https://fass.test/"]
+    assert any(row["reason"] == crawl.ORIGIN_UNREADABLE for row in record["skipped"])
+
+
+def test_the_hex_the_octal_and_the_short_numeric_hosts_are_refused():
+    site = {"https://app.acme.test/": (
+        '<html><a href="https://0x7f000001/account">a</a>'
+        '<a href="https://0177.0.0.1/account">b</a>'
+        '<a href="https://127.1/account">c</a></html>')}
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == ["https://app.acme.test/"]
+    assert sum(1 for row in record["skipped"]
+               if row["reason"] == crawl.ORIGIN_UNREADABLE) == 3
+
+
+def test_an_encoded_character_in_the_host_is_refused():
+    site = {"https://app.acme.test/":
+            '<html><a href="https://%61pp.acme.test/account">a</a></html>'}
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == ["https://app.acme.test/"]
+    assert any(row["reason"] == crawl.ORIGIN_UNREADABLE for row in record["skipped"])
+
+
+def test_an_encoded_port_is_refused():
+    site = {"https://app.acme.test/":
+            '<html><a href="https://app.acme.test:%34%34%33/account">a</a></html>'}
+    transport = _Transport(site)
+    record = crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert transport.urls == ["https://app.acme.test/"]
+    assert any(row["reason"] == crawl.ORIGIN_UNREADABLE for row in record["skipped"])
+
+
+def test_an_encoded_path_on_an_in_scope_origin_is_requested():
+    """The refusal is no wider than the host and the port: a path is still a path."""
+    site = {"https://app.acme.test/": '<html><a href="/a%20b">a</a></html>'}
+    transport = _Transport(site)
+    crawl.run(_plan(), _session(), fetch=transport, sleep=lambda _: None)
+    assert "https://app.acme.test/a%20b" in transport.urls
+
+
+def test_an_asset_naming_a_path_is_refused_by_name():
+    plan = _plan(assets=["https://app.acme.test/admin"])
+    assert plan["state"] == crawl.REFUSED
+    assert plan["reasons"] == [crawl.SCOPE_PATH_UNSUPPORTED]
+    assert plan["refusals"][0]["detail"]["assets"] == ["https://app.acme.test/admin"]
+
+
+def test_an_asset_naming_a_query_or_a_fragment_is_refused_by_name():
+    for asset in ("https://app.acme.test/?x=1", "https://app.acme.test/#top"):
+        plan = _plan(assets=[asset])
+        assert plan["state"] == crawl.REFUSED
+        assert plan["reasons"] == [crawl.SCOPE_PATH_UNSUPPORTED]
+        assert plan["refusals"][0]["detail"]["assets"] == [asset]
+
+
 def test_a_seed_outside_the_origin_its_assets_authorise_is_refused():
     """Same host, different scheme: the asset names https, the seed is http."""
     plan = _plan(seed="http://app.acme.test/", assets=["https://app.acme.test"])

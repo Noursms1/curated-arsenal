@@ -86,6 +86,7 @@ PROGRAM_PROHIBITS = "program_prohibits"
 AUTHENTICATED_PROHIBITED = "authenticated_prohibited"
 AUTOMATION_NOT_STATED = "automation_not_stated"
 SCOPE_UNKNOWN = "scope_unknown"
+SCOPE_PATH_UNSUPPORTED = "scope_path_unsupported"
 SEED_OUT_OF_SCOPE = "seed_out_of_scope"
 BOUNDS_NOT_STATED = "bounds_not_stated"
 BOUNDS_OVER_CEILING = "bounds_over_ceiling"
@@ -106,6 +107,7 @@ KINDS = {
     AUTHENTICATED_PROHIBITED: KIND_REFUSAL,
     AUTOMATION_NOT_STATED: KIND_SILENCE,
     SCOPE_UNKNOWN: KIND_SILENCE,
+    SCOPE_PATH_UNSUPPORTED: KIND_REFUSAL,
     SEED_OUT_OF_SCOPE: KIND_REFUSAL,
     BOUNDS_NOT_STATED: KIND_SILENCE,
     BOUNDS_OVER_CEILING: KIND_REFUSAL,
@@ -247,12 +249,24 @@ def _canonical_host(raw: str) -> Optional[str]:
     host = (raw or "").strip().lower().rstrip(".")
     if not host:
         return None
-    try:
-        host = host.encode("idna").decode("ascii")
-    except (UnicodeError, UnicodeDecodeError):
-        return None
     if "%" in host:
         return None
+    original = host
+    try:
+        ascii_host = host.encode("idna").decode("ascii")
+    except (UnicodeError, UnicodeDecodeError):
+        return None
+    if not original.isascii():
+        # The encoding has to give back the name it was handed. A fold that changes the
+        # spelling - faß to fass is the one that matters - is refused rather than allowed to
+        # land a request on a host the scope never named.
+        try:
+            back = ascii_host.encode("ascii").decode("idna")
+        except (UnicodeError, UnicodeDecodeError):
+            return None
+        if back != original:
+            return None
+    host = ascii_host
     try:
         return str(ipaddress.ip_address(host))
     except ValueError:
@@ -380,10 +394,14 @@ def _normalise_url(url: Any, base: Optional[str] = None) -> Optional[str]:
     host = _canonical_host(parts.hostname)
     if host is None:
         return None
+    try:
+        port = parts.port
+    except ValueError:
+        return None          # a port that is not a number, such as an encoded one
     netloc = host
-    if parts.port and not ((parts.scheme == "http" and parts.port == 80)
-                           or (parts.scheme == "https" and parts.port == 443)):
-        netloc = "%s:%d" % (host, parts.port)
+    if port and not ((parts.scheme == "http" and port == 80)
+                     or (parts.scheme == "https" and port == 443)):
+        netloc = "%s:%d" % (host, port)
     path = parts.path or "/"
     return urlunsplit((parts.scheme, netloc, path, parts.query, ""))
 
@@ -458,6 +476,28 @@ def personal_free(value: Any) -> Any:
         return value
     out = _EMAIL_RE.sub(sessions.REDACTED, value)
     return _LONG_DIGITS_RE.sub(sessions.REDACTED, out)
+
+
+def _path_scoped_assets(assets: Optional[Sequence[Any]]) -> List[str]:
+    """The asset entries that name more than an origin: a path, a query or a fragment.
+
+    A crawl authorises an origin, not a path. An entry written as `https://host/admin` read
+    as "the whole host" would be a scope widened by the entry that was meant to narrow it,
+    which is the shape of a bypass; this module refuses it by name instead of guessing.
+    """
+    out: List[str] = []
+    for entry in list(assets or ()):
+        text = str(entry or "").strip()
+        if "://" not in text:
+            continue
+        try:
+            parts = urlsplit(text)
+        except ValueError:
+            out.append(text)
+            continue
+        if (parts.path or "") not in ("", "/") or parts.query or parts.fragment:
+            out.append(text)
+    return out
 
 
 def _assets_of(assets: Optional[Sequence[Any]]) -> Optional[List[Dict[str, Any]]]:
@@ -627,6 +667,17 @@ def plan(*, session: Optional[Mapping[str, Any]], seed: Any,
                 "authenticated_prohibited": AUTHENTICATED_PROHIBITED,
             }.get(refused.reason, AUTHENTICATED_PROHIBITED)
             reasons.append(_refusal(code, refused.message, refused.detail))
+
+    path_scoped = _path_scoped_assets(assets)
+    if not reasons and path_scoped:
+        reasons.append(_refusal(
+            SCOPE_PATH_UNSUPPORTED,
+            "This crawl authorises an origin, not a path: %s names a path, a query or a "
+            "fragment. Reading that entry as the whole host would widen the scope it was "
+            "written to narrow, so the plan stops here rather than guess."
+            % ", ".join(path_scoped),
+            {"assets": path_scoped},
+        ))
 
     known_assets = _assets_of(assets)
     if not reasons:
