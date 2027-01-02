@@ -1,0 +1,334 @@
+{
+ "note": "Ethereum Foundation bug bounty campaign, 5x window. Data only: this file records what was covered and what was not. No scan was run against a host and nothing was submitted. Source: two lane reports on 2027-01-02 (snapshot 2027-01-02T19:35:00+02:00).",
+ "program": {
+  "handle": "ethereum-foundation",
+  "name": "Ethereum Foundation bug bounty",
+  "platform": "ethereum.org bug bounty (own form, not HackerOne)",
+  "url": "https://bounty.ethereum.org/",
+  "multiplier": "5x on three targets"
+ },
+ "read_at": "2027-01-02T19:35:00+02:00",
+ "read_by": "Instinct campaign inventory (contracts lane + Rust lane)",
+ "scope": {
+  "targets": {
+   "lean-xmss-specs": {
+    "head": "71946a75b395",
+    "date": "2026-12-30"
+   },
+   "eth-xmss-vrf": {
+    "head": "c19ed7f60c60",
+    "date": "2027-01-01"
+   },
+   "sys-asm": {
+    "head": "6eedcea15470",
+    "date": "2026-12-29"
+   }
+  },
+  "provisional_addresses": {
+   "validator": "0x8b60b223eedaaffd3d87794c0233a8cb540a8483",
+   "builder": "0xfda7e1f25b9142e1e4e3e2b01cf8be40620b8483",
+   "verifier": "0xf6cc809047689a1adf3cee4f53d6f1aa980c8483"
+  },
+  "checked_block": "0x19868ce",
+  "window_closes": "2027-01-07T23:59:00Z"
+ },
+ "cl_spec": {
+  "repo": "ethereum/consensus-specs",
+  "path": "specs/heze/beacon-chain.md",
+  "commit": "6d0669e6a6c7a5b985a95e518f4e991a412422cd",
+  "commit_date": "2026-12-28T22:16:25Z",
+  "bytes": 25505,
+  "sha256": "2451bd784b2397a5c080c939819c54f465c9ca51be901c461dc1621b91b77f05",
+  "repo_head_at_read": "96c24f0bf94be8d38c7e116b8fa94e05d41c4e95",
+  "note": "Pinned to the commit, not the branch, because master moves. The repo head at read time is recorded too so the reading can be re-checked after the branch moves."
+ },
+ "deployment_check": {
+  "id": "WIN-01",
+  "addresses": {
+   "validator": "0x8b60b223eedaaffd3d87794c0233a8cb540a8483",
+   "builder": "0xfda7e1f25b9142e1e4e3e2b01cf8be40620b8483",
+   "verifier": "0xf6cc809047689a1adf3cee4f53d6f1aa980c8483"
+  },
+  "block": "0x19868ce",
+  "result": "eth_getCode returned 0x for all three addresses",
+  "wording": "0x on the three addresses proves \"no code at these addresses, on this network, at read time\" - not that no deployment is associated with the repositories anywhere.",
+  "deferred_to": "a round that has published contracts and a scope that allows traffic"
+ },
+ "counters": {
+  "candidates": 0,
+  "anomalies": 0,
+  "closure_wording": "closed operationally inside declared limits"
+ },
+ "surfaces": [
+  {
+   "id": "SRF-CT-01",
+   "name": "Implementation deviates from the EIP-8483 spec",
+   "status": "closed_within_limits",
+   "denominator": "6 files; byte-identical comparison at sys-asm 6eedcea15470",
+   "head": "sys-asm 6eedcea15470",
+   "limit": "Closes deviation only. It does not close the spec's own design flaws (14 published Security Considerations)"
+  },
+  {
+   "id": "SRF-CT-02",
+   "name": "validator/builder role separation",
+   "status": "closed_within_limits",
+   "denominator": "8/8 user-path control + all system-path checks; ethereumjs VM 8.1.1",
+   "head": "sys-asm 6eedcea15470",
+   "limit": "Nearest known: SC-04"
+  },
+  {
+   "id": "SRF-CT-03",
+   "name": "Replay of a registration or PoP",
+   "status": "closed_within_limits",
+   "denominator": "Cases 03-06, 08; published SC items",
+   "head": "sys-asm 6eedcea15470",
+   "limit": "Declared known items, not new findings"
+  },
+  {
+   "id": "SRF-CT-04",
+   "name": "Queue ordering and withdrawal",
+   "status": "closed_within_limits",
+   "denominator": "4 + 2 system-call cases; drain 1024 = 11,057,102 gas; builder drain = 8,800,525 gas vs 30M limit",
+   "head": "run-system.mjs 0579cfa7 (S7 added)",
+   "limit": "Gas measured on Prague without EIP-8037 accounting; message call, not a system call inside a block"
+  },
+  {
+   "id": "SRF-CT-05",
+   "name": "Value, calldata length, endianness",
+   "status": "closed_within_limits",
+   "denominator": "8/8 + system path",
+   "head": "sys-asm 6eedcea15470",
+   "limit": "Nearest known: SC-10"
+  },
+  {
+   "id": "SRF-CT-06",
+   "name": "Gas exhaustion",
+   "status": "closed_within_limits",
+   "denominator": "Measured, not estimated",
+   "head": "run-system.mjs 0579cfa7",
+   "limit": "SC-15/SC-16 entry cost published; full builder drain was missing before S5"
+  },
+  {
+   "id": "SRF-CT-07",
+   "name": "Inhibitor set/clear path",
+   "status": "closed_within_limits",
+   "denominator": "S7 execution case; dispatch read at validator main.eas:79-83, builder 67-71; set 416-420, clear 404-408",
+   "head": "run-system.mjs 0579cfa7",
+   "limit": "Worst case is one blocked block, and only if the following empty system call actually happens; at an intentional fork stop, waiting stays open by design - not a user DoS"
+  },
+  {
+   "id": "SRF-CT-08",
+   "name": "Property fuzz of the real bytecode",
+   "status": "closed_within_limits",
+   "denominator": "First run 1500 cases: 1096 reverts, 18 successes all builder, 0 validator registration, 0 consolidation (32-bit LCG bias). Fixed run 1000 cases: 51 successful writes (15 validator, 11 builder, 25 consolidation), 233 system calls (116 set the inhibitor, 62 drains returned 122 records, 55 empty), inhibitor cleared 18 times, 716 reverts split 421 length / 102 inhibitor active / 115 value / 22 verifier-returns-zero / 56 verifier-absent",
+   "head": "fuzz.mjs 30144407 (seed 8483 reserved to the contracts lane)",
+   "limit": "The corrected distribution is recorded beside the number in IMPL-07 so the evidence can be judged, not trusted"
+  },
+  {
+   "id": "SRF-CT-09",
+   "name": "PR triage of sys-asm",
+   "status": "closed_within_limits",
+   "denominator": "70 items; 8 entered the negative list (7 touch EIP-8483 paths: 60,62,63,64,66,68,70; #61 read in full, touches none); 5 read as design precedent (#26,#28,#49,#52,#54); 57 unrelated (55 verified by file lists, 2 issues without diff)",
+   "head": "sys-asm 6eedcea15470; EXCL-v2.2 6a1ac5e7...",
+   "limit": "The 'nothing touches EIP-8483' sentence is limited to the 57 unrelated; #68 and #70 stay under watch"
+  },
+  {
+   "id": "SRF-RS-01",
+   "name": "xmss::verify_bytes (pure Rust) against the Lean-anchored oracle",
+   "status": "closed_within_limits",
+   "denominator": "314 of 333 vectors: the 19 excluded are non-canonical length cases the &[u8;40]/&[u8;2264] API cannot take; 2500 mutations seed 11: 2499 rejected, 1 accepted (a no-op where two flips cancelled)",
+   "head": "eth-xmss-vrf c19ed7f60c60",
+   "limit": "Mutation set measures rejection robustness only; the acceptance path was not exercised by mutation"
+  },
+  {
+   "id": "SRF-RS-02",
+   "name": "Acceptance path (valid signatures)",
+   "status": "closed_within_limits",
+   "denominator": "40 signatures over 14 distinct (key, leaf) pairs - keys b=6/4/2/1/0 with 4/4/3/2/1 distinct leaves; 80 negative controls (40 wrong message, 40 wrong leaf), all rejected",
+   "head": "eth-xmss-vrf c19ed7f60c60; seed [7;32]",
+   "limit": "14 not 15: at b=2 max/2 = 1 duplicates an existing leaf, so the pair merges - a repeat, not a loss"
+  },
+  {
+   "id": "SRF-RS-03",
+   "name": "keygen/sign determinism",
+   "status": "closed_within_limits",
+   "denominator": "b in {0,1,2,4,6}; seeds [7;32], [0x10+b;32], [0x33;32], [0x44;32]; VRF keygen 0..=63",
+   "head": "eth-xmss-vrf c19ed7f60c60",
+   "limit": "Nine points, not coverage of the target; b=32 and the index ceiling were not run"
+  },
+  {
+   "id": "SRF-RS-04",
+   "name": "XMSS cache parser",
+   "status": "closed_within_limits",
+   "denominator": "cache_len 28; 28 truncation lengths (0..27) + 20 extensions + 224 bit flips (28 bytes x 8) = 272",
+   "head": "eth-xmss-vrf c19ed7f60c60; b=2",
+   "limit": "Single key, single b; no structural fuzz beyond byte-level corruption"
+  },
+  {
+   "id": "SRF-RS-05",
+   "name": "VRF verify against prove, and the 32-bit slot binding",
+   "status": "closed_within_limits",
+   "denominator": "96 asm-vs-Rust cases (8 slots x 2 seeds x [slot, slot+2^32, 4 mutations]), 16 accepted / 80 rejected; 108 mutations (36 positions spaced 37 bytes apart x 3 bits, last at 1295) 0 accepted",
+   "head": "eth-xmss-vrf c19ed7f60c60; seed [0x55;32]",
+   "limit": "No independent Lean oracle for leanVRF: this is verifier/proving consistency and boundary binding, not spec conformance"
+  },
+  {
+   "id": "SRF-RS-06",
+   "name": "u64->u32 slot truncation (two slots on one leaf)",
+   "status": "closed_within_limits",
+   "denominator": "7 code sites + 6 binding families read statically",
+   "head": "eth-xmss-vrf c19ed7f60c60",
+   "limit": "b=32 and the index ceiling not run; GPU paths not executed"
+  },
+  {
+   "id": "SRF-RS-07",
+   "name": "FFI bindings (Python, Node, Go, Java, Nim, Zig) - Node executed end-to-end through the real FFI",
+   "status": "closed_within_limits",
+   "denominator": "Python read statically (569 lines); Node executed: 3 keygens, 14 signatures + 28 controls, 9 boundary cases, SharedArrayBuffer race x4 (393/297/296/296 flips, 0 errors, no crash); node binding built with cargo build -p eth-xmss-vrf-node",
+   "head": "eth-xmss-vrf c19ed7f60c60; node binding built with cargo build -p eth-xmss-vrf-node",
+   "limit": "Go/Java/Nim/Zig runtime still untested. The SAB race invariant is zero errors and no crash - NOT the timing of each true; a flip can be cancelled by a later flip or the byte can return to its value. R-04 narrows to the Rust API contract; Python is outside the item."
+  },
+  {
+   "id": "SRF-RS-08",
+   "name": "Concurrency (prepare_subtree vs sign) and cache eviction",
+   "status": "closed_within_limits",
+   "denominator": "b=8, 4 threads x 64 signatures",
+   "head": "eth-xmss-vrf c19ed7f60c60",
+   "limit": "A smoke test, not a race proof: 40 pokes may never hit the eviction window"
+  },
+  {
+   "id": "SRF-RS-09",
+   "name": "Verified asm verifier executed against pure Rust",
+   "status": "closed_within_limits",
+   "denominator": "XMSS: 314 canonical + 2,500 mutations = 2,814; accepted 110 / rejected 2,704; mutation failure stages 1,056 early (digit sum) / 1,443 at root compare / 1 no-op. VRF: 16 accepted / 80 rejected",
+   "head": "eth-xmss-vrf c19ed7f60c60; clang shim /tmp/bin/clang sha256 4a89a89a...b5eaf820",
+   "limit": "This is agreement of the executed implementation with pure Rust, not that the whole assembly chain is inside the proof; the shim is part of the measurement environment"
+  },
+  {
+   "id": "SRF-RS-10",
+   "name": "Net state: three targets, zero candidates",
+   "status": "0_candidates_0_anomalies",
+   "denominator": "Rust lane: 20 reports; contracts lane: EXCL-v1 through v1.8",
+   "head": "heads: lean-xmss-specs 71946a75b395, eth-xmss-vrf c19ed7f60c60, sys-asm 6eedcea15470",
+   "limit": "Closure is operational, inside declared limits - not an absolute closure"
+  },
+  {
+   "id": "SRF-RS-11",
+   "name": "Node binding end-to-end through the real FFI (keygen, sign, verify, controls, boundaries, SAB race)",
+   "status": "closed_within_limits",
+   "denominator": "3 keygens; 14 signatures + 28 controls; 9 boundary cases; 4 races of 300-400 ms; node v22.24.0; 306 + 24 mutations",
+   "head": "eth-xmss-vrf c19ed7f60c60",
+   "limit": "A race invariant of zero errors, not a proof of atomicity; Go/Java/Nim/Zig runtime still untested"
+  },
+  {
+   "id": "SRF-RS-12",
+   "name": "Subtree limits and a large tree",
+   "status": "closed_within_limits",
+   "denominator": "56 signatures, 0 rejected (pure acceptance side; negative controls were 80 in Rust and 28 in Node)",
+   "head": "eth-xmss-vrf c19ed7f60c60",
+   "limit": "b=32 is ~22 hours of keygen and stays a declared gap"
+  },
+  {
+   "id": "SRF-CT-10",
+   "name": "IMPL-10: the SC-01 / SC-08 / SC-09 cluster matched against the CL text - six ordering cases with a verdict each, plus case 7 (A consolidates to B, then B consolidates to C)",
+   "status": "closed_within_limits",
+   "denominator": "6 cases + 1 adjacent case; source pinned to consensus-specs commit 6d0669e6 (specs/heze/beacon-chain.md, 25,505 bytes, sha256 2451bd78...); repo head at read time 96c24f0b...",
+   "head": "consensus-specs 6d0669e6a6c7a5b985a95e518f4e991a412422cd",
+   "limit": "Closed, not a candidate; re-check against the same commit, and against a newer one only deliberately"
+  },
+  {
+   "id": "SRF-RS-13",
+   "name": "Keygen cancellation by named timing",
+   "status": "closed_within_limits",
+   "denominator": "b=20 keygen ~17 s; 3 runs (before, during, callback)",
+   "head": "eth-xmss-vrf c19ed7f60c60",
+   "limit": "Mid-work cancellation is measured, not left as a gap"
+  },
+  {
+   "id": "SRF-RS-14",
+   "name": "Drop wipe and no-copy",
+   "status": "closed_within_limits",
+   "denominator": "Rust core SecretKey only; Node and Python expose toBytes()",
+   "head": "eth-xmss-vrf c19ed7f60c60",
+   "limit": "The no-copy result is about SecretKey in the Rust core; any FFI handle that can copy the key or export the seed is a separate binding surface, not a contradiction"
+  },
+  {
+   "id": "SRF-RS-15",
+   "name": "Cache eviction race at b=15",
+   "status": "closed_within_limits",
+   "denominator": "b=15, 4 threads, nproc = 1",
+   "head": "eth-xmss-vrf c19ed7f60c60",
+   "limit": "nproc = 1 is written beside the result; a multi-core run would be a new measurement"
+  }
+ ],
+ "gaps": [
+  {
+   "id": "GAP-01",
+   "name": "b=32 full tree and signing at 2^32-1",
+   "status": "gap_not_run",
+   "why": "b=14 (16,384 leaves) and b=20 (1,048,576 leaves) are now covered; a full b=32 tree is ~22 hours on one machine at ~55k leaves/s, so it stays a declared gap."
+  },
+  {
+   "id": "GAP-02",
+   "name": "Independent Lean oracle for leanVRF",
+   "status": "gap_not_available",
+   "why": "Cannot run Lean here; VRF results are consistency, not spec conformance."
+  },
+  {
+   "id": "GAP-03",
+   "name": "GPU/WGSL keygen",
+   "status": "gap_not_executed",
+   "why": "No GPU in the environment."
+  },
+  {
+   "id": "GAP-04",
+   "name": "no_std, panic/abort, keygen cancellation, secret zeroisation - partially closed",
+   "status": "gap_partial",
+   "why": "Closed: keygen cancellation (before, during, callback) and the wipe of the two fields inside the object. Open, with its bounds: no_std, panic/abort paths, and any copy of the secret that left the object through to_bytes() or an FFI handle"
+  },
+  {
+   "id": "GAP-05",
+   "name": "Real block construction / Kurtosis devnet",
+   "status": "gap_not_run",
+   "why": "Gas measured on Prague without EIP-8037 accounting; message call, not a system call in a block."
+  },
+  {
+   "id": "GAP-06",
+   "name": "Verifier internals and CL consumption",
+   "status": "gap_not_inspected",
+   "why": "Outside the declared covered set."
+  },
+  {
+   "id": "GAP-07",
+   "name": "Commit and PR triage of sys-asm: a partition that adds up, with the two overlaps named",
+   "status": "gap_partially_read",
+   "why": "The classification is enough because the two contracts only #include pq_pop.eas, so nothing in mstore.eas or fake_expo.eas reaches them. Left: the 55 file-list items and the 2 diff-less issues stay classified, not read."
+  },
+  {
+   "id": "GAP-08",
+   "name": "Bindings executed at runtime: Node done, Python not runnable in this environment",
+   "status": "gap_static_only",
+   "why": "The Python extension is built abi3-py311 and the environment runs Python 3.10, so the wheel cannot load; Go/Java/Nim/Zig runtime untested for the same class of reason (no build/run pass attempted)"
+  },
+  {
+   "id": "GAP-09",
+   "name": "Fuzz distribution for the first 1500-case run",
+   "status": "gap_superseded",
+   "why": "The first distribution was misleading; the corrected 1000-case distribution is recorded in IMPL-07."
+  }
+ ],
+ "exclusions": {
+  "id": "EXC-01",
+  "version": "EXCL-v2.2",
+  "hash": "6a1ac5e7dc2600d0050c24a4e206d0d55f2983d57496f6bbcbc3f64dc0dd3bd5",
+  "items": 48,
+  "split": {
+   "SC": 17,
+   "AUD": 16,
+   "R": 5,
+   "IMPL": 10
+  },
+  "note": "44 at EXCL-v1; 47 at v2.0; IMPL-10 entered at v2.1 and took the count to 48; v2.2 pinned its source to a consensus-specs commit and added the seventh case (A->B then B->C)"
+ },
+ "verdicts": "see campaign/verdicts.json - computed by engine/proof_pack.py, not by Blackbox"
+}

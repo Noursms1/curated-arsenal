@@ -270,3 +270,18 @@ Read live from the HackerOne API on this pass: 65 programs, 0 whose scope could 
 | 43 | quora | 2 | 54 | 108 | mobile 2, web 2 |
 | 44 | wealthsimple | 2 | 54 | 108 | mobile 4, web 2 |
 | 45 | affirm | 1 | 54 | 54 | mobile 1, other 1, web 1 |
+
+### ethereum-foundation (3 source targets, program page read live 2027-01-02 17:31 EET)
+
+Policy: a 5x multiplier on `lean-xmss-specs`, `eth-xmss-vrf` and the EIP-8483 contracts in `sys-asm`
+until 2027-01-07 23:59 UTC or official publication; submission is the Foundation's own form with a
+non-refundable ETH burn and a devnet or state-test PoC. Nothing was sent and no host was scanned.
+
+| when | target | what was asked | what answered | still unknown |
+| --- | --- | --- | --- | --- |
+| 17:51 2 Jan | sys-asm @ `6eedcea15470` | does the deployed bytecode deviate from EIP-8483; role separation, replay, queue order, value/length/endianness, gas, inhibitor | six files hash-match the EIP blocks; 8/8 user-path cases and all system-path checks pass; validator drain 11,057,102 gas and builder drain 8,800,525 against a 30M limit; fuzz 1,000 cases with 51 writes and 233 system calls, 0 invariant violations | verifier internals, CL consumption, real block or devnet construction, EIP-8037 accounting, and the 3 + 102 + 82 = 187 commit partition (the 3 pq commits read in full, outside the 184) |
+| 17:46 2 Jan | eth-xmss-vrf @ `c19ed7f60c60` | verifier, keygen, sign, cache, VRF, bindings, concurrency, cancellation, secret wipe | pure Rust 314/314 expressible vectors and 2,500 mutations; acceptance 40 signatures over 14 pairs plus 80 controls; asm verifier vs pure Rust 2,814 XMSS + 96 VRF cases, 0 disagreements; Node FFI end-to-end with 28 controls, 306 proof and 24 header mutations, 4 races clean; b=20 tree 47/47; cancellation measured before start, mid-keygen (Err at 512 ms) and through the callback; key_seed and sk_prf wiped inside the object | b=32 (~22 h keygen), GPU, Go/Java/Nim/Zig runtime, no_std and error paths, an independent oracle for leanVRF |
+| 17:36 2 Jan | lean-xmss-specs @ `71946a75b395` | is the specification's own reference consistent with the bytecode | `scripts/check.py` ok; 333/333 vectors on the Python reference and 333/333 on the real 780-byte verifier bytecode; 3,000 mutations, 0 disagreements | the 16 open audit questions in `audit/audit-scope.md` are prior knowledge and out of eligibility |
+
+**Where it stopped:** zero candidates and zero anomalies across all three targets. The closure is
+operational inside the declared limits - not an absolute closure, and not a clean bill.
