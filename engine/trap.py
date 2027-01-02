@@ -20,7 +20,13 @@ Four rules the life cycle holds:
   both; the cap is a count this module keeps, and the rate is enforced where the
   trap runs, because that is where the traffic is.
 - **disarming is a person's act.** An agent, an automated run or the system cannot
-  disarm a trap or pull the kill switch, and the record says who did.
+  disarm a trap, re-arm one or delete its record, and the record says who did.
+- **halting is not.** A halt stops planting and stops accepting touches, at once and
+  with nothing able to go around it, and it is the one thing the system must be able
+  to do on its own. A halt changes no trap's state and no event: the register is the
+  record of what happened, so stopping it stops what comes next and leaves what is
+  there exactly as it is. It is recorded with the actor that pulled it, which for a
+  halt is `system` as often as a person.
 
 The store is the deployment's existing state store under its own key, the same as
 run history and the OAST registration, so nothing here needs a writable
@@ -102,9 +108,60 @@ def _log(doc: Dict[str, Any], trap_id: str, kind: str, **extra: Any) -> None:
     doc.setdefault("events", []).append(row)
 
 
+def halted(store=None) -> Optional[Dict[str, Any]]:
+    """The halt in force, or None. Reading it changes nothing."""
+    halt = _load(store or store_from_env()).get("halt") or {}
+    return halt if halt.get("at") else None
+
+
+def halt(*, reason: Any, by: Any = "system", store=None) -> Dict[str, Any]:
+    """Stop planting and stop accepting touches, now, without touching the record.
+
+    This is the switch that has to work when nobody is at a keyboard, so the system
+    may pull it. It is deliberately not the same act as disarming: a disarm ends one
+    trap and is a person's decision, and a halt ends nothing. It stops what would
+    come next and leaves every trap, every state and every recorded event exactly
+    where they are, because a halt that edited the record would be a halt that could
+    hide the thing it was pulled for.
+    """
+    if not str(reason or "").strip():
+        return {"ok": False, "reason": "no_reason",
+                "detail": "a halt is recorded with a reason, or it is not a halt"}
+    store = store or store_from_env()
+    doc = _load(store)
+    actor = str(by or "system").strip() or "system"
+    moment = _now()
+    doc["halt"] = {"at": moment, "reason": str(reason).strip(), "by": actor}
+    _log(doc, "", "halt", by=actor, reason=str(reason).strip(), at=moment)
+    _save(store, doc)
+    return {"ok": True, "reason": "halted", "halt": doc["halt"]}
+
+
+def resume(*, by: Any, reason: Any, store=None) -> Dict[str, Any]:
+    """Lift a halt. Planting again is a person's act, the same as planting at all."""
+    if not _person(by):
+        return {"ok": False, "reason": "not_a_person",
+                "detail": "a halt is lifted by a person, not by an agent or a run"}
+    if not str(reason or "").strip():
+        return {"ok": False, "reason": "no_reason"}
+    store = store or store_from_env()
+    doc = _load(store)
+    if not (doc.get("halt") or {}).get("at"):
+        return {"ok": False, "reason": "not_halted"}
+    doc["halt"] = {}
+    _log(doc, "", "resume", by=str(by).strip(), reason=str(reason).strip())
+    _save(store, doc)
+    return {"ok": True, "reason": "resumed"}
+
+
 def register(record: Dict[str, Any], *, store=None, now: Optional[str] = None) -> Dict[str, Any]:
     """Gate a record and store it armed, or return the codes that stop it."""
     store = store or store_from_env()
+    in_force = halted(store=store)
+    if in_force:
+        return {"ok": False, "refusals": ["halted"],
+                "reason": "the register is halted: %s" % in_force.get("reason"),
+                "trap": None}
     candidate = dict(record or {})
     candidate.setdefault("trap_id", new_trap_id())
     candidate.setdefault("planted_at", now or _now())
@@ -249,6 +306,10 @@ def note_touch(trap_id: str, *, actor: str, effect: str = "", store=None,
         return {"ok": False, "reason": "unknown_actor", "state": None, "touches": 0}
     store = store or store_from_env()
     doc = _load(store)
+    in_force = halted(store=store)
+    if in_force:
+        return {"ok": False, "reason": "halted", "state": None,
+                "touches": 0, "detail": "the register is halted: %s" % in_force.get("reason")}
     trap = _record(doc, trap_id)
     if trap is None:
         return {"ok": False, "reason": "unknown_trap", "state": None, "touches": 0}
@@ -280,5 +341,7 @@ def status(store=None) -> Dict[str, Any]:
         if state in by_state:
             by_state[state] += 1
         touches += int(trap.get("touches") or 0)
+    halt = doc.get("halt") or {}
     return {"traps": len(doc["traps"]), "by_state": by_state,
-            "touches": touches, "events": len(doc.get("events") or [])}
+            "touches": touches, "events": len(doc.get("events") or []),
+            "halted": bool(halt.get("at")), "halt_reason": halt.get("reason", "")}

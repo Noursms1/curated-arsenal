@@ -8,6 +8,8 @@ interface the deployment provides.
 """
 from __future__ import annotations
 
+import copy
+
 from engine import trap
 
 
@@ -177,3 +179,64 @@ def test_the_status_counts_are_computed_from_the_rows():
     assert status["touches"] == 1
     assert status["events"] >= 3
     assert armed in [row["trap_id"] for row in trap.traps(store=store)]
+
+
+def test_the_system_can_halt_acceptance_without_a_person():
+    """The emergency stop has to work when nobody is at a keyboard.
+
+    Disarming is a person's act because it ends a trap. A halt ends nothing: it stops
+    planting and stops accepting touches, and the system is allowed to pull it.
+    """
+    store = _Store()
+    trap_id = trap.register(_record(), store=store)["trap"]["trap_id"]
+
+    pulled = trap.halt(reason="the environment is not behaving", store=store)
+    assert pulled["ok"] is True
+    assert pulled["halt"]["by"] == "system"
+    assert trap.halted(store=store)["reason"] == "the environment is not behaving"
+
+    planting = trap.register(_record(), store=store)
+    assert planting["ok"] is False
+    assert planting["refusals"] == ["halted"]
+
+    touching = trap.note_touch(trap_id, actor="target", store=store)
+    assert touching["ok"] is False
+    assert touching["reason"] == "halted"
+
+    no_reason = trap.halt(reason="", store=store)
+    assert no_reason["reason"] == "no_reason"
+
+
+def test_a_halt_changes_no_trap_and_no_recorded_event():
+    """The control: a halt stops what comes next and leaves what is there exactly as it is."""
+    store = _Store()
+    first = trap.register(_record(), store=store)["trap"]["trap_id"]
+    second = trap.register(_record(), store=store)["trap"]["trap_id"]
+    trap.note_touch(first, actor="target", effect="fetched", store=store)
+
+    before = copy.deepcopy(store.doc)
+    trap.halt(reason="stop", store=store)
+    after = store.doc
+
+    assert after["traps"] == before["traps"], "a halt edited a trap row"
+    assert after["events"][:len(before["events"])] == before["events"], (
+        "a halt edited or removed a recorded event")
+    assert after["events"][-1]["kind"] == "halt"
+    assert after["events"][-1]["by"] == "system"
+    assert after["events"][-1]["reason"] == "stop"
+    assert trap.load(first, store=store)["state"] == "fired"
+    assert trap.load(second, store=store)["state"] == "armed"
+
+
+def test_resuming_is_a_persons_act():
+    store = _Store()
+    trap.halt(reason="stop", store=store)
+
+    refused = trap.resume(by="agent", reason="carry on", store=store)
+    assert refused["reason"] == "not_a_person"
+    assert trap.halted(store=store) is not None
+
+    resumed = trap.resume(by="nour", reason="checked, carry on", store=store)
+    assert resumed["ok"] is True
+    assert trap.halted(store=store) is None
+    assert trap.register(_record(), store=store)["ok"] is True

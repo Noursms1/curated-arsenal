@@ -37,6 +37,12 @@ attributed trace with a recorded effect is `upgradable`, which is the right to b
 worked on and not a finding. The path still has to be reproduced by our own driver
 with no deception before anything is claimed.
 
+**What stops it.** Disarming a trap is a person's act with a reason, because it ends a
+trap. A halt is the other act: it stops planting and stops accepting touches at once, the
+system may pull it with nobody present, and it changes no trap's state and no recorded
+event - it is one appended event carrying the actor and the reason. Lifting a halt is a
+person's act.
+
 ## Where it lives
 
 `engine/trap_policy.py` is the gate, `engine/trap.py` is the register and the life

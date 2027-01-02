@@ -30,9 +30,9 @@ that a later reader does not mistake it for a behaviour that broke.
 | state | entries |
 | --- | --- |
 | locked | 0 |
-| proven | 13 |
+| proven | 14 |
 | pending | 3 |
-| **total** | **16** |
+| **total** | **17** |
 
 ## Proven
 
@@ -192,6 +192,18 @@ A trap exists only in an environment we own or are authorised in. A passive mark
 - **blocker**: awaiting_merge - proven on feat/trap-layer and not merged; promotion to locked needs the merge and a green run on the merge commit
 - **proven**: 2027-01-02
 - **why it matters**: The same object is a measurement instrument in a container and a trap for a stranger on a live scope. The environment is the difference, so it is a refusal and not a note in a plan.
+
+### `halt-stops-acceptance-not-the-record`
+
+A halt stops planting and stops accepting touches at once, and the system may pull it with no person present. It changes no trap's state and no recorded event: it is recorded as an event by the actor that pulled it, with its reason.
+
+- **scope**: engine/trap.py::halt, ::resume and the two functions it guards, ::register and ::note_touch. It governs the register; it does not stop a host outside this repository from answering a canary, which is why disarming the host is a separate act.
+- **correct-face tests**: `tests/test_trap_registry.py::test_the_system_can_halt_acceptance_without_a_person`
+- **breaking control**: `tests/test_trap_registry.py::test_a_halt_changes_no_trap_and_no_recorded_event` - a halt that edited a row or dropped an event would be a halt that can hide what it was pulled for; the same register before and after a halt must differ by exactly one appended event
+- **commits**: _empty_
+- **blocker**: awaiting_merge - proven on feat/trap-layer and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2027-01-02
+- **why it matters**: Disarming is a person's act because it ends a trap, and that rule is worth nothing if it also stops the system from stopping the machine. The two acts are kept apart: one ends a trap, the other ends what comes next and keeps the record.
 
 
 ## Pending

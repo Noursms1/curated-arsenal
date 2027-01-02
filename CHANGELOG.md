@@ -29,17 +29,20 @@ stays allowed there, because the rule is about lures and not about traps.
 trap is armed only through the gate, a single-use canary is burned by its first touch, a
 trap past its date refuses a touch, and disarming - including the kill switch - is a
 person's act with a reason and a name; an agent, an automated run or the system is refused
-by name. `engine/trap_trace.py` writes the trace as JSON lines under an envelope: order
+by name. A halt is the other act and not a disarm: it stops planting and stops accepting
+touches at once, the system may pull it with nobody present, and it changes no trap's state
+and no recorded event - it is one appended event carrying the actor and the reason. Lifting
+a halt is a person's act. `engine/trap_trace.py` writes the trace as JSON lines under an envelope: order
 from a monotonic host clock, every event chained to the one before it, values recorded as
 HMAC fingerprints rather than themselves, and an event with no host clock marked
 unanchored. `verify` names the first broken event and says whether it is a hash mismatch,
 a sequence gap or a link that points nowhere. `outcome` refuses to carry a trace forward on
 four grounds: a broken chain, no touch, an unattributed touch, or no recorded effect.
 
-Four behaviours are registered in `data/invariants.json` and generated into
+Five behaviours are registered in `data/invariants.json` and generated into
 `docs/INVARIANTS.md`, each with a breaking control: a trap holds no real value, the trace
-chain verifies, an unattributed touch never upgrades, and a trap is refused outside the
-allowed environments. They are `proven` and not `locked`, because promotion needs the merge
+chain verifies, an unattributed touch never upgrades, a trap is refused outside the
+allowed environments, and a halt stops acceptance without touching the record. They are `proven` and not `locked`, because promotion needs the merge
 and a green run on the merge commit.
 
 Nothing is planted by this change. There is no trap host in this repository, no canary

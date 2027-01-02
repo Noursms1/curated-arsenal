@@ -82,12 +82,22 @@ armed; a trap past its date is expired by `expire_due` and refuses a touch; and
 disarming, including the kill switch, is a person's act with a reason, recorded with
 the name.
 
+A **halt** is the other act, and it is deliberately not a disarm. Disarming ends one
+trap and is a person's decision. A halt stops planting and stops accepting touches,
+at once, and the system may pull it with nobody present, because the switch that has
+to work when nobody is at a keyboard cannot be one only a person can reach. A halt
+changes nothing else: every trap keeps its state, every recorded event stays as it
+was, and the halt itself is one appended event carrying the actor that pulled it and
+its reason. Lifting a halt is a person's act, the same as planting at all.
+
 The event cap is a count this module keeps. The rate is not: it is enforced where the
 trap runs, because that is where the traffic is.
 
 ## What this build does not have
 
-- **No trap host.** Nothing in this repository answers a canary or holds a decoy.
+- **No trap host.** Nothing in this repository answers a canary or holds a decoy, so a
+  halt stops the register and not a host: stopping the host is a disarm, and it is a
+  person's act.
 - **No trap type beyond the register.** The first kind to be built is a canary in the
   analysis lab, with a control run beside it; the other three wait for it.
 - **No escalation path.** The states from a trace to a reproduced finding, an
