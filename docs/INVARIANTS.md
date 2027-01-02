@@ -30,9 +30,9 @@ that a later reader does not mistake it for a behaviour that broke.
 | state | entries |
 | --- | --- |
 | locked | 0 |
-| proven | 9 |
+| proven | 13 |
 | pending | 3 |
-| **total** | **12** |
+| **total** | **16** |
 
 ## Proven
 
@@ -144,6 +144,54 @@ No module in the tree opens a network connection that nobody decided about: ever
 - **requirement**: adding a name to KNOWN_UNGUARDED fails the build until a matching policy decision row exists, or the list is a permission in practice
 - **proven**: 2026-12-21
 - **why it matters**: This is the check that makes a new unguarded connection site visible instead of silent. The known-unguarded list is a snapshot, not a permission.
+
+### `trap-holds-no-real-value`
+
+A trap is planted only with a value declared worthless: a testnet, a fake processor or a token that cannot be transferred. A decoy naming a mainnet, a live rail or a real wallet is refused before it is stored.
+
+- **scope**: engine/trap_policy.py::check, reached by every record through engine/trap.py::register. It reads what the record declares about its value; it does not read the chain or the rail.
+- **correct-face tests**: `tests/test_trap_policy.py::test_a_synthetic_decoy_is_allowed`
+- **breaking control**: `tests/test_trap_policy.py::test_a_decoy_pointing_at_a_real_rail_is_refused` - the same record pointed at a mainnet id, at a live rail or at a declared mainnet network must be refused by code, or the allow would pass for a record whose value nobody checked
+- **commits**: _empty_
+- **blocker**: awaiting_merge - proven on feat/trap-layer and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2027-01-02
+- **why it matters**: This feature is one field away from a decoy that moves real money or names a real network. The difference has to be a refusal in code, not a review habit, because the record is written by whoever is in a hurry.
+
+### `trace-chain-verifies`
+
+Every event in a trap trace carries the hash of the event before it, so an edited or removed event is a broken link the verifier names by number rather than a suspicion.
+
+- **scope**: engine/trap_trace.py::append and ::verify, over the trace files this repository writes. It does not cover a record kept by anything else, and a trace the host never wrote is not covered by this at all.
+- **correct-face tests**: `tests/test_trap_trace.py::test_a_clean_chain_verifies`
+- **breaking control**: `tests/test_trap_trace.py::test_a_tampered_event_is_named_by_the_verifier` - an editor that leaves the chain verifying has not been shown to detect an edit; the same trace with one field changed must come back broken, at that event's number
+- **commits**: _empty_
+- **blocker**: awaiting_merge - proven on feat/trap-layer and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2027-01-02
+- **why it matters**: A trace is the only thing between a trap firing and a claim, and a trace that can be edited after the fact is a story rather than evidence.
+
+### `unattributed-touch-never-upgrades`
+
+A trace whose touch is attributed to nobody is recorded as a signal and never becomes upgradable, whatever else the trace carries. The same trace with a named actor is upgradable, so the actor field is what decides.
+
+- **scope**: engine/trap_trace.py::outcome, over the traces this repository writes. It decides whether the trace may be worked on; it makes no claim about the target.
+- **correct-face tests**: `tests/test_trap_trace.py::test_an_unknown_actor_trace_is_not_upgradable`
+- **breaking control**: `tests/test_trap_trace.py::test_the_same_trace_with_a_named_actor_is_upgradable` - the same three events with only the actor changed must be upgradable, or the refusal could be the absence of a touch rather than the missing attribution
+- **commits**: _empty_
+- **blocker**: awaiting_merge - proven on feat/trap-layer and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2027-01-02
+- **why it matters**: An unattributed touch is the most interesting row in a trace and the easiest one to read as an accusation. Turning it into a claim would make the instrument a machine for naming people.
+
+### `trap-refused-outside-allowed-environments`
+
+A trap exists only in an environment we own or are authorised in. A passive marker is allowed on an authorised scope; an active lure there is refused by name, because a lure changes what a real person meets.
+
+- **scope**: engine/trap_policy.py::check and the environment list it holds: local container, testnet, authorised scope. It governs the record, not the host that would run the trap.
+- **correct-face tests**: `tests/test_trap_policy.py::test_a_local_canary_is_allowed`
+- **breaking control**: `tests/test_trap_policy.py::test_an_active_lure_on_an_authorised_scope_is_refused` - a passive marker on a scope that is not ours must stay allowed while an active lure there is refused, or the rule would be 'no traps anywhere' rather than 'no lures where people are'
+- **commits**: _empty_
+- **blocker**: awaiting_merge - proven on feat/trap-layer and not merged; promotion to locked needs the merge and a green run on the merge commit
+- **proven**: 2027-01-02
+- **why it matters**: The same object is a measurement instrument in a container and a trap for a stranger on a live scope. The environment is the difference, so it is a refusal and not a note in a plan.
 
 
 ## Pending

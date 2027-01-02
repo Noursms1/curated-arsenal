@@ -67,7 +67,9 @@ claim and `engine/class_filter.py` checks a tool's declaration against them
 (`docs/CLASS-LIBRARY.md`). `data/invariants.json` records the behaviours this repository has
 proven, `engine/invariant_checks.py` holds the checks behind each lock, and
 `docs/INVARIANTS.md` is generated from that file so the document and the gate cannot drift
-apart.
+apart. The trap layer sits beside it: `engine/trap_policy.py` gates a record before a trap is
+planted, `engine/trap.py` keeps the register, and `engine/trap_trace.py` writes and verifies
+the trace a touch produces (`docs/TRAPS.md`).
 
 ## The pack
 

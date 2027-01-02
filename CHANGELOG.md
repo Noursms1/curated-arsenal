@@ -10,6 +10,44 @@ Dates are the day the work landed on `main`. Entries are newest first.
 
 ## Unreleased
 
+### The trap layer: a register, a gate, a trace, and four behaviours that cannot be lost
+`engine/trap.py`, `engine/trap_policy.py`, `engine/trap_trace.py`, `docs/TRAPS.md`,
+`data/invariants.json`, `docs/INVARIANTS.md`, `tests/test_trap_policy.py`,
+`tests/test_trap_trace.py`, `tests/test_trap_registry.py`.
+
+A trap is the instrument that answers a question a scan cannot: did the path run, which
+step ran it, and what happened after. This adds the three parts of that layer that belong
+in Arsenal, and none of the part that does not. `engine/trap_policy.py` is the gate a
+record passes before it is planted, and every refusal is a code: an environment that is
+not a container, a testnet or an authorised scope; no hypothesis; no person's approval; no
+expiry, kill switch, control run or cap; a canary that is not single use; a decoy that
+declares no synthetic value or names a mainnet, a live rail or a real wallet; a dataset
+that is not generated; and an active lure on a scope that is not ours. A passive marker
+stays allowed there, because the rule is about lures and not about traps.
+
+`engine/trap.py` keeps the register in the deployment's state store under its own key. A
+trap is armed only through the gate, a single-use canary is burned by its first touch, a
+trap past its date refuses a touch, and disarming - including the kill switch - is a
+person's act with a reason and a name; an agent, an automated run or the system is refused
+by name. `engine/trap_trace.py` writes the trace as JSON lines under an envelope: order
+from a monotonic host clock, every event chained to the one before it, values recorded as
+HMAC fingerprints rather than themselves, and an event with no host clock marked
+unanchored. `verify` names the first broken event and says whether it is a hash mismatch,
+a sequence gap or a link that points nowhere. `outcome` refuses to carry a trace forward on
+four grounds: a broken chain, no touch, an unattributed touch, or no recorded effect.
+
+Four behaviours are registered in `data/invariants.json` and generated into
+`docs/INVARIANTS.md`, each with a breaking control: a trap holds no real value, the trace
+chain verifies, an unattributed touch never upgrades, and a trap is refused outside the
+allowed environments. They are `proven` and not `locked`, because promotion needs the merge
+and a green run on the merge commit.
+
+Nothing is planted by this change. There is no trap host in this repository, no canary
+type, no decoy, no escalation path and no proof-pack link; `docs/TRAPS.md` names each one
+and says what a trace in this build stops at. No new tool-start site, no network site and
+no route: the three modules are pure, and the tests that carry the four behaviours use a
+dictionary store and a temporary file.
+
 ### The secrets gate reads the tree with the engine, and names what it finds
 `scripts/committed_secrets.py`, `cases/committed-secrets-baseline.json`,
 `.github/workflows/ci.yml`, `engine/secrets.py`, `docs/SECRETS.md`,
